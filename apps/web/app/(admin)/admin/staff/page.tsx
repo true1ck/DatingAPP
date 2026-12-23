@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { Badge } from "@/components/badge";
-import { button, textLink } from "@/components/button";
+import { button, input, textLink } from "@/components/button";
 import { InviteForm } from "@/components/invite-form";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
@@ -13,7 +13,7 @@ import { rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { ownerOnly } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
-import { revokeRole } from "./actions";
+import { inviteStaff, revokeRole } from "./actions";
 
 export const metadata: Metadata = { title: "Staff" };
 
@@ -113,7 +113,23 @@ export default async function StaffPage({ searchParams }: PageProps<"/admin/staf
           Use a work address: an address a member signs in with can&apos;t be staff. Inviting someone
           who already has a role adds another; inviting someone who never signed in sends a new link.
         </p>
-        <InviteForm />
+        <InviteForm action={inviteStaff}>
+          <div>
+            <label htmlFor="role" className="mb-1 block text-xs font-medium text-ink2">
+              Role
+            </label>
+            <select id="role" name="role" required defaultValue="" className={input}>
+              <option value="" disabled>
+                Choose a role
+              </option>
+              {staffRoles.map((r) => (
+                <option key={r.role} value={r.role}>
+                  {r.label}: {r.can}
+                </option>
+              ))}
+            </select>
+          </div>
+        </InviteForm>
       </section>
 
       <section aria-labelledby="roles" className="space-y-2">

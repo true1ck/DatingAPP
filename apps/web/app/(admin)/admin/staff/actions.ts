@@ -1,34 +1,16 @@
 "use server";
 
-import { FunctionsHttpError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/action-form";
+import { functionCode, type InviteState } from "@/lib/admin/invite";
 import { staffError } from "@/lib/admin/staff";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { ownerOnly, type StaffRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 
-export type InviteState = {
-  error?: string;
-  /** `link` is set when no mail could be sent: it is shown once and not kept. */
-  invited?: { email: string; link: string | null };
-};
-
 const field = (data: FormData, name: string) => String(data.get(name) ?? "").trim();
-
-/** The code in a function's `{error: {code}}` answer. */
-async function functionCode(error: unknown): Promise<string> {
-  if (error instanceof FunctionsHttpError) {
-    const body = await (error.context as Response).json().catch(() => null);
-    if (typeof body?.error?.code === "string") return body.error.code;
-  }
-  console.error("admin-invite-user failed", {
-    message: error instanceof Error ? error.message : "",
-  });
-  return "server";
-}
 
 export async function inviteStaff(_: InviteState, data: FormData): Promise<InviteState> {
   await requireStaff(ownerOnly);

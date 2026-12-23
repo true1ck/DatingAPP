@@ -12,13 +12,15 @@ test("an owner sees everything, safety first", () => {
     "/admin/safety",
     "/admin/members",
     ...review,
+    "/admin/events",
     "/admin/venues",
+    "/admin/partners",
     "/admin/staff",
   ]);
 });
 
 test("other staff see only what they may open", () => {
-  assert.deepEqual(menu("reviewer"), ["/admin", ...review]);
+  assert.deepEqual(menu("reviewer"), ["/admin", ...review, "/admin/events"]);
   assert.deepEqual(menu("safety"), ["/admin", "/admin/safety", "/admin/members"]);
   assert.deepEqual(menu("support"), ["/admin", "/admin/members"]);
   assert.deepEqual(menu("analyst"), ["/admin"]);
