@@ -6,21 +6,44 @@ import { PrivatePhoto } from "@/components/private-photo";
 import { SubmitButton } from "@/components/submit-button";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import {
+  decisionEffect,
   EDIT_QUEUE_LIMIT,
   editError,
   flagWords,
   itemText,
   itemWords,
+  type ContextMessage,
   type ModerationItem,
 } from "@/lib/admin/review";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
-import { waitingFor } from "@/lib/format";
+import { formatDateTime, waitingFor } from "@/lib/format";
 import { reviewerRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { moderate } from "./actions";
 
 export const metadata: Metadata = { title: "Edits and flags" };
+
+/** The messages before the one being judged, so it can be judged fairly. */
+function Context({ sender, messages }: { sender: string; messages: ContextMessage[] }) {
+  return (
+    <div className="max-w-prose">
+      <p className="text-xs font-medium text-ink2">Before this message</p>
+      <ol className="mt-1 space-y-2 border-l border-hairline pl-3 text-sm">
+        {messages.map((message, i) => (
+          <li key={i}>
+            <p className="text-xs text-ink2">
+              {message.from === "sender" ? sender : "The other person"} ·{" "}
+              {formatDateTime(message.created_at)}
+              {message.held ? " · not delivered" : ""}
+            </p>
+            <p className="break-words whitespace-pre-wrap">{message.body}</p>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
 
 export default async function EditsPage({ searchParams }: PageProps<"/admin/edits">) {
   await requireStaff(reviewerRoles);
@@ -45,6 +68,7 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
           const text = itemText(item);
           const photo = item.photo_path ? urls.get(item.photo_path) : undefined;
           const visible = Boolean(photo ?? text);
+          const effect = decisionEffect(item);
           return (
             <article
               key={item.queue_id}
@@ -64,16 +88,15 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
                     {flagWords(item.reason)} · waiting {waitingFor(item.created_at)}
                   </p>
                 </div>
+                {item.message_context?.length ? (
+                  <Context sender={item.first_name} messages={item.message_context} />
+                ) : null}
                 {text ? (
                   <p className="max-w-prose font-serif text-[22px] leading-snug break-words whitespace-pre-wrap">
                     {text}
                   </p>
                 ) : null}
-                {item.item_type === "note" ? (
-                  <p className="text-xs text-ink2">
-                    If you reject it, the note is never shown. Their yes still counts.
-                  </p>
-                ) : null}
+                {effect ? <p className="max-w-prose text-xs text-ink2">{effect}</p> : null}
                 {visible ? null : (
                   <p className="text-sm text-danger">
                     This can&apos;t be shown here, so it can&apos;t be approved.

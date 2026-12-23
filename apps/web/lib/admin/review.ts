@@ -45,6 +45,17 @@ export type ModerationItem = {
   photo_path: string | null;
   prompt_answer: string | null;
   note_text: string | null;
+  /** Chat messages only: what was written, and up to five messages before it. */
+  message_text: string | null;
+  message_context: ContextMessage[] | null;
+};
+
+export type ContextMessage = {
+  /** `sender` wrote the message being judged. */
+  from: "sender" | "other";
+  body: string;
+  created_at: string;
+  held: boolean;
 };
 
 /** The queues return at most this many; more are waiting when they're full. */
@@ -75,12 +86,25 @@ export function itemText(item: ModerationItem): string | null {
   const written =
     item.item_type === "note"
       ? item.note_text
-      : item.item_type === "prompt"
-        ? item.prompt_answer
-        : item.item_type === "profile"
-          ? [item.job_title, item.company, item.education].filter(Boolean).join(" · ")
-          : null;
+      : item.item_type === "message"
+        ? item.message_text
+        : item.item_type === "prompt"
+          ? item.prompt_answer
+          : item.item_type === "profile"
+            ? [item.job_title, item.company, item.education].filter(Boolean).join(" · ")
+            : null;
   return written?.trim() ? written : null;
+}
+
+/** What each decision does, where it isn't obvious. */
+export function decisionEffect(item: ModerationItem): string | null {
+  if (item.item_type === "note") {
+    return "If you reject it, the note is never shown. Their yes still counts.";
+  }
+  if (item.item_type !== "message") return null;
+  return item.reason === "chat_hold"
+    ? "Not delivered yet. Approve delivers it; reject means it is never seen. The sender isn't told either way, and a third refusal in 30 days goes to the safety team."
+    : "Already delivered. Approve leaves it in the chat; reject takes it out. A third refusal in 30 days goes to the safety team.";
 }
 
 /** Why something is in front of a reviewer, in words. */
@@ -97,6 +121,8 @@ const FLAGS: Readonly<Record<string, string>> = {
   verification_manual_review: "Identity check needs a person",
   edited_during_review: "Changed while waiting for review",
   note_check: "Note needs a person to look",
+  chat_hold: "Asks for money and says where to send it",
+  ai_screen: "Flagged by the automatic second check",
 };
 
 const TYPES: Readonly<Record<string, string>> = {
@@ -104,6 +130,7 @@ const TYPES: Readonly<Record<string, string>> = {
   prompt: "Prompt answer",
   profile: "Profile text",
   note: "Note sent with a yes",
+  message: "Chat message",
 };
 
 export function itemWords(type: string): string {
