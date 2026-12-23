@@ -20,7 +20,7 @@ final class OwnProfile {
       birthDate = json['birth_date'] as String?,
       cityCode = json['city_code'] as String?,
       areaId = json['area_id'] as String?,
-      intent = wireOrNull(Intent.values, json['intent']),
+      intent = wireOrNull(RelationshipIntent.values, json['intent']),
       jobTitle = json['job_title'] as String?,
       company = json['company'] as String?,
       education = json['education'] as String?,
@@ -61,7 +61,7 @@ final class OwnProfile {
   final String? birthDate;
   final String? cityCode;
   final String? areaId;
-  final Intent? intent;
+  final RelationshipIntent? intent;
   final String? jobTitle;
   final String? company;
   final String? education;
@@ -106,7 +106,7 @@ final class ProfileChanges {
       _fields['interested_in'] = [for (final g in value) g.wire];
   void cityCode(String value) => _fields['city_code'] = value;
   void areaId(String value) => _fields['area_id'] = value;
-  void intent(Intent value) => _fields['intent'] = value.wire;
+  void intent(RelationshipIntent value) => _fields['intent'] = value.wire;
   void jobTitle(String? value) => _fields['job_title'] = value;
   void company(String? value) => _fields['company'] = value;
   void education(String? value) => _fields['education'] = value;

@@ -13,7 +13,8 @@ enum Gender implements Wire {
   String get wire => name;
 }
 
-enum Intent implements Wire {
+/// What a member is looking for (`intent` on the wire).
+enum RelationshipIntent implements Wire {
   serious('serious'),
   marriageOneToTwoYears('marriage_1_2y'),
   marriageOpen('marriage_open'),

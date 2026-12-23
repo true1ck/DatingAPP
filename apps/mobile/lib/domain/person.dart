@@ -56,7 +56,7 @@ final class PromptItem {
 
 final class Basics {
   new fromJson(Json json)
-    : intent = wireOrNull(Intent.values, json['intent']),
+    : intent = wireOrNull(RelationshipIntent.values, json['intent']),
       jobTitle = json['job_title'] as String?,
       company = json['company'] as String?,
       education = json['education'] as String?,
@@ -68,7 +68,7 @@ final class Basics {
       drinking = wireOrNull(Frequency.values, json['drinking']),
       wantsChildren = wireOrNull(WantsChildren.values, json['wants_children']);
 
-  final Intent? intent;
+  final RelationshipIntent? intent;
   final String? jobTitle;
   final String? company;
   final String? education;

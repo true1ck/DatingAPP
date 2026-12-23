@@ -9,7 +9,7 @@ abstract interface class SafetyRepository {
 
   Future<void> revokeShareLink(String dateId);
 
-  Future<FeedbackResult> submitFeedback(String dateId, Feedback feedback);
+  Future<FeedbackResult> submitFeedback(String dateId, DateFeedback feedback);
 
   /// Blocking and reporting also drop the person from the local cache.
   Future<ReportReceipt> report({

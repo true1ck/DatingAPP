@@ -69,7 +69,7 @@ enum MatchedProfile implements Wire {
 
 /// What `submit_feedback` takes. The three answers are needed when the other
 /// person showed up.
-final class Feedback {
+final class DateFeedback {
   const new({
     required this.otherShowedUp,
     this.meetAgain,

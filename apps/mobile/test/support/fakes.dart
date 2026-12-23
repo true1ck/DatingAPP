@@ -429,7 +429,7 @@ final class FakeSafetyRepository extends Faked implements SafetyRepository {
       done('revokeShareLink $dateId');
 
   @override
-  Future<FeedbackResult> submitFeedback(String dateId, Feedback feedback) =>
+  Future<FeedbackResult> submitFeedback(String dateId, DateFeedback feedback) =>
       answer(
         'submitFeedback $dateId',
         () => FeedbackResult.fromJson(const {'both_yes': null}),

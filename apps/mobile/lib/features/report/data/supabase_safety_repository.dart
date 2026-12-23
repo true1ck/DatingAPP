@@ -31,7 +31,7 @@ final class SupabaseSafetyRepository implements SafetyRepository {
       _rpc.command('revoke_share_link', {'date_id': dateId});
 
   @override
-  Future<FeedbackResult> submitFeedback(String dateId, Feedback feedback) =>
+  Future<FeedbackResult> submitFeedback(String dateId, DateFeedback feedback) =>
       _rpc.call(
         'submit_feedback',
         params: {
