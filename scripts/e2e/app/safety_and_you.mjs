@@ -133,8 +133,12 @@ try {
   await see(page, "Report Ravi");
   await see(page, "In danger now? Call 112.");
   await shot(page, "07-report-sheet");
+  const block = page.getByRole("checkbox", { name: "Also block Ravi" });
+  const box = await block.boundingBox();
+  check("the block that goes with a report is in view as the sheet opens",
+    box !== null && box.y >= 0 && box.y + box.height <= page.viewportSize().height, box);
   await said(page, "Something else").click();
-  await page.getByRole("checkbox", { name: "Also block Ravi" }).click();
+  await block.click();
   await press(page, "Send report");
   await see(page, /Your reference is R-[0-9A-F]{8}/);
   check("a report is filed and gives a reference",
