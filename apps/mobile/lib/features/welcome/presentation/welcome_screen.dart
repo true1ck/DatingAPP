@@ -28,6 +28,8 @@ class _Wordmark extends StatelessWidget {
     padding: const EdgeInsets.only(top: 16),
     child: Align(
       alignment: AlignmentDirectional.centerStart,
+      // Beside the words the picture hands down its whole height.
+      heightFactor: 1,
       child: Text(
         AppLocalizations.of(context).appTitle,
         style: context.type.wordmark.copyWith(color: context.colors.ink),

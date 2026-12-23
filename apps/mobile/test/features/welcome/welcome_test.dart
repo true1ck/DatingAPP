@@ -6,6 +6,7 @@ import 'package:mila/domain/config.dart';
 import 'package:mila/domain/consent.dart';
 
 import '../../support/app.dart';
+import '../../support/devices.dart';
 import '../onboarding_support.dart';
 
 ProviderContainer _providers(WidgetTester tester) =>
@@ -61,6 +62,11 @@ void main() {
     await app.pump(tester);
     await tapOn(tester, find.text('Terms'));
     expect(app.router.state.uri.path, '/legal/terms');
+  });
+
+  testWidgets('the wordmark stays at the top beside the words', (tester) async {
+    await TestApp().pump(tester, on: Devices.landscape);
+    expect(tester.getTopLeft(find.text('Mila')).dy, lessThan(60));
   });
 
   fitsEverywhere('welcome', TestApp.new);
