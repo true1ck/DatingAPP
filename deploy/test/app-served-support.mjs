@@ -10,13 +10,23 @@ const settings = readFileSync(process.env.MILA_ENV_FILE, "utf8");
 const value = (key) => new RegExp(`^${key}='(.*)'$`, "m").exec(settings)[1];
 const api = value("SUPABASE_PUBLIC_URL");
 const blocked = [];
+const watched = new WeakSet();
+
+/** Records what the content policy blocks in any page of this browser context. */
+export function watch(context) {
+  if (watched.has(context)) return;
+  watched.add(context);
+  context.on("console", (message) => {
+    if (/Content Security Policy/i.test(message.text())) blocked.push(message.text());
+  });
+}
 
 export async function serveApp() {
   return { url: `${value("SITE_URL")}/app`, close() {} };
 }
 
 export function openApp(browser, app, ...rest) {
-  const watched = {
+  const wrapped = {
     async newContext(options) {
       const context = await browser.newContext(options);
       // The checks write the session from a blank page on the app's address.
@@ -28,13 +38,11 @@ export function openApp(browser, app, ...rest) {
         context[method] = (url, ...more) =>
           real(typeof url === "string" ? url.replace(theirs.env.API_URL, api) : url, ...more);
       }
-      context.on("console", (message) => {
-        if (/Content Security Policy/i.test(message.text())) blocked.push(message.text());
-      });
+      watch(context);
       return context;
     },
   };
-  return theirs.openApp(watched, app, ...rest);
+  return theirs.openApp(wrapped, app, ...rest);
 }
 
 process.on("exit", () => {

@@ -180,7 +180,9 @@ step "End-to-end scripts"
 "$test_dir/e2e.sh" phone_sign_in onboarding matching intros date chat safety
 "$test_dir/e2e.sh" web_sign_in
 if [ -f "$repo/scripts/e2e/web/pages.mjs" ]; then "$test_dir/e2e.sh" web/pages; fi
-if [ -f "$repo/scripts/e2e/app/mutual_yes.mjs" ]; then "$test_dir/e2e.sh" app/mutual_yes; fi
+for check in onboarding mutual_yes; do
+  if [ -f "$repo/scripts/e2e/app/$check.mjs" ]; then "$test_dir/e2e.sh" "app/$check"; fi
+done
 
 step "An update to a new release, and one that can't be applied"
 # Releases are made in a throwaway clone, which then updates the install.
