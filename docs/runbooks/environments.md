@@ -44,7 +44,12 @@ may use a stand-in, and only with both `ALLOW_STAND_INS=yes` and that vendor's
 `STAND_IN_SMS`, `STAND_IN_EMAIL` or `STAND_IN_VERIFICATION` set to `yes`. Otherwise a
 `*_BASE_URL` other than the vendor's own is refused and `VERIFICATION_PROVIDER=sandbox` answers
 503. The database follows the same rule through the `mila.env` setting, which only changes what
-`get_public_config` reports; locally: `alter database postgres set mila.env = 'local';`.
+`get_public_config` reports. It takes a superuser to set; locally:
+
+```sh
+docker exec supabase_db_mila psql -U supabase_admin -d postgres \
+  -c "alter database postgres set mila.env = 'local'"
+```
 
 Phone numbers starting `+91 00` are test accounts and never meet real members.
 
