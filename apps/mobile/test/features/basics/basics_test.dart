@@ -71,12 +71,16 @@ TestApp _app({
 }
 
 const _named = {'first_name': 'Asha', 'gender': 'woman'};
-const _interested = {
+const Map<String, Object> _interested = {
   ..._named,
   'interested_in': ['man'],
 };
-const _placed = {..._interested, 'city_code': 'pune', 'area_id': 'area-1'};
-const _done = {..._placed, 'intent': 'serious'};
+const Map<String, Object> _placed = {
+  ..._interested,
+  'city_code': 'pune',
+  'area_id': 'area-1',
+};
+const Map<String, Object> _done = {..._placed, 'intent': 'serious'};
 
 MilaButton _button(WidgetTester tester, String label) =>
     tester.widget<MilaButton>(find.widgetWithText(MilaButton, label));

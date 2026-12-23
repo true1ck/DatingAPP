@@ -39,7 +39,7 @@ Future<void> tapOn(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-const layoutDevices = [
+const List<Device> layoutDevices = [
   Devices.small,
   Devices.phone,
   Devices.landscape,

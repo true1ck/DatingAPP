@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +14,7 @@ import '../../support/json.dart';
 import '../onboarding_support.dart';
 
 /// A one pixel PNG, standing in for what the camera took.
-final _photo = base64Decode(
+final Uint8List _photo = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA'
   '60e6kgAAAABJRU5ErkJggg==',
 );
@@ -262,24 +263,20 @@ void main() {
     ) async {
       final app = _app(checking);
       await app.pump(tester);
-      for (final state in [
+      [
         AppLifecycleState.inactive,
         AppLifecycleState.hidden,
         AppLifecycleState.paused,
-      ]) {
-        tester.binding.handleAppLifecycleStateChanged(state);
-      }
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
       final before = _count(app, 'status');
       await tester.pump(const Duration(seconds: 12));
       expect(_count(app, 'status'), before);
 
-      for (final state in [
+      [
         AppLifecycleState.hidden,
         AppLifecycleState.inactive,
         AppLifecycleState.resumed,
-      ]) {
-        tester.binding.handleAppLifecycleStateChanged(state);
-      }
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
       await tester.pumpAndSettle();
       expect(_count(app, 'status'), greaterThan(before));
     });
