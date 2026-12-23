@@ -1,0 +1,53 @@
+name: supabase
+
+on:
+  push:
+    paths: &paths
+      - "supabase/**"
+      - "packages/db-types/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/supabase.yml"
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  functions:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: supabase/functions
+    steps:
+      - uses: actions/checkout@v5
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.x
+      - run: deno fmt --check
+      - run: deno lint
+      - run: deno check $(find . -name '*.ts')
+      - run: deno test --allow-env --allow-net
+
+  database:
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: cp supabase/.env.example supabase/.env
+      - run: npx supabase start -x studio,imgproxy,logflare,vector,supavisor
+      - run: npm run db:lint
+      - run: npm run db:test
+      - name: Generated types match the migrations
+        run: npm run db:types && git diff --exit-code packages/db-types

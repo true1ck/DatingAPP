@@ -1,0 +1,59 @@
+# Sign-in through a real local stack: the SMS hook for members, magic links and
+# role guards for the web app.
+name: e2e
+
+on:
+  push:
+    paths: &paths
+      - "supabase/**"
+      - "apps/web/**"
+      - "scripts/e2e/**"
+      - "package-lock.json"
+      - ".github/workflows/e2e.yml"
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sign-in:
+    runs-on: ubuntu-24.04
+    env:
+      SUPABASE_TELEMETRY_DISABLED: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+      SITE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          cp supabase/.env.example supabase/.env
+          cp supabase/functions/.env.example supabase/functions/.env
+      - run: npx supabase start -x studio,imgproxy,logflare,vector,supavisor
+      - name: Point the web app at the local stack
+        run: |
+          eval "$(npx supabase status -o env)"
+          echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL" >> "$GITHUB_ENV"
+          echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
+      - run: npm run e2e:phone
+      - run: npm run web:build
+      - name: Browser checks against the built web app
+        run: |
+          npm run start --workspace apps/web > web.log 2>&1 &
+          timeout 60 sh -c 'until curl -fs http://localhost:3000/login > /dev/null; do sleep 1; done'
+          npm run e2e:web
+      - name: Logs on failure
+        if: failure()
+        run: |
+          cat web.log || true
+          docker logs supabase_edge_runtime_mila 2>&1 | tail -50 || true
+          docker logs supabase_auth_mila 2>&1 | tail -50 || true

@@ -1,0 +1,36 @@
+name: web
+
+on:
+  push:
+    paths: &paths
+      - "apps/web/**"
+      - "packages/db-types/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/web.yml"
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run web:lint
+      - run: npm run web:typecheck
+      - run: npm test --workspace apps/web
+      - run: npm run web:build

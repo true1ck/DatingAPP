@@ -1,0 +1,7 @@
+# Docs
+
+- **Implementation plan**: <https://claude.ai/artifact/L5tJAjzXNkxsX4p4F1fYyP> (access controlled).
+  The code follows its section numbers and milestone names. A copy isn't committed here.
+- [adr/0001-security-model.md](adr/0001-security-model.md): how access control works, and where
+  the schema differs from the plan.
+- [runbooks/environments.md](runbooks/environments.md): local setup and what a hosted project needs.
