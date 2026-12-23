@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mila app prototype, Matchbox design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@700&family=Anek+Latin:wdth,wght@75..125,100..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<header class="top">
+  <div><h1>Mila prototype</h1><p>Matchbox design, 29 screens. “Mila” is a working name.</p></div>
+  <div class="views" role="group" aria-label="View"><button id="vProto" aria-pressed="true">Prototype</button><button id="vMap" aria-pressed="false">Page map</button></div>
+  <div class="opts"><label><input type="checkbox" id="dark">Dark theme</label><label><input type="checkbox" id="hints">Show what you can tap</label></div>
+</header>
+<div class="wrap">
+  <nav id="nav" aria-label="All screens"></nav>
+  <main>
+    <div class="crumbs"><button id="prev" aria-label="Previous screen">‹</button><b id="crumb"></b><button id="nextb" aria-label="Next screen">›</button></div>
+    <div id="fit"><div id="device"></div></div>
+  </main>
+  <aside id="notes" aria-live="polite"></aside>
+</div>
+<section id="map" aria-label="Page map"></section>
+<script src="art.js"></script>
+<script src="screens.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
