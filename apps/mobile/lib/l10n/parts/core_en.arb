@@ -39,5 +39,49 @@
   "coreReminderCheckinTitle": "Safety check-in",
   "coreReminderCheckinBody": "Is everything okay? Tap to tell us.",
   "coreReminderFeedbackTitle": "How did it go?",
-  "coreReminderFeedbackBody": "A short, private answer helps us choose better."
+  "coreReminderFeedbackBody": "A short, private answer helps us choose better.",
+  "coreVerified": "Verified",
+  "coreProfilePhotoOf": "Photo {index} of {count} of {name}",
+  "@coreProfilePhotoOf": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "coreFactHeight": "{feet} ft {inches}",
+  "@coreFactHeight": {
+    "placeholders": {
+      "feet": {
+        "type": "int"
+      },
+      "inches": {
+        "type": "int"
+      }
+    }
+  },
+  "coreFactDietVeg": "Vegetarian",
+  "coreFactDietEggetarian": "Eggetarian",
+  "coreFactDietNonVeg": "Eats meat",
+  "coreFactDietVegan": "Vegan",
+  "coreFactDietJain": "Jain",
+  "coreFactSmokingNever": "Never smokes",
+  "coreFactSmokingSometimes": "Smokes sometimes",
+  "coreFactSmokingOften": "Smokes often",
+  "coreFactDrinkingNever": "Never drinks",
+  "coreFactDrinkingSometimes": "Drinks sometimes",
+  "coreFactDrinkingOften": "Drinks often",
+  "coreFactChildrenYes": "Wants children",
+  "coreFactChildrenNo": "Doesn't want children",
+  "coreFactChildrenOpen": "Open to children",
+  "coreFactIntentSerious": "Looking for something serious",
+  "coreFactIntentMarriageSoon": "Marriage in 1 to 2 years",
+  "coreFactIntentMarriageOpen": "Open to marriage",
+  "coreFactIntentNotSure": "Still figuring it out"
 }

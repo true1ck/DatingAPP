@@ -1,0 +1,106 @@
+/// This week's introductions, one to a screen.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart' show RefreshIndicator;
+import 'package:mila/app/links.dart';
+import 'package:mila/data/providers.dart';
+import 'package:mila/features/intros/application/week.dart';
+import 'package:mila/features/intros/presentation/pass_sheet.dart';
+import 'package:mila/features/intros/presentation/words.dart';
+import 'package:mila/l10n/app_localizations.dart';
+import 'package:mila/ui/mila_ui.dart';
+
+class StoriesView extends ConsumerStatefulWidget {
+  const new({required this.intros, super.key});
+
+  final List<Intro> intros;
+
+  @override
+  ConsumerState<StoriesView> createState() => _StoriesViewState();
+}
+
+class _StoriesViewState extends ConsumerState<StoriesView> {
+  /// The introduction on screen, kept by id when the list changes.
+  String? _shown;
+
+  int get _index {
+    final at = widget.intros.indexWhere((intro) => intro.introId == _shown);
+    return at < 0 ? 0 : at;
+  }
+
+  IntroCard _card(AppLocalizations l10n, Intro intro, int index) {
+    final name = intro.other.firstName;
+    final count = widget.intros.length;
+    return IntroCard(
+      name: name,
+      age: intro.other.age,
+      image: pictureOf(ref, intro.other.photo),
+      imageLabel: l10n.introsPhotoOf(name),
+      verifiedLabel: intro.other.verified ? l10n.coreVerified : null,
+      details: intro.other.area,
+      why: intro.note,
+      counter: count > 1 ? l10n.introsCounter(index + 1, count) : null,
+      deadline: intro.status == IntroStatus.open
+          ? l10n.introsAnswerBy(dayAndTime(intro.expiresAt, l10n))
+          : null,
+      status: switch (intro.status) {
+        IntroStatus.waiting => l10n.introsStatusWaiting,
+        IntroStatus.mutual => l10n.introsStatusMutual,
+        _ => null,
+      },
+      canPass: intro.status == IntroStatus.open,
+      profileLabel: intro.status == IntroStatus.mutual
+          ? l10n.introsPickTime
+          : l10n.introsSeeProfile(name),
+      retryLabel: l10n.coreRetry,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final intros = widget.intros;
+    final story = IntroStory(
+      intros: [
+        for (final (index, intro) in intros.indexed) _card(l10n, intro, index),
+      ],
+      index: _index,
+      onIndexChanged: (index) => _shown = intros[index].introId,
+      passLabel: l10n.introsPass,
+      onPass: (index) => unawaited(
+        showMilaSheet<void>(
+          context,
+          closeLabel: l10n.coreClose,
+          builder: (context) => PassSheet(introId: intros[index].introId),
+        ),
+      ),
+      onSeeProfile: (index) {
+        final intro = intros[index];
+        context.go(
+          intro.status == IntroStatus.mutual
+              ? Paths.book(intro.introId)
+              : Paths.intro(intro.introId),
+        );
+      },
+    );
+    // Pulling down reads the week again; the story itself only pages sideways.
+    return LayoutBuilder(
+      builder: (context, constraints) => RefreshIndicator(
+        onRefresh: () => ref.read(weekProvider.notifier).refresh(),
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: SizedBox(
+            width: constraints.maxWidth,
+            height: constraints.maxHeight,
+            child: story,
+          ),
+        ),
+      ),
+    );
+  }
+}

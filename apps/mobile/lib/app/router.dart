@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mila/app/links.dart';
@@ -36,6 +37,23 @@ import 'package:mila/ui/gallery/gallery.dart';
 /// A link waiting until the member can be sent there.
 final class PendingLink {
   String? location;
+
+  /// Takes what the redirect says is still waiting. Forgetting waits for the
+  /// end of the frame: until then the router still reports the old location,
+  /// so a second refresh (the settings and the session arriving together) has
+  /// to be sent to the link again.
+  void keep(String? next) {
+    if (next != null || location == null) {
+      location = next;
+      return;
+    }
+    final done = location;
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        if (location == done) location = null;
+      })
+      ..ensureVisualUpdate();
+  }
 }
 
 final pendingLinkProvider = Provider<PendingLink>((ref) => PendingLink());
@@ -57,7 +75,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         uri: state.uri,
         remembered: pending.location,
       );
-      pending.location = decision.remember;
+      pending.keep(decision.remember);
       return decision.to;
     },
     onException: (context, state, router) => router.go(Paths.root),
