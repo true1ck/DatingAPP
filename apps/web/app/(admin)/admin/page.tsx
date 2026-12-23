@@ -12,10 +12,12 @@ import {
   type ReviewProfile,
 } from "@/lib/admin/review";
 import type { RunSummary } from "@/lib/admin/matches";
+import { paymentsPath } from "@/lib/admin/payments";
+import { OVERDUE_HOURS } from "@/lib/admin/verification";
 import { requireStaff } from "@/lib/auth";
 import { errorText, rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime, waitingFor, words } from "@/lib/format";
-import { hasRole, ownerOnly, reviewerRoles, safetyRoles } from "@/lib/roles";
+import { hasRole, moneyRoles, ownerOnly, reviewerRoles, safetyRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { acknowledgeAlert } from "./actions";
 
@@ -53,11 +55,15 @@ async function reviewerView(supabase: Client) {
 
 type Queue = { queue: string; count: number; overdue: number; oldest_at: string | null };
 
-/** What the person on call has waiting. */
-async function safetyQueue(supabase: Client): Promise<Queue | undefined> {
+/** What the person on call has waiting: reports, and people to ring. */
+async function onCallQueues(supabase: Client) {
   const home = await supabase.rpc("admin_home");
   if (home.error) fail("admin_home", home.error.code);
-  return (home.data as unknown as { queues: Queue[] }).queues.find((q) => q.queue === "safety");
+  const { queues } = home.data as unknown as { queues: Queue[] };
+  return {
+    safety: queues.find((q) => q.queue === "safety"),
+    verification: queues.find((q) => q.queue === "verification"),
+  };
 }
 
 /** The page an alert is about, for those who may open it. */
@@ -65,7 +71,11 @@ function alertLink(
   alert: { kind: string; context: unknown },
   roles: Parameters<typeof hasRole>[0],
 ): { href: string; label: string } | null {
-  const context = (alert.context ?? {}) as { report_id?: unknown; checkin_id?: unknown };
+  const context = (alert.context ?? {}) as {
+    report_id?: unknown;
+    checkin_id?: unknown;
+    payment_id?: unknown;
+  };
   if (hasRole(roles, safetyRoles)) {
     if (typeof context.checkin_id === "string") {
       return { href: `/admin/safety/checkin/${context.checkin_id}`, label: "Open incident" };
@@ -73,6 +83,11 @@ function alertLink(
     if (typeof context.report_id === "string") {
       return { href: `/admin/safety/${context.report_id}`, label: "Open report" };
     }
+  }
+  if (typeof context.payment_id === "string" && hasRole(roles, moneyRoles)) {
+    // A refund still being retried is not yet in the list of problems.
+    const view = alert.kind === "refund_retrying" || alert.kind === "refund_mismatch" ? "all" : "problem";
+    return { href: paymentsPath(view), label: "Open payments" };
   }
   return alert.kind.startsWith("slots_") && hasRole(roles, ownerOnly)
     ? { href: "/admin/venues", label: "Add times" }
@@ -95,7 +110,9 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   if (alerts.error) throw new Error(`ops_alerts failed: ${rpcCode(alerts.error)}`);
 
   const view = hasRole(viewer.roles, reviewerRoles) ? await reviewerView(supabase) : null;
-  const safety = hasRole(viewer.roles, safetyRoles) ? await safetyQueue(supabase) : undefined;
+  const { safety, verification } = hasRole(viewer.roles, safetyRoles)
+    ? await onCallQueues(supabase)
+    : { safety: undefined, verification: undefined };
   const problem = errorText({}, params.error);
   const oldest = (since: string | undefined) =>
     since ? `oldest waiting ${waitingFor(since)}` : "nothing waiting";
@@ -125,6 +142,34 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           <p className="text-sm">
             <Link href="/admin/safety" className={textLink}>
               Open the safety queue
+            </Link>
+          </p>
+        </section>
+      ) : null}
+
+      {verification ? (
+        <section aria-labelledby="verification" className="space-y-3">
+          <h2 id="verification" className="font-serif text-[28px]">
+            Identity checks
+          </h2>
+          <Figures
+            items={[
+              {
+                value: verification.count,
+                label: "waiting for a call",
+                note: oldest(verification.oldest_at ?? undefined),
+                urgent: verification.count > 0,
+              },
+              {
+                value: verification.overdue,
+                label: `waiting over ${OVERDUE_HOURS} hours`,
+                urgent: verification.overdue > 0,
+              },
+            ]}
+          />
+          <p className="text-sm">
+            <Link href="/admin/verification" className={textLink}>
+              Open the call list
             </Link>
           </p>
         </section>

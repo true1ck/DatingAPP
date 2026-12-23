@@ -9,6 +9,7 @@ import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
 import { CancelDateForm, ReasonForm, RefundForm } from "@/components/staff-forms";
 import {
+  appShowsMessages,
   auditNote,
   auditWords,
   isBanned,
@@ -224,7 +225,11 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
               <ReasonForm
                 id="message-text"
                 summary="Send them a message"
-                effect="It arrives as a message from Mila, in the app and as a notification. It is kept in their history."
+                effect={
+                  appShowsMessages(account.state)
+                    ? "It arrives as a message from Mila, in the app and as a notification. It is kept in their history."
+                    : "They haven't finished joining, and the app can't show them messages until they have. Phone them if it matters."
+                }
                 label="Message"
                 name="text"
                 confirm="Send message"
