@@ -1,0 +1,22 @@
+# Every image the stack runs or builds from: the tag for people, the digest for
+# Docker. The Supabase ones move together with deploy/supabase (see its UPSTREAM).
+DB_IMAGE=supabase/postgres:17.6.1.136@sha256:f371b5f3f2ac0a05703f33d6e6134515fb2498cab708fb948a0aeb7481467c00
+AUTH_IMAGE=supabase/gotrue:v2.200.0@sha256:d802683e59043f37d2e08be01cdbdc496f0003d971b0baff6963060180cc601e
+REST_IMAGE=postgrest/postgrest:v14.18@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf
+REALTIME_IMAGE=supabase/realtime:v2.190.20@sha256:c03efad6d4911c7e55aeeb295528371a627a3ae6be88a19144f3ed243650c6bc
+STORAGE_IMAGE=supabase/storage-api:v1.112.8@sha256:7f7f2b14b0e47b30fecc79fc46603f56d411c930a474109429c68b7da5ed4ba4
+META_IMAGE=supabase/postgres-meta:v1.1.1@sha256:8bd2a35fe2d514effadade36b0500de6f950812bacc5bc3ac688545246de678e
+STUDIO_IMAGE=supabase/studio:2026.12.21-sha-0ceff90@sha256:468e5fb2f34a4348db1d5e72a8fd08df661b6ad57db1aa634dbb849becbd5198
+GATEWAY_IMAGE=envoyproxy/envoy:v1.39.6@sha256:1fde8efee875e4e4f6a39a90fe49d9338e1caacce5762034ef9fb4bbb9ad6aed
+EDGE_RUNTIME_IMAGE=supabase/edge-runtime:v1.82.0@sha256:fbb04a1cd39e603ea1fd9da2277dd5ce45368ee069ded446a9e6601ee955ee22
+CADDY_IMAGE=caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+CADDY_BUILDER_IMAGE=caddy:2.11.9-builder-alpine@sha256:9b3b78b3c3217d80a9c3b1ed0bef225f88a08b13b6ab49d2acb9c25236ce2d8b
+# Rate limiting for the proxy, compiled in (github.com/mholt/caddy-ratelimit).
+CADDY_RATELIMIT_VERSION=v0.1.0
+CLOUDFLARED_IMAGE=cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+NODE_IMAGE=node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
+PYTHON_IMAGE=python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
+RESTIC_IMAGE=restic/restic:0.18.1@sha256:39d9072fb5651c80d75c7a811612eb60b4c06b32ffe87c2e9f3c7222e1797e76
+# Only used to build the app's web client, when apps/mobile/web exists.
+FLUTTER_BASE_IMAGE=buildpack-deps:bookworm@sha256:7b33840603e93b1a5ce7bcca1ea536e8bfcc2c2916f176a361641678fb125e4a
+FLUTTER_VERSION=3.50.4

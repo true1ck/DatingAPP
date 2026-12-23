@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Runs Mila's single-host stack. docs/runbooks/production.md explains each step.
+set -euo pipefail
+
+MILA_DEPLOY=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+MILA_REPO=$(dirname "$MILA_DEPLOY")
+MILA_ENV_FILE=${MILA_ENV_FILE:-/etc/mila/.env}
+export MILA_DEPLOY MILA_REPO
+
+for part in common setup database stack backup health admin; do
+  # shellcheck source=/dev/null
+  . "$MILA_DEPLOY/lib/$part.sh"
+done
+
+usage() {
+  cat <<'EOF'
+mila <command>
+
+  setup [--answers FILE] [--internal-tls] [--allow-legal-blanks]
+                                            install, or continue an install
+  up [--build] | down                       start or stop every service
+  status                                    what is running
+  logs [service] [-f]                       service logs
+  config set <KEY>                          change an answer or vendor key, typed unseen
+  studio on|off                             database browser, on this machine only
+  doctor [--alert]                          check the whole install
+  migrate                                   apply new database migrations
+  update [ref]                              back up, build, migrate, restart
+  backup [--dump]                           take a backup now
+  restore [snapshot] [--replace]            restore a backup onto this machine
+  restore --list [--from WHERE]             the backups there are
+  restore drill                             check the newest backup restores
+  staff add <email> <role>                  role: owner reviewer safety support analyst
+  staff link <email>                        a one-time sign-in link to hand over
+  test-login add <+9100number> [days]       a fixed code for a test number
+  test-login off                            remove every fixed code
+  seed-test [--city blr] [--count 8]        complete test members (+9100 numbers)
+  purge-test                                delete everything belonging to them
+  health                                    restart and alert (run by a timer)
+EOF
+}
+
+main() {
+  local command=${1:-}
+  [ $# -gt 0 ] && shift
+  case $command in
+    setup) cmd_setup "$@" ;;
+    "" | help | -h | --help) usage ;;
+    up | down | status | logs | config | studio | migrate | update | update-apply | doctor | health | backup | restore | staff | test-login | seed-test | purge-test)
+      # A restore onto a new machine has to work before there are settings.
+      if [ "$command" != restore ] || [ -f "$MILA_ENV_FILE" ]; then load_config; fi
+      "cmd_${command//-/_}" "$@"
+      ;;
+    *) usage >&2; exit 2 ;;
+  esac
+}
+
+# One line: an update replaces this file while it runs, and bash must not read on.
+main "$@"; exit

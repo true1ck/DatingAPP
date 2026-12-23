@@ -53,117 +53,38 @@ docker exec supabase_db_mila psql -U supabase_admin -d postgres \
 
 Phone numbers starting `+91 00` are test accounts and never meet real members.
 
-## A new hosted project
+## Production
 
-1. Create it in `ap-south-1`. Then:
+Production is one host running everything with Docker: see [production.md](production.md). That is
+the path that is built and tested. A hosted Supabase project with the engine on a separate service
+is possible, but it has not been tried, and the functions' secrets, Auth hooks, vault secrets and
+scheduled jobs that the host's setup does would have to be done by hand.
 
-   ```sh
-   npx supabase link --project-ref <ref>
-   npx supabase db push --include-seed   # seed.sql is reference data and safe to re-run
-   npx supabase functions deploy
-   ```
+## Scheduled jobs locally
 
-2. Function secrets: `npx supabase secrets set --env-file <file>`, using the names in
-   `supabase/functions/.env.example`. Generate new random values. **Leave out `MILA_ENV`,
-   `ALLOW_STAND_INS`, every `STAND_IN_*` and every `*_BASE_URL`**: they are for `local` and `ci`.
-3. Auth settings in the dashboard (they are not all taken from `config.toml`):
-   - Phone sign-in on, confirmations on, **OTP expiry 600 seconds**, resend after 30 seconds. A
-     provider has to be selected; the hook replaces it.
-   - Send SMS hook: the `auth-send-sms` function. Its secret is `SEND_SMS_HOOK_SECRET`.
-   - No test phone numbers in production.
-   - Email: confirmations **on**, site URL and redirect URL (`https://<web>/auth/callback`).
-     Set up SMTP; the built-in sender is for testing only.
-4. MSG91 needs a DLT-registered sender and template before any real code can be sent.
-5. Let the database call the scheduled functions (notifications, weekly matching, event
-   matching, alerts, embeddings, file purge). Nothing scheduled works without this. In the SQL
-   editor, with the same value as the `CRON_SECRET` function secret:
+The database calls the scheduled functions (notifications, weekly and event matching, alerts,
+embeddings, file purge) only when the Vault secrets `project_url` and `cron_secret` exist; the
+second is the value of `CRON_SECRET`. The production setup creates both.
 
-   ```sql
-   select vault.create_secret('https://<ref>.supabase.co', 'project_url');
-   select vault.create_secret('<CRON_SECRET>', 'cron_secret');
-   ```
+## Matching
 
-6. `VERIFICATION_PROVIDER=sandbox` does not work in production. No real provider adapter exists
-   yet, so verification answers 503 there.
-7. Alerts: set at least one of `ALERT_WEBHOOK_URL` (Slack-compatible), `ONCALL_PHONES` (needs the
-   DLT-approved `MSG91_ALERT_TEMPLATE_ID`, whose only variable is `kind`) or `ONCALL_EMAILS` (needs
-   `RESEND_API_KEY` and `EMAIL_FROM`). A P0 repeats every 5 minutes, 12 times, until someone calls
-   `admin_ack_alert`.
-8. Give the engine its own database password, then use that role in its connection string:
-
-   ```sql
-   alter role mila_engine password '<random, at least 32 characters>';
-   ```
-
-9. Push and SMS. `FCM_SERVICE_ACCOUNT` is the Firebase service account file (JSON, or base64 of
-   it). Without it nothing is pushed: notifications stay in the app, and only the ones that must
-   not be missed go by SMS. Those need DLT-approved templates. The texts to register are the `sms`
-   rows of `notification_templates`; then give each its MSG91 template id:
-
-   ```sql
-   select kind, body from public.notification_templates where channel = 'sms' order by kind;
-   update public.notification_templates set dlt_template_id = '<template id>'
-   where kind = '<kind>' and channel = 'sms';
-   ```
-
-   Until then a `sms_fallback_off` alert is raised when such a message can't get through.
-   `email-send` uses `RESEND_API_KEY` and `EMAIL_FROM`.
-
-The database runs `push-send` every ten seconds while something is due. One run takes at most
-1,000 notifications, to stay within the function runtime's CPU limit; a drop of 10,000 goes out in
-under two minutes.
-
-## The matching engine (Render)
-
-`render.yaml` describes a web service for runs started from the admin tool or the database, and a
-cron job for Wednesday 23:00 IST. The database now starts the weekly run itself (from Wednesday
-23:00 IST, retried hourly until Thursday 19:30), so the cron job is a spare: a second run for a
-week does nothing. Apply it as a Blueprint in Render, then set in the dashboard:
-
-| Variable | Value |
-| --- | --- |
-| `DATABASE_URL` | The project's **session pooler** connection string, as the `mila_engine` role. Through the pooler the user is `mila_engine.<ref>` (not yet tried on a hosted project) |
-| `ENGINE_SECRET` | A new random value, at least 32 characters |
-| `ANTHROPIC_API_KEY` | For model-written notes |
-| `NOTE_MODEL` | The model ID that writes them (the plan calls for Claude Haiku). Without both, the template is used |
-
-Then give the functions the same secret and the service's address:
-
-```sh
-npx supabase secrets set ENGINE_URL=https://<service>.onrender.com ENGINE_SECRET=<value>
-```
-
-The weekly run, event introductions and the Thursday jobs start from the database, so step 5 above
-must be done.
-Each city also needs `weekly_matching_open`:
-`update public.cities set weekly_matching_open = true where code = 'blr';`
+The database starts the weekly run itself (from Wednesday 23:00 IST, retried hourly until Thursday
+19:30). Each city also needs `weekly_matching_open`, on the staff site under `/admin/config`.
 
 Members answer introductions in the app, and `count_ignored_intros` is on, so a member who leaves
-two weeks unanswered is paused. Don't open a real city before the date steps that follow a mutual
-yes are in place.
+two weeks unanswered is paused.
 
-Before weekly matching opens, an owner or reviewer can introduce two approved members by hand with
-`admin_create_intro(a_id, b_id, note_for_a, note_for_b)`. It applies the matching engine's hard
-rules and counts toward each member's weekly limit.
+Before weekly matching opens, an owner or reviewer can introduce two approved members by hand on
+the staff site. It applies the matching engine's hard rules and counts toward each member's weekly
+limit.
 
 Notes members send with a yes are held for review when they contain a word in
-`app_config.note_review_terms` (a short starter list; edit it there). They show up in the
-moderation queue as `note`.
+`app_config.note_review_terms` (a short starter list). They show up in the moderation queue.
 
 `drop_watch` raises a warning on a drop day if a city has no run, has unreviewed pairs, or has not
-sent after 20:00. To try the engine on test members only, start a manual run with `"test": true`
-(or `python -m mila_engine.run --city blr --kind manual --test`).
+sent after 20:00. To try the engine on test members only, start a test run on the staff site (or
+`python -m mila_engine.run --city blr --kind manual --test`).
 
 On a drop day, review at `/admin/matches` before 19:30 IST. Unreviewed pairs are held, and approved
 ones go out at 20:00. If the 20:00 job didn't run, use "Send approved now".
 
-## People
-
-Staff and partner users are invited, never self-registered. Create the account from the dashboard
-(Authentication, invite user), then add the role by **user id**, not by looking up an email:
-
-```sql
-insert into public.staff_roles (user_id, role) values ('<user id>', 'owner');
-```
-
-To open a city: `update public.cities set is_open = true where code = 'blr';`

@@ -1,0 +1,14 @@
+# Mode A: a public IP and a domain. Caddy gets certificates from Let's Encrypt
+# and is the only thing that publishes ports to the outside.
+services:
+  caddy:
+    ports:
+      # MILA_BIND is 127.0.0.1 on a test install, every address otherwise.
+      - "${MILA_BIND:-0.0.0.0}:${MILA_HTTP_PORT:-80}:${MILA_HTTP_PORT:-80}"
+      - "${MILA_BIND:-0.0.0.0}:${MILA_HTTPS_PORT:-443}:${MILA_HTTPS_PORT:-443}"
+      - "${MILA_BIND:-0.0.0.0}:${MILA_HTTPS_PORT:-443}:${MILA_HTTPS_PORT:-443}/udp"
+    networks:
+      edge:
+        # Server-side calls from the web app go straight to Caddy instead of
+        # looping through the home router to our own public address.
+        aliases: ["${MILA_DOMAIN}", "${MILA_API_DOMAIN}"]

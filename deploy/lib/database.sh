@@ -1,0 +1,197 @@
+# shellcheck shell=bash
+# Migrations, reference data and the settings the database needs from the host.
+
+db_psql() {
+  local id
+  id=$(container_of db)
+  [ -n "$id" ] || die "the database is not running (run: mila up)"
+  docker exec -i "$id" psql -U postgres -h 127.0.0.1 -d postgres -v ON_ERROR_STOP=1 "$@"
+}
+
+sql_value() { db_psql -At -c "$1"; }
+
+has_column() {
+  [ "$(sql_value "select count(*) from information_schema.columns
+    where table_schema = 'public' and table_name = '$1' and column_name = '$2'")" != 0 ]
+}
+
+has_relation() { [ "$(sql_value "select to_regclass('$1') is not null")" = t ]; }
+
+migration_files() { find "$MILA_REPO/supabase/migrations" -maxdepth 1 -name '*.sql' | LC_ALL=C sort; }
+
+# Prints "version checksum" for what has been applied.
+applied_migrations() {
+  has_relation supabase_migrations.schema_migrations || return 0
+  if has_column_in supabase_migrations schema_migrations checksum; then
+    sql_value "select version || ' ' || coalesce(checksum, '-') from supabase_migrations.schema_migrations"
+  else
+    sql_value "select version || ' -' from supabase_migrations.schema_migrations"
+  fi
+}
+
+has_column_in() {
+  [ "$(sql_value "select count(*) from information_schema.columns
+    where table_schema = '$1' and table_name = '$2' and column_name = '$3'")" != 0 ]
+}
+
+# Sets PENDING (files not applied) and CHANGED (applied, then edited).
+compare_migrations() {
+  local version sum file base
+  declare -A applied=()
+  while read -r version sum; do
+    [ -n "$version" ] && applied[$version]=$sum
+  done <<<"$(applied_migrations)"
+  PENDING=() CHANGED=()
+  while IFS= read -r file; do
+    base=$(basename "$file" .sql)
+    version=${base%%_*}
+    sum=${applied[$version]-}
+    if [ -z "$sum" ]; then
+      PENDING+=("$file")
+    elif [ "$sum" != - ] && [ "$sum" != "$(sha256sum "$file" | cut -d' ' -f1)" ]; then
+      CHANGED+=("$base")
+    fi
+  done <<<"$(migration_files)"
+}
+
+apply_migrations() {
+  local file base version name sum
+  # The table the Supabase CLI keeps, plus a checksum.
+  db_psql -q >/dev/null <<'SQL'
+set client_min_messages = warning;
+create schema if not exists supabase_migrations;
+create table if not exists supabase_migrations.schema_migrations
+  (version text primary key, statements text[], name text);
+alter table supabase_migrations.schema_migrations add column if not exists checksum text;
+SQL
+  compare_migrations
+  [ ${#CHANGED[@]} -eq 0 ] ||
+    die "applied migrations have changed since: ${CHANGED[*]}. Never edit an applied migration."
+  for file in "${PENDING[@]}"; do
+    base=$(basename "$file" .sql)
+    version=${base%%_*}
+    name=${base#*_}
+    sum=$(sha256sum "$file" | cut -d' ' -f1)
+    say "  applying $base"
+    # One transaction per file, record included.
+    {
+      cat "$file"
+      printf "\n;\ninsert into supabase_migrations.schema_migrations (version, name, checksum)\n"
+      printf "values ('%s', '%s', '%s');\n" "$version" "$name" "$sum"
+    } | db_psql -q -1 -f - >/dev/null
+  done
+  say "  ${#PENDING[@]} migration(s) applied"
+}
+
+apply_seed() {
+  say "  reference data"
+  db_psql -q -1 -f - <"$MILA_REPO/supabase/seed/seed.sql" >/dev/null
+}
+
+apply_engine_role() {
+  if [ "$(sql_value "select count(*) from pg_roles where rolname = 'mila_engine'")" = 1 ]; then
+    db_psql -q -v "password=$(cfg ENGINE_DB_PASSWORD)" -f - <<'SQL'
+alter role mila_engine with login password :'password';
+SQL
+    env_set ENGINE_DB_USER mila_engine
+  elif internal_mode; then
+    warn "no mila_engine role yet: this test install runs the engine as postgres"
+    env_set ENGINE_DB_USER postgres
+    env_set ENGINE_DB_PASSWORD "$(cfg POSTGRES_PASSWORD)"
+  else
+    warn "no mila_engine role in the database: the engine can't connect until a migration adds it"
+  fi
+}
+
+# Secrets the database's scheduled jobs use to call the functions.
+apply_vault() {
+  db_psql -q -v "url=http://api-gw:8000" -v "secret=$(cfg CRON_SECRET)" -f - >/dev/null <<'SQL'
+select vault.create_secret(:'url', 'project_url')
+where not exists (select 1 from vault.secrets where name = 'project_url');
+select vault.update_secret(id, :'url') from vault.secrets where name = 'project_url';
+select vault.create_secret(:'secret', 'cron_secret')
+where not exists (select 1 from vault.secrets where name = 'cron_secret');
+select vault.update_secret(id, :'secret') from vault.secrets where name = 'cron_secret';
+SQL
+}
+
+apply_app_config() {
+  local mfa=true check
+  if internal_mode; then mfa=false; fi
+  # The apps read the database's answer, and the functions the settings file's
+  # if it names a provider, else the database's. Writing a named one into the
+  # database keeps the two from disagreeing; empty leaves the database's choice.
+  check=$(cfg VERIFICATION_PROVIDER)
+  db_psql -q -v "site=$(cfg SITE_URL)" -v "api=$(cfg SUPABASE_PUBLIC_URL)" \
+    -v "check=$check" -v "mfa=$mfa" -v "support=$(cfg SUPPORT_EMAIL)" \
+    -v "privacy_name=$(cfg PRIVACY_NAME)" -v "privacy_email=$(cfg PRIVACY_EMAIL)" \
+    -v "grievance_name=$(cfg GRIEVANCE_NAME)" -v "grievance_email=$(cfg GRIEVANCE_EMAIL)" \
+    -f - >/dev/null <<'SQL'
+-- What the host decides. Everything the owner changes later is only inserted.
+insert into public.app_config (key, value, is_public)
+select v.key, v.value, v.is_public
+from (values
+  ('site_url', to_jsonb(:'site'::text), true),
+  -- Links to public files (café photos) are built from this.
+  ('api_url', to_jsonb(:'api'::text), false),
+  ('staff_mfa_required', to_jsonb(:'mfa'::boolean), false),
+  ('verification_mode', case when :'check' <> '' then to_jsonb(:'check'::text) end, true),
+  ('support_email', case when :'support' <> '' then to_jsonb(:'support'::text) end, true),
+  ('privacy_contact', case when :'privacy_email' <> '' then
+     jsonb_build_object('name', :'privacy_name', 'email', :'privacy_email') end, true),
+  ('grievance_officer', case when :'grievance_email' <> '' then
+     jsonb_build_object('name', :'grievance_name', 'email', :'grievance_email') end, true)
+) v(key, value, is_public)
+where v.value is not null
+on conflict (key) do update set value = excluded.value, is_public = excluded.is_public;
+
+insert into public.app_config (key, value, is_public) values
+  ('payments_enabled', 'false', true),
+  ('verification_mode', '"manual"', true),
+  ('maintenance', 'false', true)
+on conflict (key) do nothing;
+SQL
+  apply_sms_templates
+}
+
+# Template ids from the settings, where the database's sender looks for them. An
+# empty setting leaves what is there.
+apply_sms_templates() {
+  local kind id
+  has_relation public.notification_templates || return 0
+  for kind in $SMS_KINDS; do
+    id=$(cfg "SMS_TEMPLATE_${kind^^}")
+    [ -n "$id" ] || continue
+    db_psql -q -v "id=$id" -v "kind=$kind" -f - >/dev/null <<'SQL'
+update public.notification_templates set dlt_template_id = :'id'
+where channel = 'sms' and kind = :'kind';
+SQL
+  done
+}
+
+# Auth gets the sign-up hook only once the function exists, or every sign-up fails.
+apply_auth_hook() {
+  local found=false
+  if [ "$(sql_value "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname = 'public' and p.proname = 'hook_before_user_created'")" != 0 ]; then
+    found=true
+  fi
+  if [ "$found" != "$(cfg HOOK_BEFORE_USER_CREATED)" ]; then
+    env_set HOOK_BEFORE_USER_CREATED "$found"
+    compose up -d --no-deps --wait auth
+  fi
+}
+
+apply_database() {
+  # Auth and Storage create their own tables first; ours refer to them.
+  compose_up db rest auth storage
+  apply_migrations
+  apply_seed
+  apply_engine_role
+  apply_vault
+  apply_app_config
+  apply_auth_hook
+  sql_value "select pg_notify('pgrst', 'reload schema')" >/dev/null
+}
+
+cmd_migrate() { apply_database; }

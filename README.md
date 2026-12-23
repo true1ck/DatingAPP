@@ -6,13 +6,15 @@ A curated dating app: a few introductions a week, verified members, booked first
 | Folder | What it is |
 | --- | --- |
 | `apps/mobile` | Flutter member app |
-| `apps/web` | Next.js partner dashboard and admin tool |
+| `apps/web` | Next.js public pages, partner dashboard and staff tool |
 | `supabase` | Postgres schema, row-level security, Edge Functions, database tests |
 | `services/engine` | Python matching engine |
+| `deploy` | Single-host production install, backups and updates |
 | `packages` | Generated database types and shared copy |
 
-Start with [docs/runbooks/environments.md](docs/runbooks/environments.md). The plan the code
-follows is linked from [docs/README.md](docs/README.md).
+To run it for real members, follow [docs/runbooks/production.md](docs/runbooks/production.md). To
+develop, start with [docs/runbooks/environments.md](docs/runbooks/environments.md). The plan the
+code follows is linked from [docs/README.md](docs/README.md).
 
 ## Checks
 
@@ -32,10 +34,9 @@ Building and releasing the app: [apps/mobile/README.md](apps/mobile/README.md).
 
 ## Where things stand
 
-Built and tested on a local stack: the schema, sign-in and waitlist, verification through profile
-review, and weekly and event matching with its review tool. Dates, payments, chat and the later
-milestones are not started.
+Built and tested on a local stack: sign-up through verification and review, introductions, booking,
+chat, date-day safety, events, payments, privacy requests, the staff and partner sites and the
+single-host install. Final checks are in progress.
 
-Screens have no final design yet: the app and web pages are plain placeholders until the new
-design is ready. No staging project exists, so no milestone's acceptance criteria have been
-checked in staging.
+Not proven: real SMS, email, push, payment and identity vendors (only stand-ins so far), real
+Android and iOS devices, and the runbook on a real Ubuntu host.

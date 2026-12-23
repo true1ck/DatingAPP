@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Stands in for `npx supabase status -o env` so that the end-to-end scripts can
+# run against a test install. Everything else goes to the real npx.
+if [ "$1 $2" = "supabase status" ]; then
+  cat <<OUT
+API_URL="http://127.0.0.1:55421"
+PUBLISHABLE_KEY="$MILA_SHIM_PUBLISHABLE_KEY"
+SECRET_KEY="$MILA_SHIM_SECRET_KEY"
+ANON_KEY="$MILA_SHIM_ANON_KEY"
+JWT_SECRET="$MILA_SHIM_JWT_SECRET"
+DB_URL="postgresql://postgres:$MILA_SHIM_DB_PASSWORD@127.0.0.1:55422/postgres"
+MAILPIT_URL="http://127.0.0.1:55424"
+OUT
+  exit 0
+fi
+PATH=${PATH#"$MILA_SHIM_DIR:"} exec npx "$@"

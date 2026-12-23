@@ -1,0 +1,18 @@
+# Mode B: a PC behind a home router. cloudflared dials out; nothing is published.
+# In the Cloudflare dashboard both host names point to http://caddy:8080.
+services:
+  cloudflared:
+    image: ${CLOUDFLARED_IMAGE}
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
+    mem_limit: 256m
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    networks:
+      edge:
+        # The one address whose Cf-Connecting-Ip header Caddy believes.
+        ipv4_address: ${MILA_CLOUDFLARED_IP:-172.31.250.10}
