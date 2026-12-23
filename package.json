@@ -28,6 +28,7 @@
     "e2e:matching": "node scripts/e2e/matching.mjs",
     "e2e:intros": "node scripts/e2e/intros.mjs",
     "e2e:date": "node scripts/e2e/date.mjs",
+    "e2e:payment": "node scripts/e2e/payment.mjs",
     "e2e:chat": "node scripts/e2e/chat.mjs",
     "e2e:safety": "node scripts/e2e/safety.mjs",
     "e2e:verification": "node scripts/e2e/verification.mjs",

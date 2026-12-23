@@ -16,6 +16,7 @@
 //                              "dob": "DD-MM-YYYY", "name": "..."}
 //   POST /resend/emails       Resend
 //   POST /webhook             a Slack-compatible incoming webhook
+//   /razorpay/...             Razorpay, see razorpay.mjs
 //   POST /google/token        Google's token endpoint for a service account.
 //                             Signatures are checked once a key is given to
 //                             POST /google/keys {"public_key": "<PEM>"}
@@ -35,6 +36,7 @@
 // and only when MILA_ENV is local or ci and the stand-in is switched on.
 import { randomUUID, verify } from "node:crypto";
 import { createServer } from "node:http";
+import { razorpay } from "./razorpay.mjs";
 
 const port = Number(process.env.FAKES_PORT ?? 8200);
 const sent = [];
@@ -282,6 +284,7 @@ createServer(async (request, response) => {
   let body = { message: "not found" };
   try {
     if (route) [status, body] = await route(request, url);
+    else [status, body] = await razorpay(request, url, readJson) ?? [status, body];
   } catch {
     [status, body] = [400, { message: "unreadable request" }];
   }
