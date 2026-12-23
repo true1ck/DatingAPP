@@ -646,7 +646,19 @@ void main() {
             t.events.attendees = [
               _person('p-1', 'Ravishankar', picked: true),
               _person('p-2', 'Dev'),
-              _person('p-3', 'Kabir'),
+              _person(
+                'p-3',
+                'Kabir',
+                more: {
+                  'photo': {
+                    'id': 'photo-3',
+                    'path': null,
+                    'locked': true,
+                    'width': null,
+                    'height': null,
+                  },
+                },
+              ),
             ];
             await _open(tester, t, path, on: device);
             expect(tester.takeException(), isNull);
