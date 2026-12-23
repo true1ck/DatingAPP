@@ -91,6 +91,19 @@ load_config() {
 
 internal_mode() { [ "$(cfg MILA_MODE)" = internal ]; }
 
+# Vendor stand-ins are for test installs (test/compose.ci.yml). A live one that
+# names any was made from a test's settings: say so rather than ignore it.
+refuse_stand_ins() {
+  local key found=''
+  if internal_mode; then return 0; fi
+  for key in "${!CFG[@]}"; do
+    case $key in
+      ALLOW_STAND_INS | STAND_IN_* | *_BASE_URL) [ -z "${CFG[$key]}" ] || found+=" $key" ;;
+    esac
+  done
+  [ -z "$found" ] || die "vendor stand-ins are for test installs only: remove$found from $MILA_ENV_FILE"
+}
+
 compose() {
   local mode file files extra
   mode=$(cfg MILA_MODE)

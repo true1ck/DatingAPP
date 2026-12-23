@@ -105,6 +105,16 @@ else
   problem "deploy/compose.yml or web.Dockerfile is missing:$missing"
 fi
 
+# A live install must not take a test's stand-in settings.
+accepts() { (CFG=([MILA_MODE]="$1" ["$2"]="$3") && refuse_stand_ins) >/dev/null 2>&1; }
+if ! accepts tunnel STAND_IN_PAYMENTS yes && ! accepts public RAZORPAY_BASE_URL http://fakes:8200/razorpay &&
+  ! accepts tunnel ALLOW_STAND_INS yes && accepts tunnel RAZORPAY_KEY_ID rzp_live_x &&
+  accepts internal STAND_IN_PAYMENTS yes; then
+  passed "setup refuses vendor stand-ins outside a test install"
+else
+  problem "refuse_stand_ins lets a stand-in through, or refuses what it shouldn't"
+fi
+
 # The proxy with its rate-limit module, to validate the Caddyfile with.
 caddy_server=mila-check/caddy:server
 docker build -q -f "$MILA_DEPLOY/caddy.Dockerfile" --target server -t "$caddy_server" \

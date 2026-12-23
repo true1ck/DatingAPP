@@ -63,7 +63,7 @@ apply_answers() {
 ask() {
   local key=$1 question=$2 default=${3-} reply='' quiet=()
   [ -z "$(cfg "$key")" ] || return 0
-  case $key in *_KEY | *_TOKEN) quiet=(-s) ;; esac
+  case $key in *_KEY | *_TOKEN | *_SECRET) quiet=(-s) ;; esac
   if [ -z "$ASK_NOTHING" ] && [ -t 0 ]; then
     read -r "${quiet[@]}" -p "$question${default:+ [$default]}: " reply
     [ ${#quiet[@]} = 0 ] || echo
@@ -115,6 +115,11 @@ ask_questions() {
     ask EMAIL_FROM "Sender address for that email (on a domain verified in Resend)"
   fi
   ask_service_account
+  ask RAZORPAY_KEY_ID "Razorpay key id, to sell the date pass (skip until you have the account)"
+  if [ -n "$(cfg RAZORPAY_KEY_ID)" ]; then
+    ask RAZORPAY_KEY_SECRET "Razorpay key secret"
+    ask RAZORPAY_WEBHOOK_SECRET "Razorpay webhook secret (make one up; the dashboard's webhook gets the same)"
+  fi
   [ -n "$(cfg MILA_DOMAIN)" ] || die "a domain is required"
   [ -n "$(cfg OWNER_EMAIL)" ] || die "the owner's email address is required"
 }
@@ -346,6 +351,7 @@ cmd_setup() {
   elif [ "$(cfg MILA_MODE)" = internal ]; then
     die "this is a test install: pass --internal-tls"
   fi
+  refuse_stand_ins
   ask_questions
   ask_legal
   check_legal "$blanks"
