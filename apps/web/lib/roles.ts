@@ -20,7 +20,9 @@ export const adminSections = [
   { href: "/admin/matches", label: "Match review", roles: reviewers },
   { href: "/admin/review", label: "Profile review", roles: reviewers },
   { href: "/admin/edits", label: "Edits and flags", roles: reviewers },
+  { href: "/admin/events", label: "Events", roles: reviewers },
   { href: "/admin/venues", label: "Venues", roles: ["owner"] },
+  { href: "/admin/partners", label: "Partners", roles: ["owner"] },
   { href: "/admin/staff", label: "Staff", roles: ["owner"] },
 ] as const;
 

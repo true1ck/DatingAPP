@@ -12,6 +12,7 @@ import {
   type ReviewProfile,
 } from "@/lib/admin/review";
 import type { RunSummary } from "@/lib/admin/matches";
+import type { WaitingEvent } from "@/lib/rpc/partners";
 import { paymentsPath } from "@/lib/admin/payments";
 import { OVERDUE_HOURS } from "@/lib/admin/verification";
 import { requireStaff } from "@/lib/auth";
@@ -33,16 +34,18 @@ const capped = (count: number, limit: number) => (count >= limit ? `${limit}+` :
 
 /** What a reviewer has waiting. */
 async function reviewerView(supabase: Client) {
-  const [profiles, edits, pairs, runs] = await Promise.all([
+  const [profiles, edits, pairs, runs, events] = await Promise.all([
     supabase.rpc("admin_review_queue"),
     supabase.rpc("admin_moderation_queue"),
     supabase.from("introductions").select("id", { count: "exact", head: true }).eq("status", "proposed"),
     supabase.rpc("admin_runs"),
+    supabase.rpc("admin_events_queue"),
   ]);
   if (profiles.error) fail("admin_review_queue", profiles.error.code);
   if (edits.error) fail("admin_moderation_queue", edits.error.code);
   if (pairs.error) fail("introductions", pairs.error.code);
   if (runs.error) fail("admin_runs", runs.error.code);
+  if (events.error) fail("admin_events_queue", events.error.code);
 
   const profileQueue = profiles.data as unknown as ReviewProfile[];
   const editQueue = edits.data as unknown as ModerationItem[];
@@ -50,7 +53,9 @@ async function reviewerView(supabase: Client) {
   const latest = (runs.data as unknown as RunSummary[]).filter(
     (run, i, all) => all.findIndex((r) => r.city_code === run.city_code) === i,
   );
-  return { profileQueue, editQueue, pairs: pairs.count ?? 0, latest };
+  // The longest waiting first.
+  const eventQueue = events.data as unknown as WaitingEvent[];
+  return { profileQueue, editQueue, pairs: pairs.count ?? 0, latest, eventQueue };
 }
 
 type Queue = { queue: string; count: number; overdue: number; oldest_at: string | null };
@@ -74,6 +79,7 @@ function alertLink(
   const context = (alert.context ?? {}) as {
     report_id?: unknown;
     checkin_id?: unknown;
+    partner_id?: unknown;
     payment_id?: unknown;
   };
   if (hasRole(roles, safetyRoles)) {
@@ -83,6 +89,9 @@ function alertLink(
     if (typeof context.report_id === "string") {
       return { href: `/admin/safety/${context.report_id}`, label: "Open report" };
     }
+  }
+  if (typeof context.partner_id === "string" && hasRole(roles, ownerOnly)) {
+    return { href: `/admin/partners/${context.partner_id}`, label: "Open partner" };
   }
   if (typeof context.payment_id === "string" && hasRole(roles, moneyRoles)) {
     // A refund still being retried is not yet in the list of problems.
@@ -190,6 +199,11 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                 note: oldest(view.editQueue[0]?.created_at),
               },
               { value: view.pairs, label: "pairs to review", urgent: view.pairs > 0 },
+              {
+                value: view.eventQueue.length,
+                label: "events to approve",
+                note: oldest(view.eventQueue[0]?.submitted_at),
+              },
               { value: alerts.data.length, label: "open alerts" },
             ]}
           />
@@ -202,6 +216,9 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
             </Link>
             <Link href="/admin/matches" className={textLink}>
               Review matches
+            </Link>
+            <Link href="/admin/events" className={textLink}>
+              Approve events
             </Link>
           </p>
 

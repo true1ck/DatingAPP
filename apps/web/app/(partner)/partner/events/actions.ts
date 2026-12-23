@@ -1,0 +1,122 @@
+"use server";
+
+// A host's events (docs/api.md, section 10). Each RPC finds the partner from the
+// session, so another host's event can't be named here.
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import type { FormState } from "@/components/action-form";
+import { PHOTO_MAX_BYTES, pictureType } from "@/lib/admin/venues";
+import { requirePartner } from "@/lib/auth";
+import { isUuid } from "@/lib/codes";
+import { rpcCode } from "@/lib/errors";
+import { eventFromForm, eventProblems, partnerEventError } from "@/lib/partner/events";
+import type { PartnerEvent } from "@/lib/rpc/partners";
+import { createClient } from "@/lib/supabase/server";
+
+type RpcError = { code?: string; message: string; hint?: string | null };
+
+const field = (data: FormData, name: string) => String(data.get(name) ?? "").trim();
+
+const wrongFields = (fields: string[]): FormState => {
+  const { problems, inputs } = eventProblems(fields);
+  return { error: partnerEventError("invalid_event")!, problems, fields: inputs };
+};
+
+function refused(error: RpcError): FormState {
+  if (error.message === "contains_contact_details") {
+    return { error: partnerEventError(error.message)!, fields: ["title", "description"] };
+  }
+  if (error.message === "invalid_event") {
+    // The hint lists the fields; an empty list is the limit on waiting events.
+    const hint: unknown = JSON.parse(error.hint || "[]");
+    const fields = Array.isArray(hint) ? hint.map(String) : [];
+    return fields.length > 0 ? wrongFields(fields) : { error: partnerEventError("too_many")! };
+  }
+  return { error: partnerEventError(rpcCode(error))! };
+}
+
+async function picked(data: FormData) {
+  const file = data.get("photo");
+  if (!(file instanceof File) || file.size === 0) return null;
+  if (file.size > PHOTO_MAX_BYTES) return "wrong" as const;
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const kind = pictureType(bytes);
+  return kind ? { bytes, ...kind } : ("wrong" as const);
+}
+
+export async function saveEvent(_: FormState, data: FormData): Promise<FormState> {
+  await requirePartner();
+  const id = field(data, "event_id");
+  if (id && !isUuid(id)) return { error: partnerEventError("not_found")! };
+  const submit = data.get("intent") === "submit";
+  const { event, wrong } = eventFromForm(data, { submit });
+  const picture = await picked(data);
+  if (picture === "wrong") wrong.push("image_path");
+  if (wrong.length > 0 || picture === "wrong") return wrongFields(wrong);
+
+  const supabase = await createClient();
+  const removing = !picture && data.get("remove_photo") === "on";
+  // With a new picture the event is stored as a draft first: the picture goes
+  // into the event's own folder, and only then is the event sent.
+  const first = await supabase.rpc("partner_event_save", {
+    event: {
+      ...event,
+      ...(id ? { event_id: id } : {}),
+      ...(removing ? { image_path: null } : {}),
+    },
+    submit: picture ? false : submit,
+  });
+  if (first.error) return refused(first.error);
+  const saved = first.data as unknown as PartnerEvent;
+  revalidatePath("/partner", "layout");
+
+  if (picture) {
+    const path = `${saved.event_id}/${randomUUID()}.${picture.ext}`;
+    const upload = await supabase.storage
+      .from("event-assets")
+      .upload(path, picture.bytes, { contentType: picture.type });
+    const stored = upload.error
+      ? upload
+      : await supabase.rpc("partner_event_save", {
+          event: { event_id: saved.event_id, image_path: path },
+          submit,
+        });
+    if (stored.error) {
+      console.error("event picture failed", { message: stored.error.message });
+      redirect(`/partner/events/${saved.event_id}/edit?error=photo_failed`);
+    }
+  }
+  redirect(`/partner/events/${saved.event_id}?done=${submit ? "submitted" : "draft"}`);
+}
+
+/** Sends a stored draft as it is. */
+export async function sendEvent(_: FormState, data: FormData): Promise<FormState> {
+  await requirePartner();
+  const id = field(data, "event_id");
+  if (!isUuid(id)) return { error: partnerEventError("not_found")! };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("partner_event_save", {
+    event: { event_id: id },
+    submit: true,
+  });
+  if (error) return refused(error);
+  revalidatePath("/partner", "layout");
+  redirect(`/partner/events/${id}?done=submitted`);
+}
+
+export async function cancelEvent(_: FormState, data: FormData): Promise<FormState> {
+  await requirePartner();
+  const id = field(data, "event_id");
+  if (!isUuid(id)) return { error: partnerEventError("not_found")! };
+  const reason = field(data, "reason");
+  if (reason.length < 3 || reason.length > 300) {
+    return { error: partnerEventError("reason_required")!, fields: ["reason"] };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("partner_event_cancel", { event_id: id, reason });
+  if (error) return { error: partnerEventError(rpcCode(error))! };
+  revalidatePath("/partner", "layout");
+  redirect(`/partner/events/${id}?done=cancelled`);
+}
