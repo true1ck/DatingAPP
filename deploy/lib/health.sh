@@ -460,11 +460,14 @@ cmd_health() {
   fine+=(database)
   used=$(disk_used_percent)
   # Where the database watches the host it raises the disk alert itself, and
-  # notices if these reports stop.
+  # notices if these reports stop. Until the first backup it has no report to go
+  # by (see report_host_health), so the alert is raised from here.
+  local watched=
   if has_relation public.host_health; then
     report_host_health "$used"
-    fine+=(disk)
-  elif [ "$used" -ge 85 ]; then
+    [ ! -f "$MILA_DATA/state/last-backup" ] || watched=1
+  fi
+  if [ "$used" -ge 85 ] && [ -z "$watched" ]; then
     alert p0 disk "the disk is $used% full"
   else
     fine+=(disk)

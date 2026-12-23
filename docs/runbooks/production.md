@@ -217,7 +217,9 @@ links that open the app, set `ANDROID_PACKAGE`, `ANDROID_CERT_SHA256` and `APPLE
 **Alerts.** Problems are recorded in the database and sent to the webhook, the on-call phones and
 the on-call inbox within a minute. A serious one (`p0`) repeats every five minutes until staff
 acknowledge it, twelve times at most. If the database or the functions are down, the health check
-writes to the webhook itself, so set a webhook even if you use phones.
+writes to the webhook itself, so set a webhook even if you use phones. Among what is watched: a
+filling disk, a missing backup, a PC that has stopped reporting, scheduled jobs that fail or stop,
+and messages or sign-in codes that don't go out.
 
 **Watch it from outside.** Point the uptime monitor at
 `https://api.mila.example.in/functions/v1/healthz` and `https://mila.example.in/healthz`, and have
