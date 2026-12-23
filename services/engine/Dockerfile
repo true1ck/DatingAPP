@@ -8,5 +8,5 @@ COPY mila_engine ./mila_engine
 RUN pip install --no-deps .
 RUN useradd --system engine
 USER engine
-# Render sets PORT. The cron job overrides this command (see render.yaml).
+# PORT may be set by the host.
 CMD ["sh", "-c", "exec uvicorn mila_engine.api:create_app --factory --host 0.0.0.0 --port ${PORT:-8100}"]
