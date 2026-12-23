@@ -1,0 +1,121 @@
+# shellcheck shell=bash
+# Settings, output and the one place that knows how to call Docker Compose.
+
+say() { printf '%s\n' "$*"; }
+step() { printf '\n== %s\n' "$*"; }
+warn() { printf 'mila: warning: %s\n' "$*" >&2; }
+die() { printf 'mila: %s\n' "$*" >&2; exit 1; }
+
+declare -A CFG=()
+QUOTE="'"
+
+# Reads KEY='value' lines without running anything.
+read_env_file() {
+  local file=$1 line key value
+  [ -f "$file" ] || die "no settings at $file (run: mila setup)"
+  while IFS= read -r line || [ -n "$line" ]; do
+    [[ $line =~ ^([A-Z][A-Z0-9_]*)=(.*)$ ]] || continue
+    key=${BASH_REMATCH[1]} value=${BASH_REMATCH[2]}
+    if [[ $value == "$QUOTE"*"$QUOTE" && ${#value} -ge 2 ]]; then
+      value=${value:1:${#value}-2}
+    fi
+    CFG[$key]=$value
+  done <"$file"
+}
+
+cfg() { printf '%s' "${CFG[$1]-}"; }
+
+# Writes one value back to the settings file, keeping its place.
+env_set() {
+  local key=$1 value=$2 tmp line found=
+  case $value in *"$QUOTE"* | *$'\n'*) die "$key can't contain a quote or a line break" ;; esac
+  CFG[$key]=$value
+  tmp=$(mktemp "$MILA_ENV_FILE.XXXXXX")
+  while IFS= read -r line || [ -n "$line" ]; do
+    if [[ $line == "$key="* ]]; then
+      printf "%s='%s'\n" "$key" "$value"
+      found=1
+    else
+      printf '%s\n' "$line"
+    fi
+  done <"$MILA_ENV_FILE" >"$tmp"
+  [ -n "$found" ] || printf "%s='%s'\n" "$key" "$value" >>"$tmp"
+  chmod 600 "$tmp"
+  mv "$tmp" "$MILA_ENV_FILE"
+}
+
+# A pinned image reference; the environment wins, for mirrors and tests.
+locked() {
+  local key=$1
+  if [ -n "${!key:-}" ]; then
+    printf '%s' "${!key}"
+  else
+    sed -n "s/^$key=//p" "$MILA_DEPLOY/versions.lock"
+  fi
+}
+
+git_repo() { git -c safe.directory="$MILA_REPO" -C "$MILA_REPO" "$@"; }
+
+# What this checkout needs from Compose besides the settings file.
+export_derived() {
+  export MILA_DATA MILA_VERSION MILA_APP_BUILD VERIFY_PATH
+  MILA_DATA=$(cfg MILA_DATA)
+  MILA_DATA=${MILA_DATA:-/srv/mila}
+  if [ -s "$MILA_DATA/state/version" ]; then
+    MILA_VERSION=$(cat "$MILA_DATA/state/version")
+  else
+    MILA_VERSION=$(git_repo rev-parse --short=12 HEAD 2>/dev/null || echo local)
+  fi
+  # The app is built in once it has a web platform.
+  MILA_APP_BUILD=none
+  if [ -f "$MILA_REPO/apps/mobile/web/index.html" ]; then MILA_APP_BUILD=flutter; fi
+  # Code checks go through our attempt counter once that function exists.
+  VERIFY_PATH=/auth/v1/verify
+  if [ -d "$MILA_REPO/supabase/functions/auth-verify" ]; then VERIFY_PATH=/functions/v1/auth-verify; fi
+}
+
+load_config() {
+  read_env_file "$MILA_ENV_FILE"
+  export_derived
+}
+
+internal_mode() { [ "$(cfg MILA_MODE)" = internal ]; }
+
+compose() {
+  local mode file files extra
+  mode=$(cfg MILA_MODE)
+  files=(-f "$MILA_DEPLOY/supabase/docker-compose.yml" -f "$MILA_DEPLOY/compose.yml")
+  case $mode in
+    public) files+=(-f "$MILA_DEPLOY/compose.public.yml") ;;
+    tunnel) files+=(-f "$MILA_DEPLOY/compose.tunnel.yml") ;;
+    internal) files+=(-f "$MILA_DEPLOY/compose.public.yml" -f "$MILA_DEPLOY/compose.internal.yml") ;;
+    *) die "MILA_MODE in $MILA_ENV_FILE must be public or tunnel" ;;
+  esac
+  extra=$(cfg MILA_EXTRA_COMPOSE)
+  if [ -n "$extra" ]; then
+    # Extra files can switch stand-ins on, so they are for test installs only.
+    internal_mode || die "MILA_EXTRA_COMPOSE is only allowed with --internal-tls"
+    local IFS=,
+    for file in $extra; do files+=(-f "$file"); done
+  fi
+  if [ -n "${MILA_RESTORE:-}" ]; then files+=(-f "$MILA_DEPLOY/compose.restore.yml"); fi
+  docker compose --env-file "$MILA_ENV_FILE" --env-file "$MILA_DEPLOY/versions.lock" \
+    -p "$(cfg MILA_PROJECT)" "${files[@]}" "$@"
+}
+
+container_of() { compose ps -a -q "$1" 2>/dev/null | head -n 1; }
+
+# Waits until a service is running and, if it has a health check, healthy.
+wait_healthy() {
+  local service=$1 limit=${2:-180} id state i
+  for ((i = 0; i < limit; i += 2)); do
+    id=$(container_of "$service")
+    if [ -n "$id" ]; then
+      state=$(docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id")
+      case $state in running/ | running/healthy) return 0 ;; esac
+    fi
+    sleep 2
+  done
+  compose logs --tail 40 "$service" >&2 || true
+  die "$service did not become healthy in ${limit}s"
+}

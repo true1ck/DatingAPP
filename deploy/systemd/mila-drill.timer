@@ -1,0 +1,9 @@
+[Unit]
+Description=Mila: weekly restore drill
+
+[Timer]
+OnCalendar=Mon *-*-* 03:40
+Persistent=true
+
+[Install]
+WantedBy=timers.target

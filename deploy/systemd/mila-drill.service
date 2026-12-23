@@ -1,0 +1,9 @@
+[Unit]
+Description=Mila: check that the newest backup restores
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=MILA_ENV_FILE=@ENV@
+ExecStart=@MILA@ restore drill
