@@ -32,7 +32,9 @@ send_webhook() {
 }
 
 # alert <p0|warn> <key> <text>: through the database when it can, so that SMS and
-# email go out too; straight to the webhook when it can't.
+# email go out too; straight to the webhook when it can't. It never fails, so
+# that a broken alert channel can't stop the health check; ALERT_FAILED says so.
+ALERT_FAILED=''
 alert() {
   local severity=$1 key=$2 text=$3 stamp
   printf 'mila health: %s: %s\n' "$severity" "$text" >&2
@@ -45,7 +47,12 @@ SQL
   fi
   stamp="$MILA_DATA/state/alert-$key"
   if [ -f "$stamp" ] && [ $(($(date +%s) - $(cat "$stamp"))) -lt 21600 ]; then return 0; fi
-  send_webhook "$text" && date +%s >"$stamp"
+  if send_webhook "$text"; then
+    date +%s >"$stamp"
+  else
+    ALERT_FAILED=1
+    warn "the alert could not be sent: check ALERT_WEBHOOK_URL"
+  fi
 }
 
 age_of() { echo $(($(date +%s) - $(cat "$1" 2>/dev/null || echo 0))); }
@@ -264,7 +271,9 @@ cmd_doctor() {
   fi
   doctor_vendors
   if [ -n "$send_alert" ]; then
-    alert warn test "this is a test alert from mila doctor" && say "Test alert sent: check that it arrived."
+    rm -f "$MILA_DATA/state/alert-test"
+    alert warn test "this is a test alert from mila doctor"
+    if [ -n "$ALERT_FAILED" ]; then fail "the test alert could not be sent"; else say "Test alert sent: check that it arrived."; fi
   fi
   [ "$DOCTOR_FAILED" = 0 ]
 }
@@ -279,9 +288,9 @@ restart_unhealthy() {
     return 0
   fi
   printf '%s\n%s\n' "$recent" "$now" | grep . >"$log"
-  alert warn "$service" "$service was unhealthy and has been restarted"
   compose up -d --no-deps "$service" >/dev/null 2>&1 || true
   compose restart "$service" >/dev/null 2>&1 || true
+  alert warn "$service" "$service was unhealthy and has been restarted"
 }
 
 certificate_days_left() {
