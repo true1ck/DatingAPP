@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the repository's end-to-end scripts against a test install.
-#   MILA_ENV_FILE=... deploy/test/e2e.sh [phone_sign_in onboarding matching intros date chat web_sign_in]
+#   MILA_ENV_FILE=... deploy/test/e2e.sh [phone_sign_in onboarding matching intros date chat safety web_sign_in]
 # web_sign_in also needs app.mila.test and api.mila.test in /etc/hosts and Caddy's
 # test certificate trusted by the browser (see .github/workflows/prod-stack.yml).
 set -euo pipefail
@@ -55,12 +55,14 @@ trap cleanup EXIT
   printf 'CRON_SECRET=%s\nSANDBOX_WEBHOOK_SECRET=%s\nENGINE_SECRET=%s\nFCM_SERVICE_ACCOUNT=%s\n' \
     "$(value CRON_SECRET)" "$(value CRON_SECRET)" "$(value ENGINE_SECRET)" \
     "$(value FCM_SERVICE_ACCOUNT)" >"$functions_env"
+  # The safety check expects the on-call SMS at one of these.
+  echo 'ONCALL_PHONES=+910000000009' >>"$functions_env"
   # The chat check asks the model only where a stand-in for it is set.
   printf 'ANTHROPIC_BASE_URL=http://fakes:8200/anthropic\nCHAT_SCREEN_MODEL=local-stand-in-model\n' \
     >>"$functions_env"
 )
 
-[ $# -gt 0 ] || set -- phone_sign_in onboarding matching intros date chat
+[ $# -gt 0 ] || set -- phone_sign_in onboarding matching intros date chat safety
 failed=0
 for script in "$@"; do
   echo "== $script"

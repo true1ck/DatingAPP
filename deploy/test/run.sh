@@ -174,7 +174,7 @@ if [ -f "$repo/apps/mobile/web/index.html" ]; then
 fi
 
 step "End-to-end scripts"
-"$test_dir/e2e.sh" phone_sign_in onboarding matching intros date chat
+"$test_dir/e2e.sh" phone_sign_in onboarding matching intros date chat safety
 "$test_dir/e2e.sh" web_sign_in
 if [ -f "$repo/scripts/e2e/web/pages.mjs" ]; then "$test_dir/e2e.sh" web/pages; fi
 

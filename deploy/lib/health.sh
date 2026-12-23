@@ -135,6 +135,7 @@ POST /functions/v1/purge-files
 POST /functions/v1/ops-alert
 POST /functions/v1/email-send
 POST /functions/v1/chat-screen
+POST /functions/v1/member-access
 GET /
 PATHS
 }
