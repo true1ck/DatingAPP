@@ -1,12 +1,14 @@
 "use server";
 
 // What staff can do to a member. Each checks the role here; the database checks
-// it again and writes the audit log. Also used from a safety report.
+// it again and writes the audit log. Also used from a safety report, and the
+// refund from the payments page.
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/action-form";
 import { memberError, paiseFrom, type MemberHit } from "@/lib/admin/members";
+import { paymentsPath, paymentView } from "@/lib/admin/payments";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
@@ -14,12 +16,6 @@ import { memberLookupRoles, moneyRoles, safetyRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 
 export type SearchState = { error?: string; results?: MemberHit[] };
-
-// packages/db-types was generated before 0024 added this function.
-type Refund = (
-  name: "admin_refund",
-  args: { payment_id: string; amount_paise: number; note: string },
-) => PromiseLike<{ error: { code?: string; message: string } | null }>;
 
 const field = (data: FormData, name: string) => String(data.get(name) ?? "").trim();
 
@@ -34,8 +30,9 @@ export async function searchMembers(_: SearchState, data: FormData): Promise<Sea
   return { results: found as unknown as MemberHit[] };
 }
 
-/** The page the form was on: a report, or the member's own. */
+/** The page the form was on: payments, a report, or the member's own. */
 function origin(data: FormData): string {
+  if (field(data, "back") === "payments") return paymentsPath(paymentView(field(data, "show")));
   const report = field(data, "report_id");
   if (isUuid(report)) return `/admin/safety/${report}`;
   const member = field(data, "user_id");
@@ -44,8 +41,8 @@ function origin(data: FormData): string {
 
 function done(data: FormData, notice: string): never {
   const path = origin(data);
-  revalidatePath(path);
-  redirect(`${path}?done=${notice}`);
+  revalidatePath(path.split("?")[0]!);
+  redirect(`${path}${path.includes("?") ? "&" : "?"}done=${notice}`);
 }
 
 const failed = (error: { code?: string; message: string }): FormState => ({
@@ -123,7 +120,7 @@ export async function refundPayment(_: FormState, data: FormData): Promise<FormS
   const amount = paiseFrom(field(data, "amount"));
   if (amount === null) return { error: memberError("bad_amount")!, fields: ["amount"] };
   const supabase = await createClient();
-  const { error } = await (supabase.rpc.bind(supabase) as unknown as Refund)("admin_refund", {
+  const { error } = await supabase.rpc("admin_refund", {
     payment_id: field(data, "payment_id"),
     amount_paise: amount,
     note: field(data, "note"),

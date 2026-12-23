@@ -153,13 +153,16 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
     final type = widget.type;
     context.pop();
     if (!ended) return;
-    router.go(switch (type) {
+    final leave = switch (type) {
       ContextType.intro || ContextType.profile || null => Paths.intros,
-      ContextType.event => Paths.events,
       ContextType.chat ||
       ContextType.date ||
       ContextType.feedback => Paths.dates,
-    });
+      // An event's picks show many people: the grid reads again without this
+      // one, and the member stays where they were.
+      ContextType.event => null,
+    };
+    if (leave != null) router.go(leave);
   }
 
   @override

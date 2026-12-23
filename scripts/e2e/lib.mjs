@@ -5,6 +5,16 @@ import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+const projectId = readFileSync(new URL("../../supabase/config.toml", import.meta.url), "utf8")
+  .match(/^project_id\s*=\s*"([A-Za-z0-9_-]+)"/m)?.[1];
+if (!projectId) throw new Error("supabase/config.toml has no project_id.");
+
+/** A container of the local stack: "db", "kong", "edge_runtime"... */
+export const container = (service) => `supabase_${service}_${projectId}`;
+
+/** The gateway as containers reach it, for the database's own calls. */
+export const INTERNAL_API = `http://${container("kong")}:8000`;
+
 export function stackEnv() {
   const out = execFileSync("npx", ["supabase", "status", "-o", "env"], { encoding: "utf8" });
   const env = Object.fromEntries(
@@ -19,7 +29,7 @@ export function stackEnv() {
 export function psql(sql) {
   return execFileSync(
     "docker",
-    ["exec", "-i", "supabase_db_mila", "psql", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"],
+    ["exec", "-i", container("db"), "psql", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"],
     { input: sql, encoding: "utf8" },
   ).trim();
 }

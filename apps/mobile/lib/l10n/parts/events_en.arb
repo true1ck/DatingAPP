@@ -2,5 +2,248 @@
   "eventsTitle": "Events",
   "eventsDetailTitle": "Event",
   "eventsTicketTitle": "Ticket",
-  "eventsPicksTitle": "Who would you like to meet?"
+  "eventsPicksTitle": "Who would you like to see again?",
+  "eventsBack": "Back",
+  "eventsLoading": "Loading events",
+  "eventsStale": "Couldn't refresh. This is what we had.",
+  "eventsIntro": "Verified members only, with hosts we've checked.",
+  "eventsFilterAll": "All",
+  "eventsFilterWeek": "This week",
+  "eventsFilterGoing": "Going",
+  "eventsTickets": "Your tickets",
+  "eventsUpcoming": "Coming up",
+  "eventsPast": "You went to",
+  "eventsEmptyTitle": "No events yet",
+  "eventsEmptyMessage": "New events in your city show up here.",
+  "eventsEmptyWeek": "Nothing in the next seven days.",
+  "eventsEmptyGoing": "You haven't reserved a place yet.",
+  "eventsShowAll": "Show all events",
+  "eventsPickOne": "Choose an event to see it here.",
+  "eventsHost": "Hosted by {host}",
+  "@eventsHost": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "eventsWhen": "{day}, {time}",
+  "@eventsWhen": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "eventsTimeRange": "{from} to {to}",
+  "@eventsTimeRange": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "eventsFree": "Free",
+  "eventsPayAtVenue": "{price}, pay at the venue",
+  "@eventsPayAtVenue": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "eventsPayAtVenueNote": "You pay at the venue. Nothing is charged in the app.",
+  "eventsAges": "Ages {min} to {max}",
+  "@eventsAges": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "eventsAgesFrom": "Ages {min} and over",
+  "@eventsAgesFrom": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "eventsAgesTo": "Ages up to {max}",
+  "@eventsAgesTo": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "eventsSpots": "{count, plural, one{1 place left} other{{count} places left}}",
+  "@eventsSpots": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventsFull": "Full. You can join the waitlist.",
+  "eventsGoingCount": "{count, plural, =0{No one has reserved yet} other{{count} going}}",
+  "@eventsGoingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventsYoureGoing": "You're going",
+  "eventsOnWaitlist": "You're on the waitlist",
+  "eventsStarted": "This event has started.",
+  "eventsOver": "This event is over.",
+  "eventsRowPick": "Pick who you'd like to see again",
+  "eventsRowAttended": "You were there",
+  "eventsReserve": "Reserve a place",
+  "eventsJoinWaitlist": "Join the waitlist",
+  "eventsLeaveWaitlist": "Leave the waitlist",
+  "eventsShowTicket": "Show ticket",
+  "eventsGiveUp": "Give up my place",
+  "eventsGiveUpTitle": "Give up your place?",
+  "eventsGiveUpMessage": "Someone else may get it. You can reserve again while there's room.",
+  "eventsKeep": "Keep my place",
+  "eventsNowGoing": "You're going. Your ticket is ready.",
+  "eventsNowWaitlisted": "You're on the waitlist. We'll tell you if a place opens for you.",
+  "eventsNowGivenUp": "You've given up your place.",
+  "eventsNowLeft": "You've left the waitlist.",
+  "eventsNeedConnection": "You need a connection to do this.",
+  "eventsOtherAges": "This event is for a different age group.",
+  "eventsDirections": "Directions",
+  "eventsNoMaps": "Couldn't open maps. The address is above.",
+  "eventsAfterTitle": "After the event",
+  "eventsHowPicks": "Pick who you'd like to see again. Nobody learns about a pick unless it goes both ways.",
+  "eventsPickPeople": "Choose who to see again",
+  "eventsChangePicks": "Change your picks",
+  "eventsPicksOpenUntil": "Open until {when}.",
+  "@eventsPicksOpenUntil": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "eventsPicksSent": "{count, plural, one{1 pick sent.} other{{count} picks sent.}} You can still change them.",
+  "@eventsPicksSent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventsPicksClosedNote": "Picks have closed. Anyone who picked you too is in your introductions.",
+  "eventsSeeIntros": "See introductions",
+  "eventsProblemTitle": "Something wrong at this event?",
+  "eventsProblemHint": "Tell us. If you're in danger now, call {number}.",
+  "@eventsProblemHint": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "eventsGoneTitle": "This event isn't listed",
+  "eventsGoneMessage": "It may have been cancelled or removed.",
+  "eventsGoneAction": "See events",
+  "eventsTicketDoor": "Show this at the door",
+  "eventsTicketQr": "Your ticket as a square code to scan",
+  "eventsTicketCode": "Ticket code",
+  "eventsTicketOffline": "Your ticket works without a connection.",
+  "eventsCheckedIn": "You're checked in.",
+  "eventsNoTicketTitle": "No ticket",
+  "eventsNoTicketMessage": "You don't have a place at this event.",
+  "eventsAbout": "About this event",
+  "eventsPicksSecret": "They only find out if they picked you too.",
+  "eventsPicksKicker": "{title} · open until {when}",
+  "@eventsPicksKicker": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "eventsPickPerson": "Pick {name}, {age}",
+  "@eventsPickPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "age": {
+        "type": "int"
+      }
+    }
+  },
+  "eventsPerson": "{name}, {age}",
+  "@eventsPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "age": {
+        "type": "int"
+      }
+    }
+  },
+  "eventsReportPerson": "Report or block {name}",
+  "@eventsReportPerson": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eventsPrivatePhoto": "Private photo",
+  "eventsSend": "{count, plural, one{Send 1 pick} other{Send {count} picks}}",
+  "@eventsSend": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventsSendNone": "Send picks",
+  "eventsClearPicks": "Clear my picks",
+  "eventsSent": "Sent",
+  "eventsCleared": "Your picks are cleared.",
+  "eventsAfterPicks": "When picks close, anyone who picked you too shows up in your introductions.",
+  "eventsNotAttendedTitle": "Picks are for people who were there",
+  "eventsNotAttendedMessage": "You weren't checked in at this event.",
+  "eventsNotOpenTitle": "Not open yet",
+  "eventsNotOpenMessage": "Picks open after the event.",
+  "eventsClosedTitle": "Picks have closed",
+  "eventsClosedMessage": "Anyone who picked you too is in your introductions.",
+  "eventsNobodyTitle": "Nobody to show",
+  "eventsNobodyMessage": "There's no one else to pick from this event.",
+  "eventsTimeAt": "{time} at {place}",
+  "@eventsTimeAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "eventsCancelled": "This event was cancelled.",
+  "eventsRowCancelled": "Cancelled",
+  "eventsCancelledTitle": "This event was cancelled",
+  "eventsCancelledMessage": "There's nothing you need to do."
 }

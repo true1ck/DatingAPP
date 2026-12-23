@@ -60,5 +60,8 @@
   "verificationUsePhoto": "Use this photo",
   "verificationRetake": "Retake",
   "verificationGuideLabel": "Keep your face inside the oval",
-  "verificationPreviewLabel": "Your selfie"
+  "verificationPreviewLabel": "Your selfie",
+  "verificationNotifyAsk": "Turn on notifications so this phone can tell you the result.",
+  "verificationAllowNotifications": "Allow notifications",
+  "verificationNotifyOff": "Notifications are off. You can turn them on in your phone's settings."
 }

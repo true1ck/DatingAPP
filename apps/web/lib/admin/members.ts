@@ -107,6 +107,11 @@ export function isBanned(account: Pick<MemberDetail["account"], "state">) {
   return account.state === "banned";
 }
 
+/** The app opens its list of messages only once someone has finished joining. */
+export function appShowsMessages(state: string): boolean {
+  return state === "approved" || state === "active" || state === "paused";
+}
+
 /** Money can be returned on these. */
 export function refundable(status: string): boolean {
   return status === "captured" || status === "partially_refunded";

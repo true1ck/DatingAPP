@@ -180,7 +180,7 @@ async function publicPages() {
 
   for (const path of [
     "/admin", "/admin/review", "/admin/matches", "/admin/matches/introduce", "/admin/venues",
-    "/admin/mfa", "/partner", "/home",
+    "/admin/mfa", "/admin/verification", "/admin/payments", "/partner", "/home",
   ]) {
     await page.goto(`${web}${path}`);
     const at = new URL(page.url()).pathname;
@@ -202,7 +202,8 @@ async function owner() {
   check(
     "with every section",
     menu.join() ===
-      "Overview,Safety,Members,Match review,Profile review,Edits and flags,Events,Venues,Partners,Staff",
+      "Overview,Safety,Identity checks,Members,Payments,Match review,Profile review," +
+        "Edits and flags,Events,Venues,Partners,Staff",
     menu,
   );
   const cookies = await context.cookies();
@@ -304,9 +305,13 @@ async function support() {
   const { context, page } = await visitor();
   await signInWithLink(page, "support@e2e.test");
   const menu = await menuLinks(page);
-  check("support staff see the overview and members", menu.join() === "Overview,Members", menu);
+  check(
+    "support staff see the overview, members and payments",
+    menu.join() === "Overview,Members,Payments",
+    menu,
+  );
   await look(page, "admin-overview-support");
-  for (const path of ["/admin/review", "/admin/edits", "/admin/matches", "/admin/matches/introduce", "/admin/venues", "/admin/venues/new", "/admin/safety", "/admin/safety/bans", "/admin/staff"]) {
+  for (const path of ["/admin/review", "/admin/edits", "/admin/matches", "/admin/matches/introduce", "/admin/venues", "/admin/venues/new", "/admin/safety", "/admin/safety/bans", "/admin/staff", "/admin/verification"]) {
     await page.goto(`${web}${path}`);
     const url = new URL(page.url());
     check(`and are turned away from ${path}`, url.pathname === "/admin" && url.searchParams.has("denied"), url.href);
@@ -323,7 +328,7 @@ async function partner() {
   await signInWithLink(page, "cafe@e2e.test");
   check("a partner lands on /partner", new URL(page.url()).pathname === "/partner", page.url());
   await look(page, "partner-overview");
-  for (const path of ["/admin", "/admin/review", "/admin/edits", "/admin/matches", "/admin/venues", "/admin/mfa", "/admin/safety", "/admin/members", "/admin/staff"]) {
+  for (const path of ["/admin", "/admin/review", "/admin/edits", "/admin/matches", "/admin/venues", "/admin/mfa", "/admin/safety", "/admin/members", "/admin/staff", "/admin/verification", "/admin/payments"]) {
     await page.goto(`${web}${path}`);
     const at = new URL(page.url()).pathname;
     check(`a partner can't open ${path}`, at === "/no-access", at);
