@@ -86,7 +86,7 @@ class DateView extends ConsumerWidget {
           : PlacePhoto(
               name: venue.name,
               image: venueImage(venue),
-              height: window.short ? 150 : 260,
+              height: window.short || window.small ? 170 : 260,
               radius: 0,
               retryLabel: l10n.coreRetry,
             ),
