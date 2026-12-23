@@ -188,9 +188,11 @@ production_functions() {
 }
 
 # The edge functions work as service_role.
+# server_secrets holds keys that never leave the database, so it is closed on
+# purpose (supabase/migrations/0026_privacy.sql).
 tables_closed_to_server() {
   sql_value "select string_agg(c.relname, ', ') from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'public' and c.relkind in ('r', 'p')
+    where n.nspname = 'public' and c.relkind in ('r', 'p') and c.relname <> 'server_secrets'
       and not has_table_privilege('service_role', c.oid, 'select, insert')"
 }
 
