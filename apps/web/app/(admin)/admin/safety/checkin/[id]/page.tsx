@@ -241,7 +241,7 @@ export default async function IncidentPage({
           </fieldset>
           <div>
             <label htmlFor="note" className={labelText}>
-              What happened
+              Note for the record
             </label>
             <textarea id="note" name="note" required minLength={5} maxLength={500} className={`${input} min-h-24`} />
           </div>
