@@ -1,10 +1,11 @@
 // The channels that are configured. A channel with a setting missing is left
 // out; `mila setup` requires at least one.
 //   ALERT_WEBHOOK_URL  Slack-compatible incoming webhook (the owner's own)
-//   ONCALL_PHONES      comma separated, +91..., with the MSG91 alert template
+//   ONCALL_PHONES      comma separated, +91..., with an SMS vendor (_shared/sms.ts);
+//                      MSG91 also needs MSG91_ALERT_TEMPLATE_ID
 //   ONCALL_EMAILS      comma separated, sent through Resend
-import { msg91BaseUrl, sendFlowViaMsg91 } from "../_shared/msg91.ts";
 import { resendBaseUrl, sendViaResend } from "../_shared/resend.ts";
+import { smsSender } from "../_shared/sms.ts";
 import { type Env, processEnv } from "../_shared/stage.ts";
 import type { Alert, Channels } from "./handler.ts";
 
@@ -33,15 +34,17 @@ export function channelsFromEnv(env: Env = processEnv, fetchFn: typeof fetch = f
   }
 
   const phones = list(env("ONCALL_PHONES"));
-  const authKey = env("MSG91_AUTH_KEY");
-  const templateId = env("MSG91_ALERT_TEMPLATE_ID");
-  if (phones.length > 0 && authKey && templateId) {
+  const sender = smsSender(env, fetchFn);
+  const templateId = env("MSG91_ALERT_TEMPLATE_ID") ?? null;
+  if (phones.length > 0 && sender && (templateId || !sender.needsTemplate)) {
     channels.sms = async (alert) => {
-      const account = { authKey, templateId, baseUrl: msg91BaseUrl(env) };
-      // The approved template takes the kind only, so it can never carry names.
-      const sent = await Promise.allSettled(
-        phones.map((phone) => sendFlowViaMsg91(account, phone, { kind: alert.kind }, fetchFn)),
-      );
+      // The kind only, so a text can never carry names.
+      const message = {
+        templateId,
+        variables: { kind: alert.kind },
+        text: `Mila alert: ${alert.kind}. Open the admin pages.`,
+      };
+      const sent = await Promise.allSettled(phones.map((phone) => sender.send(phone, message)));
       const failed = sent.filter((s) => s.status === "rejected");
       if (failed.length === sent.length) throw (failed[0] as PromiseRejectedResult).reason;
     };

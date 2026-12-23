@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  aboutTheMember,
+  decisionEffect,
   editError,
   flagWords,
   identityChecks,
@@ -61,6 +63,8 @@ const queued = (item_type: string, fields: Partial<ModerationItem>): ModerationI
   photo_path: null,
   prompt_answer: null,
   note_text: null,
+  message_text: null,
+  message_context: null,
   ...fields,
 });
 
@@ -69,6 +73,24 @@ test("shows the words of each queued item, and nothing for what it can't show", 
   assert.equal(itemText(queued("prompt", { prompt_answer: "Sunday dosas." })), "Sunday dosas.");
   assert.equal(itemText(queued("profile", { job_title: "Nurse", company: "City" })), "Nurse · City");
   assert.equal(itemText(queued("note", { job_title: "Nurse" })), null);
+  assert.equal(itemText(queued("message", { message_text: "Send it to me." })), "Send it to me.");
   assert.equal(itemText(queued("message", { note_text: "hidden" })), null);
+  assert.equal(itemText(queued("voice", { note_text: "hidden" })), null);
   assert.equal(editError("reason_required"), "Give a reason for rejecting it.");
+});
+
+test("says what deciding about a chat message does", () => {
+  assert.match(decisionEffect(queued("message", { reason: "chat_hold" }))!, /Not delivered yet/);
+  assert.match(decisionEffect(queued("message", { reason: "ai_screen" }))!, /Already delivered/);
+  assert.equal(decisionEffect(queued("prompt", {})), null);
+  assert.equal(flagWords("chat_hold"), "Asks for money and says where to send it");
+});
+
+test("a flag about the member can be cleared with nothing to show", () => {
+  const flagged = queued("profile", { reason: "did_not_match_photos" });
+  assert.equal(aboutTheMember(flagged), true);
+  assert.equal(aboutTheMember(queued("profile", { reason: "similar_to_banned" })), true);
+  assert.equal(aboutTheMember(queued("profile", { reason: "profile_text_edited" })), false);
+  assert.equal(aboutTheMember(queued("photo", { reason: "similar_to_banned" })), false);
+  assert.match(decisionEffect(flagged)!, /takes them out of matching/);
 });

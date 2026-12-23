@@ -1,0 +1,23 @@
+{
+  "labelsWoman": "Woman",
+  "labelsMan": "Man",
+  "labelsNonbinary": "Non-binary",
+  "labelsWomen": "Women",
+  "labelsMen": "Men",
+  "labelsNonbinaryPeople": "Non-binary people",
+  "labelsIntentSerious": "Something serious",
+  "labelsIntentMarriageSoon": "Marriage in a year or two",
+  "labelsIntentMarriageOpen": "Open to marriage",
+  "labelsIntentNotSure": "Not sure yet",
+  "labelsDietVeg": "Vegetarian",
+  "labelsDietEggetarian": "Eggetarian",
+  "labelsDietNonVeg": "Non-vegetarian",
+  "labelsDietVegan": "Vegan",
+  "labelsDietJain": "Jain",
+  "labelsFrequencyNever": "Never",
+  "labelsFrequencySometimes": "Sometimes",
+  "labelsFrequencyOften": "Often",
+  "labelsWantsChildrenYes": "Yes",
+  "labelsWantsChildrenNo": "No",
+  "labelsWantsChildrenOpen": "Open to it"
+}

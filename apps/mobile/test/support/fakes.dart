@@ -132,6 +132,9 @@ final class FakeVerificationRepository extends Faked
   VerificationStep selfieStep = VerificationStep.call;
   VerificationState state = VerificationState.fromJson(verificationJson());
 
+  /// Thrown by the next selfie uploads, one each.
+  final selfieErrors = <AppError>[];
+
   @override
   Future<VerificationSession> start({required String idempotencyKey}) =>
       answer('start', () => need(session, 'session'));
@@ -141,7 +144,10 @@ final class FakeVerificationRepository extends Faked
     required String ref,
     required Uint8List jpeg,
     required String idempotencyKey,
-  }) => answer('submitSelfie $ref', () => selfieStep);
+  }) => answer('submitSelfie $ref', () {
+    if (selfieErrors.isNotEmpty) throw selfieErrors.removeAt(0);
+    return selfieStep;
+  });
 
   @override
   Future<VerificationState> status() => answer('status', () => state);
@@ -157,6 +163,16 @@ final class FakeOnboardingRepository extends Faked
   PreferenceImpact impact = PreferenceImpact.fromJson(const {'pool_size': 40});
   OnboardingState nextState = OnboardingState.interviewDone;
   final updates = <ProfileChanges>[];
+
+  /// Lets a test carry an accepted change into the profile it serves.
+  void Function(ProfileChanges changes)? onUpdate;
+
+  /// Lets a test move onboarding on when an answer is saved.
+  void Function(String questionId)? onAnswer;
+
+  /// Everything sent to be saved.
+  final saved = <Preference>[];
+  AppError? submitError;
 
   @override
   Future<Onboarding> onboarding() => answer('onboarding', () => current);
@@ -183,7 +199,10 @@ final class FakeOnboardingRepository extends Faked
     List<String>? choiceIds,
     int? scaleValue,
     String? written,
-  }) => done('saveAnswer $questionId');
+  }) async {
+    await done('saveAnswer $questionId ${choiceIds ?? scaleValue ?? written}');
+    onAnswer?.call(questionId);
+  }
 
   @override
   Future<List<Preference>> preferences() =>
@@ -191,16 +210,22 @@ final class FakeOnboardingRepository extends Faked
 
   @override
   Future<PreferenceImpact> savePreferences(List<Preference> items) =>
-      answer('savePreferences ${items.length}', () => impact);
+      answer('savePreferences ${items.length}', () {
+        saved.addAll(items);
+        return impact;
+      });
 
   @override
-  Future<OnboardingState> submitInterview() =>
-      answer('submitInterview', () => nextState);
+  Future<OnboardingState> submitInterview() => answer('submitInterview', () {
+    if (submitError case final error?) throw error;
+    return nextState;
+  });
 
   @override
   Future<void> updateProfile(ProfileChanges changes) async {
     await done('updateProfile');
     updates.add(changes);
+    onUpdate?.call(changes);
   }
 }
 

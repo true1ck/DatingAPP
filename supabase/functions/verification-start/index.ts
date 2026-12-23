@@ -1,30 +1,42 @@
 // POST /functions/v1/verification-start -> {provider, session_token, sdk_config}
+import { cashfreeFromEnv } from "../_shared/cashfree.ts";
 import { fromPostgres, requireUser, serviceClient } from "../_shared/db.ts";
 import { endpoint, json } from "../_shared/http.ts";
 import { withIdempotency } from "../_shared/idempotency.ts";
-import { providerFromEnv } from "../_shared/verification.ts";
+import { processEnv } from "../_shared/stage.ts";
+import { type Started, startVerification } from "./handler.ts";
 
 const db = serviceClient();
 
 Deno.serve(endpoint(async (req) => {
   const userId = await requireUser(req, db);
   return json(
-    await withIdempotency(db, req, userId, "verification-start", async () => {
-      const provider = providerFromEnv();
-      const ref = `${provider.name}_${crypto.randomUUID()}`;
-      // Checks the state, consent, admission and the 3-a-day limit.
-      const { error } = await db.rpc("start_verification", {
-        p_user_id: userId,
-        p_provider: provider.name,
-        p_provider_ref: ref,
-      });
-      if (error) throw fromPostgres(error);
-      const session = await provider.createSession(ref);
-      return {
-        provider: provider.name,
-        session_token: session.sessionToken,
-        sdk_config: session.sdkConfig,
-      };
-    }),
+    await withIdempotency(db, req, userId, "verification-start", () =>
+      startVerification({
+        env: processEnv,
+        async config() {
+          const { data, error } = await db.from("app_config").select("key,value")
+            .in("key", ["verification_mode", "verification_call_window", "site_url"]);
+          if (error) throw fromPostgres(error);
+          return Object.fromEntries(data.map((row) => [row.key, row.value]));
+        },
+        async start(provider, ref) {
+          // Checks the state, consent, admission and the 3-a-day limit.
+          const { data, error } = await db.rpc("start_verification", {
+            p_user_id: userId,
+            p_provider: provider,
+            p_provider_ref: ref,
+          });
+          if (error) throw fromPostgres(error);
+          return data as Started;
+        },
+        async saveState(ref, state) {
+          const { error } = await db.rpc("verification_step", { p_ref: ref, p_state: state });
+          if (error) throw fromPostgres(error);
+        },
+        cashfree: () => cashfreeFromEnv(),
+        now: Date.now,
+        newId: () => crypto.randomUUID(),
+      })),
   );
 }));

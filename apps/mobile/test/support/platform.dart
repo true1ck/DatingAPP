@@ -88,10 +88,13 @@ final class FakePaymentSheet implements PaymentSheet {
 
 final class FakeSelfieCamera implements SelfieCamera {
   Uint8List? photo;
+  Exception? error;
 
   @override
-  Future<Uint8List?> capture(BuildContext context, SelfieLabels labels) async =>
-      photo;
+  Future<Uint8List?> capture(BuildContext context, SelfieLabels labels) async {
+    if (error case final error?) throw error;
+    return photo;
+  }
 }
 
 final class FakeHostedPage implements HostedPage {

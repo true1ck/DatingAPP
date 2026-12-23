@@ -199,7 +199,10 @@ password_requirements = ""
 # Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
 email_sent = 2
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
-sms_sent = 30
+# Auth's own limit is for everyone together, so locally it only has to be high
+# enough for the end-to-end runs. The real limits are per number, per address and
+# per day (auth-send-sms); deploy/ sets this one for production.
+sms_sent = 300
 # Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
 anonymous_users = 30
 # Number of sessions that can be refreshed in a 5 minute interval per IP address.
@@ -283,10 +286,10 @@ secrets = "env(SEND_SMS_HOOK_SECRET)"
 # Force log out if the user has been inactive longer than the specified duration.
 # inactivity_timeout = "8h"
 
-# This hook runs before a new user is created and allows developers to reject the request based on the incoming user object.
-# [auth.hook.before_user_created]
-# enabled = true
-# uri = "pg-functions://postgres/auth/before-user-created-hook"
+# Phones may sign up; an email only when invited (staff and partners).
+[auth.hook.before_user_created]
+enabled = true
+uri = "pg-functions://postgres/public/hook_before_user_created"
 
 # This hook runs before a token is issued and allows you to add additional claims based on the authentication method used.
 # [auth.hook.custom_access_token]
@@ -309,9 +312,10 @@ auth_token = "unused-send-sms-hook-replaces-this"
 max_enrolled_factors = 10
 
 # Control MFA via App Authenticator (TOTP)
+# The staff second factor. Required when app_config staff_mfa_required is true.
 [auth.mfa.totp]
-enroll_enabled = false
-verify_enabled = false
+enroll_enabled = true
+verify_enabled = true
 
 # Configure MFA via Phone Messaging
 [auth.mfa.phone]
@@ -470,5 +474,18 @@ verify_jwt = false
 import_map = "./functions/deno.json"
 
 [functions.member-access]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+# The app reaches this through a proxy rewrite of /auth/v1/verify.
+[functions.auth-verify]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.verification-selfie]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.admin-invite-user]
 verify_jwt = false
 import_map = "./functions/deno.json"

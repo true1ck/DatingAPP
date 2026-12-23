@@ -3,7 +3,7 @@ library;
 
 import 'package:go_router/go_router.dart';
 import 'package:mila/app/links.dart';
-import 'package:mila/core/placeholder.dart';
+import 'package:mila/features/payments/presentation/pay_sheet.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/adaptive/sheet_route.dart';
 
@@ -15,7 +15,7 @@ List<RouteBase> paymentsDateRoutes() => [
     pageBuilder: (context, state) => SheetPage<void>(
       key: state.pageKey,
       closeLabel: AppLocalizations.of(context).coreClose,
-      child: PlaceholderSheet(title: (l10n) => l10n.paymentsTitle),
+      child: PaySheet(state.pathParameters['dateId']!),
     ),
   ),
 ];

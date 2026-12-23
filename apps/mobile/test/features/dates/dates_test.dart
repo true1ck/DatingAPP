@@ -1,0 +1,476 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mila/core/errors.dart';
+import 'package:mila/domain/config.dart';
+import 'package:mila/domain/json.dart';
+
+import '../../support/app.dart';
+import '../../support/devices.dart';
+import '../../support/json.dart';
+import 'cards.dart';
+
+/// Everything on screen that names money.
+Finder get money =>
+    find.textContaining(RegExp('₹|date pass|refund|pay', caseSensitive: false));
+
+TestApp app({Json? date, bool datePass = false}) {
+  final app = TestApp.member();
+  if (date != null) app.dates.card = card(date);
+  if (datePass) {
+    app.config.config = PublicConfig.fromJson(configJson(datePass: true));
+  }
+  return app;
+}
+
+Future<void> open(WidgetTester tester, TestApp app, String path) async {
+  app.router.go(path);
+  await tester.pumpAndSettle();
+}
+
+Future<void> tap(WidgetTester tester, String text) async {
+  final finder = find.text(text).last;
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('the dates list', () {
+    testWidgets('says what to expect when there is nothing', (tester) async {
+      final t = app();
+      await t.pump(tester);
+      await open(tester, t, '/dates');
+      expect(find.text('No dates yet'), findsOneWidget);
+      expect(
+        find.text("When you both say yes, you'll pick a café here."),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('leads with the next date and lists the rest', (tester) async {
+      final t = app();
+      t.dates.list = dateList(
+        upcoming: [
+          heldJson('confirm_slot'),
+          {...bookedJson(), 'unread': 2, 'date_id': 'booked-1'},
+        ],
+        past: [
+          {
+            ...cardJson('completed', status: 'completed'),
+            'date_id': 'old-1',
+            'slot': slotJson(startsAt: '2026-12-13T11:30:00+00:00'),
+          },
+        ],
+      );
+      await t.pump(tester);
+      await open(tester, t, '/dates');
+      expect(find.text('Ravi picked a time. Confirm it.'), findsOneWidget);
+      expect(find.text('Coffee with Ravi'), findsWidgets);
+      expect(find.text('Sun, 27 Dec, 5:00 PM'), findsWidgets);
+      expect(find.text('2 new messages'), findsOneWidget);
+      expect(find.text('Message (2 new)'), findsOneWidget);
+      expect(find.text('Directions'), findsOneWidget);
+      expect(find.text('You met on 13 December'), findsOneWidget);
+    });
+
+    testWidgets('offers another try after a failure', (tester) async {
+      final t = app();
+      t.dates.failWith = const RuleError('boom', message: 'Not just now.');
+      await t.pump(tester);
+      await open(tester, t, '/dates');
+      expect(find.text('Not just now.'), findsOneWidget);
+      t.dates.failWith = null;
+      await tap(tester, 'Try again');
+      expect(find.text('No dates yet'), findsOneWidget);
+    });
+
+    testWidgets('says when it is offline', (tester) async {
+      final t = app();
+      await t.pump(tester);
+      await open(tester, t, '/dates');
+      t.network.add(false);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('offline'), findsOneWidget);
+    });
+
+    testWidgets('reads again when the server says a date changed', (
+      tester,
+    ) async {
+      final t = app();
+      await t.pump(tester);
+      await open(tester, t, '/dates');
+      t.dates.list = dateList(upcoming: [heldJson('confirm_slot')]);
+      t.dates.changed.add(null);
+      await tester.pumpAndSettle();
+      expect(find.text('Ravi picked a time. Confirm it.'), findsOneWidget);
+    });
+  });
+
+  group('choosing a time', () {
+    final choosing = cardJson('choose_slot');
+
+    testWidgets('offers the times with travel and holds the chosen one', (
+      tester,
+    ) async {
+      final t = app(date: choosing);
+      t.dates.dateOptions = options(choosing);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text("It's mutual."), findsOneWidget);
+      expect(find.text('Sun, 27 Dec, 5:00 PM'), findsOneWidget);
+      expect(find.textContaining('20 min for you'), findsOneWidget);
+      expect(find.textContaining('35 min for you'), findsOneWidget);
+      expect(
+        find.text('Leaf and Bean: Two coffees and a shared plate'),
+        findsOneWidget,
+      );
+      expect(money, findsNothing);
+      await tap(tester, 'Mon, 28 Dec, 6:30 PM');
+      t.dates.card = card(heldJson('wait_for_other'));
+      await tap(tester, 'Choose this time');
+      expect(t.dates.calls, contains('book $dateId slot-2'));
+      expect(t.haptics.felt, contains('success'));
+      expect(find.text("We've asked Ravi to confirm"), findsOneWidget);
+      expect(money, findsNothing);
+    });
+
+    testWidgets('says when there is no time to offer', (tester) async {
+      final t = app(date: choosing);
+      t.dates.dateOptions = options(choosing, []);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(
+        find.textContaining('no café time for the two of you'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('ends with "booked" when opened from the mutual yes', (
+      tester,
+    ) async {
+      final t = app(date: bookedJson());
+      t.dates.list = dateList(upcoming: [bookedJson()]);
+      await t.pump(tester);
+      await open(tester, t, '/dates/book/$introId');
+      expect(find.text("You're booked."), findsOneWidget);
+      expect(find.text('You can message Ravi now.'), findsOneWidget);
+      await tap(tester, 'Open chat');
+      expect(t.location, '/dates/$dateId/chat');
+    });
+
+    testWidgets('asks for other times', (tester) async {
+      final t = app(date: choosing);
+      t.dates.dateOptions = options(choosing);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      await tap(tester, 'Neither time works');
+      expect(t.dates.calls, contains('requestNewTimes $dateId'));
+      expect(find.text('Here are other times.'), findsOneWidget);
+    });
+
+    testWidgets('says who pays before the first pick, when passes are on', (
+      tester,
+    ) async {
+      final json = {...choosing, 'payer': 'first_to_pick'};
+      final t = app(date: json, datePass: true);
+      t.dates.dateOptions = options(json);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(
+        find.text(
+          'If you pick first, you pay the ₹399 date pass once Ravi confirms.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('is found by the introduction that made it', (tester) async {
+      final t = app(date: choosing);
+      t.dates
+        ..list = dateList(upcoming: [choosing])
+        ..dateOptions = options(choosing);
+      await t.pump(tester);
+      await open(tester, t, '/dates/book/$introId');
+      expect(find.text("It's mutual."), findsOneWidget);
+      expect(find.text('Choose this time'), findsOneWidget);
+    });
+
+    testWidgets('says so when the introduction has no date', (tester) async {
+      final t = app();
+      await t.pump(tester);
+      await open(tester, t, '/dates/book/other-intro');
+      expect(find.text("We couldn't find this date."), findsOneWidget);
+    });
+
+    testWidgets('cannot hold anything offline', (tester) async {
+      final t = app(date: choosing);
+      t.dates.dateOptions = options(choosing);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      t.network.add(false);
+      await tester.pumpAndSettle();
+      await tap(tester, 'Choose this time');
+      expect(t.dates.calls.where((c) => c.startsWith('book')), isEmpty);
+      expect(find.text('You need a connection to do this.'), findsOneWidget);
+    });
+
+    testWidgets('shows why a time could not be held', (tester) async {
+      final t = app(date: choosing);
+      t.dates.dateOptions = options(choosing);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      t.dates.failWith = const RuleError(
+        'slot_taken',
+        message: 'That table has just gone.',
+      );
+      await tap(tester, 'Choose this time');
+      expect(find.text('That table has just gone.'), findsOneWidget);
+    });
+  });
+
+  group('the other steps', () {
+    testWidgets('the one who picked can change their mind', (tester) async {
+      final t = app(date: heldJson('wait_for_other'));
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(
+        find.text('Your time is held until today, 8:00 PM.'),
+        findsOneWidget,
+      );
+      await tap(tester, 'Choose a different time');
+      expect(t.dates.calls, contains('releaseSlot $dateId'));
+    });
+
+    testWidgets('the other one confirms', (tester) async {
+      final t = app(date: heldJson('confirm_slot'));
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text('Ravi picked a time'), findsOneWidget);
+      expect(money, findsNothing);
+      t.dates.card = card(bookedJson());
+      await tap(tester, 'Confirm this time');
+      expect(t.dates.calls, contains('book $dateId slot-1'));
+      // Booked: the screen is now the date itself.
+      expect(find.text('Coffee with Ravi'), findsWidgets);
+      expect(money, findsNothing);
+    });
+
+    testWidgets('the other one can turn it down', (tester) async {
+      final t = app(date: heldJson('confirm_slot'));
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      await tap(tester, "That time doesn't work");
+      expect(t.dates.calls, contains('releaseSlot $dateId'));
+    });
+
+    testWidgets('waiting for a payment has nothing to press', (tester) async {
+      final t = app(
+        date: heldJson('wait_for_payment', status: 'pending_payment'),
+        datePass: true,
+      );
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text('Ravi is paying'), findsOneWidget);
+      expect(find.textContaining('₹'), findsNothing);
+    });
+
+    testWidgets('no times yet', (tester) async {
+      final t = app(date: cardJson('no_slots_yet'));
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text("We're arranging times"), findsOneWidget);
+    });
+
+    testWidgets('a lapsed date is kind about it', (tester) async {
+      final t = app(
+        date: cardJson(
+          'cancelled',
+          status: 'cancelled',
+          more: {
+            'cancelled_by': 'lapsed',
+            'cancel_policy': {
+              'can_cancel': false,
+              'refund_if_i_cancel_now': 'not_applicable',
+              'free_until': null,
+            },
+          },
+        ),
+      );
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text("This one wasn't booked in time"), findsOneWidget);
+      await tap(tester, 'Back to dates');
+      expect(t.location, '/dates');
+    });
+
+    testWidgets('a date that cannot be read offers a way back', (tester) async {
+      final t = app();
+      t.dates.failWith = const RuleError('not_found', message: 'No such date.');
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text("We couldn't find this date."), findsOneWidget);
+    });
+  });
+
+  group('a booked date', () {
+    testWidgets('says where and when, and helps one get there', (tester) async {
+      final t = app(date: bookedJson());
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text('Sun, 27 Dec, 5:00 PM'), findsOneWidget);
+      expect(find.text('Corner Cafe'), findsWidgets);
+      expect(find.text('1 Lane Road, Kothrud'), findsOneWidget);
+      expect(money, findsNothing);
+      await tap(tester, 'Directions');
+      expect(t.maps.opened, hasLength(1));
+      await tap(tester, 'Add to calendar');
+      expect(t.sharer.shared, ['mila-date.ics']);
+    });
+
+    testWidgets('keeps the receipt of a paid pass', (tester) async {
+      final t = app(date: bookedJson(paid: true), datePass: true);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text('Date pass, ₹399'), findsOneWidget);
+      expect(find.text('Receipt M-1'), findsOneWidget);
+      expect(
+        find.textContaining('Cancel free until Sun, 27 Dec, 11:00 AM'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('shows what cancelling does before it does it', (tester) async {
+      final t = app(date: bookedJson(paid: true), datePass: true);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      await tap(tester, 'Cancel this date');
+      expect(t.location, '/dates/$dateId/cancel');
+      expect(
+        find.text(
+          "You'll get your ₹399 back. Refunds take 5 to 7 working days.",
+        ),
+        findsOneWidget,
+      );
+      expect(t.dates.calls.where((c) => c.startsWith('cancel')), isEmpty);
+      t.dates.card = card({
+        ...bookedJson(),
+        'status': 'cancelled',
+        'step': 'cancelled',
+        'cancelled_by': 'me',
+        'cancel_policy': {
+          'can_cancel': false,
+          'refund_if_i_cancel_now': 'not_applicable',
+          'free_until': null,
+        },
+      });
+      await tap(tester, 'Cancel date');
+      expect(t.dates.calls, contains('cancel $dateId full'));
+      expect(t.location, '/dates/$dateId');
+      expect(find.text('You cancelled this date.'), findsOneWidget);
+    });
+
+    testWidgets('says plainly when a late cancel keeps the money', (
+      tester,
+    ) async {
+      final t = app(
+        date: {
+          ...bookedJson(paid: true),
+          'cancel_policy': {
+            'can_cancel': true,
+            'refund_if_i_cancel_now': 'none',
+            'free_until': '2026-12-23T05:30:00+00:00',
+          },
+        },
+        datePass: true,
+      );
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId/cancel');
+      expect(
+        find.text(
+          "It's too close to the date for a refund, so the ₹399 isn't "
+          'refunded.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('with no payment, cancelling says nothing about money', (
+      tester,
+    ) async {
+      final t = app(date: bookedJson());
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId/cancel');
+      expect(find.text("We'll tell Ravi you can't make it."), findsOneWidget);
+      expect(money, findsNothing);
+      await tap(tester, 'Keep it');
+      expect(t.location, '/dates/$dateId');
+    });
+
+    testWidgets('asks about it afterwards', (tester) async {
+      final t = app(
+        date: {
+          ...bookedJson(),
+          'step': 'feedback_due',
+          'cancel_policy': {
+            'can_cancel': false,
+            'refund_if_i_cancel_now': 'not_applicable',
+            'free_until': null,
+          },
+        },
+      );
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text('How did it go with Ravi?'), findsOneWidget);
+      expect(find.text('Cancel this date'), findsNothing);
+    });
+  });
+
+  group('dates screens fit', () {
+    for (final device in Devices.all) {
+      testWidgets('$device, at twice the text size', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final choosing = cardJson('choose_slot');
+        final t = app(date: choosing, datePass: true);
+        t.dates
+          ..list = dateList(
+            upcoming: [
+              heldJson('confirm_slot'),
+              {...bookedJson(paid: true), 'unread': 3, 'date_id': 'booked-1'},
+            ],
+            past: [cardJson('cancelled', status: 'cancelled')],
+          )
+          ..dateOptions = options(choosing);
+        await t.pump(tester, on: device);
+        for (final path in ['/dates', '/dates/$dateId']) {
+          await open(tester, t, path);
+          expect(tester.takeException(), isNull, reason: path);
+        }
+        for (final (name, json) in [
+          ('confirm', heldJson('confirm_slot', payer: 'me')),
+          ('booked', bookedJson(paid: true)),
+        ]) {
+          t.dates.card = card(json);
+          t.dates.changed.add(null);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull, reason: name);
+        }
+        await open(tester, t, '/dates/$dateId/cancel');
+        expect(tester.takeException(), isNull, reason: 'cancel');
+      });
+    }
+  });
+
+  testWidgets('a wide window keeps the list beside the date', (tester) async {
+    final t = app(date: bookedJson());
+    t.dates.list = dateList(upcoming: [bookedJson()]);
+    await t.pump(tester, on: Devices.tabletLandscape);
+    await open(tester, t, '/dates');
+    expect(find.text('Choose a date to see it here.'), findsOneWidget);
+    await open(tester, t, '/dates/$dateId');
+    expect(find.text('1 Lane Road, Kothrud'), findsOneWidget);
+    // Both panes: the list still names the next date.
+    expect(find.text('Directions'), findsNWidgets(2));
+    expect(find.byTooltip('Back'), findsNothing);
+  });
+}

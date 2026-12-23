@@ -12,4 +12,4 @@ export const button = {
 export const textLink = "underline underline-offset-4";
 
 export const input =
-  "block w-full min-h-11 rounded-chip border border-field-line bg-paper px-3 py-2 text-base side:min-h-9 side:text-[15px]";
+  "block w-full min-h-11 rounded-chip border border-field-line bg-paper px-3 py-2 text-base aria-invalid:border-danger side:min-h-9 side:text-[15px]";

@@ -11,6 +11,10 @@ function fake(changes: Change[], failFor = "") {
       return Promise.resolve();
     },
     hashPhone: (phone) => Promise.resolve(`hash(${phone})`),
+    eraseUnderage(userId) {
+      calls.push(`erase ${userId}`);
+      return Promise.resolve();
+    },
     record(id, ok, hash, error) {
       calls.push(`record ${id} ${ok} ${hash} ${error}`);
       return Promise.resolve();
@@ -19,7 +23,7 @@ function fake(changes: Change[], failFor = "") {
   return { deps, calls };
 }
 
-const change = (id: string, user: string, action: "ban" | "unban", phone: string | null) => ({
+const change = (id: string, user: string, action: Change["action"], phone: string | null) => ({
   id,
   user_id: user,
   action,
@@ -45,4 +49,10 @@ Deno.test("one failure is recorded and does not stop the rest", async () => {
     "auth u2 false",
     "record 2 true null null",
   ]);
+});
+
+Deno.test("an under-age finding erases the account and is not a ban", async () => {
+  const { deps, calls } = fake([change("3", "u3", "erase_underage", "+919876543210")]);
+  await (await handleMemberAccess(deps)).body?.cancel();
+  assertEquals(calls, ["erase u3", "record 3 true null null"]);
 });
