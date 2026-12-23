@@ -58,6 +58,7 @@ final class Event {
       capacity = asIntOrNull(json['capacity']) ?? 0,
       going = asIntOrNull(json['going']) ?? 0,
       spotsLeft = asIntOrNull(json['spots_left']) ?? 0,
+      cancelled = json['cancelled'] == true,
       myRsvp = json['my_rsvp'] == null
           ? null
           : MyRsvp.fromJson(asJson(json['my_rsvp'])),
@@ -83,6 +84,9 @@ final class Event {
   final int capacity;
   final int going;
   final int spotsLeft;
+
+  /// Still shown to those who had asked for a place, with no ticket.
+  final bool cancelled;
   final MyRsvp? myRsvp;
   final EventPicks? picks;
 }

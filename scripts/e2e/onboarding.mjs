@@ -4,6 +4,7 @@
 // supabase/functions/.env. Run with the local stack up: npm run e2e:onboarding
 import { createHmac, randomUUID } from "node:crypto";
 import {
+  INTERNAL_API,
   check,
   client,
   finish,
@@ -257,7 +258,7 @@ try {
   check("embedding is skipped without a key", embed.body?.skipped === "not_configured", embed.body);
 
   psql(`delete from vault.secrets where name in ('project_url', 'cron_secret');
-        select vault.create_secret('http://supabase_kong_mila:8000', 'project_url');
+        select vault.create_secret('${INTERNAL_API}', 'project_url');
         select vault.create_secret('${secrets.CRON_SECRET}', 'cron_secret');`);
   const request = psql("select public.invoke_edge_function('purge-files')");
   let status = "";

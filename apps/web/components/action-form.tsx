@@ -53,6 +53,9 @@ export function ActionForm({ action, children, className, summary, danger }: Pro
     // Sent this way, React doesn't empty the form afterwards.
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    // Which button was pressed, as a plain post would say.
+    const pressed = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    if (pressed?.name) data.append(pressed.name, pressed.value);
     startTransition(() => send(data));
   };
 

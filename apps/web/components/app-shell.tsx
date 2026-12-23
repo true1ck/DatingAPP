@@ -24,7 +24,7 @@ export function AppShell({ product, subtitle, items, children }: Props) {
     </ul>
   );
   return (
-    <div className="min-h-screen side:grid side:grid-cols-[224px_minmax(0,1fr)]">
+    <div className="min-h-screen side:grid side:grid-cols-[224px_minmax(0,1fr)] print:block">
       <a
         href="#main"
         className="sr-only z-30 rounded-chip bg-ink px-3 py-2 text-paper focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
@@ -32,7 +32,7 @@ export function AppShell({ product, subtitle, items, children }: Props) {
         Skip to content
       </a>
 
-      <header className="relative flex items-center justify-between gap-3 border-b border-hairline px-4 py-3 side:hidden">
+      <header className="relative flex items-center justify-between gap-3 border-b border-hairline px-4 py-3 side:hidden print:hidden">
         <div>
           <Wordmark suffix={product} />
           <p className="truncate text-xs text-ink2">{subtitle}</p>
@@ -45,7 +45,7 @@ export function AppShell({ product, subtitle, items, children }: Props) {
         </Menu>
       </header>
 
-      <header className="hidden border-r border-hairline px-4 py-6 side:flex side:flex-col">
+      <header className="hidden border-r border-hairline px-4 py-6 side:flex side:flex-col print:hidden">
         <div className="mb-6 px-2.5">
           <Wordmark suffix={product} />
           <p className="mt-1 text-xs break-words text-ink2">{subtitle}</p>

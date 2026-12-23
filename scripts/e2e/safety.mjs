@@ -6,6 +6,7 @@
 // npm run e2e:safety
 import { randomUUID } from "node:crypto";
 import {
+  INTERNAL_API,
   check,
   client,
   finish,
@@ -74,7 +75,7 @@ try {
   await startFakes();
   await fetch(`${FAKES}/sent`, { method: "DELETE" });
   psql(`delete from vault.secrets where name in ('project_url', 'cron_secret');
-        select vault.create_secret('http://supabase_kong_mila:8000', 'project_url');
+        select vault.create_secret('${INTERNAL_API}', 'project_url');
         select vault.create_secret('${secrets.CRON_SECRET}', 'cron_secret');
         update public.app_config set value = '"https://mila.example"' where key = 'site_url';
         update public.app_config set value = 'false' where key = 'payments_enabled';

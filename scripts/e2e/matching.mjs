@@ -8,7 +8,16 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { checkAlerts } from "./alerts.mjs";
-import { check, client, finish, functionEnv, psql, sleep, stackEnv } from "./lib.mjs";
+import {
+  INTERNAL_API,
+  check,
+  client,
+  finish,
+  functionEnv,
+  psql,
+  sleep,
+  stackEnv,
+} from "./lib.mjs";
 
 const env = stackEnv();
 const secrets = functionEnv();
@@ -222,7 +231,7 @@ try {
   psql(`update public.match_runs set week_start = week_start - 7 where id = '${first}';
         update public.profiles set last_intro_at = now() - interval '7 days'
         where last_intro_at is not null;
-        select vault.create_secret('http://supabase_kong_mila:8000', 'project_url');
+        select vault.create_secret('${INTERNAL_API}', 'project_url');
         select vault.create_secret('${secrets.CRON_SECRET}', 'cron_secret');`);
   const kicked = psql(`select public.start_weekly_runs(${wednesday})`);
   check("the schedule starts the weekly run", kicked === "1", kicked);

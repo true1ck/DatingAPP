@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/notifications.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/domain/verification.dart';
@@ -34,6 +35,7 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
   bool _foreground = true;
   bool _busy = false;
   Object? _error;
+  PushPermission? _push;
 
   @override
   void initState() {
@@ -42,6 +44,7 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
       onResume: () {
         _foreground = true;
         _polls = 0;
+        unawaited(_readPermission());
         unawaited(_reload());
       },
       onPause: () {
@@ -49,6 +52,7 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
         _stopPolling();
       },
     );
+    unawaited(_readPermission());
     ref.listenManual(verificationProvider, (_, next) {
       final waiting = next.value?.step == VerificationStep.checking;
       waiting ? _startPolling() : _stopPolling();
@@ -60,6 +64,46 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
     _lifecycle.dispose();
     _poll?.cancel();
     super.dispose();
+  }
+
+  Future<void> _readPermission() async {
+    final service = ref.read(pushProvider);
+    final permission = service.available
+        ? await service.permission()
+        : PushPermission.unavailable;
+    if (mounted) setState(() => _push = permission);
+  }
+
+  Future<void> _allowNotifications() async {
+    final permission = await ref.read(deviceRegistrarProvider).enable();
+    if (mounted) setState(() => _push = permission);
+  }
+
+  /// While someone waits for a result, the one time to ask for notifications
+  /// before they have joined. Nothing where there is no push, as on the web.
+  List<Widget> _notifications(BuildContext context, VerificationStep step) {
+    if (step != VerificationStep.call && step != VerificationStep.checking) {
+      return const [];
+    }
+    final l10n = AppLocalizations.of(context);
+    final style = context.type.body.copyWith(color: context.colors.ink2);
+    return switch (_push) {
+      PushPermission.notAsked => [
+        const SizedBox(height: 16),
+        Text(l10n.verificationNotifyAsk, style: style),
+        const SizedBox(height: 12),
+        MilaButton(
+          label: l10n.verificationAllowNotifications,
+          variant: MilaButtonVariant.outline,
+          onPressed: () => unawaited(_allowNotifications()),
+        ),
+      ],
+      PushPermission.denied => [
+        const SizedBox(height: 16),
+        Text(l10n.verificationNotifyOff, style: style),
+      ],
+      _ => const [],
+    };
   }
 
   bool get _gaveUp => _polls >= pollFor.inSeconds ~/ pollEvery.inSeconds;
@@ -301,6 +345,7 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
           tone: checkStatus.$2,
         ),
       ],
+      ..._notifications(context, step),
       const SizedBox(height: 12),
       Align(
         alignment: AlignmentDirectional.centerStart,

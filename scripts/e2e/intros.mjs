@@ -6,8 +6,10 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createPublicKey, randomUUID } from "node:crypto";
 import {
+  INTERNAL_API,
   check,
   client,
+  container,
   finish,
   functionEnv,
   psql,
@@ -88,7 +90,7 @@ const pending = (where = "true") =>
 
 /** A psql session of its own, for two transactions that overlap. */
 function session() {
-  const child = spawn("docker", ["exec", "-i", "supabase_db_mila", "psql", "-U", "postgres",
+  const child = spawn("docker", ["exec", "-i", container("db"), "psql", "-U", "postgres",
     "-At", "-v", "ON_ERROR_STOP=1"]);
   let out = "";
   child.stdout.on("data", (chunk) => (out += chunk));
@@ -160,7 +162,7 @@ try {
 
   // Nothing here calls push-send: pg_cron does, signed, within a minute.
   sendNow();
-  psql(`select vault.create_secret('http://supabase_kong_mila:8000', 'project_url');
+  psql(`select vault.create_secret('${INTERNAL_API}', 'project_url');
         select vault.create_secret('${secrets.CRON_SECRET}', 'cron_secret');`);
   const pushes = await until(async () => {
     const sent = await received("push");
@@ -306,7 +308,7 @@ try {
     { seconds, left: pending() });
   check("each was delivered once", counts.distinct === 10000 && counts.total === 10000,
     { ...counts, repeated: counts.repeated.length });
-  const log = spawnSync("docker", ["logs", "--since", since, "supabase_edge_runtime_mila"],
+  const log = spawnSync("docker", ["logs", "--since", since, container("edge_runtime")],
     { encoding: "utf8" });
   check("no run hit the runtime's CPU limit",
     !`${log.stdout}${log.stderr}`.includes("CPU time hard limit"), "see docker logs");
@@ -319,7 +321,7 @@ try {
   enqueue(1);
   const running = callSender().catch(() => null);
   await until(async () => (await fakes("/pushes")).distinct >= 100, 30, 100);
-  execFileSync("docker", ["restart", "-t", "0", "supabase_edge_runtime_mila"]);
+  execFileSync("docker", ["restart", "-t", "0", container("edge_runtime")]);
   await running;
   const recorded = new Set(psql(`select id from public.notifications
     where sent_at is not null and user_id in (${bulkMembers})`).split("\n").filter(Boolean));

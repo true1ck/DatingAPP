@@ -1,16 +1,22 @@
 "use client";
 
-import { startTransition, useActionState, type FormEvent } from "react";
-import { inviteStaff, type InviteState } from "@/app/(admin)/admin/staff/actions";
-import { staffRoles } from "@/lib/admin/staff";
+import { startTransition, useActionState, type FormEvent, type ReactNode } from "react";
+import type { InviteState } from "@/lib/admin/invite";
 import { button, input } from "./button";
 import { CopyButton } from "./copy-button";
 import { SubmitButton } from "./submit-button";
 
 const label = "mb-1 block text-xs font-medium text-ink2";
 
-export function InviteForm() {
-  const [state, send, pending] = useActionState<InviteState, FormData>(inviteStaff, {});
+type Props = {
+  action: (state: InviteState, data: FormData) => Promise<InviteState>;
+  /** Fields beside the address: a role, or which partner. */
+  children?: ReactNode;
+};
+
+/** Invites one address, and shows the sign-in link when it couldn't be mailed. */
+export function InviteForm({ action, children }: Props) {
+  const [state, send, pending] = useActionState<InviteState, FormData>(action, {});
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     // Sent this way, what was typed stays if it is turned down.
@@ -34,21 +40,7 @@ export function InviteForm() {
           </label>
           <input id="email" name="email" type="email" autoComplete="off" required className={input} />
         </div>
-        <div>
-          <label htmlFor="role" className={label}>
-            Role
-          </label>
-          <select id="role" name="role" required defaultValue="" className={input}>
-            <option value="" disabled>
-              Choose a role
-            </option>
-            {staffRoles.map((r) => (
-              <option key={r.role} value={r.role}>
-                {r.label}: {r.can}
-              </option>
-            ))}
-          </select>
-        </div>
+        {children}
         <SubmitButton className={button.primary}>Invite</SubmitButton>
       </form>
 

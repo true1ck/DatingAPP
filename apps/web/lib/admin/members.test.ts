@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { auditNote, auditWords, paiseFrom, refundable, stateWords } from "./members.ts";
+import {
+  appShowsMessages,
+  auditNote,
+  auditWords,
+  paiseFrom,
+  refundable,
+  stateWords,
+} from "./members.ts";
 
 test("rupees typed by a person become paise, or nothing", () => {
   assert.equal(paiseFrom("399"), 39900);
@@ -26,4 +33,11 @@ test("states and history read as words", () => {
   assert.equal(auditNote({ text: "Hello" }), "Hello");
   assert.equal(auditNote({ found: 2 }), null);
   assert.equal(auditNote(null), null);
+});
+
+test("messages can be read once someone has finished joining", () => {
+  for (const state of ["approved", "active", "paused"]) assert.equal(appShowsMessages(state), true);
+  for (const state of ["phone_verified", "id_verified", "rejected", "banned"]) {
+    assert.equal(appShowsMessages(state), false, state);
+  }
 });

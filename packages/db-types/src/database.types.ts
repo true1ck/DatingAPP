@@ -21,14 +21,14 @@ export type Database = {
                   ]
                 },"app_config": {
                   Row: {
-                    "is_public": boolean,"key": string,"updated_at": string,"value": NonNullable<Json>
+                    "description": string,"is_public": boolean,"key": string,"updated_at": string,"value": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "is_public"?: boolean,"key": string,"updated_at"?: string,"value": NonNullable<Json>
+                    "description"?: string,"is_public"?: boolean,"key": string,"updated_at"?: string,"value": NonNullable<Json>
                   }
                   Update: {
-                    "is_public"?: boolean,"key"?: string,"updated_at"?: string,"value"?: NonNullable<Json>
+                    "description"?: string,"is_public"?: boolean,"key"?: string,"updated_at"?: string,"value"?: NonNullable<Json>
                   }
                   Relationships: [
                     
@@ -123,6 +123,12 @@ isOneToOne: false
       foreignKeyName: "blocks_blocked_id_fkey"
       columns: ["blocked_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "blocks_blocked_id_fkey"
+      columns: ["blocked_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -130,6 +136,12 @@ isOneToOne: false
       columns: ["blocked_id"]
 isOneToOne: false
       referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "blocks_blocker_id_fkey"
+      columns: ["blocker_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "blocks_blocker_id_fkey"
@@ -181,9 +193,9 @@ isOneToOne: true
                   ]
                 },"cities": {
                   Row: {
-                    "code": string,"created_at": string,"is_open": boolean,"max_male_share": number,"name": string,"require_pair_review": boolean,"timezone": string,"weekly_matching_open": boolean
+                    "code": string,"created_at": string,"is_open": boolean,"max_male_share": number,"name": string,"require_pair_review": boolean,"timezone": string,"weekly_matching_open": boolean,"admin_city_json": Json | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "admin_city_json"
                   Insert: {
                     "code": string,"created_at"?: string,"is_open"?: boolean,"max_male_share"?: number,"name": string,"require_pair_review"?: boolean,"timezone"?: string,"weekly_matching_open"?: boolean
                   }
@@ -206,6 +218,12 @@ isOneToOne: true
                   }
                   Relationships: [
                     {
+      foreignKeyName: "consents_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "consents_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
@@ -241,6 +259,12 @@ isOneToOne: false
       foreignKeyName: "conversation_reads_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "conversation_reads_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -267,6 +291,12 @@ isOneToOne: false
       foreignKeyName: "conversations_a_id_fkey"
       columns: ["a_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "conversations_a_id_fkey"
+      columns: ["a_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -274,6 +304,12 @@ isOneToOne: false
       columns: ["a_id"]
 isOneToOne: false
       referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "conversations_b_id_fkey"
+      columns: ["b_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "conversations_b_id_fkey"
@@ -293,21 +329,33 @@ isOneToOne: false
 isOneToOne: true
       referencedRelation: "dates"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "conversations_date_id_fkey"
+      columns: ["date_id"]
+isOneToOne: true
+      referencedRelation: "kpi_intros"
+      referencedColumns: ["date_id"]
     }
                   ]
                 },"data_requests": {
                   Row: {
-                    "completed_at": string | null,"file_path": string | null,"id": string,"kind": Database["public"]['Enums']["data_request_kind"],"requested_at": string,"status": string,"user_id": string | null
+                    "attempts": number,"base_url": string | null,"claimed_at": string | null,"completed_at": string | null,"error": string | null,"file_path": string | null,"id": string,"kind": Database["public"]['Enums']["data_request_kind"],"requested_at": string,"status": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "completed_at"?: string | null,"file_path"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["data_request_kind"],"requested_at"?: string,"status"?: string,"user_id"?: string | null
+                    "attempts"?: number,"base_url"?: string | null,"claimed_at"?: string | null,"completed_at"?: string | null,"error"?: string | null,"file_path"?: string | null,"id"?: string,"kind": Database["public"]['Enums']["data_request_kind"],"requested_at"?: string,"status"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "completed_at"?: string | null,"file_path"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["data_request_kind"],"requested_at"?: string,"status"?: string,"user_id"?: string | null
+                    "attempts"?: number,"base_url"?: string | null,"claimed_at"?: string | null,"completed_at"?: string | null,"error"?: string | null,"file_path"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["data_request_kind"],"requested_at"?: string,"status"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "data_requests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "data_requests_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
@@ -340,6 +388,18 @@ isOneToOne: false
       referencedRelation: "dates"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "date_checkins_date_id_fkey"
+      columns: ["date_id"]
+isOneToOne: false
+      referencedRelation: "kpi_intros"
+      referencedColumns: ["date_id"]
+    },{
+      foreignKeyName: "date_checkins_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "date_checkins_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
@@ -369,6 +429,12 @@ isOneToOne: false
       foreignKeyName: "dates_cancelled_by_fkey"
       columns: ["cancelled_by"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_cancelled_by_fkey"
+      columns: ["cancelled_by"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -376,6 +442,12 @@ isOneToOne: false
       columns: ["cancelled_by"]
 isOneToOne: false
       referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_held_by_fkey"
+      columns: ["held_by"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "dates_held_by_fkey"
@@ -396,6 +468,18 @@ isOneToOne: true
       referencedRelation: "introductions"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "dates_intro_id_fkey"
+      columns: ["intro_id"]
+isOneToOne: true
+      referencedRelation: "kpi_intros"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_payer_id_fkey"
+      columns: ["payer_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "dates_payer_id_fkey"
       columns: ["payer_id"]
 isOneToOne: false
@@ -406,6 +490,12 @@ isOneToOne: false
       columns: ["payer_id"]
 isOneToOne: false
       referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_picked_by_fkey"
+      columns: ["picked_by"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "dates_picked_by_fkey"
@@ -443,6 +533,12 @@ isOneToOne: false
       foreignKeyName: "devices_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "devices_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -475,6 +571,12 @@ isOneToOne: false
       foreignKeyName: "drop_views_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "drop_views_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -484,6 +586,52 @@ isOneToOne: false
       referencedRelation: "public_profiles"
       referencedColumns: ["id"]
     }
+                  ]
+                },"erased_blocks": {
+                  Row: {
+                    "blocker_id": string,"expires_at": string,"phone_key": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "blocker_id": string,"expires_at"?: string,"phone_key": string
+                  }
+                  Update: {
+                    "blocker_id"?: string,"expires_at"?: string,"phone_key"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "erased_blocks_blocker_id_fkey"
+      columns: ["blocker_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "erased_blocks_blocker_id_fkey"
+      columns: ["blocker_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "erased_blocks_blocker_id_fkey"
+      columns: ["blocker_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"erasures": {
+                  Row: {
+                    "erased_at": string,"user_id_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "erased_at"?: string,"user_id_hash": string
+                  }
+                  Update: {
+                    "erased_at"?: string,"user_id_hash"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"event_picks": {
                   Row: {
@@ -507,6 +655,12 @@ isOneToOne: false
       foreignKeyName: "event_picks_picked_id_fkey"
       columns: ["picked_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_picks_picked_id_fkey"
+      columns: ["picked_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -514,6 +668,12 @@ isOneToOne: false
       columns: ["picked_id"]
 isOneToOne: false
       referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_picks_picker_id_fkey"
+      columns: ["picker_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "event_picks_picker_id_fkey"
@@ -546,6 +706,12 @@ isOneToOne: false
       columns: ["event_id"]
 isOneToOne: false
       referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_rsvps_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "event_rsvps_user_id_fkey"
@@ -632,6 +798,18 @@ isOneToOne: false
       referencedRelation: "dates"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "feedback_date_id_fkey"
+      columns: ["date_id"]
+isOneToOne: false
+      referencedRelation: "kpi_intros"
+      referencedColumns: ["date_id"]
+    },{
+      foreignKeyName: "feedback_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "feedback_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
@@ -644,6 +822,20 @@ isOneToOne: false
       referencedRelation: "public_profiles"
       referencedColumns: ["id"]
     }
+                  ]
+                },"host_health": {
+                  Row: {
+                    "disk_used_percent": number,"last_backup_at": string | null,"only_row": boolean,"reported_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "disk_used_percent": number,"last_backup_at"?: string | null,"only_row"?: boolean,"reported_at"?: string
+                  }
+                  Update: {
+                    "disk_used_percent"?: number,"last_backup_at"?: string | null,"only_row"?: boolean,"reported_at"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"idempotency_keys": {
                   Row: {
@@ -676,6 +868,12 @@ isOneToOne: false
       columns: ["question_id"]
 isOneToOne: false
       referencedRelation: "interview_questions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "interview_answers_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "interview_answers_user_id_fkey"
@@ -724,6 +922,18 @@ isOneToOne: false
       referencedRelation: "introductions"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "intro_responses_intro_id_fkey"
+      columns: ["intro_id"]
+isOneToOne: false
+      referencedRelation: "kpi_intros"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "intro_responses_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "intro_responses_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
@@ -753,6 +963,12 @@ isOneToOne: false
       foreignKeyName: "introductions_a_id_fkey"
       columns: ["a_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "introductions_a_id_fkey"
+      columns: ["a_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -760,6 +976,12 @@ isOneToOne: false
       columns: ["a_id"]
 isOneToOne: false
       referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "introductions_b_id_fkey"
+      columns: ["b_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "introductions_b_id_fkey"
@@ -817,6 +1039,12 @@ isOneToOne: false
       foreignKeyName: "invites_inviter_id_fkey"
       columns: ["inviter_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "invites_inviter_id_fkey"
+      columns: ["inviter_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -824,6 +1052,12 @@ isOneToOne: false
       columns: ["inviter_id"]
 isOneToOne: false
       referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "invites_redeemed_by_fkey"
+      columns: ["redeemed_by"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "invites_redeemed_by_fkey"
@@ -856,6 +1090,12 @@ isOneToOne: false
       columns: ["run_id"]
 isOneToOne: false
       referencedRelation: "match_runs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "match_run_pool_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "match_run_pool_user_id_fkey"
@@ -913,6 +1153,12 @@ isOneToOne: false
       foreignKeyName: "messages_sender_id_fkey"
       columns: ["sender_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "messages_sender_id_fkey"
+      columns: ["sender_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -939,6 +1185,12 @@ isOneToOne: false
       foreignKeyName: "moderation_queue_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_queue_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -962,6 +1214,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "notification_settings_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "notification_settings_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: true
@@ -1005,6 +1263,12 @@ isOneToOne: true
       foreignKeyName: "notifications_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -1045,6 +1309,12 @@ isOneToOne: false
       foreignKeyName: "pair_scores_a_id_fkey"
       columns: ["a_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pair_scores_a_id_fkey"
+      columns: ["a_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -1052,6 +1322,12 @@ isOneToOne: false
       columns: ["a_id"]
 isOneToOne: false
       referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pair_scores_b_id_fkey"
+      columns: ["b_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "pair_scores_b_id_fkey"
@@ -1159,6 +1435,12 @@ isOneToOne: false
       foreignKeyName: "partner_members_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: true
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "partner_members_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -1242,6 +1524,12 @@ isOneToOne: false
       referencedRelation: "dates"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "payments_date_id_fkey"
+      columns: ["date_id"]
+isOneToOne: false
+      referencedRelation: "kpi_intros"
+      referencedColumns: ["date_id"]
+    },{
       foreignKeyName: "payments_event_id_fkey"
       columns: ["event_id"]
 isOneToOne: false
@@ -1252,6 +1540,12 @@ isOneToOne: false
       columns: ["slot_id"]
 isOneToOne: false
       referencedRelation: "venue_slots"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payments_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "payments_user_id_fkey"
@@ -1283,6 +1577,12 @@ isOneToOne: false
       foreignKeyName: "photos_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "photos_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -1309,6 +1609,12 @@ isOneToOne: false
       foreignKeyName: "preferences_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "preferences_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -1332,6 +1638,12 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
+      foreignKeyName: "private_details_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "private_details_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: true
@@ -1367,6 +1679,12 @@ isOneToOne: false
       foreignKeyName: "profile_prompts_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profile_prompts_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -1379,14 +1697,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "area_id": string | null,"banned_from": Database["public"]['Enums']["onboarding_state"] | null,"birth_date": string | null,"city_code": string | null,"company": string | null,"cooldown_until": string | null,"created_at": string,"deleted_at": string | null,"diet": string | null,"drinking": string | null,"education": string | null,"first_name": string,"gender": Database["public"]['Enums']["gender"] | null,"has_children": boolean | null,"height_cm": number | null,"id": string,"ignored_weeks": number,"intent": Database["public"]['Enums']["intent"] | null,"interested_in": (Database["public"]['Enums']["gender"])[],"invites_left": number,"is_reviewed": boolean,"is_test": boolean,"job_title": string | null,"languages": (string)[],"last_active_at": string,"last_intro_at": string | null,"onboarding_state": Database["public"]['Enums']["onboarding_state"],"paused_at": string | null,"private_photos": boolean,"profile_submitted_at": string | null,"reliability": number,"religion": string | null,"review_note": string | null,"smoking": string | null,"suspend_reason": string | null,"suspended_at": string | null,"suspended_by": string | null,"updated_at": string,"wants_children": string | null
+                    "area_id": string | null,"banned_from": Database["public"]['Enums']["onboarding_state"] | null,"birth_date": string | null,"city_code": string | null,"company": string | null,"cooldown_until": string | null,"created_at": string,"deleted_at": string | null,"deleted_from_state": Database["public"]['Enums']["onboarding_state"] | null,"diet": string | null,"drinking": string | null,"education": string | null,"erase_after": string | null,"erasing_at": string | null,"first_name": string,"gender": Database["public"]['Enums']["gender"] | null,"has_children": boolean | null,"height_cm": number | null,"id": string,"ignored_weeks": number,"inactive_notice": number,"inactive_notice_at": string | null,"intent": Database["public"]['Enums']["intent"] | null,"interested_in": (Database["public"]['Enums']["gender"])[],"invites_left": number,"is_reviewed": boolean,"is_test": boolean,"job_title": string | null,"languages": (string)[],"last_active_at": string,"last_intro_at": string | null,"onboarding_state": Database["public"]['Enums']["onboarding_state"],"paused_at": string | null,"private_photos": boolean,"profile_submitted_at": string | null,"reliability": number,"religion": string | null,"review_note": string | null,"smoking": string | null,"suspend_reason": string | null,"suspended_at": string | null,"suspended_by": string | null,"updated_at": string,"wants_children": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "area_id"?: string | null,"banned_from"?: Database["public"]['Enums']["onboarding_state"] | null,"birth_date"?: string | null,"city_code"?: string | null,"company"?: string | null,"cooldown_until"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"diet"?: string | null,"drinking"?: string | null,"education"?: string | null,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"has_children"?: boolean | null,"height_cm"?: number | null,"id": string,"ignored_weeks"?: number,"intent"?: Database["public"]['Enums']["intent"] | null,"interested_in"?: (Database["public"]['Enums']["gender"])[],"invites_left"?: number,"is_reviewed"?: boolean,"is_test"?: boolean,"job_title"?: string | null,"languages"?: (string)[],"last_active_at"?: string,"last_intro_at"?: string | null,"onboarding_state"?: Database["public"]['Enums']["onboarding_state"],"paused_at"?: string | null,"private_photos"?: boolean,"profile_submitted_at"?: string | null,"reliability"?: number,"religion"?: string | null,"review_note"?: string | null,"smoking"?: string | null,"suspend_reason"?: string | null,"suspended_at"?: string | null,"suspended_by"?: string | null,"updated_at"?: string,"wants_children"?: string | null
+                    "area_id"?: string | null,"banned_from"?: Database["public"]['Enums']["onboarding_state"] | null,"birth_date"?: string | null,"city_code"?: string | null,"company"?: string | null,"cooldown_until"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"deleted_from_state"?: Database["public"]['Enums']["onboarding_state"] | null,"diet"?: string | null,"drinking"?: string | null,"education"?: string | null,"erase_after"?: string | null,"erasing_at"?: string | null,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"has_children"?: boolean | null,"height_cm"?: number | null,"id": string,"ignored_weeks"?: number,"inactive_notice"?: number,"inactive_notice_at"?: string | null,"intent"?: Database["public"]['Enums']["intent"] | null,"interested_in"?: (Database["public"]['Enums']["gender"])[],"invites_left"?: number,"is_reviewed"?: boolean,"is_test"?: boolean,"job_title"?: string | null,"languages"?: (string)[],"last_active_at"?: string,"last_intro_at"?: string | null,"onboarding_state"?: Database["public"]['Enums']["onboarding_state"],"paused_at"?: string | null,"private_photos"?: boolean,"profile_submitted_at"?: string | null,"reliability"?: number,"religion"?: string | null,"review_note"?: string | null,"smoking"?: string | null,"suspend_reason"?: string | null,"suspended_at"?: string | null,"suspended_by"?: string | null,"updated_at"?: string,"wants_children"?: string | null
                   }
                   Update: {
-                    "area_id"?: string | null,"banned_from"?: Database["public"]['Enums']["onboarding_state"] | null,"birth_date"?: string | null,"city_code"?: string | null,"company"?: string | null,"cooldown_until"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"diet"?: string | null,"drinking"?: string | null,"education"?: string | null,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"has_children"?: boolean | null,"height_cm"?: number | null,"id"?: string,"ignored_weeks"?: number,"intent"?: Database["public"]['Enums']["intent"] | null,"interested_in"?: (Database["public"]['Enums']["gender"])[],"invites_left"?: number,"is_reviewed"?: boolean,"is_test"?: boolean,"job_title"?: string | null,"languages"?: (string)[],"last_active_at"?: string,"last_intro_at"?: string | null,"onboarding_state"?: Database["public"]['Enums']["onboarding_state"],"paused_at"?: string | null,"private_photos"?: boolean,"profile_submitted_at"?: string | null,"reliability"?: number,"religion"?: string | null,"review_note"?: string | null,"smoking"?: string | null,"suspend_reason"?: string | null,"suspended_at"?: string | null,"suspended_by"?: string | null,"updated_at"?: string,"wants_children"?: string | null
+                    "area_id"?: string | null,"banned_from"?: Database["public"]['Enums']["onboarding_state"] | null,"birth_date"?: string | null,"city_code"?: string | null,"company"?: string | null,"cooldown_until"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"deleted_from_state"?: Database["public"]['Enums']["onboarding_state"] | null,"diet"?: string | null,"drinking"?: string | null,"education"?: string | null,"erase_after"?: string | null,"erasing_at"?: string | null,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"has_children"?: boolean | null,"height_cm"?: number | null,"id"?: string,"ignored_weeks"?: number,"inactive_notice"?: number,"inactive_notice_at"?: string | null,"intent"?: Database["public"]['Enums']["intent"] | null,"interested_in"?: (Database["public"]['Enums']["gender"])[],"invites_left"?: number,"is_reviewed"?: boolean,"is_test"?: boolean,"job_title"?: string | null,"languages"?: (string)[],"last_active_at"?: string,"last_intro_at"?: string | null,"onboarding_state"?: Database["public"]['Enums']["onboarding_state"],"paused_at"?: string | null,"private_photos"?: boolean,"profile_submitted_at"?: string | null,"reliability"?: number,"religion"?: string | null,"review_note"?: string | null,"smoking"?: string | null,"suspend_reason"?: string | null,"suspended_at"?: string | null,"suspended_by"?: string | null,"updated_at"?: string,"wants_children"?: string | null
                   }
                   Relationships: [
                     {
@@ -1501,6 +1819,12 @@ isOneToOne: true
       foreignKeyName: "reports_reported_id_fkey"
       columns: ["reported_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_reported_id_fkey"
+      columns: ["reported_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -1508,6 +1832,12 @@ isOneToOne: false
       columns: ["reported_id"]
 isOneToOne: false
       referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_reporter_id_fkey"
+      columns: ["reporter_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "reports_reporter_id_fkey"
@@ -1522,6 +1852,20 @@ isOneToOne: false
       referencedRelation: "public_profiles"
       referencedColumns: ["id"]
     }
+                  ]
+                },"server_secrets": {
+                  Row: {
+                    "name": string,"value": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "name": string,"value": string
+                  }
+                  Update: {
+                    "name"?: string,"value"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"share_links": {
                   Row: {
@@ -1540,6 +1884,18 @@ isOneToOne: false
       columns: ["date_id"]
 isOneToOne: false
       referencedRelation: "dates"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "share_links_date_id_fkey"
+      columns: ["date_id"]
+isOneToOne: false
+      referencedRelation: "kpi_intros"
+      referencedColumns: ["date_id"]
+    },{
+      foreignKeyName: "share_links_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "share_links_user_id_fkey"
@@ -1582,6 +1938,58 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"support_replies": {
+                  Row: {
+                    "created_at": string,"id": string,"request_id": string,"staff_id": string | null,"text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"request_id": string,"staff_id"?: string | null,"text": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"request_id"?: string,"staff_id"?: string | null,"text"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "support_replies_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: false
+      referencedRelation: "support_requests"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"support_requests": {
+                  Row: {
+                    "closed_at": string | null,"created_at": string,"id": string,"message": string,"reference": string,"replied_at": string | null,"respond_by": string | null,"status": string,"topic": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closed_at"?: string | null,"created_at"?: string,"id"?: string,"message": string,"reference": string,"replied_at"?: string | null,"respond_by"?: string | null,"status"?: string,"topic": string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "closed_at"?: string | null,"created_at"?: string,"id"?: string,"message"?: string,"reference"?: string,"replied_at"?: string | null,"respond_by"?: string | null,"status"?: string,"topic"?: string,"user_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "support_requests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "support_requests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "support_requests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"venue_slots": {
                   Row: {
@@ -1651,6 +2059,12 @@ isOneToOne: false
       foreignKeyName: "verifications_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "verifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
@@ -1684,7 +2098,77 @@ isOneToOne: false
                 }
           }
           Views: {
-            "public_profiles": {
+            "kpi_intros": {
+                  Row: {
+                    "a_id": string,"b_id": string,"booked": boolean | null,"both_showed": boolean | null,"city_code": string,"confirmed_at": string | null,"date_id": string | null,"date_status": Database["public"]['Enums']["date_status"] | null,"id": string,"meet_again": boolean | null,"mutual_at": string | null,"over": boolean | null,"sent_at": string | null,"starts_at": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "introductions_a_id_fkey"
+      columns: ["a_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "introductions_a_id_fkey"
+      columns: ["a_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "introductions_a_id_fkey"
+      columns: ["a_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "introductions_b_id_fkey"
+      columns: ["b_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "introductions_b_id_fkey"
+      columns: ["b_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "introductions_b_id_fkey"
+      columns: ["b_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "introductions_city_code_fkey"
+      columns: ["city_code"]
+isOneToOne: false
+      referencedRelation: "cities"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"kpi_members": {
+                  Row: {
+                    "approved_at": string | null,"city_code": string | null,"first_intro_at": string | null,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"onboarding_state": Database["public"]['Enums']["onboarding_state"],"verified_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "approved_at"?: never,"city_code"?: string | null,"first_intro_at"?: never,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string | null,"onboarding_state"?: Database["public"]['Enums']["onboarding_state"] | null,"verified_at"?: never
+                         }
+                        Update: {
+                           "approved_at"?: never,"city_code"?: string | null,"first_intro_at"?: never,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string | null,"onboarding_state"?: Database["public"]['Enums']["onboarding_state"] | null,"verified_at"?: never
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "profiles_city_code_fkey"
+      columns: ["city_code"]
+isOneToOne: false
+      referencedRelation: "cities"
+      referencedColumns: ["code"]
+    }
+                  ]
+                },"public_profiles": {
                   Row: {
                     "age": number | null,"area": string | null,"company": string | null,"diet": string | null,"drinking": string | null,"education": string | null,"first_name": string,"height_cm": number | null,"id": string,"intent": Database["public"]['Enums']["intent"] | null,"job_title": string | null,"languages": (string)[],"private_photos": boolean,"religion": string | null,"smoking": string | null,"verified": boolean | null,"wants_children": string | null
                   }
@@ -1710,6 +2194,12 @@ isOneToOne: false
 "admin_approve_all":
 { Args: { "min_score"?: number,"run_id": string }; Returns: Json
                            },
+"admin_area_save":
+{ Args: { "area_id"?: string,"city_code": string,"lat": number,"lng": number,"name": string }; Returns: Json
+                           },
+"admin_areas":
+{ Args: { "city_code": string }; Returns: Json
+                           },
 "admin_ban":
 { Args: { "reason": string,"user_id": string }; Returns: Json
                            },
@@ -1719,14 +2209,35 @@ isOneToOne: false
 "admin_checkin_resolve":
 { Args: { "checkin_id": string,"note": string,"outcome": string }; Returns: undefined
                            },
+"admin_city_json":
+{ Args: { "p_city": Omit<Database["public"]['Tables']["cities"]['Row'], Database["public"]['Tables']["cities"]['ComputedFields']> }; Returns: Json
+                           },
+"admin_city_set":
+{ Args: { "city_code": string,"is_open"?: boolean,"max_male_share"?: number,"require_pair_review"?: boolean,"weekly_matching_open"?: boolean }; Returns: Json
+                           },
+"admin_config":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_config_set":
+{ Args: { "key": string,"value": Json }; Returns: Json
+                           },
 "admin_create_intro":
 { Args: { "a_id": string,"b_id": string,"note_for_a": string,"note_for_b": string }; Returns: Json
+                           },
+"admin_data_requests":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_erase_member":
+{ Args: { "reason": string,"user_id": string }; Returns: Json
                            },
 "admin_event_decide":
 { Args: { "decision": string,"event_id": string,"note"?: string }; Returns: Json
                            },
 "admin_events_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_flag_set":
+{ Args: { "city_code": string,"enabled": boolean,"key": string }; Returns: Json
                            },
 "admin_home":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1742,6 +2253,9 @@ isOneToOne: false
                            },
 "admin_message_member":
 { Args: { "text": string,"user_id": string }; Returns: undefined
+                           },
+"admin_metrics":
+{ Args: { "city_code"?: string,"from_date"?: string,"to_date"?: string }; Returns: Json
                            },
 "admin_moderate":
 { Args: { "decision": string,"queue_id": string,"reason"?: string }; Returns: undefined
@@ -1809,11 +2323,20 @@ isOneToOne: false
 "admin_staff_revoke":
 { Args: { "role": Database["public"]['Enums']["staff_role"],"user_id": string }; Returns: undefined
                            },
+"admin_support_queue":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_support_reply":
+{ Args: { "close"?: boolean,"request_id": string,"text": string }; Returns: undefined
+                           },
 "admin_suspend":
 { Args: { "reason": string,"user_id": string }; Returns: Json
                            },
 "admin_swap_candidates":
 { Args: { "intro_id": string,"keep_id": string }; Returns: Json
+                           },
+"admin_travel_set":
+{ Args: { "times": Json }; Returns: Json
                            },
 "admin_unban":
 { Args: { "note": string,"user_id": string }; Returns: Json
@@ -1974,6 +2497,12 @@ isOneToOne: false
 "claim_emails":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
+"claim_erasures":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
+"claim_exports":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
 "claim_payment_checks":
 { Args: { "p_limit"?: number,"p_now"?: string }; Returns: Json
                            },
@@ -2001,11 +2530,17 @@ isOneToOne: false
 "code_info":
 { Args: { "p_code": string }; Returns: Json
                            },
+"config_problem":
+{ Args: { "p_key": string,"p_value": Json }; Returns: string
+                           },
 "confirm_booking":
 { Args: { "p_actor"?: string,"p_date_id": string }; Returns: undefined
                            },
 "consume_rate_limit":
 { Args: { "p_bucket": string,"p_limit": number,"p_user_id": string,"p_window_seconds": number }; Returns: boolean
+                           },
+"contact_support":
+{ Args: { "message": string,"topic": string }; Returns: Json
                            },
 "count_chat_strikes":
 { Args: { "p_conversation_id": string,"p_user_id": string }; Returns: undefined
@@ -2018,6 +2553,9 @@ isOneToOne: false
                            },
 "create_share_link":
 { Args: { "date_id": string }; Returns: Json
+                           },
+"cron_max_gap":
+{ Args: { "p_schedule": string }; Returns: string
                            },
 "current_partner_id":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -2040,6 +2578,12 @@ isOneToOne: false
 "date_payer":
 { Args: { "p_other": string,"p_picker": string }; Returns: string
                            },
+"date_showed":
+{ Args: { "p_date_id": string,"p_said": boolean,"p_user_id": string }; Returns: boolean
+                           },
+"delete_account":
+{ Args: { "p_even_with_date"?: boolean,"p_user_id": string }; Returns: Json
+                           },
 "delete_photo":
 { Args: { "photo_id": string }; Returns: string
                            },
@@ -2055,8 +2599,14 @@ isOneToOne: false
 "enqueue_notification":
 { Args: { "p_channel"?: Database["public"]['Enums']["notif_channel"],"p_kind": string,"p_payload"?: Json,"p_scheduled_for"?: string,"p_urgent"?: boolean,"p_user_id": string }; Returns: string
                            },
+"erase_member":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
 "erase_old_evidence":
 { Args: { "p_now"?: string }; Returns: number
+                           },
+"erasure_is_held":
+{ Args: { "p_user_id": string }; Returns: boolean
                            },
 "event_clock":
 { Args: { "p_now"?: string }; Returns: Json
@@ -2079,20 +2629,41 @@ isOneToOne: false
 "excluded_shares":
 { Args: { "p_user_id": string }; Returns: Json
                            },
+"export_data":
+{ Args: { "p_user_id": string }; Returns: Json
+                           },
+"export_expires_at":
+{ Args: { "p_completed_at": string }; Returns: string
+                           },
+"export_file":
+{ Args: { "p_request_id": string,"p_user_id": string }; Returns: string
+                           },
+"exports_due_for_deletion":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
 "file_report":
 { Args: { "p_category": string,"p_context_id": string,"p_context_type": string,"p_details": string,"p_holds"?: boolean,"p_priority": Database["public"]['Enums']["report_priority"],"p_reported": string,"p_reporter": string }; Returns: string
                            },
 "finish_dates":
 { Args: { "p_now"?: string }; Returns: number
                            },
+"finish_export":
+{ Args: { "p_error": string,"p_file_path": string,"p_request_id": string }; Returns: undefined
+                           },
 "flag":
 { Args: { "p_city"?: string,"p_key": string }; Returns: boolean
+                           },
+"flag_supported":
+{ Args: { "p_key": string }; Returns: boolean
                            },
 "format_rupees":
 { Args: { "p_paise": number }; Returns: string
                            },
 "format_when":
 { Args: { "p_at": string }; Returns: string
+                           },
+"get_consents":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_conversation":
 { Args: { "conversation_id": string }; Returns: Json
@@ -2111,6 +2682,9 @@ isOneToOne: false
                            },
 "get_event_people":
 { Args: { "event_id": string }; Returns: Json
+                           },
+"get_export":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_messages":
 { Args: { "before"?: string,"conversation_id": string,"page_size"?: number }; Returns: Json
@@ -2163,6 +2737,12 @@ isOneToOne: false
 "has_upcoming_date":
 { Args: { "p_user_id": string }; Returns: boolean
                            },
+"health_flag":
+{ Args: { "p_bad": boolean,"p_context"?: Json,"p_key": string,"p_severity": string,"p_text": string }; Returns: string
+                           },
+"health_watch":
+{ Args: { "p_now"?: string }; Returns: Json
+                           },
 "hold_unreviewed_pairs":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
@@ -2174,6 +2754,9 @@ isOneToOne: false
                            },
 "in_matching_pool":
 { Args: { "p_user_id": string }; Returns: boolean
+                           },
+"inactivity_clock":
+{ Args: { "p_now"?: string }; Returns: Json
                            },
 "intro_card":
 { Args: { "p_intro": Omit<Database["public"]['Tables']["introductions"]['Row'], Database["public"]['Tables']["introductions"]['ComputedFields']>,"p_viewer": string }; Returns: Json
@@ -2202,6 +2785,9 @@ isOneToOne: false
 "is_staff":
 { Args: { "roles"?: (Database["public"]['Enums']["staff_role"])[] }; Returns: boolean
                            },
+"is_staff_account":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
 "is_test_phone":
 { Args: { "p_phone": string }; Returns: boolean
                            },
@@ -2210,6 +2796,18 @@ isOneToOne: false
                            },
 "join_waitlist":
 { Args: { "city_code": string,"gender": Database["public"]['Enums']["gender"] }; Returns: Json
+                           },
+"json_int":
+{ Args: { "p": Json,"p_high": number,"p_low": number }; Returns: boolean
+                           },
+"json_keys":
+{ Args: { "p": Json,"p_keys": (string)[] }; Returns: boolean
+                           },
+"json_num":
+{ Args: { "p": Json,"p_high": number,"p_low": number }; Returns: boolean
+                           },
+"json_text":
+{ Args: { "p": Json,"p_pattern": string }; Returns: boolean
                            },
 "jsonb_choices":
 { Args: { "p": Json,"p_allowed"?: (string)[] }; Returns: boolean
@@ -2287,6 +2885,9 @@ isOneToOne: false
       } },
 "mark_drop_seen":
 { Args: { "run_id": string }; Returns: undefined
+                           },
+"mark_exports_deleted":
+{ Args: { "p_ids": (string)[] }; Returns: undefined
                            },
 "mark_notifications_read":
 { Args: { "ids"?: (string)[] }; Returns: Json
@@ -2431,6 +3032,9 @@ isOneToOne: false
               "question_id": string,"updated_at": string,"user_id": string,"written": string
             }[]
                            },
+"phone_key":
+{ Args: { "p_phone": string }; Returns: string
+                           },
 "photo_json":
 { Args: { "p_photo": Omit<Database["public"]['Tables']["photos"]['Row'], Database["public"]['Tables']["photos"]['ComputedFields']>,"p_visible": boolean }; Returns: Json
                            },
@@ -2530,6 +3134,9 @@ isOneToOne: false
 "report_deadline":
 { Args: { "p_from": string,"p_priority": Database["public"]['Enums']["report_priority"] }; Returns: string
                            },
+"report_host_health":
+{ Args: { "disk_used_percent": number,"last_backup_at"?: string }; Returns: undefined
+                           },
 "report_payment_keys":
 { Args: { "p_present": boolean }; Returns: undefined
                            },
@@ -2538,6 +3145,9 @@ isOneToOne: false
                            },
 "reporter_is_unreliable":
 { Args: { "p_user_id": string }; Returns: boolean
+                           },
+"request_export":
+{ Args: { "p_base_url": string,"p_user_id": string }; Returns: Json
                            },
 "request_new_times":
 { Args: { "date_id": string }; Returns: Json
@@ -2597,6 +3207,12 @@ isOneToOne: false
 "respond_to_intro":
 { Args: { "intro_id": string,"kind": string,"note"?: string,"pass_reason"?: string,"target_id"?: string,"target_type"?: string }; Returns: Json
                            },
+"restore_my_account":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"retention_sweep":
+{ Args: { "p_now"?: string }; Returns: Json
+                           },
 "reverse_share":
 { Args: { "p_refund_id": string }; Returns: undefined
                            },
@@ -2636,6 +3252,9 @@ isOneToOne: false
 "scan_message":
 { Args: { "p_first_day"?: boolean,"p_text": string }; Returns: Json
                            },
+"schedule_erasure":
+{ Args: { "p_erase_after": string,"p_user_id": string }; Returns: undefined
+                           },
 "scrub_profile_text":
 { Args: { "p_text": string }; Returns: string
                            },
@@ -2658,6 +3277,9 @@ isOneToOne: false
                            },
 "send_receipt":
 { Args: { "p_payment_id": string }; Returns: undefined
+                           },
+"set_consent":
+{ Args: { "granted": boolean,"purpose": string }; Returns: undefined
                            },
 "set_pause":
 { Args: { "paused": boolean }; Returns: Json
@@ -2748,6 +3370,9 @@ isOneToOne: false
                            },
 "week_load":
 { Args: { "p_user_id": string,"p_week_start": string }; Returns: number
+                           },
+"without_payer":
+{ Args: { "p_value": Json }; Returns: Json
                            },
 "working_deadline":
 { Args: { "p_from": string,"p_work": string }; Returns: string
