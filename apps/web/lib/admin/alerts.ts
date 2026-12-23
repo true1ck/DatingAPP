@@ -1,0 +1,64 @@
+/** The page an open alert is about, for those who may open it. */
+import { paymentsPath } from "./payments.ts";
+import {
+  hasRole,
+  moneyRoles,
+  ownerOnly,
+  reviewerRoles,
+  safetyRoles,
+  supportRoles,
+  type StaffRole,
+} from "../roles.ts";
+
+export type AlertLink = { href: string; label: string };
+
+export function alertLink(
+  alert: { kind: string; context: unknown },
+  roles: readonly StaffRole[],
+): AlertLink | null {
+  const context = (alert.context ?? {}) as {
+    report_id?: unknown;
+    checkin_id?: unknown;
+    partner_id?: unknown;
+    payment_id?: unknown;
+  };
+  const may = (allowed: readonly StaffRole[]) => hasRole([...roles], allowed);
+  if (may(safetyRoles)) {
+    if (typeof context.checkin_id === "string") {
+      return { href: `/admin/safety/checkin/${context.checkin_id}`, label: "Open incident" };
+    }
+    if (typeof context.report_id === "string") {
+      return { href: `/admin/safety/${context.report_id}`, label: "Open report" };
+    }
+  }
+  if (typeof context.partner_id === "string" && may(ownerOnly)) {
+    return { href: `/admin/partners/${context.partner_id}`, label: "Open partner" };
+  }
+  if (typeof context.payment_id === "string" && may(moneyRoles)) {
+    // A refund still being retried is not yet in the list of problems.
+    const view =
+      alert.kind === "refund_retrying" || alert.kind === "refund_mismatch" ? "all" : "problem";
+    return { href: paymentsPath(view), label: "Open payments" };
+  }
+  switch (alert.kind) {
+    case "support_safety":
+      return may(supportRoles)
+        ? { href: "/admin/support?show=safety", label: "Open support" }
+        : null;
+    case "export_failed":
+    case "erasure_late":
+      return may(supportRoles)
+        ? { href: "/admin/data-requests", label: "Open data requests" }
+        : null;
+    case "erasure_held":
+      return may(safetyRoles) ? { href: "/admin/safety", label: "Open safety" } : null;
+    case "captured_not_booked":
+      return may(moneyRoles) ? { href: paymentsPath("all"), label: "Open payments" } : null;
+    case "review_late":
+      return may(reviewerRoles) ? { href: "/admin/review", label: "Review profiles" } : null;
+    default:
+      return alert.kind.startsWith("slots_") && may(ownerOnly)
+        ? { href: "/admin/venues", label: "Add times" }
+        : null;
+  }
+}

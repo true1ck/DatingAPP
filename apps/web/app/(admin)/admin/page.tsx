@@ -13,19 +13,12 @@ import {
 } from "@/lib/admin/review";
 import type { RunSummary } from "@/lib/admin/matches";
 import type { WaitingEvent } from "@/lib/rpc/partners";
-import { paymentsPath } from "@/lib/admin/payments";
 import { OVERDUE_HOURS } from "@/lib/admin/verification";
+import { alertLink } from "@/lib/admin/alerts";
 import { requireStaff } from "@/lib/auth";
 import { errorText, rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime, waitingFor, words } from "@/lib/format";
-import {
-  hasRole,
-  moneyRoles,
-  ownerOnly,
-  reviewerRoles,
-  safetyRoles,
-  supportRoles,
-} from "@/lib/roles";
+import { hasRole, reviewerRoles, safetyRoles, supportRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { acknowledgeAlert } from "./actions";
 
@@ -81,53 +74,6 @@ async function onCallQueues(supabase: Client) {
     // Open support messages, and copies of data that have not been made.
     support: queues.find((q) => q.queue === "data_requests"),
   };
-}
-
-/** The page an alert is about, for those who may open it. */
-function alertLink(
-  alert: { kind: string; context: unknown },
-  roles: Parameters<typeof hasRole>[0],
-): { href: string; label: string } | null {
-  const context = (alert.context ?? {}) as {
-    report_id?: unknown;
-    checkin_id?: unknown;
-    partner_id?: unknown;
-    payment_id?: unknown;
-  };
-  if (alert.kind === "support_safety" && hasRole(roles, supportRoles)) {
-    return { href: "/admin/support?show=safety", label: "Open support" };
-  }
-  if (["export_failed", "erasure_late"].includes(alert.kind) && hasRole(roles, supportRoles)) {
-    return { href: "/admin/data-requests", label: "Open data requests" };
-  }
-  if (alert.kind === "erasure_held" && hasRole(roles, safetyRoles)) {
-    return { href: "/admin/safety", label: "Open safety" };
-  }
-  if (alert.kind === "captured_not_booked" && hasRole(roles, moneyRoles)) {
-    return { href: paymentsPath("all"), label: "Open payments" };
-  }
-  if (alert.kind === "review_late" && hasRole(roles, reviewerRoles)) {
-    return { href: "/admin/review", label: "Review profiles" };
-  }
-  if (hasRole(roles, safetyRoles)) {
-    if (typeof context.checkin_id === "string") {
-      return { href: `/admin/safety/checkin/${context.checkin_id}`, label: "Open incident" };
-    }
-    if (typeof context.report_id === "string") {
-      return { href: `/admin/safety/${context.report_id}`, label: "Open report" };
-    }
-  }
-  if (typeof context.partner_id === "string" && hasRole(roles, ownerOnly)) {
-    return { href: `/admin/partners/${context.partner_id}`, label: "Open partner" };
-  }
-  if (typeof context.payment_id === "string" && hasRole(roles, moneyRoles)) {
-    // A refund still being retried is not yet in the list of problems.
-    const view = alert.kind === "refund_retrying" || alert.kind === "refund_mismatch" ? "all" : "problem";
-    return { href: paymentsPath(view), label: "Open payments" };
-  }
-  return alert.kind.startsWith("slots_") && hasRole(roles, ownerOnly)
-    ? { href: "/admin/venues", label: "Add times" }
-    : null;
 }
 
 export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
