@@ -268,7 +268,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
           </p>
           <ul>
             {report.other_dates.map((other) => (
-              <li key={other.date_id} className="border-b border-hairline py-2">
+              <li key={other.date_id} className="border-b border-hairline py-2 [&>details]:border-b-0">
                 <p className="text-sm">
                   {formatDateTime(other.starts_at)} · {other.venue_name} · with{" "}
                   <Link href={`/admin/members/${other.with.id}`} className={textLink}>

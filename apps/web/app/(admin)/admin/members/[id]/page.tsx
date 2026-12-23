@@ -336,7 +336,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
         ) : (
           <ul key={round}>
             {member.dates.map((date) => (
-              <li key={date.date_id} className="border-b border-hairline py-2 text-sm">
+              <li key={date.date_id} className="border-b border-hairline py-2 text-sm [&>details]:border-b-0">
                 <p>
                   {date.starts_at ? formatDateTime(date.starts_at) : "No time yet"} ·{" "}
                   {date.venue_name ?? "no café yet"} · with{" "}
@@ -361,7 +361,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
         ) : (
           <ul key={round}>
             {member.payments.map((payment) => (
-              <li key={payment.payment_id} className="border-b border-hairline py-2 text-sm">
+              <li key={payment.payment_id} className="border-b border-hairline py-2 text-sm [&>details]:border-b-0">
                 <p>
                   {rupees(payment.amount_paise)} · {words(payment.purpose)} · {words(payment.status)} ·{" "}
                   {formatDateTime(payment.created_at)}

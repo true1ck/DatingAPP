@@ -77,7 +77,7 @@ export default async function StaffPage({ searchParams }: PageProps<"/admin/staf
                   {person.user_id === viewer.userId ? <span className="text-ink2"> (you)</span> : null}
                 </td>
                 <td data-label="Roles">
-                  <div>
+                  <div className="[&_details]:border-b-0">
                     {person.roles.map((role) => (
                       <ActionForm key={role} action={revokeRole} summary={`${roleLabel(role)}: remove`}>
                         <input type="hidden" name="user_id" value={person.user_id} />
