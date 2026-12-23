@@ -178,7 +178,10 @@ async function publicPages() {
     check(`${file} is missing or JSON`, ok, { status: response.status(), body });
   }
 
-  for (const path of ["/admin", "/admin/review", "/admin/matches", "/admin/mfa", "/partner", "/home"]) {
+  for (const path of [
+    "/admin", "/admin/review", "/admin/matches", "/admin/matches/introduce", "/admin/venues",
+    "/admin/mfa", "/partner", "/home",
+  ]) {
     await page.goto(`${web}${path}`);
     const at = new URL(page.url()).pathname;
     check(`signed out, ${path} goes to login`, at === "/login", at);
@@ -198,7 +201,7 @@ async function owner() {
   const menu = await menuLinks(page);
   check(
     "with every section",
-    menu.join() === "Overview,Match review,Profile review,Edits and flags",
+    menu.join() === "Overview,Match review,Profile review,Edits and flags,Venues",
     menu,
   );
   const cookies = await context.cookies();
@@ -238,7 +241,7 @@ async function owner() {
   const note = page.getByRole("article").filter({ hasText: "about monsoons" });
   const words = await note.innerText();
   check("a held note is shown in full", words.includes("Your answer about monsoons made me smile."), words);
-  const unseen = page.getByRole("article").filter({ hasText: "Devika · message" });
+  const unseen = page.getByRole("article").filter({ hasText: "Devika · Chat message" });
   const disabled = await unseen.getByRole("button", { name: "Approve" }).isDisabled();
   check("what can't be shown can't be approved", disabled, disabled);
   await note.getByRole("button", { name: "Approve" }).click();
@@ -302,7 +305,7 @@ async function support() {
   const menu = await menuLinks(page);
   check("support staff see only the overview", menu.join() === "Overview", menu);
   await look(page, "admin-overview-support");
-  for (const path of ["/admin/review", "/admin/edits", "/admin/matches"]) {
+  for (const path of ["/admin/review", "/admin/edits", "/admin/matches", "/admin/matches/introduce", "/admin/venues", "/admin/venues/new"]) {
     await page.goto(`${web}${path}`);
     const url = new URL(page.url());
     check(`and are turned away from ${path}`, url.pathname === "/admin" && url.searchParams.has("denied"), url.href);
@@ -319,7 +322,7 @@ async function partner() {
   await signInWithLink(page, "cafe@e2e.test");
   check("a partner lands on /partner", new URL(page.url()).pathname === "/partner", page.url());
   await look(page, "partner-overview");
-  for (const path of ["/admin", "/admin/review", "/admin/edits", "/admin/matches", "/admin/mfa"]) {
+  for (const path of ["/admin", "/admin/review", "/admin/edits", "/admin/matches", "/admin/venues", "/admin/mfa"]) {
     await page.goto(`${web}${path}`);
     const at = new URL(page.url()).pathname;
     check(`a partner can't open ${path}`, at === "/no-access", at);
