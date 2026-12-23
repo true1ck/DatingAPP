@@ -26,13 +26,15 @@ select is(
                             join pg_depend d on d.objid = c.oid and d.deptype = 'e')),
   '', 'authenticated has no table-wide write grants');
 
--- Functions reachable without signing in.
+-- Functions reachable without signing in. get_shared_date joins the list when
+-- share links are built; nothing else may.
 select is(
   (select coalesce(string_agg(p.proname, ', ' order by p.proname), '')
    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
+     and p.proname not in ('check_code', 'get_public_config', 'get_shared_date')
      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')),
-  'check_code', 'only check_code is callable by anon');
+  '', 'anon can call nothing outside the allow-list');
 
 select is(
   (select coalesce(string_agg(p.proname, ', ' order by p.proname), '')

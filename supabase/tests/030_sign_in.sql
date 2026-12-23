@@ -209,6 +209,15 @@ select tests.as_postgres();
 update public.profiles set onboarding_state = 'id_verified'
 where id = current_setting('t.m')::uuid;
 select tests.authenticate(current_setting('t.m')::uuid);
+select is(public.get_onboarding() ->> 'next_route', '/onboarding/basics',
+  'then the basics');
+select is(public.get_onboarding() -> 'missing', '["basics"]'::jsonb, 'named as missing');
+
+select tests.as_postgres();
+update public.profiles set interested_in = '{man}', intent = 'serious',
+  area_id = (select id from public.areas where city_code = 'blr' order by name limit 1)
+where id = current_setting('t.m')::uuid;
+select tests.authenticate(current_setting('t.m')::uuid);
 select is(public.get_onboarding() ->> 'next_route', '/onboarding/interview/1',
   'then the first interview question');
 

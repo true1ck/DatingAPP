@@ -439,14 +439,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "age_max": number | null,"age_min": number | null,"approved_at": string | null,"capacity": number,"city_code": string,"created_at": string,"description": string | null,"ends_at": string,"id": string,"partner_id": string,"picks_close_at": string,"price_paise": number,"starts_at": string,"target_women_share": number | null,"title": string,"venue_id": string | null
+                    "age_max": number | null,"age_min": number | null,"approved_at": string | null,"capacity": number,"city_code": string,"created_at": string,"description": string | null,"ends_at": string,"id": string,"is_test": boolean,"partner_id": string,"picks_close_at": string,"price_paise": number,"starts_at": string,"target_women_share": number | null,"title": string,"venue_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"capacity": number,"city_code": string,"created_at"?: string,"description"?: string | null,"ends_at": string,"id"?: string,"partner_id": string,"picks_close_at": string,"price_paise"?: number,"starts_at": string,"target_women_share"?: number | null,"title": string,"venue_id"?: string | null
+                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"capacity": number,"city_code": string,"created_at"?: string,"description"?: string | null,"ends_at": string,"id"?: string,"is_test"?: boolean,"partner_id": string,"picks_close_at": string,"price_paise"?: number,"starts_at": string,"target_women_share"?: number | null,"title": string,"venue_id"?: string | null
                   }
                   Update: {
-                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"capacity"?: number,"city_code"?: string,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"id"?: string,"partner_id"?: string,"picks_close_at"?: string,"price_paise"?: number,"starts_at"?: string,"target_women_share"?: number | null,"title"?: string,"venue_id"?: string | null
+                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"capacity"?: number,"city_code"?: string,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"id"?: string,"is_test"?: boolean,"partner_id"?: string,"picks_close_at"?: string,"price_paise"?: number,"starts_at"?: string,"target_women_share"?: number | null,"title"?: string,"venue_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -615,14 +615,14 @@ isOneToOne: false
                   ]
                 },"introductions": {
                   Row: {
-                    "a_id": string,"b_id": string,"city_code": string,"created_at": string,"expires_at": string | null,"final_score": number | null,"id": string,"is_explore": boolean,"mutual_at": string | null,"note_for_a": string | null,"note_for_b": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"run_id": string | null,"sent_at": string | null,"source": string,"status": Database["public"]['Enums']["intro_status"]
+                    "a_id": string,"b_id": string,"city_code": string,"closed_at": string | null,"created_at": string,"expires_at": string | null,"final_score": number | null,"id": string,"is_explore": boolean,"mutual_at": string | null,"note_for_a": string | null,"note_for_b": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"run_id": string | null,"sent_at": string | null,"source": string,"status": Database["public"]['Enums']["intro_status"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "a_id": string,"b_id": string,"city_code": string,"created_at"?: string,"expires_at"?: string | null,"final_score"?: number | null,"id"?: string,"is_explore"?: boolean,"mutual_at"?: string | null,"note_for_a"?: string | null,"note_for_b"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"run_id"?: string | null,"sent_at"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["intro_status"]
+                    "a_id": string,"b_id": string,"city_code": string,"closed_at"?: string | null,"created_at"?: string,"expires_at"?: string | null,"final_score"?: number | null,"id"?: string,"is_explore"?: boolean,"mutual_at"?: string | null,"note_for_a"?: string | null,"note_for_b"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"run_id"?: string | null,"sent_at"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["intro_status"]
                   }
                   Update: {
-                    "a_id"?: string,"b_id"?: string,"city_code"?: string,"created_at"?: string,"expires_at"?: string | null,"final_score"?: number | null,"id"?: string,"is_explore"?: boolean,"mutual_at"?: string | null,"note_for_a"?: string | null,"note_for_b"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"run_id"?: string | null,"sent_at"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["intro_status"]
+                    "a_id"?: string,"b_id"?: string,"city_code"?: string,"closed_at"?: string | null,"created_at"?: string,"expires_at"?: string | null,"final_score"?: number | null,"id"?: string,"is_explore"?: boolean,"mutual_at"?: string | null,"note_for_a"?: string | null,"note_for_b"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"run_id"?: string | null,"sent_at"?: string | null,"source"?: string,"status"?: Database["public"]['Enums']["intro_status"]
                   }
                   Relationships: [
                     {
@@ -662,6 +662,20 @@ isOneToOne: false
       referencedRelation: "match_runs"
       referencedColumns: ["id"]
     }
+                  ]
+                },"invited_emails": {
+                  Row: {
+                    "created_at": string,"email": string,"invited_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email": string,"invited_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string,"invited_by"?: string | null
+                  }
+                  Relationships: [
+                    
                   ]
                 },"invites": {
                   Row: {
@@ -836,6 +850,20 @@ isOneToOne: false
       referencedRelation: "public_profiles"
       referencedColumns: ["id"]
     }
+                  ]
+                },"ops_alerts": {
+                  Row: {
+                    "acked_at": string | null,"acked_by": string | null,"context": NonNullable<Json>,"created_at": string,"dedupe_key": string,"id": string,"kind": string,"next_send_at": string | null,"resolved_at": string | null,"sent_count": number,"severity": string,"text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "acked_at"?: string | null,"acked_by"?: string | null,"context"?: NonNullable<Json>,"created_at"?: string,"dedupe_key": string,"id"?: string,"kind": string,"next_send_at"?: string | null,"resolved_at"?: string | null,"sent_count"?: number,"severity": string,"text": string
+                  }
+                  Update: {
+                    "acked_at"?: string | null,"acked_by"?: string | null,"context"?: NonNullable<Json>,"created_at"?: string,"dedupe_key"?: string,"id"?: string,"kind"?: string,"next_send_at"?: string | null,"resolved_at"?: string | null,"sent_count"?: number,"severity"?: string,"text"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"pair_scores": {
                   Row: {
@@ -1167,14 +1195,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "area_id": string | null,"birth_date": string | null,"city_code": string | null,"company": string | null,"cooldown_until": string | null,"created_at": string,"deleted_at": string | null,"diet": string | null,"drinking": string | null,"education": string | null,"first_name": string,"gender": Database["public"]['Enums']["gender"] | null,"has_children": boolean | null,"height_cm": number | null,"id": string,"ignored_weeks": number,"intent": Database["public"]['Enums']["intent"] | null,"interested_in": (Database["public"]['Enums']["gender"])[],"invites_left": number,"is_reviewed": boolean,"job_title": string | null,"languages": (string)[],"last_active_at": string,"last_intro_at": string | null,"onboarding_state": Database["public"]['Enums']["onboarding_state"],"paused_at": string | null,"private_photos": boolean,"profile_submitted_at": string | null,"reliability": number,"religion": string | null,"review_note": string | null,"smoking": string | null,"updated_at": string,"wants_children": string | null
+                    "area_id": string | null,"birth_date": string | null,"city_code": string | null,"company": string | null,"cooldown_until": string | null,"created_at": string,"deleted_at": string | null,"diet": string | null,"drinking": string | null,"education": string | null,"first_name": string,"gender": Database["public"]['Enums']["gender"] | null,"has_children": boolean | null,"height_cm": number | null,"id": string,"ignored_weeks": number,"intent": Database["public"]['Enums']["intent"] | null,"interested_in": (Database["public"]['Enums']["gender"])[],"invites_left": number,"is_reviewed": boolean,"is_test": boolean,"job_title": string | null,"languages": (string)[],"last_active_at": string,"last_intro_at": string | null,"onboarding_state": Database["public"]['Enums']["onboarding_state"],"paused_at": string | null,"private_photos": boolean,"profile_submitted_at": string | null,"reliability": number,"religion": string | null,"review_note": string | null,"smoking": string | null,"suspend_reason": string | null,"suspended_at": string | null,"suspended_by": string | null,"updated_at": string,"wants_children": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "area_id"?: string | null,"birth_date"?: string | null,"city_code"?: string | null,"company"?: string | null,"cooldown_until"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"diet"?: string | null,"drinking"?: string | null,"education"?: string | null,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"has_children"?: boolean | null,"height_cm"?: number | null,"id": string,"ignored_weeks"?: number,"intent"?: Database["public"]['Enums']["intent"] | null,"interested_in"?: (Database["public"]['Enums']["gender"])[],"invites_left"?: number,"is_reviewed"?: boolean,"job_title"?: string | null,"languages"?: (string)[],"last_active_at"?: string,"last_intro_at"?: string | null,"onboarding_state"?: Database["public"]['Enums']["onboarding_state"],"paused_at"?: string | null,"private_photos"?: boolean,"profile_submitted_at"?: string | null,"reliability"?: number,"religion"?: string | null,"review_note"?: string | null,"smoking"?: string | null,"updated_at"?: string,"wants_children"?: string | null
+                    "area_id"?: string | null,"birth_date"?: string | null,"city_code"?: string | null,"company"?: string | null,"cooldown_until"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"diet"?: string | null,"drinking"?: string | null,"education"?: string | null,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"has_children"?: boolean | null,"height_cm"?: number | null,"id": string,"ignored_weeks"?: number,"intent"?: Database["public"]['Enums']["intent"] | null,"interested_in"?: (Database["public"]['Enums']["gender"])[],"invites_left"?: number,"is_reviewed"?: boolean,"is_test"?: boolean,"job_title"?: string | null,"languages"?: (string)[],"last_active_at"?: string,"last_intro_at"?: string | null,"onboarding_state"?: Database["public"]['Enums']["onboarding_state"],"paused_at"?: string | null,"private_photos"?: boolean,"profile_submitted_at"?: string | null,"reliability"?: number,"religion"?: string | null,"review_note"?: string | null,"smoking"?: string | null,"suspend_reason"?: string | null,"suspended_at"?: string | null,"suspended_by"?: string | null,"updated_at"?: string,"wants_children"?: string | null
                   }
                   Update: {
-                    "area_id"?: string | null,"birth_date"?: string | null,"city_code"?: string | null,"company"?: string | null,"cooldown_until"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"diet"?: string | null,"drinking"?: string | null,"education"?: string | null,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"has_children"?: boolean | null,"height_cm"?: number | null,"id"?: string,"ignored_weeks"?: number,"intent"?: Database["public"]['Enums']["intent"] | null,"interested_in"?: (Database["public"]['Enums']["gender"])[],"invites_left"?: number,"is_reviewed"?: boolean,"job_title"?: string | null,"languages"?: (string)[],"last_active_at"?: string,"last_intro_at"?: string | null,"onboarding_state"?: Database["public"]['Enums']["onboarding_state"],"paused_at"?: string | null,"private_photos"?: boolean,"profile_submitted_at"?: string | null,"reliability"?: number,"religion"?: string | null,"review_note"?: string | null,"smoking"?: string | null,"updated_at"?: string,"wants_children"?: string | null
+                    "area_id"?: string | null,"birth_date"?: string | null,"city_code"?: string | null,"company"?: string | null,"cooldown_until"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"diet"?: string | null,"drinking"?: string | null,"education"?: string | null,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"has_children"?: boolean | null,"height_cm"?: number | null,"id"?: string,"ignored_weeks"?: number,"intent"?: Database["public"]['Enums']["intent"] | null,"interested_in"?: (Database["public"]['Enums']["gender"])[],"invites_left"?: number,"is_reviewed"?: boolean,"is_test"?: boolean,"job_title"?: string | null,"languages"?: (string)[],"last_active_at"?: string,"last_intro_at"?: string | null,"onboarding_state"?: Database["public"]['Enums']["onboarding_state"],"paused_at"?: string | null,"private_photos"?: boolean,"profile_submitted_at"?: string | null,"reliability"?: number,"religion"?: string | null,"review_note"?: string | null,"smoking"?: string | null,"suspend_reason"?: string | null,"suspended_at"?: string | null,"suspended_by"?: string | null,"updated_at"?: string,"wants_children"?: string | null
                   }
                   Relationships: [
                     {
@@ -1345,14 +1373,14 @@ isOneToOne: false
                   ]
                 },"venues": {
                   Row: {
-                    "address": string,"area_id": string,"city_code": string,"created_at": string,"first_date_menu": string | null,"id": string,"is_active": boolean,"location": unknown,"name": string,"partner_id": string | null
+                    "address": string,"area_id": string,"city_code": string,"created_at": string,"first_date_menu": string | null,"id": string,"is_active": boolean,"is_test": boolean,"location": unknown,"name": string,"partner_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address": string,"area_id": string,"city_code": string,"created_at"?: string,"first_date_menu"?: string | null,"id"?: string,"is_active"?: boolean,"location"?: unknown,"name": string,"partner_id"?: string | null
+                    "address": string,"area_id": string,"city_code": string,"created_at"?: string,"first_date_menu"?: string | null,"id"?: string,"is_active"?: boolean,"is_test"?: boolean,"location"?: unknown,"name": string,"partner_id"?: string | null
                   }
                   Update: {
-                    "address"?: string,"area_id"?: string,"city_code"?: string,"created_at"?: string,"first_date_menu"?: string | null,"id"?: string,"is_active"?: boolean,"location"?: unknown,"name"?: string,"partner_id"?: string | null
+                    "address"?: string,"area_id"?: string,"city_code"?: string,"created_at"?: string,"first_date_menu"?: string | null,"id"?: string,"is_active"?: boolean,"is_test"?: boolean,"location"?: unknown,"name"?: string,"partner_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1403,9 +1431,9 @@ isOneToOne: false
                   ]
                 },"waitlist": {
                   Row: {
-                    "admitted_at": string | null,"city_code": string,"created_at": string,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"phone_e164": string,"source": string | null
+                    "admitted_at": string | null,"city_code": string,"created_at": string,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"phone_e164": string,"source": string | null,"waitlist_band": string | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "waitlist_band"
                   Insert: {
                     "admitted_at"?: string | null,"city_code": string,"created_at"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"phone_e164": string,"source"?: string | null
                   }
@@ -1438,6 +1466,9 @@ isOneToOne: false
             "accept_consents":
 { Args: { "notice_version": string,"purposes": (string)[] }; Returns: undefined
                            },
+"admin_ack_alert":
+{ Args: { "alert_id": string }; Returns: undefined
+                           },
 "admin_approve_all":
 { Args: { "min_score"?: number,"run_id": string }; Returns: Json
                            },
@@ -1459,11 +1490,20 @@ isOneToOne: false
 "admin_review_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"admin_runs":
+{ Args: { "city_code"?: string }; Returns: Json
+                           },
 "admin_send_drop":
 { Args: { "run_id": string }; Returns: Json
                            },
+"admin_suspend":
+{ Args: { "reason": string,"user_id": string }; Returns: Json
+                           },
 "admin_swap_candidates":
 { Args: { "intro_id": string,"keep_id": string }; Returns: Json
+                           },
+"admin_unsuspend":
+{ Args: { "note": string,"user_id": string }; Returns: Json
                            },
 "admit_all_waitlists":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -1477,6 +1517,9 @@ isOneToOne: false
 "audit":
 { Args: { "p_action": string,"p_actor_kind": string,"p_meta"?: Json,"p_target_id"?: string,"p_target_type"?: string }; Returns: undefined
                            },
+"caller_is_test":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "can_see_photos":
 { Args: { "target": string }; Returns: boolean
                            },
@@ -1484,7 +1527,7 @@ isOneToOne: false
 { Args: { "target": string }; Returns: boolean
                            },
 "cancel_stale_intros":
-{ Args: { "p_city": string,"p_week_start": string }; Returns: number
+{ Args: { "p_city": string,"p_test"?: boolean,"p_week_start": string }; Returns: number
                            },
 "cfg":
 { Args: { "p_key": string }; Returns: Json
@@ -1495,6 +1538,27 @@ isOneToOne: false
 "check_main_photo":
 { Args: { "p_user_id": string }; Returns: undefined
                            },
+"claim_alerts":
+{ Args: { "p_limit"?: number }; Returns: {
+              "acked_at": string | null,
+"acked_by": string | null,
+"context": NonNullable<Json>,
+"created_at": string,
+"dedupe_key": string,
+"id": string,
+"kind": string,
+"next_send_at": string | null,
+"resolved_at": string | null,
+"sent_count": number,
+"severity": string,
+"text": string
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "ops_alerts"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "close_expired_intros":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -1510,6 +1574,9 @@ isOneToOne: false
 "delete_photo":
 { Args: { "photo_id": string }; Returns: string
                            },
+"drop_watch":
+{ Args: { "p_now"?: string }; Returns: undefined
+                           },
 "enqueue_notification":
 { Args: { "p_channel"?: Database["public"]['Enums']["notif_channel"],"p_kind": string,"p_payload"?: Json,"p_scheduled_for"?: string,"p_urgent"?: boolean,"p_user_id": string }; Returns: string
                            },
@@ -1520,6 +1587,12 @@ isOneToOne: false
 { Args: { "p_city"?: string,"p_key": string }; Returns: boolean
                            },
 "get_onboarding":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_public_config":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_waitlist":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "has_contact_details":
@@ -1549,8 +1622,14 @@ isOneToOne: false
 "is_date_participant":
 { Args: { "p_date_id": string }; Returns: boolean
                            },
+"is_production":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "is_staff":
 { Args: { "roles"?: (Database["public"]['Enums']["staff_role"])[] }; Returns: boolean
+                           },
+"is_test_phone":
+{ Args: { "p_phone": string }; Returns: boolean
                            },
 "join_waitlist":
 { Args: { "city_code": string,"gender": Database["public"]['Enums']["gender"] }; Returns: Json
@@ -1604,11 +1683,17 @@ isOneToOne: false
 "queue_for_review":
 { Args: { "p_item_id": string,"p_item_type": string,"p_labels"?: Json,"p_reason": string,"p_user_id": string }; Returns: undefined
                            },
+"raise_alert":
+{ Args: { "p_context"?: Json,"p_key": string,"p_kind": string,"p_severity": string,"p_text": string }; Returns: string
+                           },
 "random_code":
 { Args: { "p_length": number }; Returns: string
                            },
 "random_token":
 { Args: { "p_bytes": number }; Returns: string
+                           },
+"record_alert_send":
+{ Args: { "p_delivered": boolean,"p_id": string }; Returns: undefined
                            },
 "record_underage":
 { Args: { "p_phone_hash": string,"p_user_id": string }; Returns: undefined
@@ -1640,6 +1725,9 @@ isOneToOne: false
 "require_state":
 { Args: { "p_allowed": (Database["public"]['Enums']["onboarding_state"])[] }; Returns: string
                            },
+"resolve_alert":
+{ Args: { "p_key": string }; Returns: undefined
+                           },
 "review_mini_profile":
 { Args: { "p_user_id": string }; Returns: Json
                            },
@@ -1657,6 +1745,9 @@ isOneToOne: false
                            },
 "save_prompt":
 { Args: { "answer": string,"position": number,"prompt_id": string }; Returns: undefined
+                           },
+"scrub_profile_text":
+{ Args: { "p_text": string }; Returns: string
                            },
 "selfies_due_for_deletion":
 { Args: { "p_limit"?: number }; Returns: {
@@ -1681,11 +1772,17 @@ isOneToOne: false
 "start_verification":
 { Args: { "p_provider": string,"p_provider_ref": string,"p_user_id": string }; Returns: string
                            },
+"start_weekly_runs":
+{ Args: { "p_now"?: string }; Returns: number
+                           },
 "submit_interview":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "submit_profile":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"waitlist_band":
+{ Args: { "p_entry": Omit<Database["public"]['Tables']["waitlist"]['Row'], Database["public"]['Tables']["waitlist"]['ComputedFields']> }; Returns: string
                            },
 "week_load":
 { Args: { "p_user_id": string,"p_week_start": string }; Returns: number
