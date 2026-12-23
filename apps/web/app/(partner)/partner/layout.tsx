@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
+import { AppShell } from "@/components/app-shell";
 import { requirePartner } from "@/lib/auth";
-import { SignOutButton } from "@/lib/sign-out-button";
 
 export default async function PartnerLayout({ children }: { children: ReactNode }) {
-  await requirePartner();
+  const { partner } = await requirePartner();
   return (
-    <div className="space-y-6">
-      <header className="flex items-center justify-between">
-        <strong>Partner dashboard</strong>
-        <SignOutButton />
-      </header>
+    <AppShell
+      product="partner"
+      subtitle={partner.name}
+      items={[{ href: "/partner", label: "Overview" }]}
+    >
       {children}
-    </div>
+    </AppShell>
   );
 }

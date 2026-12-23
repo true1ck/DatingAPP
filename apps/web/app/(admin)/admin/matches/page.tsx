@@ -1,21 +1,38 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { button, textLink } from "@/components/button";
+import { ConfirmButton } from "@/components/confirm-button";
+import { Figures } from "@/components/figures";
+import { NoteField } from "@/components/note-field";
+import { Empty, ErrorNotice, Notice } from "@/components/notice";
+import { PageHead } from "@/components/page-head";
+import { PrivatePhoto } from "@/components/private-photo";
+import { SubmitButton } from "@/components/submit-button";
 import {
   BULK_APPROVE_SCORE,
+  canStillSend,
   formatParts,
+  holdTime,
   matchError,
   matchNotice,
+  medianScore,
   pageOf,
   type MatchRun,
   type MiniProfile,
   type ReviewPair,
+  type RunSummary,
   type SwapCandidate,
 } from "@/lib/admin/matches";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import { requireStaff } from "@/lib/auth";
+import { rpcCode } from "@/lib/errors";
+import { formatClock, formatDate, words } from "@/lib/format";
+import { reviewerRoles } from "@/lib/roles";
+import { getPublicConfig } from "@/lib/rpc/public";
 import { createClient } from "@/lib/supabase/server";
 import { approveAll, pairAction, rewriteNotes, sendNow, startRun } from "./actions";
 
-const button = "rounded border px-3 py-1";
+export const metadata: Metadata = { title: "Match review" };
 
 function one(value: string | string[] | undefined): string | undefined {
   return typeof value === "string" ? value : undefined;
@@ -32,23 +49,25 @@ function Where({ city, run, page }: { city: string; run?: string; page: number }
   );
 }
 
-function Member({ member, url }: { member: MiniProfile; url?: string }) {
+function Profile({ member, url }: { member: MiniProfile; url?: string }) {
   return (
-    <div className="space-y-1">
-      <h3 className="font-semibold">
+    <div className="space-y-3">
+      <h3 className="font-serif text-[24px] leading-tight">
         {member.first_name}, {member.age} · {member.gender} · {member.area ?? "no area"}
       </h3>
-      <p>{[member.job_title, member.intent?.replaceAll("_", " ")].filter(Boolean).join(" · ")}</p>
+      <p className="text-sm">
+        {[member.job_title, member.intent ? words(member.intent) : null].filter(Boolean).join(" · ")}
+      </p>
       {url ? (
-        // Not next/image: its server-side cache would keep private photos.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={url} alt={`Photo of ${member.first_name}`} className="h-40 w-auto" />
+        <div className="max-w-60">
+          <PrivatePhoto src={url} alt={`Photo of ${member.first_name}`} />
+        </div>
       ) : null}
-      <dl>
+      <dl className="space-y-2">
         {member.prompts.map((prompt) => (
           <div key={prompt.question}>
-            <dt className="text-sm">{prompt.question}</dt>
-            <dd>{prompt.answer}</dd>
+            <dt className="text-xs text-ink2">{prompt.question}</dt>
+            <dd className="break-words">{prompt.answer}</dd>
           </div>
         ))}
       </dl>
@@ -56,32 +75,52 @@ function Member({ member, url }: { member: MiniProfile; url?: string }) {
   );
 }
 
+/** How well the other person suits this one, with the parts of the score. */
+function Fit({ name, score, parts }: { name: string; score: number | null; parts?: Record<string, number> }) {
+  const detail = formatParts(parts);
+  return (
+    <p className="text-xs text-ink2">
+      Fit for {name}: {score ?? "not scored"}
+      {detail ? ` (${detail})` : ""}
+    </p>
+  );
+}
+
+function Thumb({ url }: { url?: string }) {
+  return url ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={url} alt="" referrerPolicy="no-referrer" className="h-14 w-11 rounded-thumb bg-soft object-cover" />
+  ) : (
+    <span className="h-14 w-11 rounded-thumb bg-soft" />
+  );
+}
+
 export default async function MatchesPage({ searchParams }: PageProps<"/admin/matches">) {
-  await requireStaff();
+  await requireStaff(reviewerRoles);
   const params = await searchParams;
   const supabase = await createClient();
 
   const cities = await supabase.from("cities").select("code, name").order("code");
   if (cities.error) throw new Error(`could not list cities: ${cities.error.code}`);
-  const city = cities.data.find((c) => c.code === one(params.city))?.code ?? "blr";
-  const runs = await supabase
-    .from("match_runs")
-    .select("id, kind, week_start, status, pairs_proposed, started_at")
-    .eq("city_code", city)
-    .order("started_at", { ascending: false })
-    .limit(10);
-  if (runs.error) throw new Error(`could not list runs: ${runs.error.code}`);
+  const city = cities.data.find((c) => c.code === one(params.city)) ??
+    cities.data.find((c) => c.code === "blr") ??
+    cities.data[0] ?? { code: "blr", name: "Bengaluru" };
 
-  const runId = runs.data.find((r) => r.id === one(params.run))?.id ?? runs.data[0]?.id;
+  const listed = await supabase.rpc("admin_runs", { city_code: city.code });
+  if (listed.error) throw new Error(`could not list runs: ${listed.error.code}`);
+  const runs = listed.data as unknown as RunSummary[];
+
+  const runId = runs.find((r) => r.id === one(params.run))?.id ?? runs[0]?.id;
   let detail: MatchRun | null = null;
   let message = matchError(params.error);
   if (runId) {
     const loaded = await supabase.rpc("admin_match_run", { run_id: runId });
-    if (loaded.error) message = matchError(loaded.error.message);
+    if (loaded.error) message = matchError(rpcCode(loaded.error));
     else detail = loaded.data as unknown as MatchRun;
   }
 
-  const shown = pageOf(detail?.pairs ?? [], Number(one(params.page) ?? 1));
+  const pairs = detail?.pairs ?? [];
+  const shown = pageOf(pairs, Number(one(params.page) ?? 1));
   const swapping = shown.items.find((p) => p.intro_id === one(params.swap));
   const keep =
     swapping && [swapping.a.id, swapping.b.id].includes(one(params.keep) ?? "")
@@ -93,7 +132,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
       intro_id: swapping.intro_id,
       keep_id: keep,
     });
-    if (found.error) message = matchError(found.error.message);
+    if (found.error) message = matchError(rpcCode(found.error));
     else candidates = (found.data as unknown as SwapCandidate[]).slice(0, 10);
   }
 
@@ -102,182 +141,274 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
   );
   const link = (query: Record<string, string>) => ({
     pathname: "/admin/matches",
-    query: { city, ...(runId ? { run: runId } : {}), ...query },
+    query: { city: city.code, ...(runId ? { run: runId } : {}), ...query },
   });
   const unsent = (p: ReviewPair) => ["proposed", "approved", "held"].includes(p.status);
-  const where = <Where city={city} run={runId} page={shown.page} />;
+  const where = <Where city={city.code} run={runId} page={shown.page} />;
   const notice = matchNotice(params.notice, params.n);
 
+  const waiting = pairs.filter((p) => p.status === "proposed").length;
+  const approved = pairs.filter((p) => p.status === "approved").length;
+  const median = medianScore(pairs);
+  const week = detail?.run.week_start;
+  const current = week ? canStillSend(week, new Date()) : false;
+  const dropTime = (await getPublicConfig())?.drop_time ?? "20:00";
+  const confirmHref = link({ page: String(shown.page), confirm: "send" });
+  const sendWarning = `${approved} approved ${approved === 1 ? "introduction goes" : "introductions go"} to members at once. This can't be undone.`;
+
   return (
-    <main className="space-y-6">
-      <h1 className="text-2xl font-semibold">Match review</h1>
-      {message ? <p role="alert">{message}</p> : null}
-      {notice ? <p role="status">{notice}</p> : null}
+    <div className="space-y-6">
+      <PageHead
+        context={week ? `${city.name} · week of ${formatDate(week)}` : city.name}
+        title="Match review"
+        actions={
+          <form action={startRun} className="flex flex-wrap gap-2">
+            {where}
+            <SubmitButton name="kind" value="weekly" className={button.quiet}>
+              Run this week&apos;s matching
+            </SubmitButton>
+            <SubmitButton name="kind" value="manual" className={button.quiet}>
+              Extra run
+            </SubmitButton>
+          </form>
+        }
+      />
+      {message ? <ErrorNotice>{message}</ErrorNotice> : null}
+      {notice ? <Notice>{notice}</Notice> : null}
 
-      <nav className="flex gap-3" aria-label="City">
-        {cities.data.map((c) => (
-          <Link
-            key={c.code}
-            href={{ pathname: "/admin/matches", query: { city: c.code } }}
-            aria-current={c.code === city ? "page" : undefined}
-          >
-            {c.name}
-          </Link>
-        ))}
-      </nav>
-
-      <form action={startRun} className="flex gap-2">
-        {where}
-        <button name="kind" value="weekly" className={button}>
-          Run this week&apos;s matching
-        </button>
-        <button name="kind" value="manual" className={button}>
-          Extra run
-        </button>
-      </form>
-
-      <ul>
-        {runs.data.map((r) => (
-          <li key={r.id}>
+      {cities.data.length > 1 ? (
+        <nav className="flex flex-wrap gap-2" aria-label="City">
+          {cities.data.map((c) => (
             <Link
-              href={{ pathname: "/admin/matches", query: { city, run: r.id } }}
-              aria-current={r.id === runId ? "page" : undefined}
+              key={c.code}
+              href={{ pathname: "/admin/matches", query: { city: c.code } }}
+              aria-current={c.code === city.code ? "page" : undefined}
+              className={`${button.quiet} aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-paper`}
             >
-              {r.week_start ?? r.started_at.slice(0, 10)} · {r.kind} · {r.status} ·{" "}
-              {r.pairs_proposed ?? 0} pairs
+              {c.name}
             </Link>
-          </li>
-        ))}
-        {runs.data.length === 0 ? <li>No runs yet.</li> : null}
-      </ul>
+          ))}
+        </nav>
+      ) : null}
+
+      {runs.length === 0 ? <Empty>No runs yet.</Empty> : null}
+      {runs.length > 1 ? (
+        <details className="text-sm">
+          <summary className="flex min-h-11 cursor-pointer items-center side:min-h-9">
+            Other runs ({runs.length - 1})
+          </summary>
+          <ul className="border-t border-ink">
+            {runs.map((r) => (
+              <li key={r.id} className="border-b border-hairline">
+                <Link
+                  href={{ pathname: "/admin/matches", query: { city: city.code, run: r.id } }}
+                  aria-current={r.id === runId ? "page" : undefined}
+                  className="flex min-h-11 items-center hover:bg-soft aria-[current=page]:font-semibold side:min-h-9"
+                >
+                  {formatDate(r.week_start ?? r.started_at)} · {r.kind} · {r.status} ·{" "}
+                  {r.pairs_proposed ?? 0} pairs
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
 
       {detail ? (
-        <section className="space-y-4">
-          <p>
-            Pool {detail.run.pool_size ?? 0} · {detail.run.pairs_considered ?? 0} pairs considered ·{" "}
-            {detail.pairs.filter((p) => p.status === "proposed").length} waiting for review ·{" "}
-            {detail.pairs.filter((p) => p.status === "approved").length} approved
-          </p>
-          <div className="flex gap-2">
-            <form action={approveAll}>
-              {where}
-              <button className={button}>Approve all at {BULK_APPROVE_SCORE} or above</button>
-            </form>
-            <form action={sendNow}>
-              {where}
-              <button className={button}>Send approved now</button>
-            </form>
-          </div>
+        <section aria-label="This run" className="space-y-5">
+          {runs.find((r) => r.id === runId)?.status === "failed" ? (
+            <ErrorNotice>This run failed. Start it again, and look at the alerts.</ErrorNotice>
+          ) : null}
+          {current && waiting > 0 && week ? (
+            <Notice>
+              {waiting} {waiting === 1 ? "pair is" : "pairs are"} still waiting for review. Any left
+              at {formatClock(holdTime(dropTime))} on {formatDate(week)} are held and not sent;
+              approved ones go out at {formatClock(dropTime)}.
+            </Notice>
+          ) : null}
+          <Figures
+            items={[
+              { value: detail.run.pool_size ?? 0, label: "members in the pool" },
+              { value: pairs.length, label: "pairs" },
+              { value: waiting, label: "to review", urgent: current && waiting > 0 },
+              { value: approved, label: "approved" },
+              { value: median === null ? "–" : median.toFixed(2), label: "median score" },
+            ]}
+          />
 
-          {shown.items.map((p) => (
-            <article key={p.intro_id} className="space-y-3 rounded border p-4">
-              <h2>
-                {p.a.first_name} and {p.b.first_name} · {p.status} · score {p.final ?? "?"}
-                {p.is_explore ? " · outside usual taste" : ""}
-              </h2>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div>
-                  <Member member={p.a} url={urls.get(p.a.photo_path ?? "")} />
-                  <p className="text-sm">
-                    Fit for {p.a.first_name}: {p.score_ab ?? "?"} ({formatParts(p.parts?.ab)})
-                  </p>
-                </div>
-                <div>
-                  <Member member={p.b} url={urls.get(p.b.photo_path ?? "")} />
-                  <p className="text-sm">
-                    Fit for {p.b.first_name}: {p.score_ba ?? "?"} ({formatParts(p.parts?.ba)})
-                  </p>
-                </div>
+          {waiting > 0 || approved > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {waiting > 0 ? (
+                <form action={approveAll}>
+                  {where}
+                  <SubmitButton className={button.quiet}>
+                    Approve all at {BULK_APPROVE_SCORE} or above
+                  </SubmitButton>
+                </form>
+              ) : null}
+              {approved > 0 ? (
+                <ConfirmButton
+                  href={`/admin/matches?${new URLSearchParams(confirmHref.query)}`}
+                  label="Send approved now"
+                  title="Send now?"
+                  confirmLabel="Yes, send"
+                  action={sendNow}
+                  className={button.primary}
+                >
+                  {where}
+                  <p>{sendWarning}</p>
+                </ConfirmButton>
+              ) : null}
+            </div>
+          ) : null}
+
+          {params.confirm === "send" && approved > 0 ? (
+            <form action={sendNow} className="space-y-3 border-y border-t-ink border-b-hairline py-4">
+              {where}
+              <p>{sendWarning}</p>
+              <div className="flex gap-2">
+                <SubmitButton className={button.primary}>Yes, send</SubmitButton>
+                <Link href={link({ page: String(shown.page) })} className={button.quiet}>
+                  Cancel
+                </Link>
               </div>
+            </form>
+          ) : null}
 
-              <form action={pairAction} className="space-y-2">
-                {where}
-                <input type="hidden" name="intro_id" value={p.intro_id} />
-                {[
-                  { name: "note_for_a", to: p.a, note: p.note_for_a },
-                  { name: "note_for_b", to: p.b, note: p.note_for_b },
-                ].map((field) => (
-                  <label key={field.name} className="block">
-                    Note {field.to.first_name} will see
-                    <textarea
-                      // A rewritten note must replace what the box shows.
-                      key={field.note ?? ""}
-                      name={field.name}
-                      defaultValue={field.note ?? ""}
-                      maxLength={220}
-                      readOnly={!unsent(p)}
-                      className="block w-full rounded border p-2"
-                    />
-                  </label>
-                ))}
-                {unsent(p) ? (
-                  <div className="flex flex-wrap gap-2">
-                    <button name="action" value="approve" className={button}>
-                      Approve
-                    </button>
-                    <button name="action" value="hold" className={button}>
-                      Hold
-                    </button>
-                    <button name="action" value="edit_note" className={button}>
-                      Save notes
-                    </button>
-                    <button formAction={rewriteNotes} className={button}>
-                      Write new notes
-                    </button>
-                    {[p.a, p.b].map((m) => (
-                      <Link
-                        key={m.id}
-                        href={link({ page: String(shown.page), swap: p.intro_id, keep: m.id })}
-                        className={button}
-                      >
-                        Swap {m.id === p.a.id ? p.b.first_name : p.a.first_name} out
-                      </Link>
+          {pairs.length === 0 ? <Empty>This run proposed no pairs.</Empty> : null}
+          <div className={pairs.length > 0 ? "border-t border-ink" : ""}>
+            {shown.items.map((p) => (
+              <article key={p.intro_id} className="space-y-3 border-b border-hairline py-5">
+                <div className="flex items-center gap-3">
+                  <span className="flex shrink-0 gap-1" aria-hidden="true">
+                    <Thumb url={urls.get(p.a.photo_path ?? "")} />
+                    <Thumb url={urls.get(p.b.photo_path ?? "")} />
+                  </span>
+                  <h2 className="min-w-0 flex-1 font-serif text-[24px] leading-tight">
+                    {p.a.first_name} and {p.b.first_name} · {p.status} ·{" "}
+                    <span className={(p.final ?? 1) < 0.7 ? "text-accent-text" : ""}>
+                      {p.final ?? "?"}
+                    </span>
+                    {p.is_explore ? (
+                      <span className="block font-sans text-xs text-ink2">
+                        Outside their usual taste
+                      </span>
+                    ) : null}
+                  </h2>
+                </div>
+
+                <form action={pairAction} className="space-y-3">
+                  {where}
+                  <input type="hidden" name="intro_id" value={p.intro_id} />
+                  <div className="grid gap-x-4 gap-y-2 wide:grid-cols-2">
+                    {[
+                      { name: "note_for_a", to: p.a, note: p.note_for_a },
+                      { name: "note_for_b", to: p.b, note: p.note_for_b },
+                    ].map((field) => (
+                      <NoteField
+                        // A rewritten note must replace what the box shows.
+                        key={`${field.name}:${field.note ?? ""}`}
+                        name={field.name}
+                        label={`Note ${field.to.first_name} will see`}
+                        defaultValue={field.note ?? ""}
+                        maxLength={220}
+                        readOnly={!unsent(p)}
+                        warnUnsaved
+                      />
                     ))}
                   </div>
-                ) : null}
-              </form>
+                  {unsent(p) ? (
+                    <div className="flex flex-wrap gap-2">
+                      <SubmitButton name="action" value="approve" className={button.quiet}>
+                        Approve
+                      </SubmitButton>
+                      <SubmitButton name="action" value="hold" className={button.quiet}>
+                        Hold
+                      </SubmitButton>
+                      <SubmitButton name="action" value="edit_note" className={button.quiet}>
+                        Save notes
+                      </SubmitButton>
+                      <button type="submit" formAction={rewriteNotes} className={button.quiet}>
+                        Write new notes
+                      </button>
+                      {[p.a, p.b].map((m) => (
+                        <Link
+                          key={m.id}
+                          href={link({ page: String(shown.page), swap: p.intro_id, keep: m.id })}
+                          scroll={false}
+                          className={button.quiet}
+                        >
+                          Swap {m.id === p.a.id ? p.b.first_name : p.a.first_name} out
+                        </Link>
+                      ))}
+                    </div>
+                  ) : null}
+                </form>
 
-              {swapping?.intro_id === p.intro_id && keep ? (
-                <ul className="space-y-2" aria-label="Swap candidates">
-                  {candidates.length === 0 ? <li>Nobody else scored for this run.</li> : null}
-                  {candidates.map((c) => (
-                    <li key={c.member.id}>
-                      <form action={pairAction} className="flex items-center gap-2">
-                        {where}
-                        <input type="hidden" name="intro_id" value={p.intro_id} />
-                        <input type="hidden" name="keep_id" value={keep} />
-                        <input type="hidden" name="swap_with" value={c.member.id} />
-                        <span>
-                          {c.member.first_name}, {c.member.age} · {c.member.area ?? "no area"} ·
-                          score {c.final}
-                          {c.at_cap ? " · already at this week's limit" : ""}
-                        </span>
-                        <button name="action" value="swap" disabled={c.at_cap} className={button}>
-                          Put in
-                        </button>
-                      </form>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </article>
-          ))}
+                {swapping?.intro_id === p.intro_id && keep ? (
+                  <ul className="border-t border-ink" aria-label="Swap candidates">
+                    {candidates.length === 0 ? (
+                      <li className="py-2 text-sm">Nobody else scored for this run.</li>
+                    ) : null}
+                    {candidates.map((c) => (
+                      <li key={c.member.id} className="border-b border-hairline py-2">
+                        <form action={pairAction} className="flex flex-wrap items-center gap-3">
+                          {where}
+                          <input type="hidden" name="intro_id" value={p.intro_id} />
+                          <input type="hidden" name="keep_id" value={keep} />
+                          <input type="hidden" name="swap_with" value={c.member.id} />
+                          <span className="min-w-0 flex-1 text-sm">
+                            {c.member.first_name}, {c.member.age} · {c.member.area ?? "no area"} ·
+                            score {c.final}
+                            {c.at_cap ? " · already at this week's limit" : ""}
+                          </span>
+                          <SubmitButton name="action" value="swap" disabled={c.at_cap} className={button.quiet}>
+                            Put in
+                          </SubmitButton>
+                        </form>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+
+                <details>
+                  <summary className="flex min-h-11 cursor-pointer items-center text-sm side:min-h-9">
+                    <span className={textLink}>Compare profiles</span>
+                  </summary>
+                  <div className="grid gap-6 pt-3 wide:grid-cols-2">
+                    <div className="space-y-2">
+                      <Profile member={p.a} url={urls.get(p.a.photo_path ?? "")} />
+                      <Fit name={p.a.first_name} score={p.score_ab} parts={p.parts?.ab} />
+                    </div>
+                    <div className="space-y-2">
+                      <Profile member={p.b} url={urls.get(p.b.photo_path ?? "")} />
+                      <Fit name={p.b.first_name} score={p.score_ba} parts={p.parts?.ba} />
+                    </div>
+                  </div>
+                </details>
+              </article>
+            ))}
+          </div>
 
           {shown.pages > 1 ? (
-            <nav className="flex gap-3" aria-label="Pages">
+            <nav className="flex items-center gap-3" aria-label="Pages">
               {shown.page > 1 ? (
-                <Link href={link({ page: String(shown.page - 1) })}>Previous</Link>
+                <Link href={link({ page: String(shown.page - 1) })} className={button.quiet}>
+                  Previous
+                </Link>
               ) : null}
-              <span>
+              <span className="text-sm text-ink2">
                 Page {shown.page} of {shown.pages}
               </span>
               {shown.page < shown.pages ? (
-                <Link href={link({ page: String(shown.page + 1) })}>Next</Link>
+                <Link href={link({ page: String(shown.page + 1) })} className={button.quiet}>
+                  Next
+                </Link>
               ) : null}
             </nav>
           ) : null}
         </section>
       ) : null}
-    </main>
+    </div>
   );
 }

@@ -6,14 +6,16 @@ app_config.consent_notice_version.
 
 # Your data, in plain words
 
-**Who we are:** [legal entity name and address]. Questions or complaints: [name, email].
+**Who we are:** [legal entity name], [registered address]. Questions or complaints:
+[grievance officer name], [grievance officer email].
 
 ## What we collect
 
 - Your mobile number, to sign you in and contact you about your account.
 - Your first name, gender, date of birth, city and area.
-- A selfie and the result of an ID check through DigiLocker. We keep your date of birth and the
-  last four digits of the document. We never keep your full Aadhaar or licence number.
+- A selfie and the result of an ID check, through DigiLocker or with one of our staff on a short
+  video call. We keep your date of birth and the last four characters of the document. We never
+  keep your full Aadhaar or licence number, or a picture of the document.
 - Your photos, prompts, interview answers and preferences. Some can be sensitive, such as
   religion, diet, smoking or drinking.
 - Which introductions you accept, your dates, payments, messages, safety reports and feedback.
@@ -28,11 +30,13 @@ and **research** to improve matching. Saying no changes nothing about your intro
 
 ## Who helps us process it
 
-Hosting in Mumbai (Supabase); SMS (MSG91); identity checks ([verification provider]); photo checks
-([Amazon Web Services, if used]); payments (Razorpay); error reports (Sentry).
+Hosting: [hosting provider and location]. SMS: MSG91. Identity checks: [identity check provider].
+Photo checks: [photo check provider]. Payments, if you make any: Razorpay. Error reports, if
+switched on: Sentry.
 
-Some processing happens **outside India**: your written answers are sent to OpenAI to compare
-them, and interview answers and prompts to Anthropic to write introduction notes.
+Some processing can happen **outside India**: when these features are switched on, your written
+answers are sent to OpenAI to compare them, and interview answers and prompts to Anthropic to
+write introduction notes.
 
 ## How long
 

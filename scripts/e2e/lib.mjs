@@ -1,7 +1,7 @@
 // Shared by the end-to-end checks. They only ever run against the local stack:
 // they create and delete users and read one-time codes from the SMS stand-in.
 import { execFileSync, spawn } from "node:child_process";
-import { randomInt } from "node:crypto";
+import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -102,6 +102,99 @@ export function functionEnv() {
 }
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The first truthy value `read` returns within `seconds`, or null. */
+export async function until(read, seconds, every = 500) {
+  const stop = Date.now() + seconds * 1000;
+  while (Date.now() < stop) {
+    const value = await read();
+    if (value) return value;
+    await sleep(every);
+  }
+  return null;
+}
+
+/** Makes a signed-in member past onboarding in Bengaluru, set up directly. */
+export function setUpMember(id, name, gender) {
+  psql(`update public.profiles set first_name = '${name}', gender = '${gender}',
+          interested_in = array['${gender === "woman" ? "man" : "woman"}']::public.gender[],
+          birth_date = '1996-02-03', city_code = 'blr', onboarding_state = 'active',
+          area_id = (select id from public.areas where city_code = 'blr' and name = 'Indiranagar')
+        where id = '${id}';
+        insert into public.consents (user_id, purpose, notice_version, granted)
+        values ('${id}', 'core_service', public.cfg('consent_notice_version') #>> '{}', true);`);
+}
+
+/** A staff account with one role, signed in with a password. */
+export async function staffUser(call, env, role) {
+  const email = `${role}-${Date.now()}-${randomInt(1e6)}@e2e.test`;
+  const password = randomUUID();
+  const created = await call("/auth/v1/admin/users", {
+    token: env.SECRET_KEY,
+    headers: { apikey: env.SECRET_KEY },
+    body: { email, password, email_confirm: true },
+  });
+  psql(`insert into public.staff_roles (user_id, role) values ('${created.body.id}', '${role}')`);
+  const signIn = await call("/auth/v1/token?grant_type=password", { body: { email, password } });
+  if (!signIn.body?.access_token) throw new Error(JSON.stringify(signIn.body));
+  return { id: created.body.id, email, token: signIn.body.access_token };
+}
+
+/**
+ * A token for an existing local user, signed with the local stack's secret. For
+ * checks that need more members at once than sign-in rate limits allow.
+ */
+export function localToken(env, id) {
+  const part = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part({
+    sub: id,
+    role: "authenticated",
+    aud: "authenticated",
+    exp: Math.floor(Date.now() / 1000) + 3600,
+  })}`;
+  return `${body}.${createHmac("sha256", env.JWT_SECRET).update(body).digest("base64url")}`;
+}
+
+/**
+ * Subscribes to Postgres changes over a real Realtime socket, as the token's
+ * user. `watch` is [{table, filter?}]; what arrives is collected in `events`.
+ */
+export async function listen(env, token, watch) {
+  const { createClient } = await import("@supabase/supabase-js");
+  const supabase = createClient(env.API_URL, env.PUBLISHABLE_KEY, {
+    accessToken: async () => token,
+  });
+  await supabase.realtime.setAuth(token);
+  const events = [];
+  let ready = false;
+  let problem = null;
+  const channel = supabase.channel(`e2e-${randomUUID()}`);
+  for (const { table, filter } of watch) {
+    channel.on(
+      "postgres_changes",
+      { event: "*", schema: "public", table, ...(filter ? { filter } : {}) },
+      (change) => events.push({ table, type: change.eventType, row: change.new, raw: change }),
+    );
+  }
+  channel.on("system", {}, (message) => {
+    if (message.extension !== "postgres_changes") return;
+    if (message.status === "ok") ready = true;
+    else problem = message.message;
+  });
+  channel.subscribe((status, error) => {
+    if (status === "CHANNEL_ERROR") problem = String(error?.message ?? status);
+  });
+  await until(() => ready || problem, 20, 100);
+  return {
+    ready,
+    problem,
+    events,
+    close: async () => {
+      await supabase.removeAllChannels();
+      supabase.realtime.disconnect();
+    },
+  };
+}
 
 let failures = 0;
 export function check(name, ok, got) {

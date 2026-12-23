@@ -1,2 +1,121 @@
-/* Placeholder styling only. The design is being revised. */
+/* Colours, radii and type come from packages/design-tokens/tokens.json, shared
+   with the app. Don't write colour values here or in components. */
 @import "tailwindcss";
+@import "../../../packages/design-tokens/tokens.css";
+
+@theme {
+  --color-*: initial;
+  /* 700px: tables show as tables. 900px: the sidebar appears. */
+  --breakpoint-wide: 43.75rem;
+  --breakpoint-side: 56.25rem;
+}
+
+@theme inline {
+  --color-paper: var(--mila-paper);
+  --color-soft: var(--mila-soft);
+  --color-ink: var(--mila-ink);
+  --color-ink2: var(--mila-ink2);
+  --color-ink3: var(--mila-ink3);
+  --color-hairline: var(--mila-hairline);
+  --color-field-line: var(--mila-field-line);
+  --color-chip-line: var(--mila-chip-line);
+  --color-accent: var(--mila-accent);
+  --color-on-accent: var(--mila-on-accent);
+  --color-accent-text: var(--mila-accent-text);
+  --color-danger: var(--mila-danger);
+  --color-on-danger: var(--mila-on-danger);
+
+  --radius-thumb: var(--mila-radius-thumb);
+  --radius-chip: var(--mila-radius-chip);
+  --radius-button: var(--mila-radius-button);
+
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --font-serif: var(--font-instrument), Georgia, serif;
+}
+
+@layer base {
+  html {
+    color-scheme: light dark;
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
+  }
+  body {
+    background: var(--mila-paper);
+    color: var(--mila-ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--mila-accent);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: color-mix(in srgb, var(--mila-ink) 45%, transparent);
+  }
+}
+
+@layer components {
+  /* Long texts from packages/copy. */
+  .prose h1 {
+    @apply mb-4 font-serif text-[40px] leading-none text-balance wide:text-[52px];
+  }
+  .prose h2 {
+    @apply mt-10 mb-3 font-serif text-[28px] leading-tight;
+  }
+  .prose p,
+  .prose ul,
+  .prose ol {
+    @apply my-3 leading-relaxed;
+  }
+  .prose ul {
+    @apply list-disc pl-5;
+  }
+  .prose ol {
+    @apply list-decimal pl-5;
+  }
+  .prose li {
+    @apply my-1.5;
+  }
+  .prose a {
+    @apply underline underline-offset-4;
+  }
+  .prose strong {
+    @apply font-semibold;
+  }
+
+  /* Below 700px each row is a block, with the column name beside each value.
+     Cells carry it in data-label. */
+  .table {
+    @apply w-full border-collapse text-left;
+  }
+  .table th {
+    @apply border-b border-ink py-2 pr-3 align-bottom text-xs font-medium text-ink2;
+  }
+  .table td {
+    @apply border-b border-hairline py-3 pr-3 align-middle;
+  }
+  @media (width < 43.75rem) {
+    .table,
+    .table tbody,
+    .table tr,
+    .table td {
+      display: block;
+    }
+    .table thead {
+      @apply sr-only;
+    }
+    .table tr {
+      @apply border-b border-hairline py-2;
+    }
+    .table td {
+      @apply flex justify-between gap-4 border-0 py-1 pr-0;
+    }
+    .table td[data-label]::before {
+      content: attr(data-label);
+      @apply text-xs text-ink2;
+    }
+  }
+}

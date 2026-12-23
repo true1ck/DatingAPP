@@ -1,1 +1,3 @@
 #include "Generated.xcconfig"
+MILA_APS_ENVIRONMENT = production
+#include "Mila.xcconfig"

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splash screen mark. Source: tool/brand/mark.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="118"
+    android:viewportHeight="118">
+    <group android:translateX="5" android:translateY="5">
+        <path
+            android:fillColor="#FF4D2E"
+            android:pathData="M54,40.63 A17,17 0 0,1 54,67.37 A17,17 0 0,1 54,40.63 Z"/>
+        <path
+            android:pathData="M26.5,54 A17,17 0 1,0 60.5,54 A17,17 0 1,0 26.5,54 Z M47.5,54 A17,17 0 1,0 81.5,54 A17,17 0 1,0 47.5,54 Z"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="4"/>
+    </group>
+</vector>

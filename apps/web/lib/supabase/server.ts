@@ -1,13 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "@mila/db-types";
-import { supabaseEnv } from "@/lib/env";
+import { sessionCookieOptions, supabaseEnv } from "@/lib/env";
 
 /** A client that acts as the signed-in person, so row-level security applies. */
 export async function createClient() {
   const store = await cookies();
   const { url, key } = supabaseEnv();
   return createServerClient<Database>(url, key, {
+    cookieOptions: sessionCookieOptions(),
     cookies: {
       getAll: () => store.getAll(),
       setAll: (toSet) => {

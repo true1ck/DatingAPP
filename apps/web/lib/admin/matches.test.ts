@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatParts, matchError, matchNotice, PAGE_SIZE, pageOf } from "./matches.ts";
+import {
+  canStillSend,
+  formatParts,
+  holdTime,
+  matchError,
+  matchNotice,
+  medianScore,
+  PAGE_SIZE,
+  pageOf,
+} from "./matches.ts";
 
 test("only known codes and numbers reach the page", () => {
   assert.equal(matchError(undefined), null);
@@ -21,4 +30,19 @@ test("pages stay in range", () => {
 test("score parts read as words", () => {
   assert.equal(formatParts({ nice_to_haves: 1, values: 0.5 }), "nice to haves 1.00 · values 0.50");
   assert.equal(formatParts(undefined), "");
+});
+
+test("finds the middle score and the time unreviewed pairs are held", () => {
+  assert.equal(medianScore([{ final: 0.9 }, { final: 0.5 }, { final: null }]), 0.7);
+  assert.equal(medianScore([{ final: 0.9 }, { final: 0.5 }, { final: 0.8 }]), 0.8);
+  assert.equal(medianScore([]), null);
+  assert.equal(holdTime("20:00"), "19:30");
+  assert.equal(holdTime("00:15"), "23:45");
+});
+
+test("a run can be sent until two days after its Thursday, by the Indian date", () => {
+  // 18:00 UTC on Saturday is 23:30 in India; an hour later it is Sunday there.
+  assert.equal(canStillSend("2026-12-24", new Date("2026-12-26T18:00:00Z")), true);
+  assert.equal(canStillSend("2026-12-24", new Date("2026-12-26T19:00:00Z")), false);
+  assert.equal(canStillSend("2026-12-31", new Date("2026-12-23T10:00:00Z")), true);
 });

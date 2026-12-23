@@ -194,7 +194,7 @@ A locked photo is `{"id": null, "path": null, "locked": true, "width": null, "he
 ### `respond_to_intro(intro_id uuid, kind text, target_type text=null, target_id uuid=null, note text=null, pass_reason text=null)`
 → `{"status": "waiting"|"mutual"|"closed", "date_id": uuid?}`. `date_id` only on `mutual`. `target_type` defaults to `profile` for a yes, with `target_id` null (the other member's id is accepted too). `photo` and `prompt` take the id of an approved photo (not locked) or answer of the other member. Errors `not_found, intro_closed` (expired, passed, withdrawn), `already_answered` (different answer than stored; repeating the same answer returns the same result), `note_too_long, contains_contact_details, invalid_target, pass_reason_required, invalid_response, suspended` (the caller is on hold). Paused members can still answer an introduction they already have. A note with a word on the review list is saved and held for staff; the yes counts at once. A mutual yes creates the date in `pending_slot` and notifies both (`intro_mutual`).
 
-## 5. Dates [NEW WP3]
+## 5. Dates [EXISTS; payment WP4, check-ins and feedback WP6]
 ### Shapes
 ```
 Venue   {"id": uuid, "name": string, "address": string, "area": string,
@@ -220,18 +220,29 @@ Checkin {"due_at": ts, "answered_at": ts?, "answer": "all_good"|"left"|"need_hel
 ```
 **Drive every screen from `step`**; `status` is for display only. `payment` is only the caller's own.
 
+- `slot` is the time being held, booked, or (on a finished or cancelled date) the one that had been booked; otherwise `null`. `slot.available` on a card means the café hasn't cancelled it.
+- `held_until`: in `wait_for_other`/`confirm_slot` when the hold ends; in `pay`/`wait_for_payment` when payment must have arrived. `held_by_me`: the caller picked this time. Both `null` when nothing is held (a hold that has just run out included).
+- `book_by` is set only while choosing (`status: pending_slot`).
+- `payer`: `first_to_pick` when either would have to pay and nothing is held yet. `payment` has `payment_id` and `status` `null` when the caller must pay and nothing has been created.
+- `today`: the date's day in the city's time zone, or within 3 h before it, until 3 h after it starts. Then `feedback_due` (`completed` once the caller's feedback is in).
+- `no_slots_yet`: no offered time can be taken now (none offered yet, all gone, or the other person can't be booked with, which is never said).
+- `venue.photo_url` is `null` without a picture.
+
 ### Calls
 | RPC | Returns | Errors |
 | --- | --- | --- |
-| `get_dates()` | `{"upcoming": [DateCard], "past": [DateCard]}` (past: last 50) | |
+| `get_dates()` | `{"upcoming": [DateCard], "past": [DateCard]}` (upcoming soonest first; past newest first, last 50; a blocked person's past dates are hidden unless money was paid) | |
 | `get_date(date_id uuid)` | `DateCard` | `not_found` |
-| `get_date_options(date_id uuid)` | `{"date": DateCard, "options": [Slot]}` (0 to 2) | `not_found, not_open` |
-| `book_date(date_id uuid, slot_id uuid)` | `{"date": DateCard, "needs_payment": bool}`; `needs_payment` true only if the caller must pay now | `not_found, not_open, not_offered, slot_taken, hold_expired, other_slot_held` |
-| `release_slot(date_id uuid)` holder lets go, or the other says "that time doesn't work" | `DateCard` | `not_open` |
-| `request_new_times(date_id uuid)` "neither time works", only while nobody holds a slot, twice per date | `{"date": DateCard, "options": [Slot]}` | `not_open, other_slot_held, no_more_offers` |
-| `cancel_date(date_id uuid, reason text=null ≤300, expected_refund text)` | `{"date": DateCard, "refund": "full"\|"none"\|"not_applicable"}` | `not_found, too_late` (already started), `refund_changed` (the six-hour line passed while reading: reload and ask again), `too_long` |
+| `get_date_options(date_id uuid)` | `{"date": DateCard, "options": [Slot]}` (0 to 2, by time). While one is held only that one has `available: true` | `not_found, not_open` |
+| `book_date(date_id uuid, slot_id uuid)` *consented*. Safe to repeat | `{"date": DateCard, "needs_payment": bool}`; `needs_payment` true only if the caller must pay now | `not_found, not_open, not_offered, slot_taken` (also: one of the two has another date within 3 h; show `details`), `hold_expired, other_slot_held, suspended` |
+| `release_slot(date_id uuid)` *consented*; holder lets go, or the other says "that time doesn't work". With nothing held it just returns the card | `DateCard` | `not_found, not_open` |
+| `request_new_times(date_id uuid)` *consented*; "neither time works", only while nobody holds a slot, twice per date | `{"date": DateCard, "options": [Slot]}` | `not_found, not_open, other_slot_held, no_more_offers, suspended` |
+| `cancel_date(date_id uuid, reason text=null ≤300, expected_refund text)` pass `cancel_policy.refund_if_i_cancel_now` as `expected_refund`. Safe to repeat | `{"date": DateCard, "refund": "full"\|"none"\|"not_applicable"}` | `not_found, not_open` (already over or cancelled by someone else), `too_late` (already started), `refund_changed` (the six-hour line passed while reading: reload and ask again), `too_long` |
 
-Flow: `choose_slot` → first person books → they see `wait_for_other`, the other sees `confirm_slot` with `held_until` (up to 24 h) → the other calls `book_date` with the same slot → `booked`, or `pay` for the payer and `wait_for_payment` for the other (2 h) → `booked`. A lapse returns both to `choose_slot` with fresh times until `book_by` (72 h after the mutual yes), then `cancelled` with `cancelled_by: "lapsed"`. `no_slots_yet`: say that times are being arranged and a notification will follow.
+Flow: `choose_slot` → first person books → they see `wait_for_other`, the other sees `confirm_slot` with `held_until` (up to 24 h) → the other calls `book_date` with the same slot → `booked`, or `pay` for the payer and `wait_for_payment` for the other (2 h) → `booked`. A lapse returns both to `choose_slot` with fresh times until `book_by` (72 h after the mutual yes), then `cancelled` with `cancelled_by: "lapsed"`. `no_slots_yet`: say that times are being arranged and a notification will follow. If a café cancels a time, the date goes back to choosing (`date_changed`), with 72 h again and a full refund of anything paid. Times offered are 24 h to 7 days ahead (one weekend daytime and one weekday evening where possible) and stay bookable until 13 h before; an offer reserves nothing, so `slot_taken` can follow. The server's clock runs every minute.
+
+### Direct reads [EXISTS]
+`venues` and `venue_slots` rows of the caller's own world (active cafés only); `dates` columns `id, intro_id, slot_id, offered_slot_ids, held_by, held_until, status, payer_id, cancelled_by, cancelled_at, created_at, updated_at` of the caller's dates. Screens should use the calls above.
 
 ### Payment
 - **`payments-create-order`** Edge **Idem** [NEW WP4] `{"date_id": uuid}` → `{"payment_id": uuid, "order_id": string, "amount_paise": int, "currency": "INR", "key_id": string, "name": string, "description": string, "prefill": {"contact": string, "email": string?}, "pay_by": ts}`. Errors `nothing_to_pay, already_paid, not_payer` 403, `hold_expired, payments_unavailable` 503. Pass `order_id`, `key_id`, amount and prefill to `razorpay_flutter`.
@@ -239,19 +250,24 @@ Flow: `choose_slot` → first person books → they see `wait_for_other`, the ot
 - When `date_pass.enabled` is false, `payer` is always `nobody` and nothing about money may be shown.
 - Own history: table `payments(id, user_id, date_id?, event_id?, purpose, amount_paise, status, invoice_number?, created_at, updated_at)`, `refunds(id, payment_id, amount_paise, reason, status, created_at)` [EXISTS].
 
-## 6. Chat [NEW WP5]
-`Message {"id": uuid, "conversation_id": uuid, "sender_id": uuid, "body": string, "created_at": ts, "tip": "never_send_money"?}`
+## 6. Chat [EXISTS]
+`Message {"id": uuid, "conversation_id": uuid, "sender_id": uuid, "body": string, "created_at": ts, "tip": "never_send_money"?}` (`tip` is `null` except on a flagged message you received).
+
+A conversation is made when a date is booked (`DateCard.conversation_id`, `chat_open`, `unread`). It closes 7 days after the date (`closes_at`; 30 more, once, if both said `meet_again = yes`), at once if the date is cancelled, and stays open with `closes_at: null` while a café cancellation is being re-booked. Closed chats stay readable until `read_only_until` (30 days), then the messages are erased.
+
 | RPC | Returns | Errors |
 | --- | --- | --- |
-| `get_conversation(conversation_id uuid)` | `{"id", "date_id", "other": Person, "is_open": bool, "closes_at": ts?, "closed_at": ts?, "read_only_until": ts?}` | `not_found` |
-| `get_messages(conversation_id uuid, before ts=null, page_size int=50 ≤100)` | `Message[]` newest first | `not_found` |
-| `send_message(id uuid, conversation_id uuid, body text 1..1000)` | `Message`; same `id` again returns the stored one | `chat_closed, rate_limited` (30/min, 200/day), `invalid_message, not_found` |
-| `mark_read(conversation_id uuid)` | void; for the unread badge only, never shown to the other person | |
+| `get_conversation(conversation_id uuid)` | `{"id", "date_id", "other": Person, "is_open": bool, "closes_at": ts?, "closed_at": ts?, "read_only_until": ts?}`; `is_open` false means sending gives `chat_closed` (closed, blocked, or an account that can't send), which is never explained | `not_found` |
+| `get_messages(conversation_id uuid, before ts=null, page_size int=50 ≤100)` pass the last row's `created_at` as `before`; a page can hold a few more when rows share one instant | `Message[]` newest first | `not_found` |
+| `send_message(id uuid, conversation_id uuid, body text 1..1000)` *consented*; the body is trimmed | `Message`; same `id` again returns the stored one | `chat_closed, rate_limited` (30/min, 200/day), `invalid_message, not_found` |
+| `mark_read(conversation_id uuid)` | void; for the unread badge only, never shown to the other person. Also drops a push not yet sent | `not_found` |
 
-Make the `id` on the phone and keep it in the outbox until the row returns. A held message looks exactly like a sent one to its sender: there is no "delivered" state (WP5 removes `delivered_at` from the member's grant, because `null` would reveal the hold). `tip` is set only for the recipient of a flagged message.
+Make the `id` on the phone and keep it in the outbox until the row returns. A held message looks exactly like a sent one to its sender: there is no "delivered" state (`delivered_at`, `flagged` and `held` are not readable). One push per chat waits at a time (`new_message`, never with the text); on the day of the date it ignores quiet hours.
+
+**Scan**: every message is checked on the server for links, phone numbers, email and UPI ids, requests for money and, in the first day, other chat apps. A match shows the recipient `tip`. A request for money together with somewhere to send it (or to go) is held for staff review; if refused it is never delivered, and a third refusal in 30 days opens a P1 `scam` report.
 
 ### Realtime
-Channel per open conversation, Postgres changes on `public.messages` with `filter: conversation_id=eq.{id}`, events **INSERT and UPDATE** (a released message arrives as UPDATE). Payload row: `id, conversation_id, sender_id, body, created_at`; merge by `id`, sort by `created_at, id`. Also subscribe to `public.introductions` and `public.dates` [added WP3], unfiltered (RLS limits rows to the caller's), and treat any event as "refetch", never as data. On reconnect or app resume always refetch: Realtime does not replay. DELETE events are not used.
+Channel per open conversation, Postgres changes on `public.messages` with `filter: conversation_id=eq.{id}`, events **INSERT and UPDATE** (a released message arrives as UPDATE, to both). Payload row: `id, conversation_id, sender_id, body, created_at`; it carries no `tip`, so after an event for a message from the other person, re-read with `get_messages` to get the warning. Merge by `id`, sort by `created_at, id`. Also subscribe to `public.introductions` and `public.dates`, unfiltered (RLS limits rows to the caller's), and treat any event there as "refetch", never as data. On reconnect or app resume always refetch: Realtime does not replay. DELETE events are not used. A stranger's subscription is accepted but receives nothing.
 
 ## 7. Safety and feedback [NEW WP6]
 | RPC | Returns | Errors |
@@ -318,6 +334,7 @@ The list (`get_notifications`) is the other copy of every push, and the only cop
 | `intro_reminder` | `/intros/{introId}` | reminders |
 | `intro_mutual` | `/dates/book/{introId}` | no |
 | `slot_held`, `slot_released`, `booking_lapsed`, `slots_ready` | `/dates/book/{introId}` | no |
+| `booking_expired` (the 72 h ran out) | `/dates/{dateId}` | no |
 | `date_booked`, `date_changed`, `date_cancelled`, `payment_refunded` | `/dates/{dateId}` | no |
 | `date_reminder` | `/dates/{dateId}` | reminders |
 | `checkin_due`, `checkin_followup` | `/dates/{dateId}/today` | never |
@@ -358,7 +375,7 @@ Mini = {"id","first_name","gender","age","area","job_title","intent","photo_path
 | --- | --- | --- |
 | `admin_review_queue()` [owner, reviewer] | ≤50 × `{"user_id","first_name","age","gender","city_code","area","job_title","company","education","submitted_at","legal_initial","verification":{"status","liveness_passed","name_match","face_match_score"}?,"photos":[{"id","path","position","moderation","has_face","matches_selfie"}],"prompts":[{"id","question","answer","moderation"}],"flags":[string]}` | |
 | `admin_review_profile(user_id uuid, decision 'approve'\|'reject'\|'request_changes', reason text=null 5..500)` | `{"state"}` | `not_pending, need_3_photos, need_3_prompts, reason_required, invalid_decision` |
-| `admin_moderation_queue()` | ≤100 × `{"queue_id","item_type","item_id","user_id","reason","created_at","first_name","job_title","company","education","photo_path","prompt_answer","note_text"}` (`item_type` `note` is a note sent with a yes; `admin_moderate` approves or refuses it, and a refused one is never shown); WP5 adds `message_context` | |
+| `admin_moderation_queue()` | ≤100 × `{"queue_id","item_type","item_id","user_id","reason","created_at","first_name","job_title","company","education","photo_path","prompt_answer","note_text"}` (`item_type` `note` is a note sent with a yes; `admin_moderate` approves or refuses it, and a refused one is never shown). For `item_type` `message` also `message_text` and `message_context` (up to 5 earlier messages, oldest first: `{"from": "sender"\|"other", "body", "created_at", "held"}`); `reason` is `chat_hold` or `ai_screen`. Approve delivers a held message; reject keeps it hidden, or takes a delivered one out of the chat | |
 | `admin_moderate(queue_id uuid, decision 'approve'\|'reject', reason text=null)` | void | `invalid_decision, not_pending, reason_required` |
 | `admin_match_run(run_id uuid)` [owner, reviewer] | `{"run":{"id","city_code","kind","week_start","status","pool_size","pairs_considered","pairs_proposed","params"},"pairs":[{"intro_id","status","final","is_explore","note_for_a","note_for_b","score_ab","score_ba","parts":{"ab","ba"}?,"a":Mini,"b":Mini}]}` | `not_found` |
 | `admin_swap_candidates(intro_id uuid, keep_id uuid)` | `[{"member":Mini,"final","score_ab","score_ba","parts","at_cap"}]` | `not_found` |
@@ -389,7 +406,6 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 | `admin_message_member(user_id, text ≤500)` WP6 | void (in-app plus push) | |
 | `admin_refund(payment_id uuid, amount_paise int, note text)` [owner, support] WP4 | `{"refund_id","status":"pending"}` | `too_much, not_captured, note_required` |
 | `admin_payments(status text=null)` [owner, support] WP4 | recent payments with refund and problem flag | |
-| `admin_venues()`, `admin_venue_save(venue jsonb)`, `admin_venue_slots(venue_id, from date)`, `admin_venue_slots_bulk(venue_id uuid, weekdays int[] 1..7, times text[] "HH:MM", from_date date, weeks int 1..8, capacity int, duration_min int=75)` → `{"created","skipped"}`, `admin_slot_cancel(slot_id, reason)` → `{"dates_moved"}` [owner] WP3 | | `invalid_venue, not_found` |
 | `admin_partners()`, `admin_partner_save(partner jsonb)`, `admin_partner_vet(partner_id, checklist jsonb)`, `admin_partner_users(partner_id)`, `admin_partner_user_remove(user_id)` [owner] WP8 | | `invalid_partner` |
 | `admin_events_queue()`, `admin_event_decide(event_id, decision 'approve'\|'request_changes', note)` [owner, reviewer] WP8 | | `note_required, not_pending` |
 | `admin-invite-user` Edge `{"email","kind":"partner","partner_id"}` or `{"email","kind":"staff","role"}` [owner] WP7 | `{"invited": true, "link": string?}`; `link` when no mail server is configured, to hand over personally | `invalid_email, already_member` |
@@ -398,11 +414,31 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 | `admin_metrics(city_code text=null, from_date date, to_date date)` [any] WP10 | `{"tiles":[{"key","value","numerator","denominator","target"}],"weeks":[{"week","sent","mutual","booked","completed","both_showed","meet_again"}],"partners":[…]}`; test members excluded | |
 | `admin_support_queue()`, `admin_support_reply(request_id, text, close bool)`, `admin_data_requests()` [owner, support] WP9 | | |
 
+### Cafés [owner] [EXISTS]
+```
+AdminVenue = Venue + {"city_code","area_id","photo_path"?,"partner_id"?,"partner_name"?,"is_active","is_test",
+                      "created_at","free_slots_7d": int}
+AdminSlot  = {"id","starts_at","duration_min","capacity","booked","cancelled_at"?}
+```
+| RPC | Returns | Errors |
+| --- | --- | --- |
+| `admin_venues()` | `[AdminVenue]`, by city and name | `not_allowed` |
+| `admin_venue_save(venue jsonb)` without `id` creates; with `id` changes only the keys sent. Keys: `name` 1..80, `city_code`, `area_id`, `address` 1..300, `lat` + `lng` (both, or both `null`), `first_date_menu` ≤500, `partner_id`, `is_active`, `is_test` (only when creating), `photo_path` | `AdminVenue` | `invalid_venue` (`hint` = JSON array of fields), `not_found` |
+| `admin_venue_slots(venue_id uuid, from date=null)` from that day, else from yesterday; up to 500 | `[AdminSlot]` | `not_found` |
+| `admin_venue_slots_bulk(venue_id uuid, weekdays int[] 1=Monday..7, times text[] "HH:MM" city time, from_date date, weeks int 1..8, capacity int 1..20, duration_min int=75 15..240)` past times and existing ones are skipped; a cancelled one comes back | `{"created","skipped","free_next_7_days": int?}` | `invalid_venue` (bad input; see `details`), `not_found` |
+| `admin_slot_cancel(slot_id uuid, reason text 5..500)` dates on it go back to choosing, with full refunds | `{"dates_moved": int}` | `reason_required, not_found, too_late` (started) |
+
+Picture: upload to Storage `venue-assets/{venue_id}/{uuid}.jpg` (JPEG, PNG or WebP, ≤ 8 MB; public bucket, owner writes), then save `photo_path` = `{venue_id}/{uuid}.jpg`. Members get it as `venue.photo_url`, built from `app_config.api_url` when set (production should set it, e.g. `"https://api.example.com"`), otherwise from the address the request came in on.
+
+Fewer than 6 free real times in a city in the next 7 days raises the `slots_low` alert; a matched pair with nothing to pick for an hour raises `slots_none`.
+
 ## 12. Web pages without sign-in
 `/`, `/privacy`, `/terms`, `/safety`, `/contact` (grievance officer), `/delete-account` (Google Play requires a public way to ask: sign in by phone code on the page, then `delete-my-account`), `/verified`, `/i/{code}`, `/p/{code}`, `/e/{code}` (show the code and store buttons; call `check_code`), `/s/{token}`, `/.well-known/assetlinks.json`, `/.well-known/apple-app-site-association`, `/healthz`.
 `/s/{token}` sends `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `X-Robots-Tag: noindex`.
 
 ## 13. Never callable by clients
-Service role, cron or internal only, blocked at the proxy as well: `push-send, payments-reconcile, refunds-send, email-send, ops-alert, member-access, embed-answers, purge-files, export-build, hard-delete, auth-send-sms`. The database signs its scheduled calls (`x-cron-signature`, so the secret never sits in its request queue); an operator may send `x-cron-secret` instead. `auth-verify` is reached only through the `/auth/v1/verify` rewrite. `healthz` (GET, no key) is open for the uptime monitor. Reachable by providers with a signature: `verification-webhook, razorpay-webhook`.
+Service role, cron or internal only, blocked at the proxy as well: `push-send, payments-reconcile, refunds-send, email-send, ops-alert, chat-screen, member-access, embed-answers, purge-files, export-build, hard-delete, auth-send-sms`. The database signs its scheduled calls (`x-cron-signature`, so the secret never sits in its request queue); an operator may send `x-cron-secret` instead. `auth-verify` is reached only through the `/auth/v1/verify` rewrite. `healthz` (GET, no key) is open for the uptime monitor. Reachable by providers with a signature: `verification-webhook, razorpay-webhook`.
 
-Granted to signed-in users only because row policies call them, not for client use: `can_see_profile(target)`, `can_see_photos(target)`, `is_date_participant(p_date_id)`, `is_staff(roles)`, `current_partner_id()`, `caller_is_test()`. The web may call `is_staff` and `current_partner_id` for routing.
+Granted to signed-in users only because row policies call them, not for client use: `can_see_profile(target)`, `can_see_photos(target)`, `is_date_participant(p_date_id)`, `is_staff(roles)`, `current_partner_id()`, `caller_is_test()`, `caller_is_open()`. The web may call `is_staff` and `current_partner_id` for routing.
+
+`chat-screen` [EXISTS] is an optional second opinion on flagged messages and one in ten others, by a model, off unless `app_config.chat_ai_screening` is true **and** the function has `ANTHROPIC_API_KEY` and `CHAT_SCREEN_MODEL`. It sends the message and up to five before it, marked A and B, without names or ids. Turn it on only once the consent notice names the processor. A bad or refused answer goes to the moderation queue as `ai_screen`; nothing is removed by the model.

@@ -464,3 +464,7 @@ import_map = "./functions/deno.json"
 [functions.email-send]
 verify_jwt = false
 import_map = "./functions/deno.json"
+
+[functions.chat-screen]
+verify_jwt = false
+import_map = "./functions/deno.json"

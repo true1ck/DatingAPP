@@ -131,6 +131,40 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"chat_rules": {
+                  Row: {
+                    "first_day_only": boolean,"flag": string,"id": number,"is_active": boolean,"pattern": string,"risk": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "first_day_only"?: boolean,"flag": string,"id"?: never,"is_active"?: boolean,"pattern": string,"risk": string
+                  }
+                  Update: {
+                    "first_day_only"?: boolean,"flag"?: string,"id"?: never,"is_active"?: boolean,"pattern"?: string,"risk"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"chat_screens": {
+                  Row: {
+                    "attempts": number,"claimed_at": string | null,"message_id": string,"queued_at": string,"screened_at": string | null,"verdict": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"claimed_at"?: string | null,"message_id": string,"queued_at"?: string,"screened_at"?: string | null,"verdict"?: string | null
+                  }
+                  Update: {
+                    "attempts"?: number,"claimed_at"?: string | null,"message_id"?: string,"queued_at"?: string,"screened_at"?: string | null,"verdict"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "chat_screens_message_id_fkey"
+      columns: ["message_id"]
+isOneToOne: true
+      referencedRelation: "messages"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"cities": {
                   Row: {
                     "code": string,"created_at": string,"is_open": boolean,"max_male_share": number,"name": string,"require_pair_review": boolean,"timezone": string,"weekly_matching_open": boolean
@@ -171,16 +205,48 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"conversations": {
+                },"conversation_reads": {
                   Row: {
-                    "a_id": string,"b_id": string,"closed_at": string | null,"closes_at": string | null,"date_id": string,"id": string,"opened_at": string
+                    "conversation_id": string,"read_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "a_id": string,"b_id": string,"closed_at"?: string | null,"closes_at"?: string | null,"date_id": string,"id"?: string,"opened_at"?: string
+                    "conversation_id": string,"read_at"?: string,"user_id": string
                   }
                   Update: {
-                    "a_id"?: string,"b_id"?: string,"closed_at"?: string | null,"closes_at"?: string | null,"date_id"?: string,"id"?: string,"opened_at"?: string
+                    "conversation_id"?: string,"read_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "conversation_reads_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: false
+      referencedRelation: "conversations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "conversation_reads_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "conversation_reads_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"conversations": {
+                  Row: {
+                    "a_id": string,"b_id": string,"closed_at": string | null,"closes_at": string | null,"date_id": string,"extended": boolean,"id": string,"opened_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "a_id": string,"b_id": string,"closed_at"?: string | null,"closes_at"?: string | null,"date_id": string,"extended"?: boolean,"id"?: string,"opened_at"?: string
+                  }
+                  Update: {
+                    "a_id"?: string,"b_id"?: string,"closed_at"?: string | null,"closes_at"?: string | null,"date_id"?: string,"extended"?: boolean,"id"?: string,"opened_at"?: string
                   }
                   Relationships: [
                     {
@@ -275,14 +341,14 @@ isOneToOne: false
                   ]
                 },"dates": {
                   Row: {
-                    "a_showed": boolean | null,"b_showed": boolean | null,"cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"created_at": string,"held_by": string | null,"held_until": string | null,"id": string,"intro_id": string,"meet_again_both": boolean | null,"offered_slot_ids": (string)[],"payer_id": string | null,"slot_id": string | null,"status": Database["public"]['Enums']["date_status"],"updated_at": string
+                    "a_showed": boolean | null,"b_showed": boolean | null,"book_by": string | null,"cancel_kind": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"confirmed_at": string | null,"created_at": string,"held_by": string | null,"held_until": string | null,"id": string,"intro_id": string,"meet_again_both": boolean | null,"mutual_at": string | null,"no_slots_since": string | null,"offered_slot_ids": (string)[],"offers_round": number,"pay_by": string | null,"payer_id": string | null,"picked_by": string | null,"slot_id": string | null,"status": Database["public"]['Enums']["date_status"],"times_requested": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "a_showed"?: boolean | null,"b_showed"?: boolean | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id": string,"meet_again_both"?: boolean | null,"offered_slot_ids": (string)[],"payer_id"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"updated_at"?: string
+                    "a_showed"?: boolean | null,"b_showed"?: boolean | null,"book_by"?: string | null,"cancel_kind"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id": string,"meet_again_both"?: boolean | null,"mutual_at"?: string | null,"no_slots_since"?: string | null,"offered_slot_ids": (string)[],"offers_round"?: number,"pay_by"?: string | null,"payer_id"?: string | null,"picked_by"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"times_requested"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "a_showed"?: boolean | null,"b_showed"?: boolean | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id"?: string,"meet_again_both"?: boolean | null,"offered_slot_ids"?: (string)[],"payer_id"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"updated_at"?: string
+                    "a_showed"?: boolean | null,"b_showed"?: boolean | null,"book_by"?: string | null,"cancel_kind"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id"?: string,"meet_again_both"?: boolean | null,"mutual_at"?: string | null,"no_slots_since"?: string | null,"offered_slot_ids"?: (string)[],"offers_round"?: number,"pay_by"?: string | null,"payer_id"?: string | null,"picked_by"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"times_requested"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -324,6 +390,18 @@ isOneToOne: false
     },{
       foreignKeyName: "dates_payer_id_fkey"
       columns: ["payer_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_picked_by_fkey"
+      columns: ["picked_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_picked_by_fkey"
+      columns: ["picked_by"]
 isOneToOne: false
       referencedRelation: "public_profiles"
       referencedColumns: ["id"]
@@ -801,14 +879,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "body": string,"conversation_id": string,"created_at": string,"deleted_at": string | null,"delivered_at": string | null,"flag_reasons": (string)[] | null,"flagged": boolean,"held": boolean,"id": string,"sender_id": string
+                    "body": string,"conversation_id": string,"created_at": string,"deleted_at": string | null,"delivered_at": string | null,"flag_reasons": (string)[] | null,"flagged": boolean,"held": boolean,"id": string,"released_at": string | null,"sender_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"conversation_id": string,"created_at"?: string,"deleted_at"?: string | null,"delivered_at"?: string | null,"flag_reasons"?: (string)[] | null,"flagged"?: boolean,"held"?: boolean,"id": string,"sender_id": string
+                    "body": string,"conversation_id": string,"created_at"?: string,"deleted_at"?: string | null,"delivered_at"?: string | null,"flag_reasons"?: (string)[] | null,"flagged"?: boolean,"held"?: boolean,"id": string,"released_at"?: string | null,"sender_id": string
                   }
                   Update: {
-                    "body"?: string,"conversation_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"delivered_at"?: string | null,"flag_reasons"?: (string)[] | null,"flagged"?: boolean,"held"?: boolean,"id"?: string,"sender_id"?: string
+                    "body"?: string,"conversation_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"delivered_at"?: string | null,"flag_reasons"?: (string)[] | null,"flagged"?: boolean,"held"?: boolean,"id"?: string,"released_at"?: string | null,"sender_id"?: string
                   }
                   Relationships: [
                     {
@@ -1425,14 +1503,14 @@ isOneToOne: false
                   ]
                 },"venue_slots": {
                   Row: {
-                    "booked": number,"capacity": number,"duration_min": number,"id": string,"starts_at": string,"venue_id": string
+                    "booked": number,"cancelled_at": string | null,"capacity": number,"duration_min": number,"id": string,"starts_at": string,"venue_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "booked"?: number,"capacity"?: number,"duration_min"?: number,"id"?: string,"starts_at": string,"venue_id": string
+                    "booked"?: number,"cancelled_at"?: string | null,"capacity"?: number,"duration_min"?: number,"id"?: string,"starts_at": string,"venue_id": string
                   }
                   Update: {
-                    "booked"?: number,"capacity"?: number,"duration_min"?: number,"id"?: string,"starts_at"?: string,"venue_id"?: string
+                    "booked"?: number,"cancelled_at"?: string | null,"capacity"?: number,"duration_min"?: number,"id"?: string,"starts_at"?: string,"venue_id"?: string
                   }
                   Relationships: [
                     {
@@ -1445,14 +1523,14 @@ isOneToOne: false
                   ]
                 },"venues": {
                   Row: {
-                    "address": string,"area_id": string,"city_code": string,"created_at": string,"first_date_menu": string | null,"id": string,"is_active": boolean,"is_test": boolean,"location": unknown,"name": string,"partner_id": string | null
+                    "address": string,"area_id": string,"city_code": string,"created_at": string,"first_date_menu": string | null,"id": string,"is_active": boolean,"is_test": boolean,"location": unknown,"name": string,"partner_id": string | null,"photo_path": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address": string,"area_id": string,"city_code": string,"created_at"?: string,"first_date_menu"?: string | null,"id"?: string,"is_active"?: boolean,"is_test"?: boolean,"location"?: unknown,"name": string,"partner_id"?: string | null
+                    "address": string,"area_id": string,"city_code": string,"created_at"?: string,"first_date_menu"?: string | null,"id"?: string,"is_active"?: boolean,"is_test"?: boolean,"location"?: unknown,"name": string,"partner_id"?: string | null,"photo_path"?: string | null
                   }
                   Update: {
-                    "address"?: string,"area_id"?: string,"city_code"?: string,"created_at"?: string,"first_date_menu"?: string | null,"id"?: string,"is_active"?: boolean,"is_test"?: boolean,"location"?: unknown,"name"?: string,"partner_id"?: string | null
+                    "address"?: string,"area_id"?: string,"city_code"?: string,"created_at"?: string,"first_date_menu"?: string | null,"id"?: string,"is_active"?: boolean,"is_test"?: boolean,"location"?: unknown,"name"?: string,"partner_id"?: string | null,"photo_path"?: string | null
                   }
                   Relationships: [
                     {
@@ -1571,6 +1649,9 @@ isOneToOne: false
 "admin_send_drop":
 { Args: { "run_id": string }; Returns: Json
                            },
+"admin_slot_cancel":
+{ Args: { "reason": string,"slot_id": string }; Returns: Json
+                           },
 "admin_suspend":
 { Args: { "reason": string,"user_id": string }; Returns: Json
                            },
@@ -1579,6 +1660,21 @@ isOneToOne: false
                            },
 "admin_unsuspend":
 { Args: { "note": string,"user_id": string }; Returns: Json
+                           },
+"admin_venue_json":
+{ Args: { "p_venue_id": string }; Returns: Json
+                           },
+"admin_venue_save":
+{ Args: { "venue": Json }; Returns: Json
+                           },
+"admin_venue_slots":
+{ Args: { "from"?: string,"venue_id": string }; Returns: Json
+                           },
+"admin_venue_slots_bulk":
+{ Args: { "capacity": number,"duration_min"?: number,"from_date": string,"times": (string)[],"venue_id": string,"weekdays": (number)[],"weeks": number }; Returns: Json
+                           },
+"admin_venues":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "admit_all_waitlists":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -1592,6 +1688,12 @@ isOneToOne: false
 "audit":
 { Args: { "p_action": string,"p_actor_kind": string,"p_meta"?: Json,"p_target_id"?: string,"p_target_type"?: string }; Returns: undefined
                            },
+"book_date":
+{ Args: { "date_id": string,"slot_id": string }; Returns: Json
+                           },
+"caller_is_open":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "caller_is_test":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -1601,17 +1703,38 @@ isOneToOne: false
 "can_see_profile":
 { Args: { "target": string }; Returns: boolean
                            },
+"cancel_booking":
+{ Args: { "p_canceller"?: string,"p_date_id": string,"p_kind": string,"p_reason"?: string }; Returns: undefined
+                           },
+"cancel_date":
+{ Args: { "date_id": string,"expected_refund"?: string,"reason"?: string }; Returns: Json
+                           },
 "cancel_stale_intros":
 { Args: { "p_city": string,"p_test"?: boolean,"p_week_start": string }; Returns: number
                            },
 "cfg":
 { Args: { "p_key": string }; Returns: Json
                            },
+"chat_close":
+{ Args: { "p_now"?: string }; Returns: Json
+                           },
+"chat_is_open":
+{ Args: { "p_conversation_id": string }; Returns: boolean
+                           },
+"chat_message_json":
+{ Args: { "p_message_id": string,"p_viewer": string }; Returns: Json
+                           },
+"chat_normalise":
+{ Args: { "p_text": string,"p_words"?: boolean }; Returns: string
+                           },
 "check_code":
 { Args: { "code": string }; Returns: Json
                            },
 "check_main_photo":
 { Args: { "p_user_id": string }; Returns: undefined
+                           },
+"check_slot_supply":
+{ Args: { "p_city": string,"p_now"?: string }; Returns: number
                            },
 "claim_alerts":
 { Args: { "p_limit"?: number }; Returns: {
@@ -1634,6 +1757,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"claim_chat_screen":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
 "claim_emails":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
@@ -1643,8 +1769,14 @@ isOneToOne: false
 "close_expired_intros":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"confirm_booking":
+{ Args: { "p_actor"?: string,"p_date_id": string }; Returns: undefined
+                           },
 "consume_rate_limit":
 { Args: { "p_bucket": string,"p_limit": number,"p_user_id": string,"p_window_seconds": number }; Returns: boolean
+                           },
+"count_chat_strikes":
+{ Args: { "p_conversation_id": string,"p_user_id": string }; Returns: undefined
                            },
 "create_date":
 { Args: { "p_intro_id": string }; Returns: string
@@ -1654,6 +1786,24 @@ isOneToOne: false
                            },
 "current_partner_id":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"date_card":
+{ Args: { "p_date_id": string,"p_viewer": string }; Returns: Json
+                           },
+"date_chat_state":
+{ Args: { "p_date_id": string,"p_user_id": string }; Returns: Record<string, unknown>
+                           },
+"date_clock":
+{ Args: { "p_now"?: string }; Returns: Json
+                           },
+"date_members":
+{ Args: { "p_date_id": string }; Returns: string[]
+                           },
+"date_options":
+{ Args: { "p_date_id": string,"p_viewer": string }; Returns: Json
+                           },
+"date_payer":
+{ Args: { "p_other": string,"p_picker": string }; Returns: string
                            },
 "delete_photo":
 { Args: { "photo_id": string }; Returns: string
@@ -1672,6 +1822,21 @@ isOneToOne: false
                            },
 "format_when":
 { Args: { "p_at": string }; Returns: string
+                           },
+"get_conversation":
+{ Args: { "conversation_id": string }; Returns: Json
+                           },
+"get_date":
+{ Args: { "date_id": string }; Returns: Json
+                           },
+"get_date_options":
+{ Args: { "date_id": string }; Returns: Json
+                           },
+"get_dates":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_messages":
+{ Args: { "before"?: string,"conversation_id": string,"page_size"?: number }; Returns: Json
                            },
 "get_notifications":
 { Args: { "before"?: string,"page_size"?: number }; Returns: Json
@@ -1699,6 +1864,9 @@ isOneToOne: false
                            },
 "has_core_consent":
 { Args: { "p_user_id": string }; Returns: boolean
+                           },
+"has_date_near":
+{ Args: { "p_at": string,"p_except_intro": string,"p_user_id": string }; Returns: boolean
                            },
 "has_upcoming_date":
 { Args: { "p_user_id": string }; Returns: boolean
@@ -1748,11 +1916,48 @@ isOneToOne: false
 "jsonb_int":
 { Args: { "p": Json }; Returns: number
                            },
+"lock_my_date":
+{ Args: { "p_date_id": string,"p_user_id": string }; Returns: {
+              "a_showed": boolean | null,
+"b_showed": boolean | null,
+"book_by": string | null,
+"cancel_kind": string | null,
+"cancel_reason": string | null,
+"cancelled_at": string | null,
+"cancelled_by": string | null,
+"confirmed_at": string | null,
+"created_at": string,
+"held_by": string | null,
+"held_until": string | null,
+"id": string,
+"intro_id": string,
+"meet_again_both": boolean | null,
+"mutual_at": string | null,
+"no_slots_since": string | null,
+"offered_slot_ids": (string)[],
+"offers_round": number,
+"pay_by": string | null,
+"payer_id": string | null,
+"picked_by": string | null,
+"slot_id": string | null,
+"status": Database["public"]['Enums']["date_status"],
+"times_requested": number,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "dates"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "mark_drop_seen":
 { Args: { "run_id": string }; Returns: undefined
                            },
 "mark_notifications_read":
 { Args: { "ids"?: (string)[] }; Returns: Json
+                           },
+"mark_read":
+{ Args: { "conversation_id": string }; Returns: undefined
                            },
 "mark_selfies_deleted":
 { Args: { "p_ids": (string)[] }; Returns: undefined
@@ -1777,6 +1982,23 @@ isOneToOne: false
 "member_weekly_cap":
 { Args: { "p_user_id": string }; Returns: number
                            },
+"my_conversation":
+{ Args: { "p_conversation_id": string,"p_user_id": string }; Returns: {
+              "a_id": string,
+"b_id": string,
+"closed_at": string | null,
+"closes_at": string | null,
+"date_id": string,
+"extended": boolean,
+"id": string,
+"opened_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "conversations"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "next_drop_at":
 { Args: { "p_now"?: string }; Returns: string
                            },
@@ -1789,14 +2011,31 @@ isOneToOne: false
 "notify_admitted":
 { Args: { "p_joined_at": string,"p_phone": string }; Returns: undefined
                            },
+"notify_new_message":
+{ Args: { "p_conversation_id": string,"p_message_id": string }; Returns: undefined
+                           },
+"open_slots":
+{ Args: { "p_intro_id": string }; Returns: {
+              "part": string,"slot_id": string,"starts_at": string,"travel": number,"venue_id": string
+            }[]
+                           },
 "orphan_photo_uploads":
 { Args: { "p_limit"?: number }; Returns: string[]
+                           },
+"other_of_date":
+{ Args: { "p_date_id": string,"p_user_id": string }; Returns: string
+                           },
+"owes_date_pass":
+{ Args: { "p_user_id": string }; Returns: boolean
                            },
 "pair_is_blocked":
 { Args: { "p_one": string,"p_two": string }; Returns: boolean
                            },
 "pair_is_excluded":
 { Args: { "p_one": string,"p_two": string }; Returns: boolean
+                           },
+"payments_on":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "pending_embeddings":
 { Args: { "p_limit"?: number }; Returns: {
@@ -1809,8 +2048,14 @@ isOneToOne: false
 "photo_upload_allowed":
 { Args: { "p_user_id": string }; Returns: undefined
                            },
+"pick_slots":
+{ Args: { "p_exclude"?: (string)[],"p_intro_id": string }; Returns: (string)[]
+                           },
 "preference_is_valid":
 { Args: { "p_attribute": string,"p_value": Json }; Returns: boolean
+                           },
+"public_file_url":
+{ Args: { "p_bucket": string,"p_path": string }; Returns: string
                            },
 "queue_for_review":
 { Args: { "p_item_id": string,"p_item_type": string,"p_labels"?: Json,"p_reason": string,"p_user_id": string }; Returns: undefined
@@ -1827,6 +2072,9 @@ isOneToOne: false
 "record_alert_send":
 { Args: { "p_delivered": boolean,"p_id": string }; Returns: undefined
                            },
+"record_chat_screen":
+{ Args: { "p_message_id": string,"p_verdict": string }; Returns: undefined
+                           },
 "record_sends":
 { Args: { "p_results": Json }; Returns: undefined
                            },
@@ -1836,17 +2084,32 @@ isOneToOne: false
 "redeem_code":
 { Args: { "code": string }; Returns: Json
                            },
+"refund_due":
+{ Args: { "p_canceller": string,"p_date_id": string }; Returns: string
+                           },
+"refund_json":
+{ Args: { "p_payment_id": string }; Returns: Json
+                           },
 "register_device":
 { Args: { "app_version"?: string,"fcm_token": string,"platform": string }; Returns: undefined
                            },
 "register_photo":
 { Args: { "p_has_face"?: boolean,"p_labels"?: Json,"p_matches_selfie"?: boolean,"p_moderation": Database["public"]['Enums']["moderation_status"],"p_path": string,"p_photo_id": string,"p_position": number,"p_user_id": string }; Returns: Json
                            },
+"release_slot":
+{ Args: { "date_id": string }; Returns: Json
+                           },
 "render_text":
 { Args: { "p_data": Json,"p_text": string }; Returns: string
                            },
+"reopen_booking":
+{ Args: { "p_date_id": string,"p_keep"?: string,"p_now"?: string }; Returns: string
+                           },
 "reorder_photos":
 { Args: { "photo_ids": (string)[] }; Returns: undefined
+                           },
+"request_new_times":
+{ Args: { "date_id": string }; Returns: Json
                            },
 "require_consented_member":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -1887,6 +2150,9 @@ isOneToOne: false
 "save_prompt":
 { Args: { "answer": string,"position": number,"prompt_id": string }; Returns: undefined
                            },
+"scan_message":
+{ Args: { "p_first_day"?: boolean,"p_text": string }; Returns: Json
+                           },
 "scrub_profile_text":
 { Args: { "p_text": string }; Returns: string
                            },
@@ -1904,14 +2170,32 @@ isOneToOne: false
 "send_intro_reminders":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"send_message":
+{ Args: { "body": string,"conversation_id": string,"id": string }; Returns: Json
+                           },
 "set_pause":
 { Args: { "paused": boolean }; Returns: Json
                            },
 "settle_run":
 { Args: { "p_run_id": string }; Returns: undefined
                            },
+"slot_bookable":
+{ Args: { "p_intro_id": string,"p_slot_id": string }; Returns: boolean
+                           },
+"slot_json":
+{ Args: { "p_available": boolean,"p_slot_id": string,"p_viewer": string }; Returns: Json
+                           },
+"slot_return":
+{ Args: { "p_slot_id": string }; Returns: undefined
+                           },
+"slot_take":
+{ Args: { "p_slot_id": string }; Returns: boolean
+                           },
 "start_event_runs":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"start_refunds":
+{ Args: { "p_canceller": string,"p_date_id": string,"p_reason": string }; Returns: undefined
                            },
 "start_verification":
 { Args: { "p_provider": string,"p_provider_ref": string,"p_user_id": string }; Returns: string
@@ -1925,8 +2209,20 @@ isOneToOne: false
 "submit_profile":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"tell_date":
+{ Args: { "p_channel"?: Database["public"]['Enums']["notif_channel"],"p_date_id": string,"p_dedupe": string,"p_kind": string,"p_urgent"?: boolean,"p_user_id": string }; Returns: undefined
+                           },
+"travel_minutes":
+{ Args: { "p_from": string,"p_to": string }; Returns: number
+                           },
 "unregister_device":
 { Args: { "fcm_token": string }; Returns: undefined
+                           },
+"venue_json":
+{ Args: { "p_venue_id": string }; Returns: Json
+                           },
+"venue_slot_list":
+{ Args: { "p_from": string,"p_venue_id": string }; Returns: Json
                            },
 "waitlist_band":
 { Args: { "p_entry": Omit<Database["public"]['Tables']["waitlist"]['Row'], Database["public"]['Tables']["waitlist"]['ComputedFields']> }; Returns: string
