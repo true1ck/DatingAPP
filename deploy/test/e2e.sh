@@ -32,9 +32,16 @@ functions_env="$repo/supabase/functions/.env"
   echo "$functions_env exists; move it away so that it isn't overwritten" >&2
   exit 1
 }
+# The web checks read what the stack offers from a CLI config file: give them one
+# that says what this stack's sign-in service is really set to.
+web_stack=$(mktemp -d)
+mkdir "$web_stack/supabase"
+printf 'project_id = "mila"\n\n[auth.mfa.totp]\nverify_enabled = %s\n' \
+  "$(docker exec "$MILA_SHIM_PROJECT-auth-1" printenv GOTRUE_MFA_TOTP_VERIFY_ENABLED || echo false)" \
+  >"$web_stack/supabase/config.toml"
 # shellcheck disable=SC2329  # run by the trap below
 cleanup() {
-  rm -f "$functions_env"
+  rm -rf "$functions_env" "$web_stack"
   mila up >/dev/null 2>&1 || true
   # The scripts remove the Vault secrets they set; put ours back.
   mila migrate >/dev/null
@@ -57,7 +64,7 @@ for script in "$@"; do
   fi
   case $script in
     web*)
-      export WEB_URL
+      export WEB_URL SUPABASE_WORKDIR=$web_stack
       WEB_URL=$(value SITE_URL)
       ;;
   esac

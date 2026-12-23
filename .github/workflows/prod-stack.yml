@@ -35,6 +35,8 @@ jobs:
       SUPABASE_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
+      # The images need more room than a runner has free.
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:

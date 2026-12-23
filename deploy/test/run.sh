@@ -51,6 +51,13 @@ webhook_got() {
 # The faults doctor reported. The free space of the machine running the test says
 # nothing about the install, so a full build machine is not one.
 faults() { grep '^FAIL' "$work/doctor.log" | grep -v 'disk has room'; }
+# Doctor's exit status covers that too, so it is its report that is judged: it
+# must have run to its last check.
+doctor_report() {
+  mila doctor >"$work/doctor.log" || true
+  cat "$work/doctor.log"
+  grep -q 'contact information' "$work/doctor.log"
+}
 trust_ca() {
   export NODE_EXTRA_CA_CERTS="$work/data/state/test-ca.crt"
   mkdir -p "$HOME/.pki/nssdb"
@@ -127,8 +134,7 @@ mila setup --answers "$work/answers" --internal-tls >"$work/setup-again.log" 2>&
 [ "$(sha256sum "$MILA_ENV_FILE")" = "$before" ] || { echo "setup changed the settings" >&2; exit 1; }
 grep -q ' 0 migration(s) applied' "$work/setup-again.log"
 trust_ca
-mila doctor >"$work/doctor.log" || true
-cat "$work/doctor.log"
+doctor_report
 # The only fault a test install may have is its stand-ins.
 if faults | grep -v 'no stand-ins'; then exit 1; fi
 
@@ -196,7 +202,7 @@ extra "${MILA_CI_EXTRA_COMPOSE:-}"
 sed -i "s|^FCM_SERVICE_ACCOUNT=.*|FCM_SERVICE_ACCOUNT=''|" "$MILA_ENV_FILE"
 mila up
 [ -z "$(docker ps -q --filter "name=$project-fakes-")" ]
-mila doctor | tee "$work/doctor.log"
+doctor_report
 if faults; then exit 1; fi
 node "$test_dir/production.mjs" member refuses
 # (A pipe into grep -q would fail under pipefail once grep stops reading.)
