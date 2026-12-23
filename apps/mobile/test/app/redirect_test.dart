@@ -47,7 +47,8 @@ void main() {
     }
   });
 
-  test('legal pages are always open', () {
+  test('legal pages and the gallery are always open', () {
+    expect(_go(out, '/gallery', gate: AppGate.loading), '/gallery');
     expect(
       _go(out, '/legal/privacy', gate: AppGate.maintenance),
       '/legal/privacy',

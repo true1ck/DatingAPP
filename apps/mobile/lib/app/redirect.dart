@@ -18,7 +18,7 @@ Redirect redirect({
   String? remembered,
 }) {
   final path = uri.path;
-  if (_isLegal(path)) return (to: null, remember: remembered);
+  if (_isAlwaysOpen(path)) return (to: null, remember: remembered);
   // Something to come back to, if this location turns out not to be possible.
   final wanted = _isContent(path) ? uri.toString() : remembered;
 
@@ -58,7 +58,9 @@ Redirect redirect({
   return (to: home == path ? null : home, remember: member ? null : wanted);
 }
 
-bool _isLegal(String path) => path.startsWith('/legal/');
+/// Legal pages, and the component gallery that only development builds have.
+bool _isAlwaysOpen(String path) =>
+    path.startsWith('/legal/') || path == Paths.gallery;
 
 bool _isContent(String path) => const [
   Paths.join,
@@ -123,7 +125,6 @@ int _step(String path) => int.tryParse(Uri.parse(path).pathSegments.last) ?? 0;
 
 bool _allowed(Session session, Uri uri) {
   final path = uri.path;
-  if (path == Paths.gallery) return true;
   switch (session) {
     case SessionLoading():
       return path == Paths.loading;
