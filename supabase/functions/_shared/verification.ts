@@ -86,3 +86,22 @@ export function providerFromEnv(env: Env = processEnv): VerificationProvider {
     true,
   );
 }
+
+/** The host's VERIFICATION_PROVIDER if it is set, else app_config verification_mode. */
+export function chosenProvider(configured: unknown, env: Env = processEnv): string {
+  return env("VERIFICATION_PROVIDER") ||
+    (typeof configured === "string" && configured ? configured : "manual");
+}
+
+export const unavailable = () =>
+  new AppError(
+    "verification_unavailable",
+    "Verification isn't available right now. Try again later.",
+    503,
+    true,
+  );
+
+/** The sandbox, chosen by the database instead of the environment. */
+export function sandboxFromEnv(env: Env = processEnv): VerificationProvider {
+  return providerFromEnv((name) => name === "VERIFICATION_PROVIDER" ? "sandbox" : env(name));
+}
