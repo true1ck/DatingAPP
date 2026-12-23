@@ -4,6 +4,7 @@ on:
   push:
     paths: &paths
       - "apps/mobile/**"
+      - "packages/design-tokens/**"
       - ".github/workflows/mobile.yml"
   pull_request:
     paths: *paths
@@ -32,9 +33,14 @@ jobs:
           channel: stable
           flutter-version: "3.50.4"
           cache: true
-      - run: flutter pub get --enforce-lockfile
+      # Merges the ARB parts, then `flutter pub get`, which needs the result.
+      - run: tool/gen.sh --enforce-lockfile
       - run: flutter gen-l10n
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - name: Generated design tokens are current
+        if: hashFiles('packages/design-tokens/build.mjs') != ''
+        run: node ../../packages/design-tokens/build.mjs --check
+      - run: dart format --output=none --set-exit-if-changed lib test test_contract tool
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --debug --flavor dev --dart-define-from-file=config/dev.example.json
+      - run: flutter build web --release --base-href /app/ --no-web-resources-cdn --dart-define-from-file=config/dev.example.json
