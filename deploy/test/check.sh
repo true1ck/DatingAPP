@@ -28,7 +28,9 @@ fi
 # Every edge function is either published by the proxy or internal. auth-verify
 # is published as /auth/v1/verify.
 internal=' auth-send-sms auth-verify chat-screen email-send embed-answers export-build member-access ops-alert purge-files push-send '
-listed=$(grep -oE '/functions/v1/[a-z0-9-]+' "$MILA_DEPLOY/caddy/Caddyfile" | sed 's|.*/||' | sort -u)
+# Published by name. (auth-verify is reached only through /auth/v1/verify.)
+listed=$(grep '@functions path ' "$MILA_DEPLOY/caddy/Caddyfile" |
+  grep -oE '/functions/v1/[a-z0-9-]+' | sed 's|.*/||' | sort -u)
 unsorted=
 for dir in "$MILA_REPO"/supabase/functions/*/ "$MILA_DEPLOY"/functions/*/; do
   name=$(basename "$dir")
@@ -136,7 +138,7 @@ for mode in public tunnel internal; do
   esac
   if docker run --rm --network none -v "$MILA_DEPLOY/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
     "${site[@]}" -e MILA_HTTP_PORT=8080 -e MILA_HTTPS_PORT=8443 -e API_ORIGIN=https://api.mila.test \
-    -e API_WS_ORIGIN=wss://api.mila.test -e VERIFY_PATH=/auth/v1/verify -e TRUSTED_PROXIES=127.0.0.1/32 \
+    -e API_WS_ORIGIN=wss://api.mila.test -e TRUSTED_PROXIES=127.0.0.1/32 \
     "$caddy_server" caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile >"$work/err" 2>&1; then
     passed "Caddyfile, $mode mode"
   else

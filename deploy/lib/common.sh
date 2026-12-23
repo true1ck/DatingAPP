@@ -58,7 +58,7 @@ git_repo() { git -c safe.directory="$MILA_REPO" -C "$MILA_REPO" "$@"; }
 
 # What this checkout needs from Compose besides the settings file.
 export_derived() {
-  export MILA_DATA MILA_VERSION MILA_APP_BUILD VERIFY_PATH
+  export MILA_DATA MILA_VERSION MILA_APP_BUILD
   MILA_DATA=$(cfg MILA_DATA)
   MILA_DATA=${MILA_DATA:-/srv/mila}
   if [ -s "$MILA_DATA/state/version" ]; then
@@ -82,9 +82,6 @@ export_derived() {
     APP_SENTRY_ORIGIN=https://${BASH_REMATCH[2]}
     APP_SENTRY_SCRIPT=https://browser.sentry-cdn.com
   fi
-  # Code checks go through our attempt counter once that function exists.
-  VERIFY_PATH=/auth/v1/verify
-  if [ -d "$MILA_REPO/supabase/functions/auth-verify" ]; then VERIFY_PATH=/functions/v1/auth-verify; fi
 }
 
 load_config() {

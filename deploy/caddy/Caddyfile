@@ -88,13 +88,11 @@
 	route {
 		import no_traversal
 
-		# Guessed codes are counted per number by auth-verify, when it exists.
-		@verify_code {
-			method POST
-			path /auth/v1/verify
-		}
-		handle @verify_code {
-			rewrite * {$VERIFY_PATH}
+		# Every check of a sign-in code goes through the lock on wrong codes, by
+		# POST or by a link: Auth also takes a hash of a number and its code in a
+		# link, which would otherwise sign in without the number being named.
+		handle /auth/v1/verify {
+			rewrite * /functions/v1/auth-verify
 			import to_gateway
 		}
 
@@ -113,13 +111,6 @@
 
 		@auth path /auth/v1/otp /auth/v1/token /auth/v1/user /auth/v1/logout /auth/v1/factors /auth/v1/factors/* /auth/v1/.well-known/* /auth/v1/callback
 		handle @auth {
-			import to_gateway
-		}
-		@emailed_link {
-			method GET HEAD OPTIONS
-			path /auth/v1/verify
-		}
-		handle @emailed_link {
 			import to_gateway
 		}
 
