@@ -339,6 +339,19 @@ select is(pg_temp.unread(pg_temp.t('asha'), pg_temp.t('c')), 1, 'as unread');
 select is(pg_temp.told(pg_temp.t('asha')), current_setting('t.n')::int + 1,
   'with its push');
 
+-- Approving after a block delivers nothing.
+select set_config('t.b', gen_random_uuid()::text, true);
+select pg_temp.send(pg_temp.t('ravi'), pg_temp.t('c'), 'send me 900 rupees on 9876543210',
+  pg_temp.t('b'));
+insert into public.blocks (blocker_id, blocked_id)
+values (pg_temp.t('asha'), pg_temp.t('ravi'));
+select set_config('t.n2', pg_temp.told(pg_temp.t('asha'))::text, true);
+select pg_temp.moderate(pg_temp.t('b'), 'approve');
+select ok((select held from public.messages where id = pg_temp.t('b')),
+  'a released message never reaches someone who blocked the sender');
+select is(pg_temp.told(pg_temp.t('asha')), current_setting('t.n2')::int, 'nor does a push');
+delete from public.blocks where blocker_id = pg_temp.t('asha');
+
 -- Refused messages stay unseen; the third opens a report.
 create function pg_temp.bad(p_name text) returns void language plpgsql as $$
 begin

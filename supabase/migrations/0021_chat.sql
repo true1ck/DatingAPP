@@ -600,9 +600,14 @@ begin
   elsif v_item.item_type = 'message' then
     if v_status = 'approved' then
       -- A held message is delivered now; the recipient hears it as an update.
-      update public.messages set held = false, released_at = clock_timestamp()
-      where id = v_item.item_id and held returning * into v_message;
-      if v_message.id is not null and v_message.deleted_at is null then
+      -- Not to someone who has blocked the sender in the meantime.
+      update public.messages m set held = false, released_at = clock_timestamp()
+      from public.conversations c
+      where m.id = v_item.item_id and m.held and c.id = m.conversation_id
+        and not public.pair_is_blocked(c.a_id, c.b_id)
+      returning m.* into v_message;
+      if v_message.id is not null and v_message.deleted_at is null
+         and public.chat_is_open(v_message.conversation_id) then
         perform public.notify_new_message(v_message.conversation_id, v_message.id);
       end if;
     else
