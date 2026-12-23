@@ -259,7 +259,8 @@ keep=$(value SMS_TEST_OTP)
 keep=${keep%%:*}
 read -r first second <<<"$(db "select string_agg(id::text, ' ') from (select u.id from auth.users u
   join public.profiles p on p.id = u.id where p.is_test and u.phone <> '$keep'
-  order by u.phone limit 2) two")"
+  and p.onboarding_state = 'active' and not public.erasure_is_held(p.id)
+  order by u.phone desc limit 2) two")"
 accounts="select count(*) from auth.users where id in ('$first', '$second')"
 closed="select count(*) from public.profiles where id in ('$first', '$second')
   and onboarding_state = 'deleted' and erasing_at = 'epoch'"
