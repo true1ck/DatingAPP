@@ -1,5 +1,5 @@
-/// The identity check. `verification-start` needs the functions to run with
-/// `VERIFICATION_PROVIDER=sandbox`.
+/// The identity check, with whichever provider the local functions run:
+/// manual, as `supabase/functions/.env.example` has it, or sandbox.
 library;
 
 import 'dart:typed_data';
@@ -43,7 +43,10 @@ void main() {
     test('an attempt has a ref, and the same key is the same one', () async {
       final key = newId();
       final first = await repository.start(idempotencyKey: key);
-      expect(first.provider, VerificationProvider.sandbox);
+      expect(
+        first.provider,
+        anyOf(VerificationProvider.manual, VerificationProvider.sandbox),
+      );
       expect(first.ref, isNotEmpty);
       final again = await repository.start(idempotencyKey: key);
       expect(again.ref, first.ref);
