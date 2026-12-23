@@ -2,8 +2,8 @@
 //   {kind: "weekly"|"manual"|"event"|"notes", city_code?, event_id?, intro_ids?, test?}
 // Called by pg_cron (weekly and after an event) and by the admin review tool.
 import { isCronCall } from "../_shared/cron.ts";
-import { fromPostgres, requireUser, serviceClient } from "../_shared/db.ts";
-import { AppError, endpoint } from "../_shared/http.ts";
+import { fromPostgres, requireStaff, serviceClient } from "../_shared/db.ts";
+import { endpoint } from "../_shared/http.ts";
 import { handleTrigger } from "./handler.ts";
 
 const db = serviceClient();
@@ -15,11 +15,7 @@ Deno.serve(endpoint((req) =>
   handleTrigger(req, {
     isCron: (r) => isCronCall(r, "engine-trigger", cronSecret),
     async requireReviewer(r) {
-      const userId = await requireUser(r, db);
-      const { data, error } = await db.from("staff_roles").select("role")
-        .eq("user_id", userId).is("revoked_at", null).in("role", ["owner", "reviewer"]);
-      if (error) throw fromPostgres(error);
-      if (data.length === 0) throw new AppError("not_allowed", "Your role can't do this.", 403);
+      await requireStaff(r, db, ["owner", "reviewer"]);
     },
     async cityExists(code) {
       const { data, error } = await db.from("cities").select("code").eq("code", code);

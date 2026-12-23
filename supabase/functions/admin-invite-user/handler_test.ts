@@ -1,0 +1,85 @@
+import { assertEquals, assertRejects } from "@std/assert";
+import { AppError } from "../_shared/http.ts";
+import { type Account, invite, type InviteDeps } from "./handler.ts";
+
+const PARTNER = "22222222-2222-4222-8222-222222222222";
+
+function fake(account: Account | null = null, over: Partial<InviteDeps> = {}) {
+  const calls: unknown[] = [];
+  const mails: string[] = [];
+  const deps: InviteDeps = {
+    account: () => Promise.resolve(account),
+    invite: (email) => {
+      calls.push(["invite", email]);
+      return Promise.resolve();
+    },
+    createAccount: () => {
+      calls.push(["create"]);
+      return Promise.resolve("new-id");
+    },
+    grant: (userId, access) => {
+      calls.push(["grant", userId, access.kind, access.role, access.partnerId]);
+      return Promise.resolve("granted");
+    },
+    token: () => Promise.resolve("abc123"),
+    siteUrl: () => Promise.resolve("https://mila.example/"),
+    mail: (_to, _subject, text) => {
+      mails.push(text);
+      return Promise.resolve();
+    },
+    ...over,
+  };
+  return { deps, calls, mails };
+}
+
+const staff = { email: " New@Work.example ", kind: "staff", role: "safety" };
+const code = async (run: Promise<unknown>) => (await assertRejects(() => run, AppError)).code;
+
+Deno.test("invited, created, given the role, then sent a link, in that order", async () => {
+  const t = fake();
+  assertEquals(await invite(staff, t.deps), { invited: true });
+  assertEquals(t.calls, [
+    ["invite", "new@work.example"],
+    ["create"],
+    ["grant", "new-id", "staff", "safety", null],
+  ]);
+  assertEquals(
+    t.mails[0].includes("https://mila.example/auth/callback?token_hash=abc123&type=magiclink"),
+    true,
+  );
+});
+
+Deno.test("without mail, or when it fails, the owner gets the link to hand over", async () => {
+  const link = "https://mila.example/auth/callback?token_hash=abc123&type=magiclink";
+  const partner = { email: "cafe@work.example", kind: "partner", partner_id: PARTNER };
+  const none = fake(null, { mail: undefined });
+  assertEquals(await invite(partner, none.deps), { invited: true, link });
+  assertEquals(none.calls[2], ["grant", "new-id", "partner", null, PARTNER]);
+  const broken = fake(null, { mail: () => Promise.reject(new Error("500")) });
+  assertEquals(await invite(partner, broken.deps), { invited: true, link });
+});
+
+Deno.test("bad input and members' addresses are refused before anything changes", async () => {
+  for (
+    const [body, account, expected] of [
+      [{ ...staff, email: "nobody" }, null, "invalid_email"],
+      [{ ...staff, role: "admin" }, null, "invalid_request"],
+      [{ email: "a@b.co", kind: "partner", partner_id: "x" }, null, "invalid_request"],
+      [staff, { id: "m", has_phone: true, signed_in: true }, "already_member"],
+    ] as const
+  ) {
+    const t = fake(account);
+    assertEquals(await code(invite(body, t.deps)), expected);
+    assertEquals(t.calls, []);
+  }
+  const unset = fake(null, { siteUrl: () => Promise.resolve("") });
+  assertEquals(await code(invite(staff, unset.deps)), "site_url_missing");
+});
+
+Deno.test("a link is sent again only to someone who never signed in", async () => {
+  const already = { grant: () => Promise.resolve("already" as const) };
+  const never = fake({ id: "s", has_phone: false, signed_in: false }, already);
+  assertEquals(await invite(staff, never.deps), { invited: true });
+  const used = fake({ id: "s", has_phone: false, signed_in: true }, already);
+  assertEquals(await code(invite(staff, used.deps)), "already_member");
+});

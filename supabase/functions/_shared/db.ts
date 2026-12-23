@@ -28,3 +28,24 @@ export function fromPostgres(
   }
   return new Error(`database: ${error.message}`);
 }
+
+/**
+ * A staff member with one of these roles. Asked as the caller, so the database
+ * applies the same rules as for its own staff functions, the second factor
+ * included.
+ */
+export async function requireStaff(
+  req: Request,
+  db: SupabaseClient,
+  roles: ("owner" | "reviewer" | "safety" | "support" | "analyst")[],
+): Promise<string> {
+  const userId = await requireUser(req, db);
+  const asCaller = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_ANON_KEY"), {
+    global: { headers: { authorization: req.headers.get("authorization")! } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await asCaller.rpc("is_staff", { roles });
+  if (error) throw new Error(`database: ${error.message}`);
+  if (data !== true) throw new AppError("not_allowed", "Your role can't do this.", 403);
+  return userId;
+}
