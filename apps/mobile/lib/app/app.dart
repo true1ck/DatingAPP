@@ -4,7 +4,9 @@ import 'package:mila/app/lifecycle.dart';
 import 'package:mila/app/router.dart';
 import 'package:mila/core/connectivity.dart';
 import 'package:mila/l10n/app_localizations.dart';
+import 'package:mila/ui/components/banner.dart';
 import 'package:mila/ui/theme.dart';
+import 'package:mila/ui/tokens/context.dart';
 
 class MilaApp extends ConsumerStatefulWidget {
   const new({super.key});
@@ -41,7 +43,6 @@ class OfflineBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final online = ref.watch(connectivityProvider);
-    final theme = Theme.of(context);
     // Always two children, so the screens keep their state when it changes.
     return Column(
       children: [
@@ -49,25 +50,11 @@ class OfflineBanner extends ConsumerWidget {
           const SizedBox.shrink()
         else
           Material(
-            color: theme.colorScheme.surfaceContainerHighest,
+            color: context.colors.paper,
             child: SafeArea(
               bottom: false,
-              child: Semantics(
-                liveRegion: true,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 6,
-                  ),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Text(
-                      AppLocalizations.of(context).coreOffline,
-                      style: theme.textTheme.bodySmall,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
+              child: MilaNotice(
+                message: AppLocalizations.of(context).coreOffline,
               ),
             ),
           ),

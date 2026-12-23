@@ -4,6 +4,14 @@
   "appTabDates": "Dates",
   "appTabEvents": "Events",
   "appTabYou": "You",
+  "appTabUnread": "{count, plural, =1{1 unread} other{{count} unread}}",
+  "@appTabUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "appOpen": "Open",
   "appNotConfigured": "No Supabase project configured. Start with a file from config/."
 }

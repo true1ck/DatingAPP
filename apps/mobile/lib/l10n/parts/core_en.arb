@@ -1,5 +1,6 @@
 {
   "coreRetry": "Try again",
+  "coreClose": "Close",
   "coreOffline": "You're offline. Showing what we last loaded.",
   "coreBeingBuilt": "This screen is being built.",
   "coreErrorNetwork": "No connection. Check your internet and try again.",

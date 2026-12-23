@@ -31,6 +31,7 @@ import 'package:mila/features/system/routes.dart';
 import 'package:mila/features/verification/routes.dart';
 import 'package:mila/features/welcome/routes.dart';
 import 'package:mila/features/you/routes.dart';
+import 'package:mila/ui/gallery/gallery.dart';
 
 /// A link waiting until the member can be sent there.
 final class PendingLink {
@@ -38,6 +39,10 @@ final class PendingLink {
 }
 
 final pendingLinkProvider = Provider<PendingLink>((ref) => PendingLink());
+
+/// A constant, so that release builds for members leave the gallery out.
+const _devBuild =
+    String.fromEnvironment('MILA_ENV', defaultValue: 'dev') == 'dev';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final changes = ValueNotifier<int>(0);
@@ -122,10 +127,9 @@ List<RouteBase> appRoutes({required bool dev}) => [
   ),
   ...reportRoutes(),
   // The component gallery, in development builds only.
-  if (dev)
+  if (_devBuild && dev)
     GoRoute(
       path: Paths.gallery,
-      builder: (context, state) =>
-          PlaceholderScreen(title: (l10n) => l10n.appTitle),
+      builder: (context, state) => const MilaGallery(),
     ),
 ];

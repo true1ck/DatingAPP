@@ -11,12 +11,14 @@ import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/platform/shared.dart';
 import 'package:mila/core/retry.dart';
 import 'package:mila/core/supabase.dart';
+import 'package:mila/ui/licenses.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 Future<void> bootstrap(Env env) async {
   Future<void> run() async {
     WidgetsFlutterBinding.ensureInitialized();
+    registerMilaLicenses();
     // Real paths in the browser, under the base href.
     usePathUrlStrategy();
     // Screen readers in a browser need the semantics tree turned on.

@@ -5,6 +5,14 @@
   "appTabDates": "Dates",
   "appTabEvents": "Events",
   "appTabYou": "You",
+  "appTabUnread": "{count, plural, =1{1 unread} other{{count} unread}}",
+  "@appTabUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "appOpen": "Open",
   "appNotConfigured": "No Supabase project configured. Start with a file from config/.",
   "authPhoneTitle": "Your phone number",
@@ -13,6 +21,7 @@
   "chatTitle": "Chat",
   "consentTitle": "Your data",
   "coreRetry": "Try again",
+  "coreClose": "Close",
   "coreOffline": "You're offline. Showing what we last loaded.",
   "coreBeingBuilt": "This screen is being built.",
   "coreErrorNetwork": "No connection. Check your internet and try again.",

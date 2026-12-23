@@ -11,6 +11,8 @@ import 'package:mila/domain/config.dart';
 import 'package:mila/domain/consent.dart';
 import 'package:mila/domain/onboarding.dart';
 import 'package:mila/domain/profile.dart';
+import 'package:mila/ui/adaptive/rail.dart';
+import 'package:mila/ui/components/tab_bar.dart';
 
 import '../support/app.dart';
 import '../support/devices.dart';
@@ -40,7 +42,7 @@ void main() {
     final app = TestApp.member();
     await app.pump(tester);
     expect(app.location, '/intros');
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(MilaTabBar), findsOneWidget);
 
     await tester.tap(find.text('Events'));
     await tester.pumpAndSettle();
@@ -57,8 +59,8 @@ void main() {
   testWidgets('a wide window gets a rail instead', (tester) async {
     final app = TestApp.member();
     await app.pump(tester, on: Devices.tabletLandscape);
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(MilaRail), findsOneWidget);
+    expect(find.byType(MilaTabBar), findsNothing);
   });
 
   testWidgets('onboarding opens the step the server names', (tester) async {
@@ -69,7 +71,7 @@ void main() {
       );
     await app.pump(tester);
     expect(app.location, '/onboarding/verify');
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(MilaTabBar), findsNothing);
   });
 
   testWidgets('an empty basics row is filled in first', (tester) async {
