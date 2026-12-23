@@ -202,7 +202,7 @@ async function owner() {
   check(
     "with every section",
     menu.join() ===
-      "Overview,Safety,Members,Match review,Profile review,Edits and flags,Venues,Staff",
+      "Overview,Safety,Members,Match review,Profile review,Edits and flags,Events,Venues,Partners,Staff",
     menu,
   );
   const cookies = await context.cookies();
