@@ -7,7 +7,7 @@ import { embed } from "../_shared/openai.ts";
 const db = serviceClient();
 
 Deno.serve(endpoint(async (req) => {
-  requireCron(req);
+  await requireCron(req, "embed-answers");
   const apiKey = Deno.env.get("OPENAI_API_KEY");
   if (!apiKey) return json({ skipped: "not_configured" });
 

@@ -361,6 +361,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"drop_views": {
+                  Row: {
+                    "run_id": string,"seen_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "run_id": string,"seen_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "run_id"?: string,"seen_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "drop_views_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "match_runs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "drop_views_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "drop_views_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"event_picks": {
                   Row: {
                     "created_at": string,"event_id": string,"picked_id": string,"picker_id": string
@@ -583,14 +615,14 @@ isOneToOne: false
                   ]
                 },"intro_responses": {
                   Row: {
-                    "intro_id": string,"kind": Database["public"]['Enums']["response_kind"],"note": string | null,"note_moderation": Database["public"]['Enums']["moderation_status"] | null,"pass_reason": Database["public"]['Enums']["pass_reason"] | null,"responded_at": string,"target_id": string | null,"target_type": Database["public"]['Enums']["yes_target"] | null,"user_id": string
+                    "id": string,"intro_id": string,"kind": Database["public"]['Enums']["response_kind"],"note": string | null,"note_moderation": Database["public"]['Enums']["moderation_status"] | null,"pass_reason": Database["public"]['Enums']["pass_reason"] | null,"responded_at": string,"target_id": string | null,"target_question": string | null,"target_type": Database["public"]['Enums']["yes_target"] | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "intro_id": string,"kind": Database["public"]['Enums']["response_kind"],"note"?: string | null,"note_moderation"?: Database["public"]['Enums']["moderation_status"] | null,"pass_reason"?: Database["public"]['Enums']["pass_reason"] | null,"responded_at"?: string,"target_id"?: string | null,"target_type"?: Database["public"]['Enums']["yes_target"] | null,"user_id": string
+                    "id"?: string,"intro_id": string,"kind": Database["public"]['Enums']["response_kind"],"note"?: string | null,"note_moderation"?: Database["public"]['Enums']["moderation_status"] | null,"pass_reason"?: Database["public"]['Enums']["pass_reason"] | null,"responded_at"?: string,"target_id"?: string | null,"target_question"?: string | null,"target_type"?: Database["public"]['Enums']["yes_target"] | null,"user_id": string
                   }
                   Update: {
-                    "intro_id"?: string,"kind"?: Database["public"]['Enums']["response_kind"],"note"?: string | null,"note_moderation"?: Database["public"]['Enums']["moderation_status"] | null,"pass_reason"?: Database["public"]['Enums']["pass_reason"] | null,"responded_at"?: string,"target_id"?: string | null,"target_type"?: Database["public"]['Enums']["yes_target"] | null,"user_id"?: string
+                    "id"?: string,"intro_id"?: string,"kind"?: Database["public"]['Enums']["response_kind"],"note"?: string | null,"note_moderation"?: Database["public"]['Enums']["moderation_status"] | null,"pass_reason"?: Database["public"]['Enums']["pass_reason"] | null,"responded_at"?: string,"target_id"?: string | null,"target_question"?: string | null,"target_type"?: Database["public"]['Enums']["yes_target"] | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -749,14 +781,14 @@ isOneToOne: false
                   ]
                 },"match_runs": {
                   Row: {
-                    "city_code": string,"error": string | null,"finished_at": string | null,"id": string,"kind": string,"pairs_considered": number | null,"pairs_proposed": number | null,"params": NonNullable<Json>,"pool_size": number | null,"settled_at": string | null,"started_at": string,"status": string,"week_start": string | null
+                    "city_code": string,"error": string | null,"finished_at": string | null,"id": string,"kind": string,"pairs_considered": number | null,"pairs_proposed": number | null,"params": NonNullable<Json>,"pool_size": number | null,"sent_at": string | null,"settled_at": string | null,"started_at": string,"status": string,"week_start": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "city_code": string,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind": string,"pairs_considered"?: number | null,"pairs_proposed"?: number | null,"params": NonNullable<Json>,"pool_size"?: number | null,"settled_at"?: string | null,"started_at"?: string,"status"?: string,"week_start"?: string | null
+                    "city_code": string,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind": string,"pairs_considered"?: number | null,"pairs_proposed"?: number | null,"params": NonNullable<Json>,"pool_size"?: number | null,"sent_at"?: string | null,"settled_at"?: string | null,"started_at"?: string,"status"?: string,"week_start"?: string | null
                   }
                   Update: {
-                    "city_code"?: string,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind"?: string,"pairs_considered"?: number | null,"pairs_proposed"?: number | null,"params"?: NonNullable<Json>,"pool_size"?: number | null,"settled_at"?: string | null,"started_at"?: string,"status"?: string,"week_start"?: string | null
+                    "city_code"?: string,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind"?: string,"pairs_considered"?: number | null,"pairs_proposed"?: number | null,"params"?: NonNullable<Json>,"pool_size"?: number | null,"sent_at"?: string | null,"settled_at"?: string | null,"started_at"?: string,"status"?: string,"week_start"?: string | null
                   }
                   Relationships: [
                     {
@@ -825,16 +857,56 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"notifications": {
+                },"notification_settings": {
                   Row: {
-                    "channel": Database["public"]['Enums']["notif_channel"],"error": string | null,"id": string,"kind": string,"payload": NonNullable<Json>,"read_at": string | null,"scheduled_for": string,"sent_at": string | null,"user_id": string
+                    "events": boolean,"reminders": boolean,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "channel": Database["public"]['Enums']["notif_channel"],"error"?: string | null,"id"?: string,"kind": string,"payload": NonNullable<Json>,"read_at"?: string | null,"scheduled_for"?: string,"sent_at"?: string | null,"user_id": string
+                    "events"?: boolean,"reminders"?: boolean,"user_id": string
                   }
                   Update: {
-                    "channel"?: Database["public"]['Enums']["notif_channel"],"error"?: string | null,"id"?: string,"kind"?: string,"payload"?: NonNullable<Json>,"read_at"?: string | null,"scheduled_for"?: string,"sent_at"?: string | null,"user_id"?: string
+                    "events"?: boolean,"reminders"?: boolean,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notification_settings_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notification_settings_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notification_templates": {
+                  Row: {
+                    "body": string,"category": string,"channel": Database["public"]['Enums']["notif_channel"],"critical": boolean,"dlt_template_id": string | null,"kind": string,"route": string | null,"title": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": string,"category"?: string,"channel"?: Database["public"]['Enums']["notif_channel"],"critical"?: boolean,"dlt_template_id"?: string | null,"kind": string,"route"?: string | null,"title": string
+                  }
+                  Update: {
+                    "body"?: string,"category"?: string,"channel"?: Database["public"]['Enums']["notif_channel"],"critical"?: boolean,"dlt_template_id"?: string | null,"kind"?: string,"route"?: string | null,"title"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"notifications": {
+                  Row: {
+                    "attempts": number,"body": string | null,"channel": Database["public"]['Enums']["notif_channel"],"claimed_at": string | null,"critical": boolean,"dedupe_key": string | null,"error": string | null,"fallback_sent_at": string | null,"id": string,"kind": string,"next_attempt_at": string | null,"payload": NonNullable<Json>,"read_at": string | null,"route": string | null,"scheduled_for": string,"sent_at": string | null,"title": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"body"?: string | null,"channel": Database["public"]['Enums']["notif_channel"],"claimed_at"?: string | null,"critical"?: boolean,"dedupe_key"?: string | null,"error"?: string | null,"fallback_sent_at"?: string | null,"id"?: string,"kind": string,"next_attempt_at"?: string | null,"payload": NonNullable<Json>,"read_at"?: string | null,"route"?: string | null,"scheduled_for"?: string,"sent_at"?: string | null,"title"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "attempts"?: number,"body"?: string | null,"channel"?: Database["public"]['Enums']["notif_channel"],"claimed_at"?: string | null,"critical"?: boolean,"dedupe_key"?: string | null,"error"?: string | null,"fallback_sent_at"?: string | null,"id"?: string,"kind"?: string,"next_attempt_at"?: string | null,"payload"?: NonNullable<Json>,"read_at"?: string | null,"route"?: string | null,"scheduled_for"?: string,"sent_at"?: string | null,"title"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1472,6 +1544,9 @@ isOneToOne: false
 "admin_approve_all":
 { Args: { "min_score"?: number,"run_id": string }; Returns: Json
                            },
+"admin_create_intro":
+{ Args: { "a_id": string,"b_id": string,"note_for_a": string,"note_for_b": string }; Returns: Json
+                           },
 "admin_match_run":
 { Args: { "run_id": string }; Returns: Json
                            },
@@ -1559,11 +1634,20 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"claim_emails":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
+"claim_push":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
 "close_expired_intros":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "consume_rate_limit":
 { Args: { "p_bucket": string,"p_limit": number,"p_user_id": string,"p_window_seconds": number }; Returns: boolean
+                           },
+"create_date":
+{ Args: { "p_intro_id": string }; Returns: string
                            },
 "create_invite":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1586,14 +1670,29 @@ isOneToOne: false
 "flag":
 { Args: { "p_city"?: string,"p_key": string }; Returns: boolean
                            },
+"format_when":
+{ Args: { "p_at": string }; Returns: string
+                           },
+"get_notifications":
+{ Args: { "before"?: string,"page_size"?: number }; Returns: Json
+                           },
 "get_onboarding":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_profile":
+{ Args: { "user_id": string }; Returns: Json
                            },
 "get_public_config":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_waitlist":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_week_intros":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"hand_pick_problem":
+{ Args: { "p_one": string,"p_two": string }; Returns: string
                            },
 "has_contact_details":
 { Args: { "p_text": string }; Returns: boolean
@@ -1607,8 +1706,17 @@ isOneToOne: false
 "hold_unreviewed_pairs":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"in_drop_week":
+{ Args: { "p_sent_at": string,"p_week_start": string }; Returns: boolean
+                           },
 "in_matching_pool":
 { Args: { "p_user_id": string }; Returns: boolean
+                           },
+"intro_card":
+{ Args: { "p_intro": Omit<Database["public"]['Tables']["introductions"]['Row'], Database["public"]['Tables']["introductions"]['ComputedFields']>,"p_viewer": string }; Returns: Json
+                           },
+"intro_is_listed":
+{ Args: { "p_intro": Omit<Database["public"]['Tables']["introductions"]['Row'], Database["public"]['Tables']["introductions"]['ComputedFields']>,"p_viewer": string }; Returns: boolean
                            },
 "intro_is_stale":
 { Args: { "p_intro": Omit<Database["public"]['Tables']["introductions"]['Row'], Database["public"]['Tables']["introductions"]['ComputedFields']>,"p_week_start": string }; Returns: boolean
@@ -1640,6 +1748,12 @@ isOneToOne: false
 "jsonb_int":
 { Args: { "p": Json }; Returns: number
                            },
+"mark_drop_seen":
+{ Args: { "run_id": string }; Returns: undefined
+                           },
+"mark_notifications_read":
+{ Args: { "ids"?: (string)[] }; Returns: Json
+                           },
 "mark_selfies_deleted":
 { Args: { "p_ids": (string)[] }; Returns: undefined
                            },
@@ -1651,20 +1765,35 @@ isOneToOne: false
 "meets_preference":
 { Args: { "p_attribute": string,"p_other": Omit<Database["public"]['Tables']["profiles"]['Row'], Database["public"]['Tables']["profiles"]['ComputedFields']>,"p_travel_minutes": number,"p_value": Json }; Returns: boolean
                            },
+"member_can_meet":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
+"member_card":
+{ Args: { "p_user_id": string,"p_with_photo"?: boolean }; Returns: Json
+                           },
 "member_is_safe":
 { Args: { "p_user_id": string }; Returns: boolean
                            },
 "member_weekly_cap":
 { Args: { "p_user_id": string }; Returns: number
                            },
+"next_drop_at":
+{ Args: { "p_now"?: string }; Returns: string
+                           },
 "normalize_code":
 { Args: { "p_code": string }; Returns: string
+                           },
+"note_needs_review":
+{ Args: { "p_note": string }; Returns: boolean
                            },
 "notify_admitted":
 { Args: { "p_joined_at": string,"p_phone": string }; Returns: undefined
                            },
 "orphan_photo_uploads":
 { Args: { "p_limit"?: number }; Returns: string[]
+                           },
+"pair_is_blocked":
+{ Args: { "p_one": string,"p_two": string }; Returns: boolean
                            },
 "pair_is_excluded":
 { Args: { "p_one": string,"p_two": string }; Returns: boolean
@@ -1673,6 +1802,9 @@ isOneToOne: false
 { Args: { "p_limit"?: number }; Returns: {
               "question_id": string,"updated_at": string,"user_id": string,"written": string
             }[]
+                           },
+"photo_json":
+{ Args: { "p_photo": Omit<Database["public"]['Tables']["photos"]['Row'], Database["public"]['Tables']["photos"]['ComputedFields']>,"p_visible": boolean }; Returns: Json
                            },
 "photo_upload_allowed":
 { Args: { "p_user_id": string }; Returns: undefined
@@ -1695,6 +1827,9 @@ isOneToOne: false
 "record_alert_send":
 { Args: { "p_delivered": boolean,"p_id": string }; Returns: undefined
                            },
+"record_sends":
+{ Args: { "p_results": Json }; Returns: undefined
+                           },
 "record_underage":
 { Args: { "p_phone_hash": string,"p_user_id": string }; Returns: undefined
                            },
@@ -1706,6 +1841,9 @@ isOneToOne: false
                            },
 "register_photo":
 { Args: { "p_has_face"?: boolean,"p_labels"?: Json,"p_matches_selfie"?: boolean,"p_moderation": Database["public"]['Enums']["moderation_status"],"p_path": string,"p_photo_id": string,"p_position": number,"p_user_id": string }; Returns: Json
+                           },
+"render_text":
+{ Args: { "p_data": Json,"p_text": string }; Returns: string
                            },
 "reorder_photos":
 { Args: { "photo_ids": (string)[] }; Returns: undefined
@@ -1727,6 +1865,9 @@ isOneToOne: false
                            },
 "resolve_alert":
 { Args: { "p_key": string }; Returns: undefined
+                           },
+"respond_to_intro":
+{ Args: { "intro_id": string,"kind": string,"note"?: string,"pass_reason"?: string,"target_id"?: string,"target_type"?: string }; Returns: Json
                            },
 "review_mini_profile":
 { Args: { "p_user_id": string }; Returns: Json
@@ -1760,6 +1901,9 @@ isOneToOne: false
 "send_due_drops":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"send_intro_reminders":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "set_pause":
 { Args: { "paused": boolean }; Returns: Json
                            },
@@ -1780,6 +1924,9 @@ isOneToOne: false
                            },
 "submit_profile":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"unregister_device":
+{ Args: { "fcm_token": string }; Returns: undefined
                            },
 "waitlist_band":
 { Args: { "p_entry": Omit<Database["public"]['Tables']["waitlist"]['Row'], Database["public"]['Tables']["waitlist"]['ComputedFields']> }; Returns: string

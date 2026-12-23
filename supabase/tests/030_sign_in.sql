@@ -171,8 +171,9 @@ update public.waitlist set created_at = created_at - interval '2 hours';
 select is(public.admit_waitlist('pnq'), 2, 'the hourly job admits men as room opens');
 select is((select count(*)::int from public.notifications where kind = 'waitlist_admitted'), 2,
   'people admitted later get a message');
-select is((select channel::text from public.notifications where kind = 'waitlist_admitted'
-           limit 1), 'sms', 'by SMS');
+select is((select channel::text || ':' || critical::text from public.notifications
+           where kind = 'waitlist_admitted' limit 1), 'push:true',
+  'as a push that falls back to SMS');
 
 ---------------------------------------------------------------------------
 -- Consent and onboarding routes

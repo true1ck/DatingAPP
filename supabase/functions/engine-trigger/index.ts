@@ -1,7 +1,7 @@
 // POST /functions/v1/engine-trigger
 //   {kind: "weekly"|"manual"|"event"|"notes", city_code?, event_id?, intro_ids?, test?}
 // Called by pg_cron (weekly and after an event) and by the admin review tool.
-import { safeEqual } from "../_shared/crypto.ts";
+import { isCronCall } from "../_shared/cron.ts";
 import { fromPostgres, requireUser, serviceClient } from "../_shared/db.ts";
 import { AppError, endpoint } from "../_shared/http.ts";
 import { handleTrigger } from "./handler.ts";
@@ -13,7 +13,7 @@ const cronSecret = Deno.env.get("CRON_SECRET");
 
 Deno.serve(endpoint((req) =>
   handleTrigger(req, {
-    isCron: (r) => !!cronSecret && safeEqual(r.headers.get("x-cron-secret") ?? "", cronSecret),
+    isCron: (r) => isCronCall(r, "engine-trigger", cronSecret),
     async requireReviewer(r) {
       const userId = await requireUser(r, db);
       const { data, error } = await db.from("staff_roles").select("role")

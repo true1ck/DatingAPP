@@ -290,10 +290,10 @@ Tickets are paid at the door in v1: `price_paise > 0` is shown with a note that 
 | --- | --- | --- |
 | `set_pause(paused bool)` [EXISTS] | `{"state"}` | `suspended` (a member staff suspended can't resume) |
 | `register_device(fcm_token text 20..4096, platform 'ios'\|'android', app_version text?)` [EXISTS] after sign-in and on token refresh | void | `invalid_device` |
-| `unregister_device(fcm_token text)` [NEW WP2] call **before** sign-out | void | |
-| `get_notifications(before ts=null, page_size int=30)` [NEW WP2] | `[{"id": uuid, "kind": string, "title": string, "body": string, "route": string?, "at": ts, "read": bool}]` | |
-| `mark_notifications_read(ids uuid[]=null)` null = all [NEW WP2] | `{"unread": int}` | |
-| `notification_settings` own row, `select`/`update` `reminders bool, events bool` [NEW WP2] | | |
+| `unregister_device(fcm_token text)` [EXISTS] call **before** sign-out. Only removes the caller's own token | void | |
+| `get_notifications(before ts=null, page_size int=30)` [EXISTS] newest first. For the next page pass the last row's `at` as `before`. `page_size` 1 to 100; a page can hold a few more when several rows share one instant | `[{"id": uuid, "kind": string, "title": string, "body": string, "route": string, "at": ts, "read": bool}]` | |
+| `mark_notifications_read(ids uuid[]=null)` null = all [EXISTS] | `{"unread": int}` | |
+| `notification_settings` table, own row (every member has one): `select`, and `update` of `reminders bool, events bool` [EXISTS] | | |
 | `get_consents()` [NEW WP9] | `[{"purpose", "granted", "notice_version", "at"}]` | |
 | `set_consent(purpose text, granted bool)` [NEW WP9] analytics, marketing, research | void | `use_delete` for core_service |
 | `export-my-data` Edge [NEW WP9] `{}` | `{"request_id": uuid, "status": "pending"}` | `request_pending` 409, `rate_limited` (one per day) |
@@ -303,15 +303,18 @@ Tickets are paid at the door in v1: `price_paise > 0` is shown with a note that 
 | `restore_my_account()` [NEW WP9] deleted accounts only | `{"state"}` | `not_deleted` |
 | `contact_support(topic 'help'\|'payment'\|'safety'\|'grievance'\|'privacy', message text 10..2000)` [NEW WP9] | `{"reference": string}`; allowed for banned accounts too | `rate_limited, too_short, too_long` |
 
-### Push
-Data keys, all strings: `kind`, `route`, `notification_id`; `notification.title/body` is set by the server. Tapping opens `route`; validate it against the route table. Text never includes message bodies or the other person's note.
+### Push [EXISTS]
+Data keys, all strings: `kind`, `route`, `notification_id`; `notification.title/body` is set by the server. Tapping opens `route`; validate it against the route table. Text never includes message bodies or the other person's note. A check-in push carries the Android tag and `apns-collapse-id` `checkin:{date_id}`, a chat one `chat:{conversation_id}`, so each replaces the last.
+
+The list (`get_notifications`) is the other copy of every push, and the only copy while Firebase isn't configured; there is no realtime channel for it. The `notifications` table itself can't be read or written by clients. Turning a category off stops its pushes; the rows still appear in the list. Quiet hours (22:00 to 08:00 IST) hold everything except safety check-ins and messages the server marks urgent. Some kinds that must not be missed are sent by SMS when no push gets through.
 
 | kind | route | Opt-out |
 | --- | --- | --- |
-| `verified`, `verification_failed`, `profile_approved`, `profile_changes`, `photo_rejected`, `prompt_rejected` | the matching onboarding or `/you/edit` route | no |
+| `verified`, `verification_failed`, `profile_approved`, `profile_changes` | `/onboarding/basics`, `/onboarding/verify`, `/intros`, `/onboarding/review` (reload `get_onboarding` first and let it redirect) | no |
+| `photo_rejected`, `prompt_rejected` | `/you/edit` | no |
 | `waitlist_admitted` | `/onboarding/verify` | no |
 | `weekly_drop`, `event_match` | `/intros` | no |
-| `no_strong_match`, `musts_too_narrow` (in-app only) | `/intros`, `/onboarding/preferences` | no |
+| `no_strong_match`, `musts_too_narrow` (in-app only) | `/intros`, `/you/preferences` | no |
 | `intro_reminder` | `/intros/{introId}` | reminders |
 | `intro_mutual` | `/dates/book/{introId}` | no |
 | `slot_held`, `slot_released`, `booking_lapsed`, `slots_ready` | `/dates/book/{introId}` | no |
@@ -321,7 +324,11 @@ Data keys, all strings: `kind`, `route`, `notification_id`; `notification.title/
 | `feedback_due` | `/dates/{dateId}/feedback` | reminders |
 | `new_message` (collapsed per chat; not in the list) | `/dates/{dateId}/chat` | no |
 | `event_reminder`, `event_spot`, `event_cancelled`, `picks_open` | `/events/{eventId}`, `/events/{eventId}/picks` | events |
-| `paused_for_inactivity`, `report_update`, `staff_message`, `account_erase_notice`, `export_ready` | `/you…` | no |
+| `paused_for_inactivity` | `/you` | no |
+| `report_update`, `staff_message`, `account_erase_notice` | `/you/updates` | no |
+| `export_ready` | `/you/privacy` | no |
+
+A route whose id the server doesn't have becomes `/you/updates`.
 
 Screen `/dates/book/{introId}` needs the date: read it from `get_profile`/`get_week_intros` (`date_id`).
 
@@ -396,6 +403,6 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 `/s/{token}` sends `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `X-Robots-Tag: noindex`.
 
 ## 13. Never callable by clients
-Service role, cron or internal only, blocked at the proxy as well: `push-send, payments-reconcile, refunds-send, email-send, ops-alert, member-access, embed-answers, purge-files, export-build, hard-delete, auth-send-sms`. `auth-verify` is reached only through the `/auth/v1/verify` rewrite. `healthz` (GET, no key) is open for the uptime monitor. Reachable by providers with a signature: `verification-webhook, razorpay-webhook`.
+Service role, cron or internal only, blocked at the proxy as well: `push-send, payments-reconcile, refunds-send, email-send, ops-alert, member-access, embed-answers, purge-files, export-build, hard-delete, auth-send-sms`. The database signs its scheduled calls (`x-cron-signature`, so the secret never sits in its request queue); an operator may send `x-cron-secret` instead. `auth-verify` is reached only through the `/auth/v1/verify` rewrite. `healthz` (GET, no key) is open for the uptime monitor. Reachable by providers with a signature: `verification-webhook, razorpay-webhook`.
 
 Granted to signed-in users only because row policies call them, not for client use: `can_see_profile(target)`, `can_see_photos(target)`, `is_date_participant(p_date_id)`, `is_staff(roles)`, `current_partner_id()`, `caller_is_test()`. The web may call `is_staff` and `current_partner_id` for routing.

@@ -459,7 +459,8 @@ select is((select count(*)::int from public.notifications
   'both are told');
 select is(public.week_load(current_setting('t.meera')::uuid,
   (now() at time zone 'Asia/Kolkata')::date), 1, 'it counts toward the week');
-select is((select count(*)::int from public.audit_log where action = 'intro_created'), 1,
+select is((select count(*)::int from public.audit_log
+  where action = 'intro_created' and target_id = current_setting('t.manual')), 1,
   'and is in the audit log');
 
 ---------------------------------------------------------------------------
