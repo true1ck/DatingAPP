@@ -3,7 +3,7 @@
 import { startTransition, useActionState, type FormEvent, type ReactNode } from "react";
 import type { InviteState } from "@/lib/admin/invite";
 import { button, input } from "./button";
-import { CopyButton } from "./copy-button";
+import { InviteResult } from "./invite-result";
 import { SubmitButton } from "./submit-button";
 
 const label = "mb-1 block text-xs font-medium text-ink2";
@@ -25,7 +25,6 @@ export function InviteForm({ action, children }: Props) {
     startTransition(() => send(data));
   };
 
-  const invited = state.invited;
   return (
     <div className="max-w-xl space-y-4">
       <form action={send} onSubmit={submit} aria-busy={pending || undefined} className="space-y-3">
@@ -44,36 +43,7 @@ export function InviteForm({ action, children }: Props) {
         <SubmitButton className={button.primary}>Invite</SubmitButton>
       </form>
 
-      <div aria-live="polite">
-        {invited ? (
-          invited.link ? (
-            <div role="status" className="space-y-2 border-y border-t-ink border-b-hairline py-3 text-sm">
-              <p className="font-medium">
-                No email was sent. Give {invited.email} this link yourself.
-              </p>
-              <p>
-                It is shown only now, works once and for one hour, and whoever opens it is signed in
-                as them. Send it privately.
-              </p>
-              <label htmlFor="invite-link" className={label}>
-                Sign-in link
-              </label>
-              <input
-                id="invite-link"
-                readOnly
-                value={invited.link}
-                onFocus={(event) => event.currentTarget.select()}
-                className={input}
-              />
-              <CopyButton key={invited.link} text={invited.link} label="Copy link" />
-            </div>
-          ) : (
-            <p role="status" className="border-y border-t-ink border-b-hairline py-3 text-sm">
-              We emailed {invited.email} a sign-in link. It works for one hour.
-            </p>
-          )
-        ) : null}
-      </div>
+      <InviteResult invited={state.invited} />
     </div>
   );
 }
