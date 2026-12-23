@@ -130,7 +130,6 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
     final location = locationForLink(
       uri,
       linkHost: ref.read(envProvider).linkHost,
-      member: _isMember(ref.read(sessionProvider)),
     );
     if (location != null) _go(location);
   }

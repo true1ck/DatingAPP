@@ -291,4 +291,23 @@ void main() {
     );
     expect(step, (to: null, remember: null));
   });
+
+  test("an event's link opens the event for members, the code for others", () {
+    expect(_go(member, '/e/MEET1'), '/e/MEET1');
+    expect(_go(out, '/e/MEET1'), '/join?code=MEET1');
+    expect(_go(_at('phone_verified', '/join'), '/e/MEET1'), '/join?code=MEET1');
+
+    // A cold start: who it is comes after the link.
+    final loading = redirect(
+      gate: AppGate.open,
+      session: const SessionLoading('u'),
+      uri: Uri.parse('/e/MEET1'),
+    );
+    expect(loading, (to: '/loading', remember: '/e/MEET1'));
+    expect(_go(member, '/loading', remembered: loading.remember), '/e/MEET1');
+    expect(
+      _go(out, '/loading', remembered: loading.remember),
+      '/join?code=MEET1',
+    );
+  });
 }

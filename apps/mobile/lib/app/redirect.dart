@@ -37,17 +37,27 @@ Redirect redirect({
     return (to: path == Paths.loading ? null : Paths.loading, remember: wanted);
   }
 
-  if (remembered != null && _allowed(session, Uri.parse(remembered))) {
-    return (
-      to: remembered == uri.toString() ? null : remembered,
-      remember: null,
-    );
+  // An event's link is for members; anyone else gets its code, to join with.
+  final member = _isMember(session);
+  if (!member) {
+    if (_codeOfEventLink(uri) case final code?) {
+      return (to: Paths.joinWith(code), remember: remembered);
+    }
+  }
+  final kept = remembered == null || member
+      ? remembered
+      : switch (_codeOfEventLink(Uri.parse(remembered))) {
+          final code? => Paths.joinWith(code),
+          null => remembered,
+        };
+
+  if (kept != null && _allowed(session, Uri.parse(kept))) {
+    return (to: kept == uri.toString() ? null : kept, remember: null);
   }
 
   // Membership is the last step: a link that is not possible now never will be.
-  final member = _isMember(session);
   if (_allowed(session, uri)) {
-    return (to: null, remember: member ? null : remembered);
+    return (to: null, remember: member ? null : kept);
   }
 
   // A member's preferences live under You.
@@ -62,13 +72,20 @@ Redirect redirect({
 bool _isAlwaysOpen(String path) =>
     path.startsWith('/legal/') || path == Paths.gallery;
 
-bool _isContent(String path) => const [
-  Paths.join,
-  Paths.intros,
-  Paths.dates,
-  Paths.events,
-  Paths.you,
-].any((root) => path == root || path.startsWith('$root/'));
+bool _isContent(String path) =>
+    path.startsWith('/e/') ||
+    const [
+      Paths.join,
+      Paths.intros,
+      Paths.dates,
+      Paths.events,
+      Paths.you,
+    ].any((root) => path == root || path.startsWith('$root/'));
+
+String? _codeOfEventLink(Uri uri) => switch (uri.pathSegments) {
+  ['e', final code] => code,
+  _ => null,
+};
 
 bool _isMember(Session session) =>
     session is SignedIn && session.onboarding.nextRoute == Paths.intros;
@@ -138,6 +155,7 @@ bool _allowed(Session session, Uri uri) {
       final target = _target(session);
       if (target == Paths.intros) {
         return path == '/report' ||
+            _codeOfEventLink(uri) != null ||
             const [
               Paths.intros,
               Paths.dates,

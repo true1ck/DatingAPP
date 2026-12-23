@@ -34,7 +34,6 @@ void main() {
       final location = locationForLink(
         Uri.parse('https://site.test$path'),
         linkHost: 'site.test',
-        member: false,
       );
       expect(location, isNotNull, reason: path);
     }
