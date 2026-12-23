@@ -1,0 +1,41 @@
+# dependencies and builds
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+coverage/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+
+# flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+apps/mobile/config/*.json
+!apps/mobile/config/*.example.json
+
+# secrets: only *.example files are committed
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.keystore
+*.jks
+key.properties
+google-services.json
+GoogleService-Info.plist
+
+# editors and OS
+.idea/
+.vscode/
+.DS_Store
