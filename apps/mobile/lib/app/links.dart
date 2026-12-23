@@ -157,7 +157,10 @@ final List<RegExp> _pushable = [
 
 /// Where a tapped push or notification goes: its own route if the app has it,
 /// else the list of updates.
-String locationForNotification(String? route) =>
-    route != null && _pushable.any((pattern) => pattern.hasMatch(route))
-    ? route
-    : Paths.updates;
+String locationForNotification(String? route) {
+  // It names no screen; the redirect knows which one the member is on.
+  if (route == '/onboarding/basics') return Paths.root;
+  return route != null && _pushable.any((pattern) => pattern.hasMatch(route))
+      ? route
+      : Paths.updates;
+}

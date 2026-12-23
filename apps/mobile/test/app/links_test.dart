@@ -55,13 +55,20 @@ void main() {
       '/you',
       '/you/edit',
       '/you/privacy',
+      '/you/preferences',
+      '/you/updates',
       '/onboarding/verify',
       '/onboarding/preferences',
+      '/onboarding/review',
     ]) {
       test('opens $route', () {
         expect(locationForNotification(route), route);
       });
     }
+
+    test('leaves the basics screen to the redirect', () {
+      expect(locationForNotification('/onboarding/basics'), '/');
+    });
 
     for (final route in [
       null,
