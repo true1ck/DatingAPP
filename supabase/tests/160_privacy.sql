@@ -226,6 +226,7 @@ insert into coverage values
   ('conversations', 'b_id', 'member', 'messages_you_sent'),
   ('data_requests', 'user_id', 'member', 'data_requests'),
   ('date_checkins', 'user_id', 'member', 'dates'),
+  ('date_checkins', 'claimed_by', 'staff', null),
   ('date_checkins', 'resolved_by', 'staff', null),
   ('dates', 'cancelled_by', 'member', 'dates'),
   ('dates', 'held_by', 'member', 'dates'),

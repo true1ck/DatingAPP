@@ -1,6 +1,8 @@
 // An owner invites a colleague or a partner. The address is put on the
 // invitation list first (the sign-up hook refuses any other), the account is
 // created, and a sign-in link is mailed, or handed back when there is no mail.
+// A partner's user who has signed in before gets a new link only when asked
+// with resend.
 import { AppError } from "../_shared/http.ts";
 
 const ROLES = ["owner", "reviewer", "safety", "support", "analyst"] as const;
@@ -10,6 +12,8 @@ export interface Account {
   id: string;
   has_phone: boolean;
   signed_in: boolean;
+  /** The partner whose pages this address already opens. */
+  partner_id?: string;
 }
 
 export interface InviteDeps {
@@ -24,6 +28,8 @@ export interface InviteDeps {
   /** A fresh single-use sign-in token for the account. */
   token(email: string): Promise<string>;
   siteUrl(): Promise<string>;
+  /** Records that a new link was made for someone who had signed in before. */
+  noteResend(userId: string): Promise<void>;
   /** Left out when no mail service is configured. */
   mail?: (to: string, subject: string, text: string) => Promise<void>;
 }
@@ -57,6 +63,13 @@ export async function invite(
     // One login is one person's member account or their work account, not both.
     throw new AppError("already_member", "That address belongs to a member. Use a work address.");
   }
+  if (kind === "partner" && existing?.partner_id && existing.partner_id !== partnerId) {
+    // Checked here so that no link is made which would open the other one.
+    throw new AppError(
+      "other_partner",
+      "That address already opens another partner's pages. Remove it there first.",
+    );
+  }
   await deps.invite(email);
   const userId = existing?.id ?? await deps.createAccount(email);
   const granted = await deps.grant(userId, {
@@ -65,19 +78,22 @@ export async function invite(
     partnerId: kind === "partner" ? partnerId : null,
   });
   // Asking again for someone who never signed in sends a fresh link.
-  if (granted === "already" && existing?.signed_in) {
+  const again = granted === "already" && existing?.signed_in === true;
+  if (again && !(kind === "partner" && body.resend === true)) {
     throw new AppError("already_member", "They already have that access.");
   }
 
-  const link = `${site}/auth/callback?token_hash=${
-    encodeURIComponent(await deps.token(email))
-  }&type=magiclink`;
+  const token = await deps.token(email);
+  if (again) await deps.noteResend(userId);
+  const link = `${site}/auth/callback?token_hash=${encodeURIComponent(token)}&type=magiclink`;
   if (!deps.mail) return { invited: true, link };
   try {
     await deps.mail(
       email,
       "Your Mila sign-in link",
-      `You've been invited to Mila's ${kind} pages.\n\n` +
+      (again
+        ? `Here is a new link to Mila's ${kind} pages.\n\n`
+        : `You've been invited to Mila's ${kind} pages.\n\n`) +
         `Open this link within an hour to sign in:\n${link}\n\n` +
         `Later, sign in with this email address at ${site}/login.\n` +
         `If you weren't expecting this, ignore it.`,

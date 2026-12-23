@@ -276,12 +276,17 @@ select is(pg_temp.save('host', jsonb_build_object('event_id', pg_temp.t('draft')
   pg_temp.t('draft') || '/cover.jpg', 'and then it is');
 select is(pg_temp.call('reviewer', format($$ select public.admin_event_decide(%L, 'approve') $$,
   pg_temp.t('draft'))) ->> 'status', 'live', 'approved');
-select pg_temp.refused('host', format('select public.partner_event_save(%L::jsonb, false)',
-  jsonb_build_object('event_id', pg_temp.t('draft'), 'title', 'Something else')),
-  'not_editable', 'an approved event can''t be rewritten');
-select pg_temp.denied('host', format(
+select is(pg_temp.save('host', jsonb_build_object('event_id', pg_temp.t('draft'),
+    'title', 'Something else'), false) #>> '{change,title}', 'Something else',
+  'an approved event can be edited');
+select isnt((select title from public.events where id = pg_temp.t('draft')::uuid),
+  'Something else', 'but what members see doesn''t change');
+select pg_temp.denied('rival', format(
   $$ insert into storage.objects (bucket_id, name) values ('event-assets', '%s/y.jpg') $$,
-  pg_temp.t('draft')), 'nor get a new picture');
+  pg_temp.t('draft')), 'another host can''t add a picture to it');
+select is(pg_temp.save('host', jsonb_build_object('event_id', pg_temp.t('draft'),
+    'title', (select title from public.events where id = pg_temp.t('draft')::uuid)), false)
+  -> 'change', 'null'::jsonb, 'putting it back drops the change');
 
 ---------------------------------------------------------------------------
 -- What members see
