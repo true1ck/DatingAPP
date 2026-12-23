@@ -466,7 +466,9 @@ update public.profiles set suspended_at = null where id = pg_temp.t('ravi');
 ---------------------------------------------------------------------------
 -- Payments on
 ---------------------------------------------------------------------------
-update public.app_config set value = 'true' where key = 'payments_enabled';
+-- Switched on by the owner, with the keys reported by the functions.
+update public.app_config set value = 'true'
+where key in ('payments_enabled', 'payments_keys_present');
 select is(pg_temp.card(pg_temp.t('asha'), pg_temp.t('d')) ->> 'payer', 'other',
   'women are free here: he pays');
 select is(pg_temp.card(pg_temp.t('ravi'), pg_temp.t('d')) ->> 'payer', 'me', 'he sees so');
