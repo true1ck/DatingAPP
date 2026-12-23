@@ -255,12 +255,11 @@ mila restore drill
 node "$test_dir/check.mjs"
 
 step "A restore brings back nobody who has since been erased"
-keep=$(value SMS_TEST_OTP)
-keep=${keep%%:*}
-read -r first second <<<"$(db "select string_agg(id::text, ' ') from (select u.id from auth.users u
-  join public.profiles p on p.id = u.id where p.is_test and u.phone <> '$keep'
-  and p.onboarding_state = 'active' and not public.erasure_is_held(p.id)
-  order by u.phone desc limit 2) two")"
+# seed-test gave three of its members a sign-in code; the first is the one
+# checked above, so the other two are erased.
+IFS=, read -r _ one two <<<"$(value SMS_TEST_OTP)"
+first=$(db "select id from auth.users where phone = '${one%%:*}'")
+second=$(db "select id from auth.users where phone = '${two%%:*}'")
 accounts="select count(*) from auth.users where id in ('$first', '$second')"
 closed="select count(*) from public.profiles where id in ('$first', '$second')
   and onboarding_state = 'deleted' and erasing_at = 'epoch'"
