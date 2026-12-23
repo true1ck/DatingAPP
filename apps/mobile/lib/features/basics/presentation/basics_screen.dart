@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mila/app/links.dart';
 import 'package:mila/core/error_text.dart';
 import 'package:mila/features/basics/application/basics.dart';
 import 'package:mila/features/basics/presentation/about_step.dart';
@@ -25,6 +27,11 @@ class BasicsScreen extends ConsumerWidget {
     final me = profile.value;
     if (me == null) {
       return MilaScaffold(
+        // From "Edit profile" there is a way out while it loads or fails.
+        onBack: editing
+            ? () => context.canPop() ? context.pop() : context.go(Paths.edit)
+            : null,
+        backLabel: l10n.basicsBack,
         body: profile.hasError
             ? ErrorBlock(
                 message: errorText(profile.error!, l10n),

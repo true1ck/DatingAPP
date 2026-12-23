@@ -2,6 +2,7 @@
 library;
 
 import 'package:go_router/go_router.dart';
+import 'package:mila/app/links.dart';
 import 'package:mila/features/basics/presentation/basics_screen.dart';
 
 int _step(GoRouterState state) =>
@@ -18,6 +19,7 @@ List<RouteBase> basicsRoutes() => [
 List<RouteBase> basicsEditRoutes() => [
   GoRoute(
     path: 'basics/:step',
+    parentNavigatorKey: rootNavigatorKey,
     builder: (context, state) =>
         BasicsScreen(step: _step(state), editing: true),
   ),

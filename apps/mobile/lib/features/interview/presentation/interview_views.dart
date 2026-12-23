@@ -80,9 +80,12 @@ class ChoiceAnswer extends StatelessWidget {
 
 /// Loading and failure around the questions.
 class InterviewLoader extends ConsumerWidget {
-  const new({required this.builder, super.key});
+  const new({required this.builder, this.onBack, super.key});
 
   final Widget Function(BuildContext context, Interview interview) builder;
+
+  /// The way out while loading or after a failure.
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -91,6 +94,8 @@ class InterviewLoader extends ConsumerWidget {
     final value = interview.value;
     if (value != null) return builder(context, value);
     return MilaScaffold(
+      onBack: onBack,
+      backLabel: l10n.interviewBack,
       body: interview.hasError
           ? ErrorBlock(
               message: errorText(interview.error!, l10n),

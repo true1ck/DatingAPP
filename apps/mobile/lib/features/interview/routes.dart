@@ -2,6 +2,7 @@
 library;
 
 import 'package:go_router/go_router.dart';
+import 'package:mila/app/links.dart';
 import 'package:mila/features/interview/presentation/answers_screen.dart';
 import 'package:mila/features/interview/presentation/question_screen.dart';
 import 'package:mila/features/interview/presentation/written_screen.dart';
@@ -22,5 +23,9 @@ List<RouteBase> interviewRoutes() => [
 
 /// Children of `/you`.
 List<RouteBase> interviewYouRoutes() => [
-  GoRoute(path: 'answers', builder: (context, state) => const AnswersScreen()),
+  GoRoute(
+    path: 'answers',
+    parentNavigatorKey: rootNavigatorKey,
+    builder: (context, state) => const AnswersScreen(),
+  ),
 ];

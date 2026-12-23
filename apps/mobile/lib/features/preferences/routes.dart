@@ -2,6 +2,7 @@
 library;
 
 import 'package:go_router/go_router.dart';
+import 'package:mila/app/links.dart';
 import 'package:mila/features/preferences/presentation/preferences_screen.dart';
 
 List<RouteBase> preferencesRoutes() => [
@@ -15,6 +16,7 @@ List<RouteBase> preferencesRoutes() => [
 List<RouteBase> preferencesYouRoutes() => [
   GoRoute(
     path: 'preferences',
+    parentNavigatorKey: rootNavigatorKey,
     builder: (context, state) => const PreferencesScreen(editing: true),
   ),
 ];

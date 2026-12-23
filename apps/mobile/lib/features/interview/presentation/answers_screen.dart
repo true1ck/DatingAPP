@@ -20,9 +20,11 @@ class AnswersScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    void back() => context.canPop() ? context.pop() : context.go(Paths.you);
     return InterviewLoader(
+      onBack: back,
       builder: (context, interview) => MilaScaffold(
-        onBack: () => context.canPop() ? context.pop() : context.go(Paths.you),
+        onBack: back,
         backLabel: l10n.interviewBack,
         onRefresh: () async => await ref.refresh(interviewProvider.future),
         body: Column(
