@@ -127,8 +127,15 @@ class _MilaSheetState extends State<MilaSheet> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // With very little room (landscape with a keyboard) it all scrolls.
-        if (constraints.maxHeight < 360) {
+        // With very little room for the size of the text (landscape with a
+        // keyboard, or a small phone at the largest text) it all scrolls:
+        // pinned actions would leave the body a slit.
+        // A body that scrolls itself cannot be given that, so it keeps the
+        // lower limit.
+        final needed = scrollable
+            ? MediaQuery.textScalerOf(context).scale(10) * 36
+            : 360.0;
+        if (constraints.maxHeight < needed) {
           return SingleChildScrollView(
             primary: false,
             child: Column(
