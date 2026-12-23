@@ -164,9 +164,16 @@ db "update public.notification_templates set dlt_template_id = '<id>' where chan
 
 The alert template (`MSG91_ALERT_TEMPLATE_ID`) has one variable, `kind`.
 
-**Cafés.** Dates are booked at cafés and times that an owner adds with `admin_venue_save` and
-`admin_venue_slots_bulk` (`docs/api.md`). This release's staff site has no screen for that yet.
-Until a city has a café with free times, a mutual yes there has nothing to book.
+**Identity checks.** With `VERIFICATION_PROVIDER` empty or `manual`, a new member takes a live
+selfie and then waits for a video call from your staff, who record the result with
+`admin_verify_member` (`docs/api.md`). This release's staff site has no screen for that queue yet,
+so real members stop at that step until a release adds one; test members don't go through it.
+`cashfree` (with `CASHFREE_CLIENT_ID` and `CASHFREE_CLIENT_SECRET`) checks by itself through
+DigiLocker, but has never been tried against Cashfree: try it with `CASHFREE_ENV` set to `sandbox`
+first. Set any of these with `sudo mila config set <KEY>`.
+
+**Cafés.** Dates are booked at cafés and times that an owner adds on the staff site, under
+`/admin/venues`. Until a city has a café with free times, a mutual yes there has nothing to book.
 
 **A second opinion on chat messages (off).** The scam rules in the database always run. A model can
 also be asked to queue suspicious messages for a person; the words are sent without names or ids.
@@ -181,9 +188,9 @@ db "update public.app_config set value = 'true' where key = 'chat_ai_screening'"
 **Sign in.** With SMTP set, open `https://mila.example.in/login` and enter the owner's email
 address. Add colleagues with `sudo mila staff add person@example.com reviewer` (roles: owner,
 reviewer, safety, support, analyst). `mila staff link <email>` prints a one-time link for handing
-over in person; it says so if the release's website can't accept such links yet. Everyone on
-staff should then add an authenticator app at `https://mila.example.in/admin/mfa`; the database
-is told to require it on a real install, for releases that enforce that.
+over in person; it says so if the release's website can't accept such links yet. On a real install
+staff also need a second factor: nothing on the staff site works until the person has added an
+authenticator app at `https://mila.example.in/admin/mfa` and typed its code.
 
 **Legal pages and downloads.** These are built into the website, so change them with
 `sudo mila config set <KEY>`, which rebuilds it. The pages say "Draft" until a lawyer has approved
@@ -323,6 +330,9 @@ you get an alert. The proxy keeps an access log for 14 days, without query strin
 | A service keeps restarting | `mila status`, `mila logs <service>`; disk space with `df -h /srv/mila` |
 | No recent backup | `systemctl list-timers 'mila-*'`, `journalctl -u mila-backup` |
 | Staff get no sign-in mail | the `SMTP_*` settings, `mila logs auth` |
+| Someone lost their authenticator app | after checking it is really them: `db "delete from auth.mfa_factors where user_id = (select id from auth.users where email = '<email>')"` (`db` as in section 5); they add it again at `/admin/mfa` |
+| "Too many wrong codes" | five wrong codes lock a number or address for 15 minutes; it clears by itself |
+| No sign-in codes for anyone, and an `sms_cap_reached` alert | the day's limit for all texts (500). Look in `mila logs functions` for abuse first, then raise it: `db "update public.app_config set value = '2000' where key = 'sms_daily_cap'"` |
 | "Too many tries" on invite codes | the proxy allows 20 code checks and 30 code pages a minute from one address; people behind the same mobile network share it. It clears within a minute |
 | No push notifications | `mila doctor`; `mila logs functions`, search for `fcm` |
 | Alerts don't arrive | `sudo mila doctor --alert`; `mila logs functions`, search for `ops` |
@@ -332,8 +342,8 @@ you get an alert. The proxy keeps an access log for 14 days, without query strin
 
 Nothing below can be tested without your own accounts and hardware.
 
-- [ ] `mila doctor` shows identity checks as configured. Without a provider that works in
-      production, real members stop at that step of signing up; test members don't go through it
+- [ ] A new person can get through the identity check: with manual checks that needs the staff
+      screen for the video-call queue (section 5) and someone to make the calls
 - [ ] Both addresses open with a valid certificate from a phone on mobile data
 - [ ] A sign-in code arrives on Jio, Airtel and Vi numbers
 - [ ] A staff sign-in email arrives (not in spam)
