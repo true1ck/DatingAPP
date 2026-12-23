@@ -29,7 +29,7 @@ class OtpScreen extends ConsumerStatefulWidget {
 
 class _OtpScreenState extends ConsumerState<OtpScreen> {
   final _controller = TextEditingController();
-  late final SmsCode _sms = ref.read(smsCodeProvider);
+  late final SmsCode _sms;
   Timer? _tick;
   bool _busy = false;
   bool _resending = false;
@@ -38,6 +38,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   @override
   void initState() {
     super.initState();
+    // Read now: `ref` is gone by the time of dispose.
+    _sms = ref.read(smsCodeProvider);
     if (ref.read(sentCodeProvider) == null) {
       // Opened by address or after a restart: there is no number to check.
       scheduleMicrotask(() {
