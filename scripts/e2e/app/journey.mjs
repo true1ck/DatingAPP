@@ -404,8 +404,11 @@ try {
 } finally {
   await browser?.close();
   server?.close();
-  // A café real members can be offered must not outlive the run.
-  if (venue) psql(`update public.venues set is_active = false where id = '${venue}'`);
+  // Nothing real members can be offered may outlive the run.
+  if (venue) {
+    psql(`update public.events set cancelled_at = now() where venue_id = '${venue}' and cancelled_at is null;
+          update public.venues set is_active = false where id = '${venue}'`);
+  }
   const [open, matching] = cityBefore.split(",");
   psql(`update public.cities set is_open = ${open}, weekly_matching_open = ${matching} where code = 'blr';
         update public.app_config set value = '${modeBefore}' where key = 'verification_mode';
