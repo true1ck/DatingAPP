@@ -1056,33 +1056,34 @@ begin
 end $$;
 grant execute on function public.admin_refund(uuid, int, text) to authenticated;
 
-create function public.admin_payment_json(p_payment public.payments) returns jsonb
+create function public.admin_payment_json(p_payment_id uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
-    'payment_id', p_payment.id,
+    'payment_id', pay.id,
     'user', (select jsonb_build_object('id', p.id, 'first_name', p.first_name)
-             from public.profiles p where p.id = p_payment.user_id),
-    'date_id', p_payment.date_id,
-    'purpose', p_payment.purpose,
-    'amount_paise', p_payment.amount_paise,
+             from public.profiles p where p.id = pay.user_id),
+    'date_id', pay.date_id,
+    'purpose', pay.purpose,
+    'amount_paise', pay.amount_paise,
     'currency', 'INR',
-    'status', p_payment.status,
-    'receipt_number', p_payment.invoice_number,
-    'problem', p_payment.problem,
-    'razorpay_order_id', p_payment.razorpay_order_id,
-    'razorpay_payment_id', p_payment.razorpay_payment_id,
-    'created_at', p_payment.created_at,
+    'status', pay.status,
+    'receipt_number', pay.invoice_number,
+    'problem', pay.problem,
+    'razorpay_order_id', pay.razorpay_order_id,
+    'razorpay_payment_id', pay.razorpay_payment_id,
+    'created_at', pay.created_at,
     'refundable_paise', case
-      when p_payment.status in ('captured', 'partially_refunded')
-        and p_payment.razorpay_payment_id is not null then
-        p_payment.amount_paise - coalesce((select sum(r.amount_paise) from public.refunds r
-          where r.payment_id = p_payment.id and r.status <> 'failed'), 0)
+      when pay.status in ('captured', 'partially_refunded')
+        and pay.razorpay_payment_id is not null then
+        pay.amount_paise - coalesce((select sum(r.amount_paise) from public.refunds r
+          where r.payment_id = pay.id and r.status <> 'failed'), 0)
       else 0 end,
     'refunds', coalesce((
       select jsonb_agg(jsonb_build_object('refund_id', r.id, 'amount_paise', r.amount_paise,
                'reason', r.reason, 'status', r.status, 'note', r.note,
                'created_at', r.created_at) order by r.created_at, r.id)
-      from public.refunds r where r.payment_id = p_payment.id), '[]'::jsonb));
+      from public.refunds r where r.payment_id = pay.id), '[]'::jsonb))
+  from public.payments pay where pay.id = p_payment_id;
 $$;
 
 -- The last 200. status: a payment status, or 'problem' for what needs a person.
@@ -1098,7 +1099,7 @@ begin
       detail = 'Choose a payment status, or problem.';
   end if;
   return coalesce((
-    select jsonb_agg(public.admin_payment_json(y) order by y.created_at desc, y.id)
+    select jsonb_agg(public.admin_payment_json(y.id) order by y.created_at desc, y.id)
     from (
       select p.* from public.payments p
       where v_status is null
@@ -1130,7 +1131,7 @@ begin
     'claimant_payment', case when v_report.category = 'no_show' then (
       select jsonb_build_object('payment_id', p.id, 'amount_paise', p.amount_paise,
         'status', p.status, 'refundable_paise',
-        public.admin_payment_json(p) -> 'refundable_paise')
+        public.admin_payment_json(p.id) -> 'refundable_paise')
       from public.payments p
       where p.date_id = v_report.context_id and p.user_id = v_report.reporter_id
         and p.status in ('captured', 'partially_refunded', 'refunded')
