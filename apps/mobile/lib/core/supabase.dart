@@ -112,6 +112,16 @@ Stream<RowSignal> watchRows(
           callback: (change) => add(RowChanged(change.newRecord)),
         );
       }
+      // The server joins the channel a moment before it starts sending changes,
+      // and says so separately. Connected is told again then, so that whatever
+      // happened in between is read.
+      opened.onSystemEvents((payload) {
+        if (payload is Map &&
+            payload['extension'] == 'postgres_changes' &&
+            payload['status'] == 'ok') {
+          add(const RowsConnected());
+        }
+      });
       channel = opened
         ..subscribe((status, error) {
           add(
