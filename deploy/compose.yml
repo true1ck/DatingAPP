@@ -1,0 +1,327 @@
+# Mila's production stack: the official self-hosted Supabase (supabase/, left
+# unmodified) with our overrides and our own services. `deploy/mila` runs it as
+#
+#   docker compose --env-file /etc/mila/.env --env-file versions.lock -p mila-prod \
+#     -f supabase/docker-compose.yml -f compose.yml -f compose.<mode>.yml
+#
+# Relative paths would resolve against supabase/, so every path here starts with
+# ${MILA_DEPLOY}, ${MILA_REPO} or ${MILA_DATA}, which `mila` sets.
+x-mila: &mila
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  ## Official services left out: the pooler publishes 5432 and 6543 to the world,
+  ## and imgproxy is not needed because the app resizes photos on the phone.
+  supavisor: !reset null
+  imgproxy: !reset null
+
+  db:
+    <<: *mila
+    container_name: !reset null
+    image: ${DB_IMAGE}
+    shm_size: 512m
+    mem_limit: ${DB_MEM_LIMIT:-4g}
+    stop_grace_period: 1m
+    command: !override
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - log_min_messages=warning
+      - -c
+      - shared_buffers=${DB_SHARED_BUFFERS:-1GB}
+    volumes:
+      - ${MILA_DATA}/db:/var/lib/postgresql/data
+      - ${MILA_DEPLOY}/db/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ${MILA_DEPLOY}/db/privileges.sql:/docker-entrypoint-initdb.d/migrations/99-privileges.sql:ro
+      - ${MILA_DATA}/state/pgbackup:/backup
+
+  api-gw:
+    <<: *mila
+    container_name: !reset null
+    image: ${GATEWAY_IMAGE}
+    ports: !reset []
+    mem_limit: 256m
+    # The gateway's access log repeats query strings, which carry one-time
+    # tokens. Caddy keeps the (masked) access log; errors still reach stderr.
+    entrypoint: ["/bin/sh", "-c", "exec /bin/sh /docker-entrypoint.sh >/dev/null"]
+    networks:
+      edge: {}
+
+  auth:
+    <<: *mila
+    container_name: !reset null
+    image: ${AUTH_IMAGE}
+    mem_limit: 256m
+    environment:
+      GOTRUE_LOG_LEVEL: warn
+      GOTRUE_JWT_KEYS: ${JWT_KEYS}
+      GOTRUE_MAILER_OTP_EXP: "3600"
+      GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
+      GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10"
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+      # Per-client limits do nothing unless Auth is told which header Caddy sets.
+      GOTRUE_RATE_LIMIT_HEADER: X-Mila-Client-IP
+      GOTRUE_RATE_LIMIT_SMS_SENT: "600"
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: "100"
+      GOTRUE_SMS_OTP_EXP: "600"
+      GOTRUE_SMS_OTP_LENGTH: "6"
+      GOTRUE_SMS_MAX_FREQUENCY: 30s
+      GOTRUE_SMS_TEMPLATE: "{{ .Code }} is your Mila sign-in code. It expires in 10 minutes. Do not share it. -Mila"
+      # Auth wants a named provider even though the hook sends every code.
+      GOTRUE_SMS_PROVIDER: twilio
+      GOTRUE_SMS_TWILIO_ACCOUNT_SID: unused-the-send-sms-hook-sends
+      GOTRUE_SMS_TWILIO_AUTH_TOKEN: unused-the-send-sms-hook-sends
+      GOTRUE_SMS_TWILIO_MESSAGE_SERVICE_SID: unused-the-send-sms-hook-sends
+      # Fixed codes for +9100 numbers only (`mila test-login`); expire by date.
+      GOTRUE_SMS_TEST_OTP: ${SMS_TEST_OTP:-}
+      GOTRUE_SMS_TEST_OTP_VALID_UNTIL: ${SMS_TEST_OTP_VALID_UNTIL:-2000-01-01T00:00:00Z}
+      GOTRUE_HOOK_SEND_SMS_ENABLED: "true"
+      GOTRUE_HOOK_SEND_SMS_URI: http://host.docker.internal:9000/auth-send-sms
+      GOTRUE_HOOK_SEND_SMS_SECRETS: ${SEND_SMS_HOOK_SECRET}
+      # `mila migrate` turns this on once the function exists.
+      GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED: ${HOOK_BEFORE_USER_CREATED:-false}
+      GOTRUE_HOOK_BEFORE_USER_CREATED_URI: pg-functions://postgres/public/hook_before_user_created
+
+  rest:
+    <<: *mila
+    container_name: !reset null
+    image: ${REST_IMAGE}
+    mem_limit: 256m
+
+  realtime:
+    <<: *mila
+    container_name: !reset null
+    image: ${REALTIME_IMAGE}
+    mem_limit: 768m
+    environment:
+      API_JWT_JWKS: ${JWT_JWKS}
+
+  storage:
+    <<: *mila
+    container_name: !reset null
+    image: ${STORAGE_IMAGE}
+    mem_limit: 512m
+    depends_on: !override
+      db: { condition: service_healthy }
+      rest: { condition: service_started }
+    environment:
+      # Request logs would carry signed-URL tokens.
+      LOG_LEVEL: warn
+      JWT_JWKS: ${JWT_JWKS}
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+      IMGPROXY_URL: ""
+    volumes:
+      - ${MILA_DATA}/storage:/var/lib/storage
+
+  meta:
+    <<: *mila
+    container_name: !reset null
+    image: ${META_IMAGE}
+    mem_limit: 256m
+    profiles: [studio]
+
+  studio:
+    <<: *mila
+    container_name: !reset null
+    image: ${STUDIO_IMAGE}
+    mem_limit: 768m
+    profiles: [studio]
+    # Loopback only: reach it with `ssh -L 3001:localhost:3001 <pc>`.
+    ports: ["127.0.0.1:${STUDIO_PORT:-3001}:3000"]
+    environment:
+      # Our OpenAI key is for answer embeddings, not for Studio's assistant.
+      OPENAI_API_KEY: ""
+    volumes:
+      - ${MILA_DATA}/state/snippets:/app/snippets
+      - ${MILA_DEPLOY}/supabase/volumes/functions:/app/edge-functions:ro
+
+  functions:
+    <<: *mila
+    container_name: !reset null
+    image: mila/functions:${MILA_VERSION}
+    build:
+      context: ${MILA_REPO}
+      dockerfile: deploy/functions.Dockerfile
+      args:
+        EDGE_RUNTIME_IMAGE: ${EDGE_RUNTIME_IMAGE}
+    volumes: !reset []
+    networks:
+      default:
+        # Auth only accepts a plain-http hook on localhost or this name.
+        aliases: [host.docker.internal]
+    environment:
+      # Literal on purpose: nothing in .env can make production anything else,
+      # so stand-ins for vendors can't be switched on.
+      MILA_ENV: production
+      # Functions talk to the database through the API only.
+      SUPABASE_DB_URL: !reset null
+      SUPABASE_JWKS: ${JWT_JWKS}
+      SITE_URL: ${SITE_URL}
+      CRON_SECRET: ${CRON_SECRET}
+      SEND_SMS_HOOK_SECRET: ${SEND_SMS_HOOK_SECRET}
+      PHONE_HASH_SECRET: ${PHONE_HASH_SECRET}
+      ENGINE_URL: http://engine:8100
+      ENGINE_SECRET: ${ENGINE_SECRET}
+      SMS_PROVIDER: ${SMS_PROVIDER:-msg91}
+      MSG91_AUTH_KEY: ${MSG91_AUTH_KEY:-}
+      MSG91_OTP_TEMPLATE_ID: ${MSG91_OTP_TEMPLATE_ID:-}
+      MSG91_OTP_VAR: ${MSG91_OTP_VAR:-otp}
+      MSG91_ALERT_TEMPLATE_ID: ${MSG91_ALERT_TEMPLATE_ID:-}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_MESSAGING_SERVICE_SID: ${TWILIO_MESSAGING_SERVICE_SID:-}
+      # Empty: app_config verification_mode decides, which `mila` sets to match.
+      VERIFICATION_PROVIDER: ${VERIFICATION_PROVIDER:-}
+      CASHFREE_CLIENT_ID: ${CASHFREE_CLIENT_ID:-}
+      CASHFREE_CLIENT_SECRET: ${CASHFREE_CLIENT_SECRET:-}
+      CASHFREE_ENV: ${CASHFREE_ENV:-}
+      PHOTO_MODERATION: ${PHOTO_MODERATION:-manual}
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # The optional model check of chat messages: off unless both are set and
+      # app_config chat_ai_screening is true.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CHAT_SCREEN_MODEL: ${CHAT_SCREEN_MODEL:-}
+      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
+      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
+      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      FCM_SERVICE_ACCOUNT: ${FCM_SERVICE_ACCOUNT:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-${SMTP_ADMIN_EMAIL:-}}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      ONCALL_PHONES: ${ONCALL_PHONES:-}
+      ONCALL_EMAILS: ${ONCALL_EMAILS:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+
+  engine:
+    <<: *mila
+    image: mila/engine:${MILA_VERSION}
+    build:
+      context: ${MILA_REPO}/services/engine
+      additional_contexts:
+        python:3.12-slim: docker-image://${PYTHON_IMAGE}
+    mem_limit: 1g
+    environment:
+      DATABASE_URL: postgresql://${ENGINE_DB_USER:-mila_engine}:${ENGINE_DB_PASSWORD}@db:5432/postgres
+      ENGINE_SECRET: ${ENGINE_SECRET}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      NOTE_MODEL: ${NOTE_MODEL:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  web:
+    <<: *mila
+    image: mila/web:${MILA_VERSION}
+    build:
+      context: ${MILA_REPO}
+      dockerfile: deploy/web.Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE}
+        # Baked into the build, so the image belongs to one domain.
+        NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_PUBLIC_URL}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
+        SITE_URL: ${SITE_URL}
+        # The legal texts are filled while the site is built.
+        LEGAL_ENTITY_NAME: ${LEGAL_ENTITY_NAME:-}
+        LEGAL_ENTITY_ADDRESS: ${LEGAL_ENTITY_ADDRESS:-}
+        LEGAL_COURT_CITY: ${LEGAL_COURT_CITY:-}
+        LEGAL_HOSTING: ${LEGAL_HOSTING:-}
+        LEGAL_IDENTITY_PROVIDER: ${LEGAL_IDENTITY_PROVIDER:-}
+        LEGAL_PHOTO_PROVIDER: ${LEGAL_PHOTO_PROVIDER:-}
+        GRIEVANCE_OFFICER_NAME: ${GRIEVANCE_NAME:-}
+        GRIEVANCE_OFFICER_EMAIL: ${GRIEVANCE_EMAIL:-}
+        PRIVACY_CONTACT_EMAIL: ${PRIVACY_EMAIL:-}
+        SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+        LEGAL_APPROVED: ${LEGAL_APPROVED:-}
+        LEGAL_BLANKS: ${LEGAL_BLANKS:-}
+    mem_limit: 768m
+    environment:
+      SITE_URL: ${SITE_URL}
+      # Server-side calls stay inside the stack.
+      SUPABASE_INTERNAL_URL: http://api-gw:8000
+      WEB_APP_URL: ${WEB_APP_URL:-}
+      ANDROID_APK_URL: ${ANDROID_APK_URL:-}
+      ANDROID_APK_VERSION: ${ANDROID_APK_VERSION:-}
+      ANDROID_APK_SIZE: ${ANDROID_APK_SIZE:-}
+      ANDROID_APK_SHA256: ${ANDROID_APK_SHA256:-}
+      ANDROID_PACKAGE: ${ANDROID_PACKAGE:-}
+      ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
+      APPLE_APP_ID: ${APPLE_APP_ID:-}
+    networks:
+      default: {}
+      edge: {}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  caddy:
+    <<: *mila
+    image: mila/caddy:${MILA_VERSION}
+    build:
+      context: ${MILA_REPO}
+      dockerfile: deploy/caddy.Dockerfile
+      args:
+        CADDY_IMAGE: ${CADDY_IMAGE}
+        CADDY_BUILDER_IMAGE: ${CADDY_BUILDER_IMAGE}
+        CADDY_RATELIMIT_VERSION: ${CADDY_RATELIMIT_VERSION}
+        APP: ${MILA_APP_BUILD:-none}
+        FLUTTER_BASE_IMAGE: ${FLUTTER_BASE_IMAGE}
+        FLUTTER_VERSION: ${FLUTTER_VERSION}
+        SUPABASE_URL: ${SUPABASE_PUBLIC_URL}
+        SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
+        SENTRY_DSN: ${APP_SENTRY_DSN:-}
+        LINK_HOST: ${MILA_DOMAIN}
+    mem_limit: 256m
+    environment:
+      ACME_EMAIL_DIRECTIVE: ${ACME_EMAIL_DIRECTIVE:-}
+      TLS_DIRECTIVE: ${TLS_DIRECTIVE:-}
+      API_SITE: ${API_SITE}
+      WEB_SITE: ${WEB_SITE}
+      API_ORIGIN: ${SUPABASE_PUBLIC_URL}
+      API_WS_ORIGIN: ${API_WS_ORIGIN}
+      APP_SENTRY_ORIGIN: ${APP_SENTRY_ORIGIN:-}
+      APP_SENTRY_SCRIPT: ${APP_SENTRY_SCRIPT:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
+      MILA_HTTP_PORT: ${MILA_HTTP_PORT:-80}
+      MILA_HTTPS_PORT: ${MILA_HTTPS_PORT:-443}
+    volumes:
+      - ${MILA_DATA}/caddy/data:/data
+      - ${MILA_DATA}/caddy/config:/config
+    networks:
+      edge: {}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: ${MILA_EDGE_SUBNET:-172.31.250.0/24}
+
+volumes:
+  # Holds the Vault key: without it the encrypted secrets can't be read. Docker
+  # fills an empty folder with the image's files on first use.
+  db-config:
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${MILA_DATA}/db-config

@@ -1,0 +1,9 @@
+# Test installs (--internal-tls, .test names): Caddy signs its own certificates,
+# and the services that call the public names trust its root instead of
+# skipping verification.
+services:
+  web:
+    environment:
+      NODE_EXTRA_CA_CERTS: /etc/mila-test-ca.crt
+    volumes:
+      - ${MILA_DATA}/state/test-ca.crt:/etc/mila-test-ca.crt:ro

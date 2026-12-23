@@ -1,0 +1,14 @@
+*
+!apps
+apps/*
+!apps/mobile
+!deploy
+deploy/*
+!deploy/caddy
+apps/mobile/build
+apps/mobile/.dart_tool
+apps/mobile/android
+apps/mobile/ios
+**/.env*
+# The developer's own copies of the build settings stay out; the build writes its own.
+apps/mobile/config

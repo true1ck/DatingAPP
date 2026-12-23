@@ -1,0 +1,14 @@
+# Added by `mila restore` while it prepares restored data: the database alone,
+# reachable by nothing, with no scheduled job running.
+services:
+  db:
+    network_mode: none
+    networks: !reset []
+    command: !override
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - log_min_messages=warning
+      - -c
+      - cron.launch_active_jobs=off

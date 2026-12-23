@@ -1,0 +1,28 @@
+# Vendored from https://github.com/supabase/supabase, directory docker/
+# (Apache-2.0, see LICENSE). Do not edit these files: override them in
+# deploy/compose.yml. To upgrade, copy the files of a newer release, update this
+# header and the checksums, deploy/versions.lock and deploy/db/pg_hba.conf.
+release=self-hosted/v0.8.7
+commit=f75dd81d38fdbf58f9a41852a3d39e702587be45
+c29468abcd629e248c2f76848155c386b733872bcabcc4cf65ef1e7c61431042  LICENSE
+77f09023b06e58c4bfa5ed000df0604522c36c4e3055836ddda047585dda04d8  docker-compose.yml
+6421b4afcbc1888ef1847364a9c5f9881599037741b1ab3c4ad36830007dae20  utils/add-new-auth-keys.sh
+0abf029db953f611e95e3d620c036503ca06119e98c0c946b4f0b88fe1d564e8  utils/generate-keys.sh
+b775ca60b6fe0693b81b7371b2b9da6770fc8dcb375355f3944df17c1357a97b  volumes/api/envoy/cds.yaml
+8a0c9503764de32ba39e0d81e73629457b13ec42ef19897e30e4918c996d0508  volumes/api/envoy/docker-entrypoint.sh
+3697f23b0be9ec5b829f937c600eb9b878f1f778ab510b42ad5e4f14742447e9  volumes/api/envoy/envoy.yaml
+901925b051f83a9a8d0cd30b2a16087e21fd35dc76a010c62580b3f04bf34c74  volumes/api/envoy/lds.template.yaml
+9dce462adc04137d6afabcf28efa60a6c355270a4b32d7af58891ac4eb964c5f  volumes/db/_supabase.sql
+c1d3f5c01e44646c2e533c5a1c111821cc49cb5a4c2534e08cddad61d8fb0339  volumes/db/jwt.sql
+f0463ce5030907acef49326d2bffd36002df0718035071be7c99bd7fc897c63d  volumes/db/logs.sql
+df97ebe148d94cfb92a5e37ebf972dfd496be195f0915ecf14396b2cf50efecb  volumes/db/pooler.sql
+29b76d5f1424297def911fae36b457871368a2ece870e5999e1f656a7a97cd4b  volumes/db/privileges.sql
+7e9e442e7fc4dae05544c07b67bede37a00d84644304dfce4d937134cb4c8f88  volumes/db/realtime.sql
+3ad717b225daa38aa982da26750f35641eb404e1eb5e69a763c22236ab96c1b2  volumes/db/roles.sql
+46e79bea8f674e0d1fe875c44a12098e456f78e71bc84b4396898e66e5077a13  volumes/db/webhooks.sql
+cb14184ed1649d0c09f22fae9f803395ddb89182d220f5a97bf856e6527db99f  volumes/functions/main/events/index.ts
+008e39b90dd0e110f579ccb7a5b731631e3884bbd17c7ea3e4f13f23f059ccda  volumes/functions/main/index.ts
+eb3a2117aef2aaf36330689bbd860830b15764d51b9ce711f9f0bd0cac4f5a99  volumes/functions/main/logging.ts
+335ae51fb69c8e87faf16bf3a776aa75eaf4146b2dbf1572a2a27f3e233236fd  volumes/functions/main/memory-pressure.ts
+60b6beffece223c717a8425c4672ce626b73a7394b43ee18613768cb34ccb63d  volumes/functions/main/metrics.ts
+282ebcb8d78a67081d06e970124b3ba8f7f4e0146c5802e7601ac0f4088b1755  volumes/realtime/docker-entrypoint.sh

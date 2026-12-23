@@ -1,0 +1,12 @@
+*
+!supabase
+supabase/*
+!supabase/functions
+!deploy
+deploy/*
+!deploy/functions
+!deploy/supabase
+deploy/supabase/*
+!deploy/supabase/volumes
+**/.env*
+**/*_test.ts

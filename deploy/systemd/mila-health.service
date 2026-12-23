@@ -1,0 +1,10 @@
+[Unit]
+Description=Mila: restart unhealthy services and raise alerts
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=MILA_ENV_FILE=@ENV@
+ExecStart=@MILA@ health
+TimeoutStartSec=120

@@ -1,0 +1,205 @@
+# Mila's only front door. What isn't listed here answers 404: the auth admin and
+# sign-up endpoints, the database schema page, the S3 endpoint, /pg, Studio and
+# every internal function (docs/api.md). The $ values come from `deploy/mila`.
+{
+	admin localhost:2019
+	http_port {$MILA_HTTP_PORT}
+	https_port {$MILA_HTTPS_PORT}
+	{$ACME_EMAIL_DIRECTIVE}
+	servers {
+		# Only in tunnel mode is anyone trusted to say who the client is.
+		trusted_proxies static {$TRUSTED_PROXIES}
+		client_ip_headers Cf-Connecting-Ip
+	}
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				request>tls delete
+				request>uri multi_regexp {
+					regexp "\?.*$" ""
+					regexp "(?i)^/+(s|i|p|e)/+[^/]+" "/${1}/***"
+				}
+			}
+		}
+	}
+}
+
+# Access log without query strings or headers, share and invite codes masked,
+# nothing older than 14 days.
+(private_log) {
+	log {
+		output file /data/log/access.log {
+			roll_size 10MiB
+			roll_interval 24h
+			roll_keep_for 336h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>headers delete
+				request>tls delete
+				resp_headers delete
+				request>uri multi_regexp {
+					regexp "\?.*$" ""
+					regexp "(?i)^/+(s|i|p|e)/+[^/]+" "/${1}/***"
+				}
+			}
+		}
+	}
+}
+
+(common) {
+	{$TLS_DIRECTIVE}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	request_body {
+		max_size 10MB
+	}
+	import private_log
+}
+
+# A path that tries to climb out of an allowed prefix is refused as it arrived,
+# before anything further in could read it differently.
+(no_traversal) {
+	@traversal vars_regexp {http.request.orig_uri} ^[^?]*(\.\.|//|%2[eEfF]|%5[cC])
+	respond @traversal 404
+}
+
+(to_gateway) {
+	reverse_proxy api-gw:8000 {
+		# Always overwritten, never taken from the caller. Auth limits by it.
+		header_up X-Mila-Client-IP {client_ip}
+	}
+}
+
+{$API_SITE} {
+	import common
+	# In the shape of a database error, which the app already reads.
+	handle_errors 429 {
+		header Access-Control-Allow-Origin *
+		header Content-Type application/json
+		respond `{"code":"P0001","message":"rate_limited","details":"Too many tries. Wait a minute.","hint":null}` 429
+	}
+	route {
+		import no_traversal
+
+		# Every check of a sign-in code goes through the lock on wrong codes, by
+		# POST or by a link: Auth also takes a hash of a number and its code in a
+		# link, which would otherwise sign in without the number being named.
+		handle /auth/v1/verify {
+			rewrite * /functions/v1/auth-verify
+			import to_gateway
+		}
+
+		# Anyone may ask whether a code is good; not hundreds of times a minute.
+		rate_limit {
+			zone check_code {
+				match {
+					method GET POST
+					path /rest/v1/rpc/check_code
+				}
+				key {client_ip}
+				events 20
+				window 1m
+			}
+		}
+
+		@auth path /auth/v1/otp /auth/v1/token /auth/v1/user /auth/v1/logout /auth/v1/factors /auth/v1/factors/* /auth/v1/.well-known/* /auth/v1/callback
+		handle @auth {
+			import to_gateway
+		}
+
+		# Named tables and functions only, never the schema page at /rest/v1/.
+		@rest path_regexp ^/rest/v1/(rpc/)?[A-Za-z0-9_]+$
+		handle @rest {
+			import to_gateway
+		}
+
+		# There is no image resizer: a request for a smaller copy gets the
+		# original, which the phone already scaled before upload.
+		handle /storage/v1/render/image/* {
+			uri replace /storage/v1/render/image/ /storage/v1/object/
+			import to_gateway
+		}
+		handle /storage/v1/object/* {
+			import to_gateway
+		}
+
+		handle /realtime/v1/websocket {
+			import to_gateway
+		}
+
+		# Client and provider-webhook functions. Everything else is internal and
+		# unreachable from outside (deploy/test/check.sh keeps this complete).
+		@functions path /functions/v1/verification-start /functions/v1/verification-selfie /functions/v1/verification-webhook /functions/v1/photo-upload-complete /functions/v1/engine-trigger /functions/v1/payments-create-order /functions/v1/razorpay-webhook /functions/v1/delete-my-account /functions/v1/export-my-data /functions/v1/export-download /functions/v1/admin-invite-user /functions/v1/healthz
+		handle @functions {
+			import to_gateway
+		}
+
+		handle {
+			respond 404
+		}
+	}
+}
+
+{$WEB_SITE} {
+	import common
+	handle_errors 429 {
+		respond "Too many tries. Wait a minute and try again." 429
+	}
+	route {
+		import no_traversal
+		redir /app /app/
+
+		# Each view of a code's page looks the code up.
+		rate_limit {
+			zone code_pages {
+				match {
+					path /i/* /p/* /e/*
+				}
+				key {client_ip}
+				events 30
+				window 1m
+			}
+		}
+
+		# The Flutter web client, as static files (an empty folder until built).
+		handle_path /app/* {
+			route {
+				root * /srv/app
+				header {
+					Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://checkout.razorpay.com {$APP_SENTRY_SCRIPT}; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$API_ORIGIN} https://*.razorpay.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' blob: data: {$API_ORIGIN} {$API_WS_ORIGIN} https://fonts.gstatic.com https://*.razorpay.com {$APP_SENTRY_ORIGIN}; frame-src https://api.razorpay.com https://checkout.razorpay.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+					X-Content-Type-Options nosniff
+					X-Frame-Options DENY
+					Referrer-Policy strict-origin-when-cross-origin
+					Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+					Cache-Control no-cache
+				}
+				try_files {path} /index.html
+				# A new release must not be masked by a cached shell.
+				@shell path /index.html /flutter_bootstrap.js /flutter_service_worker.js
+				header @shell Cache-Control no-store
+				file_server
+			}
+		}
+
+		handle {
+			reverse_proxy web:3000 {
+				header_up X-Mila-Client-IP {client_ip}
+				# Next builds some redirects from the address it listens on
+				# (0.0.0.0:3000); make those relative.
+				header_down Location "^https?://(0\.0\.0\.0|localhost):3000" ""
+			}
+		}
+	}
+}
+
+# Any other host name or a bare IP on the plain port.
+:{$MILA_HTTP_PORT} {
+	respond 404
+}
