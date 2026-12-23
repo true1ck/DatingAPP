@@ -9,6 +9,10 @@ abstract interface class SafetyRepository {
 
   Future<void> revokeShareLink(String dateId);
 
+  /// When the date's live share link stops working, or null if there is none.
+  /// Cached; readable offline.
+  Future<DateTime?> sharedUntil(String dateId);
+
   Future<FeedbackResult> submitFeedback(String dateId, DateFeedback feedback);
 
   /// Blocking and reporting also drop the person from the local cache.

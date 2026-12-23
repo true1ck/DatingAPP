@@ -132,6 +132,7 @@ final class SupabaseAccountRepository implements AccountRepository {
   Future<ExportStatus?> exportStatus() => _rpc.call(
     'get_export',
     parse: (data) => data == null ? null : ExportStatus.fromJson(asJson(data)),
+    optional: true,
   );
 
   @override
@@ -154,5 +155,6 @@ final class SupabaseAccountRepository implements AccountRepository {
         'contact_support',
         params: {'topic': topic.wire, 'message': message},
         parse: (data) => asJson(data)['reference']! as String,
+        optional: true,
       );
 }

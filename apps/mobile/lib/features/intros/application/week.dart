@@ -12,6 +12,7 @@ import 'package:mila/core/config.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/logger.dart';
 import 'package:mila/core/session.dart';
+import 'package:mila/core/stale.dart';
 import 'package:mila/data/providers.dart';
 
 final weekProvider = AsyncNotifierProvider<WeekNotifier, WeekIntros>(
@@ -26,6 +27,8 @@ class WeekNotifier extends AsyncNotifier<WeekIntros> {
   Future<WeekIntros> build() async {
     // Another member on this device starts again.
     ref.watch(sessionProvider.select((session) => session.userId));
+    // A block, a report or a pause made on another screen.
+    ref.listen(listsStaleProvider, (_, _) => unawaited(refresh()));
     final repository = ref.watch(introsRepositoryProvider);
     final changes = repository.changes().listen(
       (_) => unawaited(refresh()),

@@ -6,7 +6,373 @@
   "youReceiptsTitle": "Receipts",
   "youPrivacyTitle": "Privacy",
   "youBlockedTitle": "Blocked people",
-  "youDeleteTitle": "Delete account",
+  "youDeleteTitle": "Delete my account",
   "youHelpTitle": "Help",
-  "youContactTitle": "Contact us"
+  "youContactTitle": "Contact us",
+  "youBack": "Back",
+  "youDone": "Done",
+  "youLoading": "Loading",
+  "youStale": "Couldn't refresh",
+  "youOffline": "You're offline. Changes need a connection.",
+  "youCall": "Call",
+  "youCallNumber": "Call {number}",
+  "@youCallNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "youDanger": "In danger now? Call first.",
+  "youNameAge": "{name}, {age}",
+  "@youNameAge": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "youEdit": "Edit profile",
+  "youPreview": "See your profile as others do",
+  "youFinish": "Add more to your profile",
+  "youFinishHint": "Still empty: {items}.",
+  "@youFinishHint": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "youAddPhotos": "more photos",
+  "youAddJob": "job",
+  "youAddEducation": "education",
+  "youAddHeight": "height",
+  "youAddLanguages": "languages",
+  "youMatching": "Matching",
+  "youMatchingOn": "On. You can get new introductions.",
+  "youMatchingOff": "Paused. You won't get new introductions.",
+  "youMatters": "What matters to you",
+  "youAnswers": "Your interview answers",
+  "youHelpSafety": "Help and safety",
+  "youSignOut": "Sign out",
+  "youSignOutTitle": "Sign out?",
+  "youSignOutMessage": "Reminders on this phone stop until you sign in again.",
+  "youStay": "Stay signed in",
+  "youVersion": "Version {version}",
+  "@youVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "youUnread": "{count, plural, =1{1 new} other{{count} new}}",
+  "@youUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "youUpdatesEmpty": "Nothing yet.",
+  "youUpdatesEmptyHint": "News about your introductions and dates appears here.",
+  "youOlder": "Show older",
+  "youWhen": "{day}, {time}",
+  "@youWhen": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "youNew": "New · {when}",
+  "@youNew": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "youPhone": "On this phone",
+  "youPhoneOn": "Notifications are on.",
+  "youPhoneNotAsked": "Notifications are off.",
+  "youPhoneDenied": "Notifications are off. Allow them for Mila in your phone's settings.",
+  "youPhoneNone": "This device can't show notifications from Mila. Look under Updates.",
+  "youTurnOn": "Turn on notifications",
+  "youReminders": "Reminders",
+  "youRemindersHint": "Before an answer is due, before a date and after it.",
+  "youEventUpdates": "Events",
+  "youEventUpdatesHint": "Event reminders, places opening up and picks.",
+  "youAlwaysOn": "Safety check-ins are always on.",
+  "youInvitesLeft": "{count, plural, =0{No invites left.} =1{1 invite left.} other{{count} invites left.}}",
+  "@youInvitesLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "youInvite": "Invite someone",
+  "youInvitesEmpty": "You haven't invited anyone.",
+  "youInvitesEmptyHint": "Invites you make appear here.",
+  "youInviteCode": "Join me on Mila. My invite code is {code}.",
+  "@youInviteCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "youInviteMessage": "Join me on Mila: {url}",
+  "@youInviteMessage": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "youInviteUsed": "Used on {day}",
+  "@youInviteUsed": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "youInviteOpen": "Not used yet. Works until {day}.",
+  "@youInviteOpen": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "youInviteExpired": "Expired",
+  "youSend": "Send",
+  "youCopied": "Copied. Paste it to a friend.",
+  "youReceiptsEmpty": "No payments yet.",
+  "youPayment": "{amount} {what}",
+  "@youPayment": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "youForDate": "for a date",
+  "youForEvent": "for an event",
+  "youPaid": "Paid",
+  "youRefunded": "Refunded",
+  "youPartRefunded": "Partly refunded",
+  "youPaymentFailed": "Didn't go through",
+  "youPaymentPending": "Not confirmed yet",
+  "youInvoice": "Invoice {number}",
+  "@youInvoice": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "youRefundDone": "Refund of {amount} on {day}",
+  "@youRefundDone": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "youRefundComing": "Refund of {amount} on its way",
+  "@youRefundComing": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "youRefundFailed": "Refund of {amount} failed. Contact us.",
+  "@youRefundFailed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "youPrivatePhotos": "Keep my photos private",
+  "youPrivatePhotosHint": "Someone sees your photos only once you've said yes to them.",
+  "youConsents": "What you agree to",
+  "youAnalytics": "Usage data",
+  "youAnalyticsHint": "Which screens and steps are used, to fix what doesn't work.",
+  "youMarketing": "News and offers",
+  "youMarketingHint": "Messages about new features, cities and offers.",
+  "youResearch": "Research",
+  "youResearchHint": "Use of your answers to improve how we introduce people.",
+  "youConsentCore": "What Mila needs to work is covered by the privacy notice you agreed to. To withdraw that, delete your account.",
+  "youPolicy": "Privacy policy",
+  "youData": "Your data",
+  "youDataHint": "Ask for a copy of what Mila holds about you.",
+  "youDataRequest": "Request my data",
+  "youDataPending": "Your copy is being prepared. It will appear here.",
+  "youDataFailed": "The last copy couldn't be made.",
+  "youDataReady": "Your copy is ready.",
+  "youDataReadyUntil": "Your copy is ready. You can download it until {day}.",
+  "@youDataReadyUntil": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "youDataDownload": "Download",
+  "youGrievance": "Grievance officer",
+  "youPrivacyContact": "Privacy questions",
+  "youBlockedEmpty": "You haven't blocked anyone.",
+  "youBlockedEmptyHint": "People you block are listed here.",
+  "youBlockedOn": "Blocked on {day}",
+  "@youBlockedOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "youSomeone": "A member",
+  "youUnblock": "Unblock",
+  "youUnblockName": "Unblock {name}",
+  "@youUnblockName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "youUnblockTitle": "Unblock {name}?",
+  "@youUnblockTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "youUnblockMessage": "This doesn't bring back your chat or a cancelled date.",
+  "youKeepBlocked": "Keep blocked",
+  "youDeleteHidden": "Your profile is hidden at once and erased after 30 days. Until then you can sign in to restore it.",
+  "youDeleteDates": "A date you've booked is cancelled.",
+  "youDeleteKept": "Payment and invoice records are kept as long as tax law requires, usually eight years. Security records are kept for at least a year.",
+  "youDeleteType": "Type {word} to confirm",
+  "@youDeleteType": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "youDeleteAction": "Delete my account",
+  "youDeleteDateSoon": "You have a date soon. Deleting now cancels it.",
+  "youDeleteAndCancel": "Delete and cancel my date",
+  "youClosedTitle": "Your account is closed.",
+  "youClosedMessage": "It will be erased on {day}. Sign in before then if you want it back.",
+  "@youClosedMessage": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "youWomensHelpline": "Women's helpline: 181",
+  "youFraudLine": "Lost money to fraud: 1930",
+  "youSafetyLine": "Mila's safety line",
+  "youBeforeTitle": "Before you meet",
+  "youBeforeChecks": "Members are checked before anyone sees them. A check is not a guarantee, so keep your judgement.",
+  "youBeforePublic": "Meet at the café, in public. Arrange your own way there and back.",
+  "youBeforeShare": "Keep your home and work address to yourself. Share your date with a friend from the date screen.",
+  "youDuringTitle": "During the date",
+  "youDuringCheckin": "Check in when the app asks. Get help now calls the emergency number and tells Mila.",
+  "youDuringLeave": "Leave whenever you want. You owe nobody an explanation. Ask café staff for help if you need it.",
+  "youMoneyTitle": "Money",
+  "youMoneyNever": "Never send money to someone you met here, or share a one-time code, bank or UPI details.",
+  "youReportTitle": "Reporting and blocking",
+  "youReportHow": "Report or block someone from their profile, the chat or your date. Blocking takes effect at once. People aren't told who reported them.",
+  "youMyReports": "Your reports",
+  "youNoReports": "You haven't reported anyone.",
+  "youReportUnderage": "Seems to be under age",
+  "youReportReceived": "Received",
+  "youReportInReview": "Being reviewed",
+  "youReportActioned": "Action taken",
+  "youReportClosed": "Closed",
+  "youReportLine": "{status} · {reference}",
+  "@youReportLine": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "youHowTitle": "How Mila works",
+  "youHow": "Each week we introduce you to people chosen for what you said matters. If you both say yes, you book a date at a partner café. Afterwards you each say privately whether you'd meet again.",
+  "youTouch": "Get in touch",
+  "youEmail": "Email us",
+  "youLegal": "Legal",
+  "youTerms": "Terms",
+  "youCommunity": "Community guidelines",
+  "youRefunds": "Refunds",
+  "youLicences": "Licences",
+  "youSentTitle": "Message sent.",
+  "youSentReference": "Your reference is {reference}.",
+  "@youSentReference": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "youSendMessage": "Send message",
+  "youTopicHelp": "Help with the app",
+  "youTopicPayment": "Payments and refunds",
+  "youTopicSafety": "Safety",
+  "youTopicGrievance": "A complaint",
+  "youTopicPrivacy": "Privacy and my data",
+  "youMessage": "Your message",
+  "youMessageHint": "At least {count} characters.",
+  "@youMessageHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "youMessageCounter": "{count} of {max} characters",
+  "@youMessageCounter": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "youWriteTo": "You can also write to {email}.",
+  "@youWriteTo": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -23,7 +23,7 @@ final class SupabaseOnboardingRepository implements OnboardingRepository {
 
   @override
   Future<OnboardingState> restoreAccount() =>
-      _rpc.call('restore_my_account', parse: _state);
+      _rpc.call('restore_my_account', parse: _state, optional: true);
 
   @override
   Future<List<Area>> areas(String cityCode) => _rpc.run(

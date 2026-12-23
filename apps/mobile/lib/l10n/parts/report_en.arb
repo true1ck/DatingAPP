@@ -1,3 +1,133 @@
 {
-  "reportTitle": "Report"
+  "reportTitle": "Report",
+  "reportBroken": "This report couldn't be opened. Go back and try again.",
+  "reportThisPerson": "this person",
+  "reportHeading": "Report {name}",
+  "@reportHeading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportDanger": "In danger now? Call {number}.",
+  "@reportDanger": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "reportCall": "Call",
+  "reportCallNumber": "Call {number}",
+  "@reportCallNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "reportNotTold": "They won't be told who reported them.",
+  "reportFake": "Fake profile, or not who they said",
+  "reportScam": "Asked for money or codes",
+  "reportHarassment": "Rude or harassing messages",
+  "reportSafety": "Made me feel unsafe",
+  "reportUnderage": "Seems to be under {age}",
+  "@reportUnderage": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "reportInappropriate": "Inappropriate photos or words",
+  "reportNoShow": "Didn't come to the date",
+  "reportOther": "Something else",
+  "reportDetails": "What happened? Optional",
+  "reportDetailsCounter": "{count} of {max} characters",
+  "@reportDetailsCounter": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "reportAlsoBlock": "Also block {name}",
+  "@reportAlsoBlock": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportEffectSevere": "A report like this ends your chat and any plans with {name}.",
+  "@reportEffectSevere": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportEffectBlock": "Blocking ends your chat and any plans with {name}.",
+  "@reportEffectBlock": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportEffectNone": "Your chat and plans stay as they are.",
+  "reportOffline": "You're offline. A report can't be sent yet.",
+  "reportSend": "Send report",
+  "reportBlockOnly": "Block without reporting",
+  "reportBlockTitle": "Block {name}?",
+  "@reportBlockTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportBlockMessage": "Your chat and any plans with {name} end, and a date that hasn't started is cancelled. They aren't told.",
+  "@reportBlockMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportBlock": "Block",
+  "reportBack": "Back",
+  "reportSentTitle": "We have your report.",
+  "reportReference": "Your reference is {reference}.",
+  "@reportReference": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "reportSentEnded": "Your contact with {name} has ended.",
+  "@reportSentEnded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportSentKept": "Your chat and plans stay as they are.",
+  "reportSentFollow": "You can follow it under You, Help and safety.",
+  "reportBlockedTitle": "You've blocked {name}.",
+  "@reportBlockedTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reportBlockedMessage": "You can unblock under You, Privacy. That doesn't bring back the chat.",
+  "reportDone": "Done"
 }

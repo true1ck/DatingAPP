@@ -3,7 +3,7 @@ library;
 
 import 'package:go_router/go_router.dart';
 import 'package:mila/app/links.dart';
-import 'package:mila/core/placeholder.dart';
+import 'package:mila/features/date_day/presentation/date_day_screen.dart';
 
 /// Under `/dates/:dateId`.
 List<RouteBase> dateDayDateRoutes() => [
@@ -11,6 +11,6 @@ List<RouteBase> dateDayDateRoutes() => [
     path: 'today',
     parentNavigatorKey: rootNavigatorKey,
     builder: (context, state) =>
-        PlaceholderScreen(title: (l10n) => l10n.dateDayTitle),
+        DateDayScreen(dateId: state.pathParameters['dateId']!),
   ),
 ];

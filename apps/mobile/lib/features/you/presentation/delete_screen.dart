@@ -1,0 +1,149 @@
+/// Deleting the account: what goes, what is kept, and when.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mila/app/links.dart';
+import 'package:mila/core/analytics.dart';
+import 'package:mila/core/errors.dart';
+import 'package:mila/core/formats.dart';
+import 'package:mila/core/session.dart';
+import 'package:mila/data/providers.dart';
+import 'package:mila/features/you/presentation/you_page.dart';
+import 'package:mila/l10n/app_localizations.dart';
+import 'package:mila/ui/mila_ui.dart';
+
+/// Typed to confirm. The server expects the same word.
+const _word = 'DELETE';
+
+class DeleteAccountScreen extends ConsumerStatefulWidget {
+  const new({super.key});
+
+  @override
+  ConsumerState<DeleteAccountScreen> createState() =>
+      _DeleteAccountScreenState();
+}
+
+class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
+  final _typed = TextEditingController();
+  bool _busy = false;
+
+  /// The server asked once more, because of a date.
+  bool _dateSoon = false;
+  AppError? _error;
+
+  /// Set once the account is closed.
+  String? _erasedOn;
+
+  @override
+  void dispose() {
+    _typed.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final repository = ref.read(accountRepositoryProvider);
+    final analytics = ref.read(analyticsProvider);
+    final result = await Result.guard(
+      () => repository.deleteAccount(evenWithDate: _dateSoon),
+    );
+    if (result case Ok()) analytics.track(AnalyticsEvent.accountDeleted);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      switch (result) {
+        case Ok(:final value):
+          _erasedOn = value;
+        case Failed(:final error):
+          if (error is RuleError && error.code == 'active_date_soon') {
+            _dateSoon = true;
+          }
+          _error = error;
+      }
+    });
+  }
+
+  void _leave() => unawaited(ref.read(sessionProvider.notifier).signOut());
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final erasedOn = _erasedOn;
+    if (erasedOn != null) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (popped, _) {
+          if (!popped) _leave();
+        },
+        child: MilaScaffold(
+          body: Padding(
+            padding: const EdgeInsets.only(top: 40),
+            child: Semantics(
+              liveRegion: true,
+              child: MilaHeading(
+                title: l10n.youClosedTitle,
+                subtitle: l10n.youClosedMessage(formatPlainDate(erasedOn)),
+              ),
+            ),
+          ),
+          footer: MilaButton(label: l10n.youDone, onPressed: _leave),
+        ),
+      );
+    }
+
+    final error = _error;
+    return YouPage(
+      title: l10n.youDeleteTitle,
+      backTo: Paths.privacy,
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // A date about to be lost has its own words above and on the button.
+          if (error != null && !_dateSoon) ...[
+            Problem(error),
+            const SizedBox(height: 12),
+          ],
+          MilaButton(
+            label: _dateSoon ? l10n.youDeleteAndCancel : l10n.youDeleteAction,
+            variant: MilaButtonVariant.destructive,
+            loading: _busy,
+            onPressed: _typed.text.trim() == _word
+                ? () => unawaited(_delete())
+                : null,
+          ),
+        ],
+      ),
+      children: [
+        Note(l10n.youDeleteHidden),
+        Note(l10n.youDeleteDates),
+        Note(l10n.youDeleteKept),
+        const SizedBox(height: 24),
+        MilaField(
+          controller: _typed,
+          label: l10n.youDeleteType(_word),
+          enabled: !_busy,
+          onChanged: (_) => setState(() {}),
+        ),
+        if (_dateSoon) ...[
+          const SizedBox(height: 16),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              l10n.youDeleteDateSoon,
+              style: context.type.bodyStrong.copyWith(
+                color: context.colors.danger,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

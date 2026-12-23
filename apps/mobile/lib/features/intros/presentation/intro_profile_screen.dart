@@ -134,6 +134,7 @@ class _IntroProfileScreenState extends ConsumerState<IntroProfileScreen> {
         contextId: intro.introId,
         userId: intro.other.id,
       ),
+      extra: name,
     );
 
     return ProfileView(
