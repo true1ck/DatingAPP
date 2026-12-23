@@ -6,6 +6,7 @@ import { button } from "@/components/button";
 import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import {
+  callHours,
   isLate,
   OVERDUE_HOURS,
   verificationError,
@@ -37,8 +38,8 @@ export default async function VerificationPage({ searchParams }: PageProps<"/adm
       {notice ? <Notice>{notice}</Notice> : null}
       <p className="max-w-prose text-sm">
         Nobody can use Mila until someone has seen their ID on a short video call. They have sent a
-        selfie and are waiting for you, longest first. The app told them to expect the call between
-        10 AM and 8 PM, India time (unless the verification_call_window setting was changed).
+        selfie and are waiting for you, longest first. The app told them to expect the call
+        {checks[0] ? ` between ${callHours(checks[0].call_window)}, India time` : " during calling hours"}.
       </p>
 
       {checks.length === 0 ? (
@@ -51,6 +52,7 @@ export default async function VerificationPage({ searchParams }: PageProps<"/adm
               <th scope="col">Name</th>
               <th scope="col">Waiting</th>
               <th scope="col">Try today</th>
+              <th scope="col">Missed calls</th>
               <th scope="col">
                 <span className="sr-only">Call</span>
               </th>
@@ -70,6 +72,11 @@ export default async function VerificationPage({ searchParams }: PageProps<"/adm
                   </span>
                 </td>
                 <td data-label="Try today">{check.attempts} of 3</td>
+                <td data-label="Missed calls">
+                  {check.missed_calls > 0 && check.last_call_at
+                    ? `${check.missed_calls}, last ${waitingFor(check.last_call_at)} ago`
+                    : "None"}
+                </td>
                 <td>
                   <Link
                     href={`/admin/verification/${check.verification_id}`}

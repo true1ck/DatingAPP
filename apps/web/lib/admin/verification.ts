@@ -5,6 +5,7 @@
  * birth, the kind of ID and its last four characters.
  */
 import { errorText, type ErrorTable } from "../errors.ts";
+import { formatClock } from "../format.ts";
 
 export type QueueCheck = {
   verification_id: string;
@@ -20,6 +21,13 @@ export type QueueCheck = {
   attempts: number;
   failure_reason: string | null;
   waiting_since: string;
+  /** Calls nobody answered. A missed call is not one of their tries. */
+  missed_calls: number;
+  last_call_at: string | null;
+  /** The latest note left with a missed call. */
+  call_note: string | null;
+  /** When calls are made, "10:00-20:00" in India. */
+  call_window: string;
 };
 
 /** The staff home counts a check as late after this long. */
@@ -38,6 +46,12 @@ export const docKinds = [
 ] as const;
 
 const indian = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
+
+/** "10 AM and 8 PM" from "10:00-20:00". */
+export function callHours(window: string): string {
+  const [from = "", to = ""] = window.split("-");
+  return `${formatClock(from)} and ${formatClock(to)}`;
+}
 
 /** The date in India, as `yyyy-mm-dd`: the day the database judges ages by. */
 export function indianDate(now: Date = new Date()): string {
@@ -175,6 +189,7 @@ const messages: ErrorTable = {
   reason_required: "Say why, in 5 to 500 characters.",
   not_pending: "This check isn't waiting for a call any more. Someone else may have decided it.",
   not_allowed: "Your role can't do this, or it is your own check.",
+  too_long: "Keep the note under 500 characters.",
 };
 
 export function verificationError(code: unknown, age?: number): string | null {
@@ -188,6 +203,7 @@ export function verificationError(code: unknown, age?: number): string | null {
 }
 
 const notices: Record<string, string> = {
+  missed: "Missed call noted. They keep their place in the list.",
   passed: "Passed. Their identity is verified and they can carry on in the app.",
   failed: "Failed. The app tells them the check didn't pass, and they can try again.",
   removed:

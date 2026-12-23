@@ -2,13 +2,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { ActionForm } from "@/components/action-form";
 import { Badge } from "@/components/badge";
-import { button, textLink } from "@/components/button";
+import { button, input, textLink } from "@/components/button";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
+import { labelText } from "@/components/staff-forms";
+import { SubmitButton } from "@/components/submit-button";
 import { FailForm, PassForm } from "@/components/verification-forms";
 import { telUrl } from "@/lib/admin/safety";
-import { indianDate, isLate, verificationError } from "@/lib/admin/verification";
+import {
+  callHours,
+  indianDate,
+  isLate,
+  verificationError,
+  verificationNotice,
+} from "@/lib/admin/verification";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
@@ -16,6 +25,7 @@ import { formatDateTime, waitingFor } from "@/lib/format";
 import { safetyRoles } from "@/lib/roles";
 import { getVerificationQueue } from "@/lib/rpc/verification";
 import { createClient } from "@/lib/supabase/server";
+import { missedCall } from "../actions";
 
 export const metadata: Metadata = { title: "Identity check" };
 
@@ -35,6 +45,30 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
       <h3 className="mb-1 text-sm font-semibold">{title}</h3>
       {children}
     </div>
+  );
+}
+
+function Missed({ id, missed }: { id: string; missed: number }) {
+  return (
+    <ActionForm
+      // Comes back folded once the call is noted.
+      key={missed}
+      action={missedCall}
+      summary="Nobody answered"
+    >
+      <input type="hidden" name="verification_id" value={id} />
+      <p className="text-sm">
+        The call is noted with the time, so whoever tries next can see it. It isn&apos;t one of their
+        tries and they aren&apos;t told.
+      </p>
+      <div>
+        <label htmlFor="missed-note" className={labelText}>
+          Note for your colleagues (optional)
+        </label>
+        <input id="missed-note" name="note" maxLength={500} autoComplete="off" className={input} />
+      </div>
+      <SubmitButton className={button.primary}>Record the missed call</SubmitButton>
+    </ActionForm>
   );
 }
 
@@ -72,9 +106,9 @@ function CallSteps({ minAge }: { minAge: number }) {
       </Part>
       <Part title="No answer">
         <p>
-          Leave the check as it is and try again later; it stays in the list. A fail uses one of
-          their tries and tells them they didn&apos;t pass. Mila can&apos;t record a missed call yet,
-          so tell whoever shares the calls that you tried.
+          Record the missed call below and try again later; the check stays in the list. Never fail
+          someone for not answering: a fail uses one of their tries and tells them they didn&apos;t
+          pass.
         </p>
       </Part>
       <Part title={`Under ${minAge}`}>
@@ -87,9 +121,13 @@ function CallSteps({ minAge }: { minAge: number }) {
   );
 }
 
-export default async function CheckPage({ params }: PageProps<"/admin/verification/[id]">) {
+export default async function CheckPage({
+  params,
+  searchParams,
+}: PageProps<"/admin/verification/[id]">) {
   await requireStaff(safetyRoles);
   const { id } = await params;
+  const notice = verificationNotice((await searchParams).done);
   if (!isUuid(id)) notFound();
   const supabase = await createClient();
   const [{ checks, error }, config] = await Promise.all([
@@ -130,6 +168,17 @@ export default async function CheckPage({ params }: PageProps<"/admin/verificati
           }
         />
         {isLate(check.waiting_since) ? <Badge tone="urgent">Waiting over two days</Badge> : null}
+      </div>
+      {notice ? <Notice>{notice}</Notice> : null}
+      <p className="text-sm">
+        Calls are made between {callHours(check.call_window)}, India time.
+        {check.missed_calls > 0 && check.last_call_at
+          ? ` Not answered ${check.missed_calls} ${check.missed_calls === 1 ? "time" : "times"}, last ${formatDateTime(check.last_call_at)}.`
+          : ""}
+        {check.call_note ? ` Note: ${check.call_note}` : ""}
+      </p>
+      <div className="max-w-xl">
+        <Missed id={check.verification_id} missed={check.missed_calls} />
       </div>
       {check.provider === "cashfree" ? (
         <Notice>
