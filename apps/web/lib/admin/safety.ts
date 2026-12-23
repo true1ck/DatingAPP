@@ -198,6 +198,7 @@ export function telUrl(phone: string): string {
 export const reportActions = [
   {
     action: "dismiss",
+    confirm: "Dismiss report",
     label: "Dismiss",
     heading: "Dismiss this report",
     effect:
@@ -205,6 +206,7 @@ export const reportActions = [
   },
   {
     action: "warn",
+    confirm: "Send warning",
     label: "Warn",
     heading: "Send a warning",
     effect:
@@ -212,6 +214,7 @@ export const reportActions = [
   },
   {
     action: "suspend",
+    confirm: "Suspend member",
     label: "Suspend",
     heading: "Suspend this member",
     effect:
@@ -220,6 +223,7 @@ export const reportActions = [
   },
   {
     action: "ban",
+    confirm: "Ban member",
     label: "Ban",
     heading: "Ban this member",
     effect:
