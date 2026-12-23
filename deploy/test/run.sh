@@ -257,8 +257,9 @@ node "$test_dir/check.mjs"
 step "A restore brings back nobody who has since been erased"
 keep=$(value SMS_TEST_OTP)
 keep=${keep%%:*}
-read -r first second <<<"$(db "select string_agg(u.id::text, ' ' order by u.phone) from auth.users u
-  join public.profiles p on p.id = u.id where p.is_test and u.phone <> '$keep'")"
+read -r first second <<<"$(db "select string_agg(id::text, ' ') from (select u.id from auth.users u
+  join public.profiles p on p.id = u.id where p.is_test and u.phone <> '$keep'
+  order by u.phone limit 2) two")"
 accounts="select count(*) from auth.users where id in ('$first', '$second')"
 closed="select count(*) from public.profiles where id in ('$first', '$second')
   and onboarding_state = 'deleted' and erasing_at = 'epoch'"
