@@ -55,6 +55,9 @@ void main() {
       DateTime.utc(2026, 12, 27, 12, 15),
     );
     expect(reminders['checkin:$dateId']!.tag, 'checkin:$dateId');
+    // A safety reminder is heard even with the date notifications turned down.
+    expect(reminders['checkin:$dateId']!.channel, 'safety');
+    expect(reminders['soon:$dateId']!.channel, 'dates');
     expect(reminders['feedback:$dateId']!.at, istToUtc(2026, 12, 28, 9));
     expect(reminders['daybefore:$dateId']!.body, contains('Corner Cafe'));
   });

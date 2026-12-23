@@ -160,7 +160,7 @@ List<Reminder> planReminders({
           title: l10n.coreReminderCheckinTitle,
           body: l10n.coreReminderCheckinBody,
           route: '/dates/$id/today',
-          channel: 'dates',
+          channel: 'safety',
           tag: 'checkin:$id',
         ),
       );
