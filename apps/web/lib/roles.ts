@@ -13,6 +13,7 @@ const lookup: readonly StaffRole[] = ["owner", "support", "safety"];
 export const adminSections = [
   { href: "/admin", label: "Overview", roles: anyRole },
   { href: "/admin/safety", label: "Safety", roles: safety },
+  { href: "/admin/verification", label: "Identity checks", roles: safety },
   { href: "/admin/members", label: "Members", roles: lookup },
   { href: "/admin/matches", label: "Match review", roles: reviewers },
   { href: "/admin/review", label: "Profile review", roles: reviewers },
