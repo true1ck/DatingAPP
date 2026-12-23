@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/domain/config.dart';
 import 'package:mila/domain/json.dart';
@@ -472,6 +471,6 @@ void main() {
     expect(find.text('1 Lane Road, Kothrud'), findsOneWidget);
     // Both panes: the list still names the next date.
     expect(find.text('Directions'), findsNWidgets(2));
-    expect(find.byType(BackButton), findsNothing);
+    expect(find.byTooltip('Back'), findsNothing);
   });
 }

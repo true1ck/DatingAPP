@@ -39,7 +39,8 @@ class _Placeholder extends StatelessWidget {
   );
 }
 
-/// Back to the list, unless it is already beside.
+/// Back to the list, unless it is already beside. Ask with the screen's own
+/// context: inside a pane the window is only that pane.
 VoidCallback? _back(BuildContext context) => MilaWindow.of(context).twoPane
     ? null
     : () => context.canPop() ? context.pop() : context.go(Paths.dates);
@@ -51,30 +52,32 @@ class DateScreen extends ConsumerWidget {
   final String dateId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ListDetail(
-    list: DatesList(selected: dateId),
-    placeholder: const _Placeholder(),
-    detail: Builder(
-      builder: (context) {
-        final date = ref.watch(dateProvider(dateId));
-        final card = date.value;
-        final onBack = _back(context);
-        if (card == null) {
-          if (date.hasError) {
-            return DateMissing(
-              error: date.error,
-              onRetry: () => ref.invalidate(dateProvider(dateId)),
-              onBack: onBack,
-            );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final onBack = _back(context);
+    return ListDetail(
+      list: DatesList(selected: dateId),
+      placeholder: const _Placeholder(),
+      detail: Builder(
+        builder: (context) {
+          final date = ref.watch(dateProvider(dateId));
+          final card = date.value;
+          if (card == null) {
+            if (date.hasError) {
+              return DateMissing(
+                error: date.error,
+                onRetry: () => ref.invalidate(dateProvider(dateId)),
+                onBack: onBack,
+              );
+            }
+            return _Loading(onBack: onBack);
           }
-          return _Loading(onBack: onBack);
-        }
-        return isChoosing(card) || isLapsed(card)
-            ? BookingView(card: card, onBack: onBack)
-            : DateView(card: card, onBack: onBack);
-      },
-    ),
-  );
+          return isChoosing(card) || isLapsed(card)
+              ? BookingView(card: card, onBack: onBack)
+              : DateView(card: card, onBack: onBack);
+        },
+      ),
+    );
+  }
 }
 
 /// `/dates/book/:introId`: finds the date of a mutual yes.
@@ -93,12 +96,12 @@ class BookScreen extends ConsumerWidget {
             ...list.upcoming,
             ...list.past,
           ].where((date) => date.introId == introId).firstOrNull;
+    final onBack = _back(context);
     return ListDetail(
       list: DatesList(selected: found?.dateId),
       placeholder: const _Placeholder(),
       detail: Builder(
         builder: (context) {
-          final onBack = _back(context);
           if (found == null) {
             if (list != null || dates.hasError) {
               return DateMissing(
