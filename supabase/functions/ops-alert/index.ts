@@ -7,8 +7,8 @@ import { type Alert, handleOpsAlert } from "./handler.ts";
 
 const db = serviceClient();
 
-Deno.serve(endpoint((req) => {
-  requireCron(req);
+Deno.serve(endpoint(async (req) => {
+  await requireCron(req, "ops-alert");
   return handleOpsAlert({
     async claim() {
       const { data, error } = await db.rpc("claim_alerts", { p_limit: 20 });

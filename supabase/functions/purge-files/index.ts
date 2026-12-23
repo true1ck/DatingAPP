@@ -35,6 +35,6 @@ async function purgeUploads(): Promise<number> {
 }
 
 Deno.serve(endpoint(async (req) => {
-  requireCron(req);
+  await requireCron(req, "purge-files");
   return json({ selfies_deleted: await purgeSelfies(), uploads_deleted: await purgeUploads() });
 }));

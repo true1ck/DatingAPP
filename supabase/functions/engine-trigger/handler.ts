@@ -3,8 +3,8 @@
 import { AppError, json, readJson } from "../_shared/http.ts";
 
 export interface TriggerDeps {
-  /** True for pg_cron's secret. */
-  isCron(req: Request): boolean;
+  /** True for the schedule's signature or the cron secret. */
+  isCron(req: Request): boolean | Promise<boolean>;
   /** Throws unless the caller is signed in as an owner or reviewer. */
   requireReviewer(req: Request): Promise<void>;
   /** The city is open for matching work. */
@@ -53,7 +53,7 @@ export function engineRequest(input: Record<string, unknown>): EngineRequest {
 }
 
 export async function handleTrigger(req: Request, deps: TriggerDeps): Promise<Response> {
-  if (!deps.isCron(req)) await deps.requireReviewer(req);
+  if (!(await deps.isCron(req))) await deps.requireReviewer(req);
   const { path, body } = engineRequest(await readJson(req));
   if (body.city_code && !(await deps.cityExists(body.city_code))) invalid();
   if (!deps.engine) {
