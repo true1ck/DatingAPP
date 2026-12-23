@@ -1,9 +1,74 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { reviewError } from "./review.ts";
+import {
+  editError,
+  flagWords,
+  identityChecks,
+  itemText,
+  photoWords,
+  READY_REASONS,
+  readyReason,
+  reviewError,
+  type ModerationItem,
+} from "./review.ts";
 
 test("shows its own words for known codes and nothing from the address bar", () => {
   assert.equal(reviewError("not_allowed"), "Your role can't do this.");
   assert.equal(reviewError("Send your password to…"), "That didn't work. Try again.");
   assert.equal(reviewError(undefined), null);
+});
+
+test("puts the identity check in words and marks what needs a look", () => {
+  const checks = identityChecks({
+    status: "pending",
+    liveness_passed: true,
+    name_match: false,
+    face_match_score: 0.934,
+  });
+  assert.deepEqual(
+    checks.map((c) => [c.result, c.concern]),
+    [["pending", true], ["Passed", false], ["Doesn't match", true], ["93% alike", false]],
+  );
+  assert.equal(identityChecks(null)[0]?.concern, true);
+});
+
+test("only offers its own reasons, never text from the address bar", () => {
+  assert.match(readyReason("face"), /face is clear/);
+  assert.equal(readyReason("<b>hello</b>"), "");
+  assert.equal(readyReason("toString"), "");
+  assert.ok(READY_REASONS.every((r) => r.text.length >= 5 && r.text.length <= 500));
+});
+
+test("names flags and photo checks, including ones it hasn't seen", () => {
+  assert.equal(flagWords("name_mismatch"), "Name doesn't match the ID");
+  assert.equal(flagWords("something_new"), "something new");
+  assert.equal(
+    photoWords({ id: "1", path: "p", position: 0, moderation: "pending", has_face: false, matches_selfie: null }),
+    "Not yet approved · no face found",
+  );
+});
+
+const queued = (item_type: string, fields: Partial<ModerationItem>): ModerationItem => ({
+  queue_id: "q",
+  item_type,
+  user_id: "u",
+  reason: "note_check",
+  created_at: "2026-12-23T10:00:00Z",
+  first_name: "Asha",
+  job_title: null,
+  company: null,
+  education: null,
+  photo_path: null,
+  prompt_answer: null,
+  note_text: null,
+  ...fields,
+});
+
+test("shows the words of each queued item, and nothing for what it can't show", () => {
+  assert.equal(itemText(queued("note", { note_text: "Loved your answer." })), "Loved your answer.");
+  assert.equal(itemText(queued("prompt", { prompt_answer: "Sunday dosas." })), "Sunday dosas.");
+  assert.equal(itemText(queued("profile", { job_title: "Nurse", company: "City" })), "Nurse · City");
+  assert.equal(itemText(queued("note", { job_title: "Nurse" })), null);
+  assert.equal(itemText(queued("message", { note_text: "hidden" })), null);
+  assert.equal(editError("reason_required"), "Give a reason for rejecting it.");
 });
