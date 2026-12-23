@@ -81,6 +81,9 @@ class ChatController extends Notifier<ChatState> {
   bool _loadingOlder = false;
   String? _readUpTo;
 
+  /// The dates revision this chat caused itself, by reading.
+  int? _ownRevision;
+
   String? get _me => ref.read(sessionProvider).userId;
 
   @override
@@ -92,7 +95,9 @@ class ChatController extends Notifier<ChatState> {
         if (online && was == false && state.error != null) unawaited(load());
       })
       // A cancelled or rebooked date changes whether one can write.
-      ..listen(datesRevisionProvider, (_, _) => unawaited(_refreshInfo()))
+      ..listen(datesRevisionProvider, (_, revision) {
+        if (revision != _ownRevision) unawaited(_refreshInfo());
+      })
       ..listen(chatOutboxProvider, (_, items) {
         final closed = items.any(
           (item) =>
@@ -301,6 +306,7 @@ class ChatController extends Notifier<ChatState> {
         return;
       }
       if (!ref.mounted) return;
+      _ownRevision = ref.read(datesRevisionProvider) + 1;
       ref.read(datesRevisionProvider.notifier).bump();
       await ref.read(badgesProvider.notifier).refresh();
     }());
