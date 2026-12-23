@@ -69,6 +69,12 @@ export_derived() {
   # The app is built in once it has a web platform.
   MILA_APP_BUILD=none
   if [ -f "$MILA_REPO/apps/mobile/web/index.html" ]; then MILA_APP_BUILD=flutter; fi
+  # Where the web client may send crash reports, if a Sentry address is set.
+  export APP_SENTRY_ORIGIN='' APP_SENTRY_SCRIPT=''
+  if [[ $(cfg APP_SENTRY_DSN) =~ ^https://([^@/]+@)?([A-Za-z0-9.-]+(:[0-9]+)?)/ ]]; then
+    APP_SENTRY_ORIGIN=https://${BASH_REMATCH[2]}
+    APP_SENTRY_SCRIPT=https://browser.sentry-cdn.com
+  fi
   # Code checks go through our attempt counter once that function exists.
   VERIFY_PATH=/auth/v1/verify
   if [ -d "$MILA_REPO/supabase/functions/auth-verify" ]; then VERIFY_PATH=/functions/v1/auth-verify; fi
@@ -101,6 +107,22 @@ compose() {
   if [ -n "${MILA_RESTORE:-}" ]; then files+=(-f "$MILA_DEPLOY/compose.restore.yml"); fi
   docker compose --env-file "$MILA_ENV_FILE" --env-file "$MILA_DEPLOY/versions.lock" \
     -p "$(cfg MILA_PROJECT)" "${files[@]}" "$@"
+}
+
+# The Firebase service account as one line of base64, from the path of the
+# downloaded file, its contents, or base64 already. Fails if it is neither.
+service_account_value() {
+  local value=$1 json
+  if [ -f "$value" ]; then
+    json=$(cat -- "$value")
+  elif [[ $value == "{"* ]]; then
+    json=$value
+  else
+    json=$(base64 -d <<<"$value" 2>/dev/null) || return 1
+  fi
+  grep -q '"type"[[:space:]]*:[[:space:]]*"service_account"' <<<"$json" || return 1
+  grep -q '"private_key"' <<<"$json" || return 1
+  printf '%s' "$json" | base64 | tr -d '\n'
 }
 
 container_of() { compose ps -a -q "$1" 2>/dev/null | head -n 1; }

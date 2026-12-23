@@ -22,6 +22,8 @@ work=$(cd "$work" && pwd)
 project=mila-ci
 export MILA_ENV_FILE="$work/mila.env"
 export SUPABASE_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 NEXT_TELEMETRY_DISABLED=1
+# Where compose.ci.yml publishes the vendor stand-ins.
+export FAKES_PORT=${FAKES_PORT:-58200}
 nss="sql:$HOME/.pki/nssdb"
 hosts_line='127.0.0.1 app.mila.test api.mila.test # mila-deploy-test'
 
@@ -61,7 +63,7 @@ finish() {
   fi
   if [ -z "${KEEP:-}" ]; then
     if [ -f "$MILA_ENV_FILE" ]; then mila down -v >/dev/null 2>&1 || true; fi
-    rm -rf "$work/data" "$work/backups" "$work/mila.env" "$work/written-down"
+    rm -rf "$work/data" "$work/backups" "$work/mila.env" "$work/written-down" "$work/firebase.json"
     certutil -D -d "$nss" -n mila-deploy-test >/dev/null 2>&1 || true
     if [ -n "$added_hosts" ]; then sed -i '/# mila-deploy-test$/d' /etc/hosts; fi
   fi
@@ -85,6 +87,10 @@ sed -e "s|^MILA_DATA=.*|MILA_DATA='$work/data'|" \
   -e "s|^BACKUP_LOCAL=.*|BACKUP_LOCAL='$work/backups'|" \
   -e "s|^MILA_EXTRA_COMPOSE=.*|MILA_EXTRA_COMPOSE='$overlays'|" \
   "$test_dir/answers.example" >"$work/answers"
+# A throwaway Firebase account that only the push stand-in accepts, given to
+# setup as a file, the way the owner gives the real one.
+node "$repo/tools/fakes/fcm-account.mjs" | cut -d= -f2- | base64 -d >"$work/firebase.json"
+printf "FCM_SERVICE_ACCOUNT='%s'\n" "$work/firebase.json" >>"$work/answers"
 mila setup --answers "$work/answers" --internal-tls
 trust_ca
 step "Setup again changes nothing"
@@ -99,6 +105,15 @@ cat "$work/doctor.log"
 # The only fault a test install may have is its stand-ins.
 if grep '^FAIL' "$work/doctor.log" | grep -v 'no stand-ins'; then exit 1; fi
 
+step "An alert from this machine reaches the webhook through the database"
+mila doctor --alert >"$work/doctor-alert.log" 2>&1 || true
+for ((i = 0; i < 150; i += 3)); do
+  sent=$(curl -fsS --noproxy '*' "http://127.0.0.1:$FAKES_PORT/sent?channel=webhook")
+  grep -q 'test alert from mila doctor' <<<"$sent" && break
+  sleep 3
+done
+grep -q 'test alert from mila doctor' <<<"$sent" || { cat "$work/doctor-alert.log"; exit 1; }
+
 step "Database tests on the production database image"
 db "delete from vault.secrets where name in ('project_url', 'cron_secret')" >/dev/null
 (cd "$repo" && SEND_SMS_HOOK_SECRET=$(value SEND_SMS_HOOK_SECRET) npx supabase test db \
@@ -107,15 +122,21 @@ mila migrate
 
 step "The public door"
 node "$test_dir/check.mjs"
+if [ -f "$repo/apps/mobile/web/index.html" ]; then
+  step "The app in a browser"
+  (cd "$repo" && node "$test_dir/app.mjs")
+fi
 
 step "End-to-end scripts"
-"$test_dir/e2e.sh" phone_sign_in onboarding matching
+"$test_dir/e2e.sh" phone_sign_in onboarding matching intros
 "$test_dir/e2e.sh" web_sign_in
 
 step "Test members"
 mila seed-test --count 4
 member=$(node "$test_dir/production.mjs" member)
 echo "$member"
+step "A matching run through the stack's own engine"
+node "$test_dir/engine.mjs"
 rows=$(counts)
 
 step "Back up, destroy, restore"
@@ -135,17 +156,16 @@ node "$test_dir/check.mjs"
 
 step "The same images without stand-ins"
 extra "${MILA_CI_EXTRA_COMPOSE:-}"
+# The throwaway push account means nothing to the real Google.
+sed -i "s|^FCM_SERVICE_ACCOUNT=.*|FCM_SERVICE_ACCOUNT=''|" "$MILA_ENV_FILE"
 mila up
+[ -z "$(docker ps -q --filter "name=$project-fakes-")" ]
 mila doctor | tee "$work/doctor.log"
 if grep '^FAIL' "$work/doctor.log"; then exit 1; fi
 node "$test_dir/production.mjs" member refuses
 # (A pipe into grep -q would fail under pipefail once grep stops reading.)
 logs=$(docker logs "$project-functions-1" 2>&1)
 grep -q sms_failed <<<"$logs"
-if grep -q 'dry run' <<<"$logs"; then
-  echo "a dry-run SMS in production mode" >&2
-  exit 1
-fi
 
 step "Remove the test members"
 mila purge-test --yes

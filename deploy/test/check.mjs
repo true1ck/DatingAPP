@@ -2,9 +2,9 @@
 // database, files, live updates, web) and checks that everything else is shut.
 // Needs app.mila.test and api.mila.test in /etc/hosts, and:
 //   MILA_ENV_FILE=... NODE_EXTRA_CA_CERTS=<data>/state/test-ca.crt node deploy/test/check.mjs
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import https from "node:https";
 
 const env = Object.fromEntries(
@@ -91,12 +91,10 @@ const anonymousHealth = await fetch(`${api}/functions/v1/healthz`);
 check("an uptime monitor needs no API key", anonymousHealth.status === 200, anonymousHealth.status);
 
 // ---- A member, from code to chat subscription --------------------------------
-function loggedCode(phone) {
-  const logs = spawnSync("docker", ["logs", "--since", "2m", container("functions")], {
-    encoding: "utf8",
-  });
-  const pattern = new RegExp(`\\[dry run\\] code for \\${phone}: (\\d{6})`, "g");
-  return [...`${logs.stdout}${logs.stderr}`.matchAll(pattern)].at(-1)?.[1];
+const fakes = `http://127.0.0.1:${process.env.FAKES_PORT ?? 58200}`;
+async function sentCode(phone) {
+  const sent = await (await fetch(`${fakes}/sent?channel=sms`)).json();
+  return sent.findLast((message) => message.to === phone && message.variables.otp)?.variables.otp;
 }
 
 const phone = `+9198${String(randomInt(1e8)).padStart(8, "0")}`;
@@ -106,7 +104,7 @@ try {
   check("a code is requested through the SMS hook", requested.status === 200, requested.body);
   let code;
   for (let attempt = 0; attempt < 20 && !code; attempt++) {
-    code = loggedCode(phone);
+    code = await sentCode(phone);
     if (!code) await sleep(500);
   }
   const verified = await call("/auth/v1/verify", { body: { type: "sms", phone, token: code } });
@@ -206,6 +204,22 @@ check("the web app answers", login.status === 200, login.status);
 check("with HSTS", !!login.headers.get("strict-transport-security"), [...login.headers]);
 const redirect = await status(web.replace(/:\d+$/, `:${env.MILA_HTTPS_PORT}`), "GET", "/app");
 check("/app leads to the app's folder", redirect === 302, redirect);
+
+if (existsSync(new URL("../../apps/mobile/web/index.html", import.meta.url))) {
+  const shell = await fetch(`${web}/app/auth/phone`);
+  const html = await shell.text();
+  check("the app's web client answers on its own paths",
+    shell.status === 200 && html.includes('<base href="/app/">'), shell.status);
+  const policy = shell.headers.get("content-security-policy") ?? "";
+  check("under a content policy that lets it reach the API and nothing else of ours",
+    policy.includes(`connect-src 'self' blob: data: ${api} wss:`), policy);
+  const script = await fetch(`${web}/app/main.dart.js`);
+  const code = await script.text();
+  check("its code is built for this server",
+    script.status === 200 && code.includes(api) && code.includes(key), script.status);
+  check("with no server secret in it",
+    ![env.SUPABASE_SECRET_KEY, env.SERVICE_ROLE_KEY, env.JWT_SECRET].some((s) => code.includes(s)));
+}
 
 // ---- Nothing secret in the proxy's log -----------------------------------------
 const logFile = execFileSync("docker", ["exec", container("caddy"), "cat", "/data/log/access.log"], {

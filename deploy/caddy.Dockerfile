@@ -22,8 +22,8 @@ ARG SUPABASE_PUBLISHABLE_KEY
 ARG SENTRY_DSN
 ARG LINK_HOST
 RUN export PATH="/opt/flutter/bin:$PATH" \
- && flutter pub get --enforce-lockfile \
- && if [ -f tool/gen.sh ]; then bash tool/gen.sh; fi \
+ && sh tool/gen.sh --enforce-lockfile \
+ && flutter gen-l10n \
  && printf '{"MILA_ENV":"prod","SUPABASE_URL":"%s","SUPABASE_PUBLISHABLE_KEY":"%s","SENTRY_DSN":"%s","LINK_HOST":"%s"}' \
       "$SUPABASE_URL" "$SUPABASE_PUBLISHABLE_KEY" "$SENTRY_DSN" "$LINK_HOST" > /tmp/defines.json \
  && flutter build web --release --csp --no-web-resources-cdn --base-href /app/ --dart-define-from-file=/tmp/defines.json \

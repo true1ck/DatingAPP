@@ -1,8 +1,8 @@
 # Production on one PC
 
 `deploy/` runs the whole of Mila on one Linux PC: the database, sign-in, file storage, the edge
-functions, the matching engine, the staff and partner website, the app's web client (at `/app/`
-once it has one) and the proxy in front of them. The `mila` command installs, checks, updates and
+functions, the matching engine, the staff and partner website, the app's web client (at `/app/`)
+and the proxy in front of them. The `mila` command installs, checks, updates and
 backs it up.
 
 **What one PC means.** A power cut, a broken disk or a dropped line takes Mila offline, safety
@@ -24,12 +24,15 @@ cloud server (backup, then restore there) when members depend on it.
 | MSG91 with DLT registration (takes days to weeks) | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` | nobody real can sign in |
 | Any SMTP sender | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` | staff and partners can't sign in to the website |
 | Alert webhook (Slack or similar) | `ALERT_WEBHOOK_URL` | nobody hears when something breaks |
+| On-call phone and inbox | `ONCALL_PHONES`, `MSG91_ALERT_TEMPLATE_ID`, `ONCALL_EMAILS` | alerts reach only the webhook |
+| Resend, with a verified sender domain | `RESEND_API_KEY`, `EMAIL_FROM` | no receipts and no alert email |
+| Firebase project (free) | `FCM_SERVICE_ACCOUNT` | members get no push notifications |
 | Off-site storage | `BACKUP_OFFSITE`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | theft or fire loses everything |
 | Uptime monitor (free tiers exist) | none | members notice an outage first |
 | OpenAI | `OPENAI_API_KEY` | written answers don't count in matching |
 | Anthropic | `ANTHROPIC_API_KEY`, `NOTE_MODEL` | introduction notes come from the template |
 | AWS Rekognition | `PHOTO_MODERATION`, `AWS_*` | staff check every photo |
-| Cashfree, Razorpay, Firebase | `CASHFREE_*`, `RAZORPAY_*`, `FCM_SERVICE_ACCOUNT` | used once a release supports them; `mila doctor` says so |
+| Cashfree, Razorpay | `CASHFREE_*`, `RAZORPAY_*` | used once a release supports them; `mila doctor` says so |
 
 ## 2. Prepare Ubuntu
 
@@ -104,7 +107,10 @@ cd /opt/mila
 sudo ./deploy/mila setup
 ```
 
-Setup asks a few questions, generates every secret, and prints the **backup password**. Write it
+Setup asks a few questions (keys are typed unseen), generates every secret, and prints the
+**backup password**. For push notifications it asks for the path of the Firebase service account
+file: in the Firebase console, Project settings, Service accounts, "Generate new private key".
+Copy that file to the PC, give its full path, and delete the file afterwards. Write it
 down and keep it away from this PC: without it no backup can be opened. The first run downloads
 and builds for a while. It then creates the database, starts everything, makes your owner
 account, installs the timers (hourly backup, a health check each minute, a weekly restore test),
@@ -133,12 +139,31 @@ sudo mila doctor
 ```sh
 sudo mila config set MSG91_AUTH_KEY
 sudo mila config set SMTP_HOST
+sudo mila config set RESEND_API_KEY
+sudo mila config set FCM_SERVICE_ACCOUNT     # asks for the path of the .json file
 ```
+
+**Text messages for dates and safety checks.** Each kind needs its own template approved on the
+DLT platform; until its id is in the database that text is not sent, and `mila doctor` counts them.
+See the wording to register, then store each id:
+
+```sh
+db() { sudo docker exec mila-prod-db-1 psql -U postgres -h 127.0.0.1 -c "$1"; }
+db "select kind, body from public.notification_templates where channel = 'sms' order by kind"
+db "update public.notification_templates set dlt_template_id = '<id>' where channel = 'sms' and kind = 'checkin_due'"
+```
+
+The alert template (`MSG91_ALERT_TEMPLATE_ID`) has one variable, `kind`.
 
 **Sign in.** With SMTP set, open `https://mila.example.in/login` and enter the owner's email
 address. Add colleagues with `sudo mila staff add person@example.com reviewer` (roles: owner,
 reviewer, safety, support, analyst). `mila staff link <email>` prints a one-time link for handing
 over in person; it says so if the release's website can't accept such links yet.
+
+**Alerts.** Problems are recorded in the database and sent to the webhook, the on-call phones and
+the on-call inbox within a minute. A serious one (`p0`) repeats every five minutes until staff
+acknowledge it, twelve times at most. If the database or the functions are down, the health check
+writes to the webhook itself, so set a webhook even if you use phones.
 
 **Watch it from outside.** Point the uptime monitor at
 `https://api.mila.example.in/functions/v1/healthz` and `https://mila.example.in/login`, and have
@@ -167,8 +192,14 @@ sudo mila test-login off                   # remove every fixed code
 sudo mila purge-test                       # delete the test members and everything of theirs
 ```
 
-`seed-test` refuses on a real install while the release can't keep test members apart from real
-ones. The fixed codes are the only way to sign in before SMS works, and can be given to an app
+Test members only ever meet test members. Once the city is open (section 5), match them with each
+other, then review and send the run on the staff site:
+
+```sh
+sudo docker exec mila-prod-engine-1 python -m mila_engine.run --city blr --kind manual --test
+```
+
+`seed-test` refuses on a real install if a release can't keep the two apart. The fixed codes are the only way to sign in before SMS works, and can be given to an app
 store's reviewer.
 
 ## 7. Backups and restore
@@ -260,6 +291,8 @@ you get an alert. The proxy keeps an access log for 14 days, without query strin
 | A service keeps restarting | `mila status`, `mila logs <service>`; disk space with `df -h /srv/mila` |
 | No recent backup | `systemctl list-timers 'mila-*'`, `journalctl -u mila-backup` |
 | Staff get no sign-in mail | the `SMTP_*` settings, `mila logs auth` |
+| No push notifications | `mila doctor`; `mila logs functions`, search for `fcm` |
+| Alerts don't arrive | `sudo mila doctor --alert`; `mila logs functions`, search for `ops` |
 | Lost the backup password | while the PC works: `sudo grep BACKUP_PASSWORD /etc/mila/.env`. Without both, the backups are unreadable |
 
 ## 11. Check these yourself before inviting anyone
@@ -269,6 +302,7 @@ Nothing below can be tested without your own accounts and hardware.
 - [ ] Both addresses open with a valid certificate from a phone on mobile data
 - [ ] A sign-in code arrives on Jio, Airtel and Vi numbers
 - [ ] A staff sign-in email arrives (not in spam)
+- [ ] A push notification arrives on an Android phone
 - [ ] The test alert and an uptime alert reach the on-call person
 - [ ] A restore on a second machine from the off-site copy works
 - [ ] After pulling the power plug, Mila comes back by itself (or you know it waits for the disk passphrase)

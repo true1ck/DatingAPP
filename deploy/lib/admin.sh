@@ -236,13 +236,20 @@ cmd_config() {
     MILA_DOMAIN | MILA_API_DOMAIN | MILA_MODE) die "edit $MILA_ENV_FILE, then run: sudo mila setup" ;;
     SMS_TEST_OTP*) die "use: mila test-login" ;;
   esac
-  if [ -t 0 ]; then
+  if [ -t 0 ] && [ "$key" = FCM_SERVICE_ACCOUNT ]; then
+    read -r -p "Full path of the service account .json file (empty to clear): " value
+  elif [ -t 0 ]; then
     read -r -s -p "$key (empty to clear): " value
     echo
   else
     IFS= read -r value || true
   fi
+  if [ "$key" = FCM_SERVICE_ACCOUNT ] && [ -n "$value" ]; then
+    value=$(service_account_value "$value") ||
+      die "that is not a Firebase service account (give the full path of the .json file)"
+  fi
   env_set "$key" "$value"
+  export_derived
   # The app's Sentry address is compiled into the app.
   if [ "$key" = APP_SENTRY_DSN ]; then compose build caddy; fi
   compose up -d --wait --wait-timeout 300

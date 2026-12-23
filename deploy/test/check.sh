@@ -27,7 +27,7 @@ fi
 
 # Every edge function is either published by the proxy or internal. auth-verify
 # is published as /auth/v1/verify.
-internal=' auth-send-sms auth-verify embed-answers export-build purge-files push-send '
+internal=' auth-send-sms auth-verify email-send embed-answers export-build ops-alert purge-files push-send '
 listed=$(grep -oE '/functions/v1/[a-z0-9-]+' "$MILA_DEPLOY/caddy/Caddyfile" | sed 's|.*/||' | sort -u)
 unsorted=
 for dir in "$MILA_REPO"/supabase/functions/*/ "$MILA_DEPLOY"/functions/*/; do
@@ -43,6 +43,39 @@ if [ -z "$unsorted" ]; then
   passed "every edge function is published or internal on purpose"
 else
   problem "add to the Caddyfile allowlist, or to the internal list in deploy/test/check.sh:$unsorted"
+fi
+
+# Every setting the functions read is either wired into the stack and offered in
+# env.example, or belongs to a stand-in that only a test install may have.
+example="$MILA_REPO/supabase/functions/.env.example"
+wired=$(sed -n '/^  functions:/,/^  engine:/s/^      \([A-Z0-9_]*\):.*/\1/p' "$MILA_DEPLOY/compose.yml")
+missing=
+while read -r name; do
+  case $name in
+    ALLOW_STAND_INS | STAND_IN_* | *_BASE_URL | SANDBOX_WEBHOOK_SECRET)
+      ! grep -qx "$name" <<<"$wired" || missing+=" $name(stand-in,but-in-production)"
+      ;;
+    *) grep -qx "$name" <<<"$wired" || missing+=" $name" ;;
+  esac
+done < <(sed -n 's/^\([A-Z][A-Z0-9_]*\)=.*/\1/p' "$example")
+# What a function reads from the settings file must be there to fill in.
+while read -r name; do
+  grep -q "^$name=" "$MILA_DEPLOY/env.example" || missing+=" $name(not-in-env.example)"
+done < <(sed -n '/^  functions:/,/^  engine:/p' "$MILA_DEPLOY/compose.yml" |
+  grep -oE "\\$\\{[A-Z][A-Z0-9_]*" | cut -c3- | sort -u |
+  grep -vE '^(JWT_JWKS|MILA_REPO|MILA_VERSION|EDGE_RUNTIME_IMAGE)$')
+if [ -z "$missing" ]; then
+  passed "every function setting is wired into the stack"
+else
+  problem "deploy/compose.yml or env.example is missing:$missing"
+fi
+
+flutter=$(locked FLUTTER_VERSION)
+if ! grep -q 'flutter-version:' "$MILA_REPO/.github/workflows/mobile.yml" 2>/dev/null ||
+  grep -q "flutter-version: \"$flutter\"" "$MILA_REPO/.github/workflows/mobile.yml"; then
+  passed "the web client is built with the app's Flutter version"
+else
+  problem "FLUTTER_VERSION in versions.lock differs from .github/workflows/mobile.yml"
 fi
 
 if docker run --rm -v "$MILA_DEPLOY:/mnt:ro" -w /mnt "$SHELLCHECK_IMAGE" -x \

@@ -16,13 +16,36 @@ services:
     image: axllent/mailpit:v1.31.3
     ports: ["127.0.0.1:55424:8025"]
 
+  # The vendors, as tools/fakes: the functions run their normal code against it.
+  fakes:
+    image: ${NODE_IMAGE}
+    command: ["node", "/fakes/server.mjs"]
+    volumes: ["${MILA_REPO}/tools/fakes:/fakes:ro"]
+    ports: ["127.0.0.1:${FAKES_PORT:-58200}:8200"]
+
   functions:
+    # For an end-to-end script that runs an engine of its own on this machine.
+    extra_hosts: ["hostgw:host-gateway"]
     environment:
       MILA_ENV: ci
       ALLOW_STAND_INS: "yes"
       STAND_IN_SMS: "yes"
+      STAND_IN_EMAIL: "yes"
+      STAND_IN_PUSH: "yes"
       STAND_IN_VERIFICATION: "yes"
-      SMS_DRY_RUN: "true"
       VERIFICATION_PROVIDER: sandbox
       # Any value the test harness can read will do; this one is generated.
       SANDBOX_WEBHOOK_SECRET: ${CRON_SECRET}
+      ENGINE_URL: ${MILA_CI_ENGINE_URL:-http://engine:8100}
+      MSG91_BASE_URL: http://fakes:8200/msg91
+      MSG91_AUTH_KEY: local-only-msg91-key
+      MSG91_OTP_TEMPLATE_ID: local-otp-template
+      MSG91_ALERT_TEMPLATE_ID: local-alert-template
+      RESEND_BASE_URL: http://fakes:8200/resend
+      RESEND_API_KEY: local-only-resend-key
+      EMAIL_FROM: alerts@mila.test
+      ALERT_WEBHOOK_URL: http://fakes:8200/webhook
+      ONCALL_PHONES: "+910000000009"
+      ONCALL_EMAILS: oncall@example.test
+      FCM_BASE_URL: http://fakes:8200/fcm
+      GOOGLE_OAUTH_BASE_URL: http://fakes:8200/google

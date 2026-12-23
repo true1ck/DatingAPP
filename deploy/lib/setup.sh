@@ -58,15 +58,34 @@ apply_answers() {
   done <"$file"
 }
 
-# ask KEY "question" [default]: only when there is no answer yet.
+# ask KEY "question" [default]: only when there is no answer yet. A key or
+# token is not echoed.
 ask() {
-  local key=$1 question=$2 default=${3-} reply=
+  local key=$1 question=$2 default=${3-} reply='' quiet=()
   [ -z "$(cfg "$key")" ] || return 0
+  case $key in *_KEY | *_TOKEN) quiet=(-s) ;; esac
   if [ -z "$ASK_NOTHING" ] && [ -t 0 ]; then
-    read -r -p "$question${default:+ [$default]}: " reply
+    read -r "${quiet[@]}" -p "$question${default:+ [$default]}: " reply
+    [ ${#quiet[@]} = 0 ] || echo
   fi
   reply=${reply:-$default}
   if [ -n "$reply" ]; then env_set "$key" "$reply"; fi
+}
+
+# The answer is the path of the file Firebase gives you; it is kept as base64.
+ask_service_account() {
+  local reply
+  [ -z "$(cfg FCM_SERVICE_ACCOUNT)" ] || return 0
+  { [ -z "$ASK_NOTHING" ] && [ -t 0 ]; } || return 0
+  while :; do
+    read -r -p "Firebase service account file, for push notifications (full path): " reply
+    [ -n "$reply" ] || return 0
+    if reply=$(service_account_value "$reply"); then
+      env_set FCM_SERVICE_ACCOUNT "$reply"
+      return 0
+    fi
+    say "That is not a Firebase service account file."
+  done
 }
 
 ask_questions() {
@@ -89,7 +108,13 @@ ask_questions() {
   ask BACKUP_OFFSITE "Off-site backup: a folder on another machine, or s3:https://endpoint/bucket"
   ask BACKUP_PING_URL "URL to ping after each backup"
   ask MSG91_AUTH_KEY "MSG91 auth key (sign-in codes by SMS)"
-  ask MSG91_OTP_TEMPLATE_ID "MSG91 template id"
+  ask MSG91_OTP_TEMPLATE_ID "MSG91 template id for sign-in codes"
+  ask MSG91_ALERT_TEMPLATE_ID "MSG91 template id for on-call alerts"
+  ask RESEND_API_KEY "Resend API key, for receipts and alert email"
+  if [ -n "$(cfg RESEND_API_KEY)" ]; then
+    ask EMAIL_FROM "Sender address for that email (on a domain verified in Resend)"
+  fi
+  ask_service_account
   [ -n "$(cfg MILA_DOMAIN)" ] || die "a domain is required"
   [ -n "$(cfg OWNER_EMAIL)" ] || die "the owner's email address is required"
 }
@@ -272,6 +297,12 @@ cmd_setup() {
   if [ -n "$answers" ]; then
     ASK_NOTHING=1
     apply_answers "$answers"
+  fi
+  if [ -n "$(cfg FCM_SERVICE_ACCOUNT)" ]; then
+    local account
+    account=$(service_account_value "$(cfg FCM_SERVICE_ACCOUNT)") ||
+      die "FCM_SERVICE_ACCOUNT is not a Firebase service account (give the path of the .json file)"
+    env_set FCM_SERVICE_ACCOUNT "$account"
   fi
   if [ -n "$internal" ]; then
     env_set MILA_MODE internal

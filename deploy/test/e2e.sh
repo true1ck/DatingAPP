@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the repository's end-to-end scripts against a test install.
-#   MILA_ENV_FILE=... deploy/test/e2e.sh [phone_sign_in onboarding matching web_sign_in]
+#   MILA_ENV_FILE=... deploy/test/e2e.sh [phone_sign_in onboarding matching intros web_sign_in]
 # web_sign_in also needs app.mila.test and api.mila.test in /etc/hosts and Caddy's
 # test certificate trusted by the browser (see .github/workflows/prod-stack.yml).
 set -euo pipefail
@@ -18,6 +18,8 @@ mila() { "$repo/deploy/mila" "$@"; }
 }
 
 export MILA_SHIM_DIR="$test_dir/shim"
+# Where compose.ci.yml publishes the vendor stand-ins.
+export FAKES_PORT=${FAKES_PORT:-58200}
 export MILA_SHIM_PROJECT MILA_SHIM_PUBLISHABLE_KEY MILA_SHIM_SECRET_KEY MILA_SHIM_DB_PASSWORD
 MILA_SHIM_PROJECT=$(value MILA_PROJECT)
 MILA_SHIM_PUBLISHABLE_KEY=$(value SUPABASE_PUBLISHABLE_KEY)
@@ -40,11 +42,12 @@ cleanup() {
 trap cleanup EXIT
 (
   umask 077
-  printf 'CRON_SECRET=%s\nSANDBOX_WEBHOOK_SECRET=%s\nENGINE_SECRET=%s\n' \
-    "$(value CRON_SECRET)" "$(value CRON_SECRET)" "$(value ENGINE_SECRET)" >"$functions_env"
+  printf 'CRON_SECRET=%s\nSANDBOX_WEBHOOK_SECRET=%s\nENGINE_SECRET=%s\nFCM_SERVICE_ACCOUNT=%s\n' \
+    "$(value CRON_SECRET)" "$(value CRON_SECRET)" "$(value ENGINE_SECRET)" \
+    "$(value FCM_SERVICE_ACCOUNT)" >"$functions_env"
 )
 
-[ $# -gt 0 ] || set -- phone_sign_in onboarding matching
+[ $# -gt 0 ] || set -- phone_sign_in onboarding matching intros
 failed=0
 for script in "$@"; do
   echo "== $script"
@@ -54,6 +57,12 @@ for script in "$@"; do
     export WEB_URL
     WEB_URL=$(value SITE_URL)
   fi
+  if [ "$script" = matching ]; then
+    # It starts an engine of its own, as the database role whose password it
+    # changes; the functions call that one meanwhile. engine.mjs tests ours.
+    env MILA_CI_ENGINE_URL=http://hostgw:8100 "$repo/deploy/mila" up >/dev/null
+  fi
   (cd "$repo" && PATH="$MILA_SHIM_DIR:$PATH" node "scripts/e2e/$script.mjs") || failed=1
+  if [ "$script" = matching ]; then mila up >/dev/null; fi
 done
 exit $failed

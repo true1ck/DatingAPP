@@ -31,28 +31,61 @@ send_webhook() {
     curl -fsS -m 10 -H 'content-type: application/json' --data-binary @- "$url" >/dev/null
 }
 
-# alert <p0|warn> <key> <text>: through the database when it can, so that SMS and
-# email go out too; straight to the webhook when it can't. It never fails, so
-# that a broken alert channel can't stop the health check; ALERT_FAILED says so.
+# alert <p0|warn> <key> <text>: kept in the database, from where the ops-alert
+# function sends it by webhook, SMS and email. When that path is down, straight
+# to the webhook. It never fails, so that a broken channel can't stop the health
+# check; ALERT_FAILED says so.
 ALERT_FAILED=''
 alert() {
-  local severity=$1 key=$2 text=$3 stamp
+  local severity=$1 key=$2 text=$3
   printf 'mila health: %s: %s\n' "$severity" "$text" >&2
-  if [ -n "$(container_of db)" ] && [ "$(sql_value "select count(*) from pg_proc p
-      join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'public' and p.proname = 'raise_alert'" 2>/dev/null)" = 1 ]; then
-    db_psql -q -v "severity=$severity" -v "key=host:$key" -v "text=$text" -f - >/dev/null <<'SQL' && return 0
-select public.raise_alert('host', :'severity', :'key', :'text', '{}');
-SQL
-  fi
-  stamp="$MILA_DATA/state/alert-$key"
+  if raise_in_database "$severity" "$key" "$text" && sender_up; then return 0; fi
+  alert_webhook "$key" "$text"
+}
+
+# At most one message in six hours for the same thing.
+alert_webhook() {
+  local stamp="$MILA_DATA/state/alert-$1"
   if [ -f "$stamp" ] && [ $(($(date +%s) - $(cat "$stamp"))) -lt 21600 ]; then return 0; fi
-  if send_webhook "$text"; then
+  if send_webhook "$2"; then
     date +%s >"$stamp"
   else
     ALERT_FAILED=1
     warn "the alert could not be sent: check ALERT_WEBHOOK_URL"
   fi
+}
+
+raise_in_database() {
+  [ -n "$(container_of db)" ] || return 1
+  db_psql -q -v "severity=$1" -v "key=host:$2" -v "text=$3" -f - >/dev/null 2>&1 <<'SQL'
+select public.raise_alert('host', :'severity', :'key', :'text', '{}');
+SQL
+}
+
+# The sender is a function that the database calls every minute.
+sender_up() {
+  local service id
+  for service in db api-gw functions; do
+    id=$(container_of "$service")
+    [ -n "$id" ] || return 1
+    [ "$(docker inspect -f '{{.State.Health.Status}}' "$id" 2>/dev/null)" = healthy ] || return 1
+  done
+}
+
+# The condition is over, so the next time is a new alert. One that hasn't been
+# sent yet is left for the sender.
+clear_alerts() {
+  local key keys=
+  for key; do
+    rm -f "$MILA_DATA/state/alert-$key"
+    keys+="${keys:+,}host:$key"
+  done
+  db_psql -q -v "keys=$keys" -f - >/dev/null 2>&1 <<'SQL' || true
+select public.resolve_alert(dedupe_key) from public.ops_alerts
+where resolved_at is null
+  and (dedupe_key = any (string_to_array(:'keys', ',')) or dedupe_key like 'host:test-%')
+  and (sent_count > 0 or created_at < now() - interval '15 minutes');
+SQL
 }
 
 age_of() { echo $(($(date +%s) - $(cat "$1" 2>/dev/null || echo 0))); }
@@ -99,6 +132,8 @@ GET /storage/v1/bucket
 POST /functions/v1/auth-send-sms
 POST /functions/v1/push-send
 POST /functions/v1/purge-files
+POST /functions/v1/ops-alert
+POST /functions/v1/email-send
 GET /
 PATHS
 }
@@ -147,7 +182,7 @@ production_functions() {
   local env
   env=$(functions_env)
   grep -qx 'MILA_ENV=production' <<<"$env" &&
-    ! grep -qE '^(ALLOW_STAND_INS|STAND_IN_[A-Z]+|SMS_DRY_RUN)=(yes|true)$' <<<"$env"
+    ! grep -qE '^(ALLOW_STAND_INS|STAND_IN_[A-Z]+)=(yes|true)$|^[A-Z0-9_]+_BASE_URL=.' <<<"$env"
 }
 
 # The edge functions work as service_role.
@@ -181,6 +216,18 @@ vendor() {
 # Whether this release's functions read a setting at all.
 release_reads() { grep -rqsF -- "$1" "$MILA_REPO/supabase/functions"; }
 
+# Text messages about a date or a safety check need a template id approved by
+# the SMS vendor, stored in the database.
+doctor_sms_templates() {
+  local missing
+  [ -n "$(container_of db)" ] || return 0
+  missing=$(sql_value "select count(*) from public.notification_templates
+    where channel = 'sms' and coalesce(dlt_template_id, '') = ''" 2>/dev/null) || return 0
+  if [ "$missing" != 0 ]; then
+    note "notification SMS: $missing template(s) have no DLT id (see the runbook): those texts are not sent"
+  fi
+}
+
 doctor_vendors() {
   local provider
   if [ "$(cfg SMS_PROVIDER)" != twilio ]; then
@@ -197,7 +244,13 @@ doctor_vendors() {
   else
     note "identity checks: this release has no '$provider' provider (members can't finish signing up)"
   fi
-  vendor "email" "no sign-in mail for staff and partners" SMTP_HOST SMTP_ADMIN_EMAIL
+  vendor "sign-in email" "no sign-in mail for staff and partners" SMTP_HOST SMTP_ADMIN_EMAIL
+  vendor "app email (Resend)" "no receipts and no alert email" RESEND_API_KEY
+  if [ -n "$(cfg RESEND_API_KEY)" ] && [ -z "$(cfg EMAIL_FROM)$(cfg SMTP_ADMIN_EMAIL)" ]; then
+    note "app email (Resend): no sender address: set EMAIL_FROM"
+  fi
+  vendor "on-call SMS" "alerts don't reach a phone" ONCALL_PHONES MSG91_ALERT_TEMPLATE_ID MSG91_AUTH_KEY
+  doctor_sms_templates
   vendor "answer embeddings" "written answers don't count in matching" OPENAI_API_KEY
   vendor "introduction notes" "notes come from the template" ANTHROPIC_API_KEY NOTE_MODEL
   vendor "payments" "the date pass can't be sold" RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET
@@ -222,6 +275,10 @@ check_release() {
     compare_migrations
     check "database migrations are up to date" "run: mila migrate" \
       test $((${#PENDING[@]} + ${#CHANGED[@]})) = 0
+    if [ "$(sql_value "select count(*) from pg_proc where proname = 'is_production'")" != 0 ]; then
+      check "the database is in production mode" "alter database postgres reset mila.env" \
+        test "$(sql_value 'select public.is_production()')" = t
+    fi
     rls=$(tables_without_rls)
     check "every table has row-level security" "missing on: $rls" test -z "$rls"
     rls=$(tables_closed_to_server)
@@ -230,6 +287,28 @@ check_release() {
       test "$(sql_value "select count(*) from vault.secrets where name in ('project_url', 'cron_secret')")" = 2
   else
     fail "the database is not running"
+  fi
+}
+
+# What only the database knows: its calls to the functions, and alerts nobody
+# has dealt with. Tables a release doesn't have yet are skipped.
+doctor_database_calls() {
+  local answered failed open
+  read -r answered failed < <(db_psql -At -F ' ' -c "select
+    count(*) filter (where status_code between 200 and 299),
+    count(*) filter (where status_code is null or status_code >= 300)
+    from net._http_response where created > now() - interval '1 hour'") || true
+  if [ "${failed:-0}" = 0 ]; then
+    pass "calls from the database to the functions work"
+  elif [ "$answered" = 0 ]; then
+    fail "every scheduled call to the functions failed in the last hour: see net._http_response"
+  else
+    note "$failed scheduled call(s) to the functions failed in the last hour: see net._http_response"
+  fi
+  open=$(sql_value "select count(*) from public.ops_alerts
+    where resolved_at is null and acked_at is null" 2>/dev/null) || return 0
+  if [ "$open" != 0 ]; then
+    note "$open alert(s) not acknowledged: see the ops_alerts table"
   fi
 }
 
@@ -259,6 +338,7 @@ cmd_doctor() {
     else
       pass "scheduled jobs are running"
     fi
+    doctor_database_calls
     if [ "$(cfg HOOK_BEFORE_USER_CREATED)" != true ]; then
       note "anyone can create an email account through the API: the sign-up check arrives with a later migration"
     fi
@@ -288,9 +368,12 @@ cmd_doctor() {
   fi
   doctor_vendors
   if [ -n "$send_alert" ]; then
-    rm -f "$MILA_DATA/state/alert-test"
-    alert warn test "this is a test alert from mila doctor"
-    if [ -n "$ALERT_FAILED" ]; then fail "the test alert could not be sent"; else say "Test alert sent: check that it arrived."; fi
+    alert warn "test-$(date +%s)" "this is a test alert from mila doctor"
+    if [ -n "$ALERT_FAILED" ]; then
+      fail "the test alert could not be sent"
+    else
+      say "Test alert sent or queued: check that it arrives within two minutes."
+    fi
   fi
   [ "$DOCTOR_FAILED" = 0 ]
 }
@@ -321,7 +404,7 @@ certificate_days_left() {
 }
 
 cmd_health() {
-  local service id state used available days
+  local service id state used available days stuck fine=()
   # Nothing is restarted after `mila down`, during a restore, or during an
   # update (a flag older than an hour is a leftover).
   if [ -e "$MILA_DATA/state/stopped" ] || [ -e "$MILA_DATA/state/restoring" ]; then return 0; fi
@@ -334,7 +417,8 @@ cmd_health() {
       state=$(docker inspect -f '{{.State.Status}}/{{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id")
     fi
     case $state in
-      running/ | running/healthy | running/starting) ;;
+      running/ | running/healthy) fine+=("$service") ;;
+      running/starting) ;;
       *) restart_unhealthy "$service" ;;
     esac
   done
@@ -343,14 +427,32 @@ cmd_health() {
     alert p0 database "the database does not answer"
     return 0
   fi
+  fine+=(database)
   used=$(disk_used_percent)
-  [ "$used" -lt 85 ] || alert p0 disk "the disk is $used% full"
+  if [ "$used" -ge 85 ]; then alert p0 disk "the disk is $used% full"; else fine+=(disk); fi
   available=$(awk '/^MemTotal:/ {total = $2} /^MemAvailable:/ {free = $2} END {print int(free * 100 / total)}' /proc/meminfo)
-  [ "$available" -ge 5 ] || alert warn memory "only $available% of memory is available"
+  if [ "$available" -lt 5 ]; then
+    alert warn memory "only $available% of memory is available"
+  else
+    fine+=(memory)
+  fi
   if [ -f "$MILA_DATA/state/last-backup" ] && [ "$(age_of "$MILA_DATA/state/last-backup")" -gt 10800 ]; then
     alert p0 backup "no backup has succeeded for over 3 hours"
+  else
+    fine+=(backup)
   fi
-  if [ "$(cfg MILA_MODE)" = public ] && days=$(certificate_days_left) && [ "$days" -lt 14 ]; then
-    alert p0 certificate "the TLS certificate expires in $days days"
+  if [ "$(cfg MILA_MODE)" = public ] && days=$(certificate_days_left); then
+    if [ "$days" -lt 14 ]; then
+      alert p0 certificate "the TLS certificate expires in $days days"
+    else
+      fine+=(certificate)
+    fi
+  fi
+  clear_alerts "${fine[@]}"
+  # A backstop: the database's own sender has had ten minutes and failed.
+  stuck=$(sql_value "select count(*) from public.ops_alerts where resolved_at is null
+    and acked_at is null and sent_count = 0 and created_at < now() - interval '10 minutes'" 2>/dev/null) || stuck=0
+  if [ "$stuck" != 0 ]; then
+    alert_webhook undelivered "$stuck alert(s) could not be delivered: run mila doctor"
   fi
 }
