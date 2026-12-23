@@ -121,10 +121,22 @@ select lives_ok(
   $$ select public.admin_pair_action(current_setting('t.de')::uuid, 'edit_note',
        note_for_a => 'You both read on Sundays.', note_for_b => 'You both walk a lot.') $$,
   'a reviewer can write them');
+select tests.as_postgres();
+select ok((select reviewed_by is null from public.introductions
+  where id = current_setting('t.de')::uuid), 'and writing a note is not a decision');
+select tests.authenticate(current_setting('t.reviewer')::uuid);
 select is(public.admin_approve_all(current_setting('t.run')::uuid, 0.80),
   '{"approved": 1, "skipped_no_note": 0}'::jsonb, 'bulk approval takes only the high scores');
-select is(public.admin_pair_action(current_setting('t.de')::uuid, 'approve') ->> 'status',
-  'approved', 'the other is approved by hand');
+select throws_ok(
+  $$ select public.admin_pair_action(current_setting('t.de')::uuid, 'approve',
+       note_for_a => 'Mail me at a@b.co') $$,
+  'P0001', 'contains_contact_details', 'approving checks the note in the box too');
+select is(public.admin_pair_action(current_setting('t.de')::uuid, 'approve',
+  note_for_a => 'You both sing.') ->> 'status', 'approved', 'the other is approved by hand');
+select tests.as_postgres();
+select is((select note_for_a from public.introductions where id = current_setting('t.de')::uuid),
+  'You both sing.', 'and approval keeps the edited note');
+select tests.authenticate(current_setting('t.reviewer')::uuid);
 
 select is(jsonb_array_length(public.admin_swap_candidates(current_setting('t.ab')::uuid,
   (select id from who where name = 'asha'))), 2, 'two others were scored for Asha');
@@ -178,6 +190,9 @@ select tests.as_postgres();
 ---------------------------------------------------------------------------
 -- Close: who answered and who ignored it
 ---------------------------------------------------------------------------
+select is((public.cfg('count_ignored_intros') #>> '{}')::boolean, false,
+  'ignoring is not held against anyone until members can answer');
+update public.app_config set value = 'true' where key = 'count_ignored_intros';
 select public.close_expired_intros();
 select is(pg_temp.status_of('divya', 'eshan'), 'sent', 'nothing closes early');
 

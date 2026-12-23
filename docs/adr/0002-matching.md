@@ -26,7 +26,8 @@ same ones, so a block or a report made after a run still stops the send.
 - **"No strong match"** is sent to pool members who had no pair, or whose pair a reviewer held. It
   is not sent to someone whose pair nobody reviewed in time, because it would be untrue.
 - **Ignored introductions** lower reliability by 0.1 (floor 0.5); answering raises it by 0.05.
-  Two ignored weeks running pause introductions (`pause_after_ignored_weeks`).
+  Two ignored weeks running pause introductions (`pause_after_ignored_weeks`). All of this is off
+  (`count_ignored_intros`) until members can answer in the app, which is milestone 4.
 - **Runs are answered at once** (`202`) and carried out in the background, because a large city can
   outlast the caller's timeout. A failed run is recorded in `match_runs` with the error's type only.
 

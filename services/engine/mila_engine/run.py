@@ -69,6 +69,10 @@ def run_weekly(
 ) -> dict[str, Any]:
     params = load_params(conn)
     week_start = next_drop_date(now or datetime.now(IST))
+    # Held for the whole run: two at once would each count the week as empty.
+    lock = f"mila-city:{city}"
+    if not rows(conn, "select pg_try_advisory_lock(hashtext(%s)) as got", (lock,))[0]["got"]:
+        return {"busy": True}
     try:
         pool = load_weekly_pool(conn, city, week_start)
         proposal = propose(pool, params, rng or random.Random(f"{city}-{week_start}"))
@@ -82,6 +86,8 @@ def run_weekly(
         # The type only: database errors can quote rows.
         write_failure(conn, city, kind, params, type(error).__name__)
         raise
+    finally:
+        conn.execute("select pg_advisory_unlock(hashtext(%s))", (lock,))
     return {
         "run_id": run_id,
         "week_start": week_start.isoformat(),
@@ -133,7 +139,8 @@ def rewrite_notes(conn: Connection, settings: Settings, intro_ids: Sequence[str]
             # New words need a new look.
             conn.execute(
                 "update public.introductions set note_for_a = %s, note_for_b = %s, "
-                "status = 'proposed' where id = %s and sent_at is null",
+                "status = 'proposed', reviewed_by = null, reviewed_at = null "
+                "where id = %s and sent_at is null",
                 (note_a, note_b, r["id"]),
             )
     return {"rewritten": len(found), "model_notes": writer.from_model}

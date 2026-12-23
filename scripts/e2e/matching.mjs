@@ -73,6 +73,7 @@ const cleanUp = () =>
         delete from public.introductions where a_id in (${fakeMembers});
         delete from public.match_runs where city_code = 'blr';
         delete from vault.secrets where name in ('project_url', 'cron_secret');
+        update public.app_config set value = 'false' where key = 'count_ignored_intros';
         delete from auth.users where ltrim(phone, '+') like '9100%' or email = '${email}';
         update public.cities set is_open = ${cityBefore[0]},
           weekly_matching_open = ${cityBefore[1]} where code = 'blr';`);
@@ -118,6 +119,11 @@ try {
     brokenPairs(first));
   check("nobody is over their weekly limit", overCap(first) === 0, overCap(first));
   check("running again changes nothing", engine("--city", "blr").already_run === true);
+  const [top, extra] = [overCap(first), engine("--city", "blr", "--kind", "manual")];
+  check("a re-run stays within the week's limits",
+    top === 0 && overCap(extra.run_id) === 0 && overCap(first) === 0, extra);
+  psql(`delete from public.introductions where run_id = '${extra.run_id}';
+        delete from public.match_runs where id = '${extra.run_id}';`);
 
   // Review
   const act = (intro_id, action, more = {}) =>
@@ -166,6 +172,7 @@ try {
         values ('${intro}', '${answered}', 'pass', 'timing');
         update public.introductions set expires_at = now() - interval '1 minute'
         where run_id = '${first}' and status = 'sent';
+        update public.app_config set value = 'true' where key = 'count_ignored_intros';
         select public.close_expired_intros();`);
   const after = psql(`select
     (select ignored_weeks from public.profiles where id = '${answered}') || ',' ||

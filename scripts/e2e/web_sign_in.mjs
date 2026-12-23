@@ -135,11 +135,13 @@ function proposedPair() {
         insert into public.introductions
           (run_id, city_code, a_id, b_id, final_score, note_for_a, note_for_b)
         select id, 'blr', '${a}', '${b}', 0.81, 'You both cook.', 'You both cook.' from run`);
-  return () => psql(`select status from public.introductions where a_id = '${a}'`);
+  const column = (name) => psql(`select ${name} from public.introductions where a_id = '${a}'`);
+  return column;
 }
 
 async function reviewAMatch(page) {
-  const status = proposedPair();
+  const column = proposedPair();
+  const status = () => column("status");
   await page.goto(`${web}/admin/matches`);
   const card = page.getByRole("article").filter({ hasText: "Meera" });
   check("the reviewer sees the proposed pair", (await card.count()) === 1, await card.count());
@@ -149,10 +151,13 @@ async function reviewAMatch(page) {
   await page.waitForURL(/error=contains_contact_details/);
   check("a note with a number is refused", status() === "proposed", status());
 
+  await card.getByLabel(/Note Meera/).fill("You both bake on Sundays.");
   await card.getByRole("button", { name: "Approve", exact: true }).click();
   await page.waitForURL((url) => !url.searchParams.has("error"));
   await card.getByRole("heading", { name: /approved/ }).waitFor();
   check("approving the pair approves it", status() === "approved", status());
+  check("with the note as typed", column("note_for_a") === "You both bake on Sundays.",
+    column("note_for_a"));
 
   await page.getByRole("button", { name: "Run this week's matching" }).click();
   await page.waitForURL(/error=/);

@@ -84,6 +84,9 @@ Event introductions and the Thursday jobs run from the database, so step 5 above
 Each city also needs `weekly_matching_open`:
 `update public.cities set weekly_matching_open = true where code = 'blr';`
 
+Members can't answer an introduction yet, so don't open a real city before milestone 4. When it
+ships, set `count_ignored_intros` to `true` in `app_config`.
+
 On a drop day, review at `/admin/matches` before 19:30 IST. Unreviewed pairs are held, and approved
 ones go out at 20:00. If the 20:00 job didn't run, use "Send approved now".
 

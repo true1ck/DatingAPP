@@ -5,7 +5,9 @@
 insert into public.app_config (key, value) values
   -- "Why you two" notes. note_max_chars (140) is the member's note on a yes.
   ('intro_note_max_chars', '220'),
-  ('pause_after_ignored_weeks', '2');
+  ('pause_after_ignored_weeks', '2'),
+  -- Turn on once members can answer in the app.
+  ('count_ignored_intros', 'false');
 
 create unique index match_runs_weekly_once on public.match_runs (city_code, week_start)
   where kind = 'weekly' and status <> 'failed';
@@ -262,8 +264,20 @@ begin
   end if;
   v_status := v_intro.status;
 
+  if action in ('approve', 'edit_note') then
+    if greatest(char_length(v_note_a), char_length(v_note_b)) > v_max then
+      raise exception using errcode = 'P0001', message = 'too_long',
+        detail = format('Keep a note under %s characters.', v_max);
+    end if;
+    if public.has_contact_details(concat_ws(' ', v_note_a, v_note_b)) then
+      raise exception using errcode = 'P0001', message = 'contains_contact_details',
+        detail = 'Notes can''t carry contact details or links.';
+    end if;
+  end if;
+
   if action = 'approve' then
-    if v_intro.note_for_a is null or v_intro.note_for_b is null then
+    if coalesce(v_note_a, v_intro.note_for_a) is null
+       or coalesce(v_note_b, v_intro.note_for_b) is null then
       raise exception using errcode = 'P0001', message = 'note_required',
         detail = 'Write both notes before approving.';
     end if;
@@ -274,14 +288,6 @@ begin
     if v_note_a is null and v_note_b is null then
       raise exception using errcode = 'P0001', message = 'note_required',
         detail = 'Nothing to change.';
-    end if;
-    if greatest(char_length(v_note_a), char_length(v_note_b)) > v_max then
-      raise exception using errcode = 'P0001', message = 'too_long',
-        detail = format('Keep a note under %s characters.', v_max);
-    end if;
-    if public.has_contact_details(concat_ws(' ', v_note_a, v_note_b)) then
-      raise exception using errcode = 'P0001', message = 'contains_contact_details',
-        detail = 'Notes can''t carry contact details or links.';
     end if;
   elsif action = 'swap' then
     if keep_id is null or keep_id not in (v_intro.a_id, v_intro.b_id) or swap_with is null then
@@ -308,11 +314,14 @@ begin
 
   update public.introductions i
   set status = v_status,
-      note_for_a = case when action = 'edit_note' then coalesce(v_note_a, i.note_for_a)
-                        else i.note_for_a end,
-      note_for_b = case when action = 'edit_note' then coalesce(v_note_b, i.note_for_b)
-                        else i.note_for_b end,
-      reviewed_by = v_staff, reviewed_at = now()
+      note_for_a = case when action in ('approve', 'edit_note')
+                        then coalesce(v_note_a, i.note_for_a) else i.note_for_a end,
+      note_for_b = case when action in ('approve', 'edit_note')
+                        then coalesce(v_note_b, i.note_for_b) else i.note_for_b end,
+      -- Fixing a note is not a decision: a pair held later for lack of one
+      -- must still count as unreviewed.
+      reviewed_by = case when action = 'edit_note' then i.reviewed_by else v_staff end,
+      reviewed_at = case when action = 'edit_note' then i.reviewed_at else now() end
   where i.id = v_intro.id;
 
   if action = 'swap' then
@@ -501,6 +510,11 @@ begin
   where r.city_code = v_run.city_code and r.week_start = v_run.week_start
     and r.kind in ('weekly', 'manual') and r.status = 'sent' and r.settled_at is null;
   if v_runs is null then
+    return;
+  end if;
+  -- Off until members can answer (milestone 4): otherwise everyone "ignores".
+  if not coalesce((public.cfg('count_ignored_intros') #>> '{}')::boolean, false) then
+    update public.match_runs set settled_at = now() where id = any (v_runs);
     return;
   end if;
 
