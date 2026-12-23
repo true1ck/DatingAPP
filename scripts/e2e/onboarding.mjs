@@ -61,6 +61,10 @@ const blockedBefore = psql("select coalesce(string_agg(phone_hash, ','), '') fro
 try {
   psql("update public.cities set is_open = true where code = 'blr'");
 
+  const config = await call("/rest/v1/rpc/get_public_config");
+  check("public config is readable before sign-in",
+    config.body?.verification_mode === "manual" && config.body?.min_join_age === 21, config.body);
+
   // Verification
   const member = await admitted();
   made.push(member);
@@ -73,9 +77,39 @@ try {
   const result = await webhook(passResult(ref, "1996-02-03"));
   check("the provider's result is applied", result.status === 200, result.body);
   const route = (await rpc(member, "get_onboarding")).body;
-  check("next is the interview", route.state === "id_verified", route);
+  check("next are the basics", route.next_route === "/onboarding/basics", route);
   const again = await invoke(member, "verification-start");
   check("no second verification", again.body?.error?.code === "already_verified", again.body);
+
+  // Basics
+  const area = psql("select id from public.areas where city_code = 'blr' order by name limit 1");
+  const basics = await call(`/rest/v1/profiles?id=eq.${member.id}`, {
+    token: member.token,
+    method: "PATCH",
+    body: {
+      first_name: "Asha",
+      gender: "woman",
+      interested_in: ["man"],
+      city_code: "blr",
+      area_id: area,
+      intent: "serious",
+    },
+  });
+  check("basic details save", basics.status < 300, basics.body);
+  const next = (await rpc(member, "get_onboarding")).body;
+  check("then the interview", next.next_route === "/onboarding/interview/1", next);
+  const hidden = await call("/rest/v1/profiles?select=reliability", {
+    token: member.token,
+    method: "GET",
+  });
+  check("hidden scores are not readable", hidden.status === 403, hidden.body);
+  const contact = await call(`/rest/v1/profiles?id=eq.${member.id}`, {
+    token: member.token,
+    method: "PATCH",
+    body: { job_title: "call 98765 43210" },
+  });
+  check("contact details are refused in profile fields",
+    contact.body?.message === "contains_contact_details", contact.body);
 
   // Interview and preferences
   const questions = (await call("/rest/v1/interview_questions?select=id,kind,options", {
@@ -91,20 +125,6 @@ try {
     });
     if (saved.status >= 300) check(`answer ${q.id}`, false, saved.body);
   }
-  const area = psql("select id from public.areas where city_code = 'blr' order by name limit 1");
-  const basics = await call(`/rest/v1/profiles?id=eq.${member.id}`, {
-    token: member.token,
-    method: "PATCH",
-    body: {
-      first_name: "Asha",
-      gender: "woman",
-      interested_in: ["man"],
-      city_code: "blr",
-      area_id: area,
-      intent: "serious",
-    },
-  });
-  check("basic details save", basics.status < 300, basics.body);
   const preferences = await rpc(member, "save_preferences", {
     items: [{ attribute: "age", importance: "must", value: { min: 26, max: 36 } }],
   });

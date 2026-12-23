@@ -1,8 +1,9 @@
 // Shared by the end-to-end checks. They only ever run against the local stack:
-// they create and delete users and read one-time codes from container logs.
-import { execFileSync, spawnSync } from "node:child_process";
+// they create and delete users and read one-time codes from the SMS stand-in.
+import { execFileSync, spawn } from "node:child_process";
 import { randomInt } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 export function stackEnv() {
   const out = execFileSync("npx", ["supabase", "status", "-o", "env"], { encoding: "utf8" });
@@ -23,18 +24,37 @@ export function psql(sql) {
   ).trim();
 }
 
-/** The newest code the SMS hook logged for this number (SMS_DRY_RUN=true). */
-export async function dryRunCode(phone) {
-  const pattern = new RegExp(`\\[dry run\\] code for \\${phone}: (\\d{6})`, "g");
+const FAKES = `http://127.0.0.1:${process.env.FAKES_PORT ?? 8200}`;
+
+/** What the stand-ins received: "sms", "email" or "webhook". */
+export async function received(channel) {
+  return (await fetch(`${FAKES}/sent?channel=${channel}`)).json();
+}
+
+/** Starts the vendor stand-ins (tools/fakes) unless they are already running. */
+export async function startFakes() {
+  const up = () => received("sms").then(Array.isArray, () => false);
+  if (await up()) return;
+  const server = fileURLToPath(new URL("../../tools/fakes/server.mjs", import.meta.url));
+  const child = spawn(process.execPath, [server], { stdio: "ignore" });
+  process.on("exit", () => child.kill());
+  child.unref();
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (await up()) return;
+    await sleep(100);
+  }
+  throw new Error("The stand-ins in tools/fakes did not start.");
+}
+
+/** The newest sign-in code the SMS hook sent to this number. */
+export async function smsCode(phone) {
   for (let attempt = 0; attempt < 20; attempt++) {
-    const logs = spawnSync("docker", ["logs", "--since", "2m", "supabase_edge_runtime_mila"], {
-      encoding: "utf8",
-    });
-    const found = [...`${logs.stdout}${logs.stderr}`.matchAll(pattern)].at(-1);
-    if (found) return found[1];
+    const sent = await received("sms");
+    const code = sent.findLast((m) => m.to === phone && m.variables.otp)?.variables.otp;
+    if (code) return code;
     await sleep(500);
   }
-  throw new Error(`No dry-run code logged for ${phone}. Is SMS_DRY_RUN=true?`);
+  throw new Error(`No code was sent to ${phone}. Is STAND_IN_SMS=yes in functions/.env?`);
 }
 
 /** A request to the local stack. `key` picks the publishable or secret API key. */
@@ -63,12 +83,13 @@ export function client(env) {
 
 /** A new member signed in by phone, with the code read from the function log. */
 export async function signInByPhone(call) {
+  await startFakes();
   const digits = `9198${String(randomInt(1e8)).padStart(8, "0")}`;
   const phone = `+${digits}`;
   const requested = await call("/auth/v1/otp", { body: { phone } });
   if (requested.status !== 200) throw new Error(`no code: ${JSON.stringify(requested.body)}`);
   const verified = await call("/auth/v1/verify", {
-    body: { type: "sms", phone, token: await dryRunCode(phone) },
+    body: { type: "sms", phone, token: await smsCode(phone) },
   });
   if (!verified.body?.access_token) throw new Error(JSON.stringify(verified.body));
   return { phone, digits, token: verified.body.access_token, id: verified.body.user.id };

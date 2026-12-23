@@ -1,9 +1,9 @@
 // Identity verification (plan section 12). The provider (HyperVerge or IDfy) is
-// not chosen yet: `sandbox` stands in for dev and staging. A real provider
-// implements the same two methods.
+// not chosen yet: `sandbox` stands in for it outside production. A real
+// provider implements the same two methods.
 import { hmacHex, safeEqual } from "./crypto.ts";
-import { requireEnv } from "./env.ts";
 import { AppError } from "./http.ts";
+import { type Env, processEnv, standIn } from "./stage.ts";
 
 export interface VerificationResult {
   ref: string;
@@ -71,8 +71,18 @@ export function sandboxProvider(secret: string, now = () => Date.now()): Verific
   };
 }
 
-export function providerFromEnv(): VerificationProvider {
-  const name = requireEnv("VERIFICATION_PROVIDER");
-  if (name === "sandbox") return sandboxProvider(requireEnv("SANDBOX_WEBHOOK_SECRET"));
-  throw new Error(`no adapter for verification provider "${name}"`);
+export function providerFromEnv(env: Env = processEnv): VerificationProvider {
+  const name = env("VERIFICATION_PROVIDER");
+  const secret = env("SANDBOX_WEBHOOK_SECRET");
+  // The sandbox passes whoever its secret holder says, so it is a stand-in.
+  if (name === "sandbox" && secret && standIn("verification", env)) {
+    return sandboxProvider(secret);
+  }
+  console.error("no usable verification provider", name ?? "unset");
+  throw new AppError(
+    "verification_unavailable",
+    "Verification isn't available right now. Try again later.",
+    503,
+    true,
+  );
 }

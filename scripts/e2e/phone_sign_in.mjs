@@ -1,9 +1,10 @@
 // Phone sign-in through the real auth server, the SMS hook and the first
 // onboarding calls. Run with the local stack up: npm run e2e:phone
 import { randomInt } from "node:crypto";
-import { check, dryRunCode, finish, psql, sleep, stackEnv } from "./lib.mjs";
+import { check, finish, psql, sleep, smsCode, stackEnv, startFakes } from "./lib.mjs";
 
 const env = stackEnv();
+await startFakes();
 const digits = `9198${String(randomInt(1e8)).padStart(8, "0")}`;
 const phone = `+${digits}`;
 
@@ -29,7 +30,7 @@ try {
   check("a code is requested through the SMS hook", requested.status === 200, requested.body);
 
   const verified = await call("/auth/v1/verify", {
-    body: { type: "sms", phone, token: await dryRunCode(phone) },
+    body: { type: "sms", phone, token: await smsCode(phone) },
   });
   const token = verified.body?.access_token;
   check("the code signs the member in", !!token, verified.body);

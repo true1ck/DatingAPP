@@ -1,18 +1,15 @@
 import { hmacHex } from "../_shared/crypto.ts";
 import { serviceClient } from "../_shared/db.ts";
 import { requireEnv } from "../_shared/env.ts";
-import { sendOtpViaMsg91 } from "../_shared/msg91.ts";
+import { msg91BaseUrl, sendOtpViaMsg91 } from "../_shared/msg91.ts";
 import { handleSendSms } from "./handler.ts";
 
 const db = serviceClient();
 
 async function sendOtp(phone: string, otp: string): Promise<void> {
-  if (Deno.env.get("SMS_DRY_RUN") === "true") {
-    console.log(`[dry run] code for ${phone}: ${otp}`);
-    return;
-  }
   await sendOtpViaMsg91(
     {
+      baseUrl: msg91BaseUrl(),
       authKey: requireEnv("MSG91_AUTH_KEY"),
       templateId: requireEnv("MSG91_OTP_TEMPLATE_ID"),
       otpVar: Deno.env.get("MSG91_OTP_VAR") || "otp",
