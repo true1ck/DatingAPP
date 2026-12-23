@@ -14,6 +14,7 @@ import {
   indianDay,
   LOW_SUPPLY,
   slotDays,
+  type SlotDay,
   supplyByCity,
   venueError,
   venueNotice,
@@ -29,6 +30,7 @@ import { addTimes, cancelTime } from "../actions";
 
 export const metadata: Metadata = { title: "Café" };
 
+const DAYS_SHOWN = 7;
 const label = "mb-1 block text-xs font-medium text-ink2";
 const heading = "mb-2 font-serif text-[28px] leading-tight";
 const summary =
@@ -216,12 +218,12 @@ function Chosen({ venueId, slot }: { venueId: string; slot: AdminSlot }) {
   );
 }
 
-function Times({ venueId, slots, chosen }: { venueId: string; slots: AdminSlot[]; chosen?: string }) {
+function Days({ venueId, days, chosen }: { venueId: string; days: SlotDay[]; chosen?: string }) {
   const now = new Date();
   return (
-    <ul className="border-t border-ink">
-      {slotDays(slots).map(({ day, slots: times }) => (
-        <li key={day} className="flex flex-col gap-2 border-b border-hairline py-2 wide:flex-row">
+    <ul>
+      {days.map(({ day, slots: times }) => (
+        <li key={day} className="flex flex-col gap-2 border-b border-hairline py-2 lg:flex-row">
           <span className="w-44 shrink-0 pt-2 text-sm font-medium">{formatDate(day)}</span>
           <ul className="flex flex-wrap gap-2">
             {times.map((slot) => {
@@ -261,6 +263,25 @@ function Times({ venueId, slots, chosen }: { venueId: string; slots: AdminSlot[]
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The next week of times; the weeks after it are folded away to keep the page short. */
+function Times({ venueId, slots, chosen }: { venueId: string; slots: AdminSlot[]; chosen?: string }) {
+  const days = slotDays(slots);
+  const later = days.slice(DAYS_SHOWN);
+  return (
+    <div className="border-t border-ink">
+      <Days venueId={venueId} days={days.slice(0, DAYS_SHOWN)} chosen={chosen} />
+      {later.length > 0 ? (
+        <details open={later.some((d) => d.slots.some((slot) => slot.id === chosen))}>
+          <summary className={summary}>
+            Later times ({later.length} more {later.length === 1 ? "day" : "days"})
+          </summary>
+          <Days venueId={venueId} days={later} chosen={chosen} />
+        </details>
+      ) : null}
+    </div>
   );
 }
 
@@ -392,6 +413,7 @@ export default async function VenuePage({
           Times
         </h2>
         {chosen ? <Chosen venueId={venue.id} slot={chosen} /> : null}
+        <AddTimes venueId={venue.id} open={!upcoming} />
         {slots.length === 0 ? (
           <Empty>No times yet. Add some and matched pairs can book here.</Empty>
         ) : (
@@ -402,7 +424,6 @@ export default async function VenuePage({
             <Times venueId={venue.id} slots={slots} chosen={chosen?.id} />
           </>
         )}
-        <AddTimes venueId={venue.id} open={!upcoming} />
       </section>
 
       <section aria-labelledby="details" className="space-y-4">
