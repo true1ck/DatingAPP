@@ -7,7 +7,10 @@ import { useEffect } from "react";
 export function AutoRefresh({ seconds }: { seconds: number }) {
   const router = useRouter();
   useEffect(() => {
-    const timer = setInterval(() => router.refresh(), seconds * 1000);
+    // Without a connection a refresh would replace the page with the browser's own error.
+    const timer = setInterval(() => {
+      if (navigator.onLine) router.refresh();
+    }, seconds * 1000);
     return () => clearInterval(timer);
   }, [router, seconds]);
   return null;
