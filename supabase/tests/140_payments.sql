@@ -663,7 +663,7 @@ select is(
     'public.claim_payment_checks(int,timestamptz)',
     'public.claim_refund_checks(int,timestamptz)', 'public.claim_refunds(int)',
     'public.record_refund_failure(uuid,text,boolean)',
-    'public.admin_payment_json(public.payments)',
+    'public.admin_payment_json(uuid)',
     'public.slot_json(uuid,uuid,boolean,uuid)']) as f
    where has_function_privilege('authenticated', f, 'execute')
       or has_function_privilege('anon', f, 'execute')),

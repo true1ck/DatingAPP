@@ -1,0 +1,402 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { Badge } from "@/components/badge";
+import { textLink } from "@/components/button";
+import { ErrorNotice, Notice } from "@/components/notice";
+import { PageHead } from "@/components/page-head";
+import { PrivatePhoto } from "@/components/private-photo";
+import { CancelDateForm, ReasonForm, RefundForm } from "@/components/staff-forms";
+import {
+  auditNote,
+  auditWords,
+  isBanned,
+  memberError,
+  memberNotice,
+  refundable,
+  stateWords,
+  type MemberDetail,
+  type MemberReport,
+} from "@/lib/admin/members";
+import { signedPhotoUrls } from "@/lib/admin/photos";
+import { categoryWords, priorityWords, statusWords, telUrl } from "@/lib/admin/safety";
+import type { StaffMember } from "@/lib/admin/staff";
+import { requireStaff } from "@/lib/auth";
+import { isUuid } from "@/lib/codes";
+import { rpcCode } from "@/lib/errors";
+import { formatDate, formatDateTime, rupees, words } from "@/lib/format";
+import { hasRole, memberLookupRoles, moneyRoles, ownerOnly, safetyRoles } from "@/lib/roles";
+import { createClient } from "@/lib/supabase/server";
+import { banMember, messageMember, suspendMember, unbanMember, unsuspendMember } from "../actions";
+
+export const metadata: Metadata = { title: "Member" };
+
+const name = (person: { first_name: string | null }) => person.first_name ?? "Unnamed";
+
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="space-y-3">
+      <h2 id={id} className="border-b border-ink pb-1 font-serif text-[28px] leading-tight">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Facts({ items }: { items: [string, ReactNode][] }) {
+  return (
+    <dl className="grid gap-x-6 gap-y-2 text-sm wide:grid-cols-2">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dt className="text-xs text-ink2">{label}</dt>
+          <dd className="break-words">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const nothing = <p className="text-sm text-ink2">None.</p>;
+
+function Reports({
+  title,
+  reports,
+  linked,
+}: {
+  title: string;
+  reports: MemberReport[];
+  linked: boolean;
+}) {
+  return (
+    <div className="space-y-1">
+      <h3 className="text-xs font-medium text-ink2">{title}</h3>
+      {reports.length === 0 ? (
+        nothing
+      ) : (
+        <ul>
+          {reports.map((report) => (
+            <li key={report.id} className="border-b border-hairline py-2 text-sm">
+              {linked ? (
+                <Link href={`/admin/safety/${report.id}`} className={textLink}>
+                  {categoryWords(report.category)}
+                </Link>
+              ) : (
+                categoryWords(report.category)
+              )}{" "}
+              · {priorityWords(report.priority)} · {statusWords(report.status)} ·{" "}
+              {formatDateTime(report.created_at)}
+              {report.resolution ? <span className="block text-ink2">{report.resolution}</span> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export default async function MemberPage({ params, searchParams }: PageProps<"/admin/members/[id]">) {
+  const viewer = await requireStaff(memberLookupRoles);
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+  const { done } = await searchParams;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_member", { user_id: id });
+  if (error) {
+    return (
+      <div className="space-y-4">
+        <ErrorNotice>{memberError(rpcCode(error))}</ErrorNotice>
+        <Link href="/admin/members" className={textLink}>
+          Back to search
+        </Link>
+      </div>
+    );
+  }
+  const member = data as unknown as MemberDetail;
+  const { profile, account, verification } = member;
+
+  const safety = hasRole(viewer.roles, safetyRoles);
+  const money = hasRole(viewer.roles, moneyRoles);
+  // Who the storage policy lets see members' photos.
+  const seesPhotos = hasRole(viewer.roles, ["owner", "reviewer", "safety"]);
+  const banned = isBanned(account);
+  const gone = account.state === "deleted";
+  const suspended = account.suspended_at !== null && !banned;
+  const urls = seesPhotos ? await signedPhotoUrls(profile.photos.map((p) => p.path)) : new Map();
+
+  // Owners see who did what; others see "you" or "staff".
+  const emails = new Map<string, string>();
+  if (hasRole(viewer.roles, ownerOnly)) {
+    const staff = await supabase.rpc("admin_staff");
+    if (!staff.error) {
+      for (const s of staff.data as unknown as StaffMember[]) {
+        if (s.email) emails.set(s.user_id, s.email);
+      }
+    }
+  }
+  const actor = (entry: MemberDetail["audit"][number]) =>
+    entry.actor_id === viewer.userId
+      ? "you"
+      : entry.actor_kind === "staff"
+        ? (emails.get(entry.actor_id ?? "") ?? "staff")
+        : entry.actor_kind;
+  const history = member.audit.filter((entry) => entry.action !== "member_viewed");
+
+  const now = new Date().toISOString();
+  const cancellable = (date: MemberDetail["dates"][number]) =>
+    ["pending_slot", "pending_payment", "booked"].includes(date.status) &&
+    (date.starts_at === null || new Date(date.starts_at) > new Date(now));
+
+  const title = [profile.first_name ?? "No name yet", profile.age].filter(Boolean).join(", ");
+  const notice = memberNotice(done);
+  // Remounts the forms after something was done, so they come back folded and empty.
+  const round = member.audit[0]?.at ?? "none";
+  const fields = { user_id: profile.id };
+
+  return (
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <Link href="/admin/members" className={`${textLink} text-sm`}>
+          Members
+        </Link>
+        <PageHead
+          context={[profile.city_code?.toUpperCase(), stateWords(account.state)].filter(Boolean).join(" · ")}
+          title={title}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          {banned ? <Badge tone="urgent">Banned</Badge> : null}
+          {suspended ? <Badge tone="warn">Suspended</Badge> : null}
+          {account.cooldown_until && account.cooldown_until > now ? (
+            <Badge tone="warn">Booking paused until {formatDate(account.cooldown_until)}</Badge>
+          ) : null}
+          {account.is_test ? <Badge>Test account</Badge> : null}
+        </div>
+        <p className="text-xs text-ink2">Opening a member&apos;s page is recorded.</p>
+      </div>
+
+      {notice ? <Notice>{notice}</Notice> : null}
+
+      <Section id="account" title="Account">
+        <Facts
+          items={[
+            [
+              "Phone",
+              account.phone_e164 ? (
+                <a href={telUrl(account.phone_e164)} className={textLink}>
+                  {account.phone_e164}
+                </a>
+              ) : (
+                "None"
+              ),
+            ],
+            ["Email", account.email ?? "None"],
+            ["Joined", formatDateTime(account.created_at)],
+            ["Last active", account.last_active_at ? formatDateTime(account.last_active_at) : "Never"],
+            ["State", stateWords(account.state)],
+            ["Reliability", account.reliability ?? "Not set"],
+            ...(account.suspend_reason
+              ? ([[banned ? "Why banned" : "Why suspended", account.suspend_reason]] as [string, ReactNode][])
+              : []),
+            [
+              "Identity check",
+              verification
+                ? [
+                    words(verification.status),
+                    words(verification.provider),
+                    verification.completed_at ? formatDate(verification.completed_at) : null,
+                    verification.doc_last4 ? `ID ending ${verification.doc_last4}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
+                : "Not started",
+            ],
+          ]}
+        />
+      </Section>
+
+      <Section id="do" title="What you can do">
+        {gone ? (
+          <p className="text-sm">This account was deleted.</p>
+        ) : (
+          <div key={round} className="max-w-xl">
+            {!banned ? (
+              <ReasonForm
+                id="message-text"
+                summary="Send them a message"
+                effect="It arrives as a message from Mila, in the app and as a notification. It is kept in their history."
+                label="Message"
+                name="text"
+                confirm="Send message"
+                fields={fields}
+                action={messageMember}
+              />
+            ) : null}
+            {safety && !banned && !suspended ? (
+              <ReasonForm
+                id="suspend-note"
+                summary="Suspend"
+                effect="They get no introductions, can't book and can't send messages until you lift it. Dates already booked stay: cancel them below if they shouldn't go ahead."
+                confirm="Suspend member"
+                danger
+                fields={fields}
+                action={suspendMember}
+              />
+            ) : null}
+            {safety && suspended ? (
+              <ReasonForm
+                id="unsuspend-note"
+                summary="Lift the suspension"
+                effect="They can be introduced, book and write again."
+                confirm="Lift suspension"
+                fields={fields}
+                action={unsuspendMember}
+              />
+            ) : null}
+            {safety && !banned ? (
+              <ReasonForm
+                id="ban-note"
+                summary="Ban"
+                effect="Their upcoming dates are cancelled and the other people refunded, they are signed out, and their number can't sign in again. A ban can be lifted, but nothing cancelled comes back."
+                confirm="Ban member"
+                danger
+                fields={fields}
+                action={banMember}
+              />
+            ) : null}
+            {safety && banned ? (
+              <ReasonForm
+                id="unban-note"
+                summary="Lift the ban"
+                effect="Their account returns to how it was and they can sign in again within about a minute. Cancelled dates and refunds don't come back."
+                confirm="Lift ban"
+                fields={fields}
+                action={unbanMember}
+              />
+            ) : null}
+          </div>
+        )}
+      </Section>
+
+      <Section id="profile" title="Profile">
+        <Facts
+          items={[
+            ["Gender", profile.gender ?? "Not set"],
+            ["Area", profile.area ?? "Not set"],
+            ["Looking for", profile.intent ? words(profile.intent) : "Not set"],
+            ["Work", [profile.job_title, profile.company].filter(Boolean).join(", ") || "Not set"],
+            ["Education", profile.education ?? "Not set"],
+          ]}
+        />
+        {profile.photos.length === 0 ? null : seesPhotos ? (
+          <div className="grid max-w-2xl grid-cols-2 gap-3 wide:grid-cols-4">
+            {profile.photos.map((photo, i) => (
+              <figure key={photo.path}>
+                <PrivatePhoto src={urls.get(photo.path)} alt={`Photo ${i + 1} of ${name(profile)}`} />
+                <figcaption className="text-xs text-ink2">{words(photo.moderation)}</figcaption>
+              </figure>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-ink2">
+            {profile.photos.length} photo{profile.photos.length === 1 ? "" : "s"}. Your role can&apos;t
+            see them.
+          </p>
+        )}
+        <dl className="max-w-prose space-y-2">
+          {profile.prompts.map((prompt) => (
+            <div key={prompt.question}>
+              <dt className="text-xs text-ink2">{prompt.question}</dt>
+              <dd className="break-words">{prompt.answer}</dd>
+            </div>
+          ))}
+        </dl>
+      </Section>
+
+      <Section id="intros" title="Introductions">
+        {member.intros.length === 0 ? (
+          nothing
+        ) : (
+          <ul>
+            {member.intros.map((intro) => (
+              <li key={intro.intro_id} className="border-b border-hairline py-2 text-sm">
+                <Link href={`/admin/members/${intro.with.id}`} className={textLink}>
+                  {name(intro.with)}
+                </Link>{" "}
+                · {words(intro.status)} · {intro.sent_at ? formatDateTime(intro.sent_at) : "not sent"}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section id="dates" title="Dates">
+        {member.dates.length === 0 ? (
+          nothing
+        ) : (
+          <ul key={round}>
+            {member.dates.map((date) => (
+              <li key={date.date_id} className="border-b border-hairline py-2 text-sm [&>details]:border-b-0">
+                <p>
+                  {date.starts_at ? formatDateTime(date.starts_at) : "No time yet"} ·{" "}
+                  {date.venue_name ?? "no café yet"} · with{" "}
+                  <Link href={`/admin/members/${date.with.id}`} className={textLink}>
+                    {name(date.with)}
+                  </Link>{" "}
+                  · {words(date.status)}
+                  {date.cancel_kind ? ` (${words(date.cancel_kind)})` : ""}
+                </p>
+                {safety && cancellable(date) ? (
+                  <CancelDateForm dateId={date.date_id} fields={fields} />
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section id="payments" title="Payments">
+        {member.payments.length === 0 ? (
+          nothing
+        ) : (
+          <ul key={round}>
+            {member.payments.map((payment) => (
+              <li key={payment.payment_id} className="border-b border-hairline py-2 text-sm [&>details]:border-b-0">
+                <p>
+                  {rupees(payment.amount_paise)} · {words(payment.purpose)} · {words(payment.status)} ·{" "}
+                  {formatDateTime(payment.created_at)}
+                </p>
+                {money && refundable(payment.status) ? (
+                  <RefundForm paymentId={payment.payment_id} paid={payment.amount_paise} fields={fields} />
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section id="reports" title="Reports">
+        <Reports title="About them" reports={member.reports_about} linked={safety} />
+        <Reports title="Raised by them" reports={member.reports_by} linked={safety} />
+      </Section>
+
+      <Section id="history" title="History">
+        {history.length === 0 ? (
+          nothing
+        ) : (
+          <ul>
+            {history.map((entry) => (
+              <li key={`${entry.at}-${entry.action}`} className="border-b border-hairline py-2 text-sm">
+                {auditWords(entry.action)} by {actor(entry)} · {formatDateTime(entry.at)}
+                {auditNote(entry.meta) ? (
+                  <span className="block break-words text-ink2">{auditNote(entry.meta)}</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-xs text-ink2">Views of this page are recorded too and not listed here.</p>
+      </Section>
+    </div>
+  );
+}

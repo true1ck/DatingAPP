@@ -322,6 +322,15 @@ select is(
 select ok(
   (select (x ->> 'count')::int >= 1 from jsonb_array_elements(public.admin_home() -> 'queues') x
    where x ->> 'queue' = 'verification'), 'the home page counts it');
+select set_config('t.calls', (select x ->> 'count'
+  from jsonb_array_elements(public.admin_home() -> 'queues') x
+  where x ->> 'queue' = 'verification'), true);
+select tests.as_postgres();
+select public.start_verification(pg_temp.admitted('+919403000091'), 'manual', 'h1');
+select tests.authenticate(pg_temp.t('safety'));
+select is((select x ->> 'count' from jsonb_array_elements(public.admin_home() -> 'queues') x
+  where x ->> 'queue' = 'verification'), current_setting('t.calls'),
+  'a check still without its selfie is not waiting for staff');
 
 create function pg_temp.verify(p_fields jsonb, p_id uuid default current_setting('t.v')::uuid)
 returns jsonb language sql as $$

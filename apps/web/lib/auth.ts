@@ -9,8 +9,8 @@ export type Viewer = {
   /** Staff roles that haven't been revoked. */
   roles: StaffRole[];
   /**
-   * They have a role, but the database doesn't count this session: a second
-   * factor is required and hasn't been given.
+   * They have a role and a second factor is still owed: the database doesn't
+   * count this session, or they set one up and haven't given it.
    */
   needsSecondFactor: boolean;
   partner: { id: string; name: string } | null;
@@ -41,11 +41,18 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   }
 
   const roles = staff.data.map((r) => r.role);
+  // Where the server doesn't require a second step, someone who set one up is
+  // still asked for it here.
+  let missed = false;
+  if (roles.length > 0 && data.user.factors?.some((f) => f.status === "verified")) {
+    const claims = await supabase.auth.getClaims();
+    missed = claims.data?.claims.aal !== "aal2";
+  }
   return {
     userId,
     email: data.user.email ?? null,
     roles,
-    needsSecondFactor: roles.length > 0 && isStaff.data !== true,
+    needsSecondFactor: roles.length > 0 && (isStaff.data !== true || missed),
     partner,
   };
 });

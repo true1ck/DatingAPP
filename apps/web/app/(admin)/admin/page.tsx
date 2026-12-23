@@ -15,7 +15,7 @@ import type { RunSummary } from "@/lib/admin/matches";
 import { requireStaff } from "@/lib/auth";
 import { errorText, rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime, waitingFor, words } from "@/lib/format";
-import { hasRole, ownerOnly, reviewerRoles } from "@/lib/roles";
+import { hasRole, ownerOnly, reviewerRoles, safetyRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { acknowledgeAlert } from "./actions";
 
@@ -51,6 +51,34 @@ async function reviewerView(supabase: Client) {
   return { profileQueue, editQueue, pairs: pairs.count ?? 0, latest };
 }
 
+type Queue = { queue: string; count: number; overdue: number; oldest_at: string | null };
+
+/** What the person on call has waiting. */
+async function safetyQueue(supabase: Client): Promise<Queue | undefined> {
+  const home = await supabase.rpc("admin_home");
+  if (home.error) fail("admin_home", home.error.code);
+  return (home.data as unknown as { queues: Queue[] }).queues.find((q) => q.queue === "safety");
+}
+
+/** The page an alert is about, for those who may open it. */
+function alertLink(
+  alert: { kind: string; context: unknown },
+  roles: Parameters<typeof hasRole>[0],
+): { href: string; label: string } | null {
+  const context = (alert.context ?? {}) as { report_id?: unknown; checkin_id?: unknown };
+  if (hasRole(roles, safetyRoles)) {
+    if (typeof context.checkin_id === "string") {
+      return { href: `/admin/safety/checkin/${context.checkin_id}`, label: "Open incident" };
+    }
+    if (typeof context.report_id === "string") {
+      return { href: `/admin/safety/${context.report_id}`, label: "Open report" };
+    }
+  }
+  return alert.kind.startsWith("slots_") && hasRole(roles, ownerOnly)
+    ? { href: "/admin/venues", label: "Add times" }
+    : null;
+}
+
 export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   // Layouts don't re-run on every navigation, so each page checks for itself.
   const viewer = await requireStaff();
@@ -59,7 +87,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
 
   const alerts = await supabase
     .from("ops_alerts")
-    .select("id, kind, severity, text, created_at, acked_at")
+    .select("id, kind, severity, text, context, created_at, acked_at")
     .is("resolved_at", null)
     .order("severity")
     .order("created_at", { ascending: false })
@@ -67,6 +95,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   if (alerts.error) throw new Error(`ops_alerts failed: ${rpcCode(alerts.error)}`);
 
   const view = hasRole(viewer.roles, reviewerRoles) ? await reviewerView(supabase) : null;
+  const safety = hasRole(viewer.roles, safetyRoles) ? await safetyQueue(supabase) : undefined;
   const problem = errorText({}, params.error);
   const oldest = (since: string | undefined) =>
     since ? `oldest waiting ${waitingFor(since)}` : "nothing waiting";
@@ -76,6 +105,30 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       <PageHead context={formatDate(new Date().toISOString())} title="Overview" />
       {params.denied ? <ErrorNotice>Your role can&apos;t open that page.</ErrorNotice> : null}
       {problem ? <ErrorNotice>{problem}</ErrorNotice> : null}
+
+      {safety ? (
+        <section aria-labelledby="safety" className="space-y-3">
+          <h2 id="safety" className="font-serif text-[28px]">
+            Safety
+          </h2>
+          <Figures
+            items={[
+              {
+                value: safety.count,
+                label: "reports and incidents",
+                note: oldest(safety.oldest_at ?? undefined),
+                urgent: safety.count > 0,
+              },
+              { value: safety.overdue, label: "past their time", urgent: safety.overdue > 0 },
+            ]}
+          />
+          <p className="text-sm">
+            <Link href="/admin/safety" className={textLink}>
+              Open the safety queue
+            </Link>
+          </p>
+        </section>
+      ) : null}
 
       {view ? (
         <>
@@ -157,34 +210,37 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           <p className="text-sm text-ink2">No open alerts.</p>
         ) : (
           <ul className="border-t border-ink">
-            {alerts.data.map((alert) => (
-              <li
-                key={alert.id}
-                className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-3"
-              >
-                <div className="min-w-0">
-                  <p className={alert.severity === "p0" ? "font-medium text-danger" : ""}>
-                    {alert.severity === "p0" ? "Urgent: " : ""}
-                    {alert.text}
-                  </p>
-                  <p className="text-xs text-ink2">
-                    {formatDateTime(alert.created_at)}
-                    {alert.acked_at ? ` · acknowledged ${formatDateTime(alert.acked_at)}` : ""}
-                  </p>
-                </div>
-                {alert.kind.startsWith("slots_") && hasRole(viewer.roles, ownerOnly) ? (
-                  <Link href="/admin/venues" className={`${textLink} text-sm`}>
-                    Add times
-                  </Link>
-                ) : null}
-                {alert.acked_at ? null : (
-                  <form action={acknowledgeAlert}>
-                    <input type="hidden" name="alert_id" value={alert.id} />
-                    <SubmitButton className={button.quiet}>Acknowledge</SubmitButton>
-                  </form>
-                )}
-              </li>
-            ))}
+            {alerts.data.map((alert) => {
+              const link = alertLink(alert, viewer.roles);
+              return (
+                <li
+                  key={alert.id}
+                  className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-3"
+                >
+                  <div className="min-w-0">
+                    <p className={alert.severity === "p0" ? "font-medium text-danger" : ""}>
+                      {alert.severity === "p0" ? "Urgent: " : ""}
+                      {alert.text}
+                    </p>
+                    <p className="text-xs text-ink2">
+                      {formatDateTime(alert.created_at)}
+                      {alert.acked_at ? ` · acknowledged ${formatDateTime(alert.acked_at)}` : ""}
+                    </p>
+                  </div>
+                  {link ? (
+                    <Link href={link.href} className={`${textLink} text-sm`}>
+                      {link.label}
+                    </Link>
+                  ) : null}
+                  {alert.acked_at ? null : (
+                    <form action={acknowledgeAlert}>
+                      <input type="hidden" name="alert_id" value={alert.id} />
+                      <SubmitButton className={button.quiet}>Acknowledge</SubmitButton>
+                    </form>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

@@ -655,17 +655,6 @@ begin
   return v_partner;
 end $$;
 
-create function public.partner_event_status(p_event public.events) returns text
-language sql stable set search_path = '' as $$
-  select case
-    when (p_event).cancelled_at is not null then 'cancelled'
-    when (p_event).approved_at is not null then
-      case when (p_event).ends_at <= now() then 'past' else 'live' end
-    when (p_event).submitted_at is not null and (p_event).starts_at > now()
-      then 'waiting_approval'
-    else 'draft' end;
-$$;
-
 create function public.partner_event_json(p_event_id uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
@@ -682,7 +671,12 @@ language sql stable security definer set search_path = '' as $$
     'age_max', e.age_max,
     'target_women_share', e.target_women_share,
     'price_paise', e.price_paise,
-    'status', public.partner_event_status(e),
+    'status', case
+      when e.cancelled_at is not null then 'cancelled'
+      when e.approved_at is not null then
+        case when e.ends_at <= now() then 'past' else 'live' end
+      when e.submitted_at is not null and e.starts_at > now() then 'waiting_approval'
+      else 'draft' end,
     'review_note', e.review_note,
     'counts', jsonb_build_object(
       'going', g.going,
@@ -1014,16 +1008,17 @@ grant execute on function public.partner_check_in(uuid, text) to authenticated;
 ---------------------------------------------------------------------------
 -- Codes and money
 ---------------------------------------------------------------------------
-create function public.partner_code_json(p_code public.partner_codes) returns jsonb
+create function public.partner_code_json(p_code text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
-    'code', (p_code).code,
-    'event_id', (p_code).event_id,
-    'uses', (p_code).uses,
-    'max_uses', (p_code).max_uses,
-    'is_active', (p_code).is_active,
+    'code', c.code,
+    'event_id', c.event_id,
+    'uses', c.uses,
+    'max_uses', c.max_uses,
+    'is_active', c.is_active,
     'url', nullif(rtrim(public.cfg('site_url') #>> '{}', '/'), '')
-           || case when (p_code).event_id is null then '/p/' else '/e/' end || (p_code).code);
+           || case when c.event_id is null then '/p/' else '/e/' end || c.code)
+  from public.partner_codes c where c.code = p_code;
 $$;
 
 create function public.partner_codes_list() returns jsonb
@@ -1031,7 +1026,7 @@ language plpgsql stable security definer set search_path = '' as $$
 declare v_partner uuid := public.require_partner();
 begin
   return coalesce((
-    select jsonb_agg(public.partner_code_json(c) order by c.created_at desc, c.code)
+    select jsonb_agg(public.partner_code_json(c.code) order by c.created_at desc, c.code)
     from public.partner_codes c where c.partner_id = v_partner), '[]'::jsonb);
 end $$;
 grant execute on function public.partner_codes_list() to authenticated;
@@ -1073,7 +1068,7 @@ begin
         detail = 'That code is in use. Try another.';
     end if;
   end loop;
-  return public.partner_code_json(v_row);
+  return public.partner_code_json(v_row.code);
 end $$;
 grant execute on function public.partner_code_create(text, uuid, int) to authenticated;
 
@@ -1143,7 +1138,7 @@ begin
     'month', public.partner_figures(v_partner, v_month),
     'all_time', public.partner_figures(v_partner, '-infinity'),
     'referral', (select jsonb_build_object('code', c.code,
-                   'url', public.partner_code_json(c) ->> 'url')
+                   'url', public.partner_code_json(c.code) ->> 'url')
                  from public.partner_codes c
                  where c.partner_id = v_partner and c.event_id is null and c.is_active
                    and (c.max_uses is null or c.uses < c.max_uses)
@@ -1466,11 +1461,14 @@ begin
   end if;
 
   if public.is_staff(array['owner', 'safety']::public.staff_role[]) then
-    select coalesce(array_agg(v.created_at), '{}'),
-           count(*) filter (where v.created_at < now() - interval '48 hours')
+    select coalesce(array_agg(coalesce(v.selfie_at, v.created_at)), '{}'),
+           count(*) filter (
+             where coalesce(v.selfie_at, v.created_at) < now() - interval '48 hours')
     into v_times, v_late
     from public.verifications v
-    where v.provider = 'manual' and v.status = 'pending' and v.user_id <> v_staff;
+    join public.profiles p on p.id = v.user_id
+      and p.onboarding_state not in ('banned', 'deleted')
+    where v.status = 'pending' and v.step = 'call' and v.user_id <> v_staff;
     v_queues := v_queues || public.queue_summary('verification', v_times, v_late);
 
     select coalesce(array_agg(x.at), '{}'), count(*) filter (where x.respond_by < now())
