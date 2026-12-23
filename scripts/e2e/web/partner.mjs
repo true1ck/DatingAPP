@@ -58,8 +58,8 @@ const scratch = mkdtempSync(join(tmpdir(), "mila-partner-"));
 const browsers = [];
 const blocked = [];
 
-async function launch(args = []) {
-  const browser = await chromium.launch({ args });
+async function launch(options = {}) {
+  const browser = await chromium.launch(options);
   browsers.push(browser);
   return browser;
 }
@@ -75,9 +75,11 @@ async function visitor(browser, options = {}) {
 }
 
 const path = (page) => new URL(page.url()).pathname;
+/** Whether it comes to be on screen: some text is also in the menu a wide screen hides. */
 const visible = async (locator) => {
-  await locator.first().waitFor({ timeout: 10_000 }).catch(() => {});
-  return (await locator.count()) > 0 && (await locator.first().isVisible());
+  const shown = locator.filter({ visible: true }).first();
+  await shown.waitFor({ timeout: 10_000 }).catch(() => {});
+  return (await shown.count()) > 0;
 };
 const says = (page, text) => visible(page.getByText(text, { exact: false }));
 
@@ -148,8 +150,8 @@ try {
   await owner.page.goto(`${web}/admin/partners/new`);
   const fill = async (label, value) => owner.page.getByLabel(label, { exact: true }).fill(value);
   await fill("Partner name", PARTNER);
-  await owner.page.getByLabel("Kind").selectOption("run_club");
-  await owner.page.getByLabel("City").selectOption("blr");
+  await owner.page.getByLabel("Kind", { exact: true }).selectOption("run_club");
+  await owner.page.getByLabel("City", { exact: true }).selectOption("blr");
   await fill("Contact email", "cafe@e2e.test");
   await fill("Share of date passes (%)", "80");
   await fill("For how many months", "12");
@@ -178,13 +180,13 @@ try {
   psql(`insert into public.partner_codes (code, partner_id) values ('E2ERIVAL', '${rivalId}')`);
 
   await owner.page.goto(partnerUrl);
-  await owner.page.getByLabel("Work email").fill("both@e2e.test");
+  await owner.page.getByLabel("Work email", { exact: true }).fill("both@e2e.test");
   await owner.page.getByRole("button", { name: "Invite" }).click();
   check("someone on another partner is not moved, and no link is shown",
     (await says(owner.page, "already opens another partner")) &&
       (await owner.page.getByLabel("Sign-in link").count()) === 0);
 
-  await owner.page.getByLabel("Work email").fill("host@e2e.test");
+  await owner.page.getByLabel("Work email", { exact: true }).fill("host@e2e.test");
   await owner.page.getByRole("button", { name: "Invite" }).click();
   const link = await invitedLink(owner.page, "host@e2e.test");
   check("the host's link points at this site", link.startsWith(`${web}/auth/callback?token_hash=`), link.split("?")[0]);
@@ -231,24 +233,24 @@ try {
         select '${CAFE}', 'blr', id, '9 Park Road' from public.areas
         where city_code = 'blr' order by name limit 1`);
   await page.goto(`${web}/partner/events/new`);
-  await page.getByLabel("Title").fill(TITLE);
-  await page.getByLabel("Description (optional)").fill("Five easy kilometres. Call 98765 43210.");
-  await page.getByLabel("Date").fill(isoDay(3));
-  await page.getByLabel("Starts").fill("07:00");
-  await page.getByLabel("Ends").fill("09:00");
-  await page.getByLabel("Places").fill("10");
-  await page.getByLabel("Price at the door (₹)").fill("200");
+  await page.getByLabel("Title", { exact: true }).fill(TITLE);
+  await page.getByLabel("Description (optional)", { exact: true }).fill("Five easy kilometres. Call 98765 43210.");
+  await page.getByLabel("Date", { exact: true }).fill(isoDay(3));
+  await page.getByLabel("Starts", { exact: true }).fill("07:00");
+  await page.getByLabel("Ends", { exact: true }).fill("09:00");
+  await page.getByLabel("Places", { exact: true }).fill("10");
+  await page.getByLabel("Price at the door (₹)", { exact: true }).fill("200");
   await page.getByRole("button", { name: "Send for approval" }).click();
   check("sending needs a café", await says(page, "Café: pick one from the list."));
   const venue = psql(`select id from public.venues where name = '${CAFE}'`);
-  await page.getByLabel("Café").selectOption(venue);
+  await page.getByLabel("Café", { exact: true }).selectOption(venue);
   await page.getByRole("button", { name: "Send for approval" }).click();
   check("a phone number in the words is refused, and what was typed stays",
     (await says(page, "Leave phone numbers, links and handles out")) &&
-      (await page.getByLabel("Title").inputValue()) === TITLE &&
-      (await page.getByLabel("Date").inputValue()) === isoDay(3));
-  await page.getByLabel("Description (optional)").fill("Five easy kilometres, then coffee.");
-  await page.getByLabel("Picture (optional)").setInputFiles({
+      (await page.getByLabel("Title", { exact: true }).inputValue()) === TITLE &&
+      (await page.getByLabel("Date", { exact: true }).inputValue()) === isoDay(3));
+  await page.getByLabel("Description (optional)", { exact: true }).fill("Five easy kilometres, then coffee.");
+  await page.getByLabel("Picture (optional)", { exact: true }).setInputFiles({
     name: "run.jpg",
     mimeType: "image/jpeg",
     buffer: TINY_JPEG,
@@ -269,7 +271,7 @@ try {
   check("the picture shows", (await picture.evaluate((img) => img.naturalWidth)) > 0);
 
   await page.getByRole("link", { name: "Edit" }).click();
-  await page.getByLabel("Youngest age").fill("23");
+  await page.getByLabel("Youngest age", { exact: true }).fill("23");
   await page.getByRole("button", { name: "Send for approval" }).click();
   await page.waitForURL(/done=submitted/);
   check("edited and sent for approval",
@@ -300,7 +302,8 @@ try {
 
   await page.goto(`${web}/partner/events/${eventId}`);
   check("it is live, and can no longer be edited",
-    (await says(page, "Live")) && (await page.getByRole("link", { name: "Edit" }).count()) === 0);
+    (await visible(page.getByText("Live", { exact: true }))) &&
+      (await page.getByRole("link", { name: "Edit" }).count()) === 0);
   await page.goto(`${web}/partner/events/${eventId}/edit`);
   check("not even by its address", await says(page, "can't be changed any more"));
   await page.goto(`${web}/partner/events/${eventId}`);
@@ -325,12 +328,15 @@ try {
   await look(page, "partner-codes");
 
   // ------------------------------------------------------------------- guests
-  const names = ["Asha", "Meera", "Ravi", "Kiran", "Dev", "Farah", "Zoya"];
+  const people = [
+    ["Asha", "woman"], ["Meera", "woman"], ["Ravi", "man"], ["Kiran", "man"],
+    ["Dev", "man"], ["Farah", "woman"], ["Zoya", "woman"],
+  ];
   const guests = {};
-  for (const [i, name] of names.entries()) {
+  for (const [i, [name, gender]] of people.entries()) {
     guests[name] = await member(
       PHONES[i],
-      `first_name = '${name}', gender = '${i % 2 ? "man" : "woman"}', city_code = 'blr',
+      `first_name = '${name}', gender = '${gender}', city_code = 'blr',
        birth_date = date '1996-01-01', onboarding_state = 'active'`,
     );
   }
@@ -400,10 +406,14 @@ try {
 
   // A second phone at the door, with a ticket in front of its camera.
   const signedIn = await host.context.storageState();
-  const camera = await launch([
-    "--use-fake-device-for-media-stream",
-    `--use-file-for-fake-video-capture=${cameraFile(tickets.Ravi)}`,
-  ]);
+  // The default headless build has no camera at all; the full one takes a file.
+  const camera = await launch({
+    channel: "chromium",
+    args: [
+      "--use-fake-device-for-media-stream",
+      `--use-file-for-fake-video-capture=${cameraFile(tickets.Ravi)}`,
+    ],
+  });
   const phone = await visitor(camera, {
     storageState: signedIn,
     viewport: { width: 390, height: 844 },

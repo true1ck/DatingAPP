@@ -86,9 +86,10 @@ export default async function EarningsPage({ searchParams }: PageProps<"/partner
                 </tr>
               ))}
               <tr className="font-medium">
-                <td data-label="When">Total</td>
-                <td className="max-wide:hidden" />
-                <td data-label="Amount" className="tabular-nums">
+                <td colSpan={2} className="max-wide:hidden">
+                  Total
+                </td>
+                <td data-label="Total" className="tabular-nums">
                   {paise(total)}
                 </td>
               </tr>

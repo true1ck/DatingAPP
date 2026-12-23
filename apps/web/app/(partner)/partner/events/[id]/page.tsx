@@ -34,7 +34,8 @@ import { cancelEvent, sendEvent } from "../actions";
 
 export const metadata: Metadata = { title: "Event" };
 
-const heading = "border-b border-ink pb-1 font-serif text-[28px] leading-tight";
+// No rule under it: the figures and the lists below draw their own.
+const heading = "font-serif text-[28px] leading-tight";
 
 function Back() {
   return (
