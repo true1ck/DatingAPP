@@ -20,6 +20,7 @@ final class SupabaseConsentRepository implements ConsentRepository {
   Future<List<ConsentRecord>> consents() => _rpc.call(
     'get_consents',
     parse: (data) => asList(data, ConsentRecord.fromJson),
+    optional: true,
   );
 
   @override
@@ -27,5 +28,5 @@ final class SupabaseConsentRepository implements ConsentRepository {
       _rpc.command('set_consent', {
         'purpose': purpose.wire,
         'granted': granted,
-      });
+      }, true);
 }
