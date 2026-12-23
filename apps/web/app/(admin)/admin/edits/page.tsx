@@ -18,7 +18,7 @@ import {
 } from "@/lib/admin/review";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
-import { formatDateTime, waitingFor } from "@/lib/format";
+import { formatDateTime, waitingFor, words } from "@/lib/format";
 import { reviewerRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { moderate } from "./actions";
@@ -54,7 +54,14 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
   if (error) return <ErrorNotice>{editError(rpcCode(error))}</ErrorNotice>;
 
   const items = data as unknown as ModerationItem[];
-  const urls = await signedPhotoUrls(items.flatMap((i) => (i.photo_path ? [i.photo_path] : [])));
+  const urls = await signedPhotoUrls([
+    ...new Set(
+      items.flatMap((i) => [
+        ...(i.photo_path ? [i.photo_path] : []),
+        ...(i.photos ?? []).map((p) => p.storage_path),
+      ]),
+    ),
+  ]);
   const message = editError(code);
   const count = items.length >= EDIT_QUEUE_LIMIT ? `${items.length}+` : String(items.length);
 
@@ -97,6 +104,19 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
                   <p className="max-w-prose font-serif text-[22px] leading-snug break-words whitespace-pre-wrap">
                     {text}
                   </p>
+                ) : null}
+                {item.photos?.length ? (
+                  <div className="grid max-w-2xl grid-cols-2 gap-3 wide:grid-cols-4">
+                    {item.photos.map((p, i) => (
+                      <figure key={p.photo_id}>
+                        <PrivatePhoto
+                          src={urls.get(p.storage_path)}
+                          alt={`Photo ${i + 1} of ${item.first_name}`}
+                        />
+                        <figcaption className="text-xs text-ink2">{words(p.moderation)}</figcaption>
+                      </figure>
+                    ))}
+                  </div>
                 ) : null}
                 {effect ? <p className="max-w-prose text-xs text-ink2">{effect}</p> : null}
                 {visible ? null : (

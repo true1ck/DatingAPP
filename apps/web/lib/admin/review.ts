@@ -43,6 +43,8 @@ export type ModerationItem = {
   company: string | null;
   education: string | null;
   photo_path: string | null;
+  /** The member's photos, for items about the profile as a whole. */
+  photos: { photo_id: string; storage_path: string; position: number; moderation: string }[] | null;
   prompt_answer: string | null;
   note_text: string | null;
   /** Chat messages only: what was written, and up to five messages before it. */
