@@ -50,6 +50,7 @@ jobs:
       - run: |
           cp supabase/.env.example supabase/.env
           cp supabase/functions/.env.example supabase/functions/.env
+          node tools/fakes/fcm-account.mjs >> supabase/functions/.env
       - run: npx supabase start -x studio,imgproxy,logflare,vector,supavisor
       - name: Point the web app at the local stack
         run: |
@@ -59,6 +60,7 @@ jobs:
       - run: npm run e2e:phone
       - run: npm run e2e:onboarding
       - run: npm run e2e:matching
+      - run: npm run e2e:intros
       - run: npm run web:build
       - name: Browser checks against the built web app
         run: |
