@@ -9,6 +9,7 @@ import { createPublicKey, randomInt, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
+  INTERNAL_API,
   check,
   client,
   finish,
@@ -130,7 +131,7 @@ try {
     public_key: createPublicKey(account.private_key).export({ type: "spki", format: "pem" }),
   });
   psql(`delete from vault.secrets where name in ('project_url', 'cron_secret');
-        select vault.create_secret('http://supabase_kong_mila:8000', 'project_url');
+        select vault.create_secret('${INTERNAL_API}', 'project_url');
         select vault.create_secret('${secrets.CRON_SECRET}', 'cron_secret');
         update public.app_config set value = '"https://mila.example"' where key = 'site_url';`);
 

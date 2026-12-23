@@ -5,6 +5,7 @@
 // Run with the local stack up: npm run e2e:verification
 import { createHash, createHmac, randomInt, randomUUID } from "node:crypto";
 import {
+  INTERNAL_API,
   check,
   client,
   finish,
@@ -15,8 +16,8 @@ import {
   signInByPhone,
   sleep,
   smsCode,
-  staffUser,
   stackEnv,
+  staffUser,
   startFakes,
   until,
 } from "./lib.mjs";
@@ -94,7 +95,7 @@ try {
   set("sms_ip_hourly_cap", "1000");
   psql(`delete from public.sms_sends; delete from public.rate_limits where bucket = 'auth_verify';
         delete from vault.secrets where name in ('project_url', 'cron_secret');
-        select vault.create_secret('http://supabase_kong_mila:8000', 'project_url');
+        select vault.create_secret('${INTERNAL_API}', 'project_url');
         select vault.create_secret('${secrets.CRON_SECRET}', 'cron_secret');`);
 
   // --- Who may create an account ----------------------------------------------
