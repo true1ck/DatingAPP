@@ -1,0 +1,83 @@
+/* GENERATED FILE. Do not edit. Source: packages/design-tokens/tokens.json */
+:root {
+  --mila-paper: #FFFFFF;
+  --mila-soft: #F4F4F2;
+  --mila-ink: #0A0A0A;
+  --mila-ink2: #6B6B6B;
+  --mila-ink3: #9A9A9A;
+  --mila-hairline: #E9E9E6;
+  --mila-field-line: #8A8A86;
+  --mila-chip-line: #DCDCD8;
+  --mila-accent: #FF4D2E;
+  --mila-on-accent: #0A0A0A;
+  --mila-accent-text: #C4361A;
+  --mila-danger: #B42335;
+  --mila-on-danger: #FFFFFF;
+  --mila-space-1: 4px;
+  --mila-space-2: 8px;
+  --mila-space-3: 12px;
+  --mila-space-4: 16px;
+  --mila-space-5: 20px;
+  --mila-space-6: 24px;
+  --mila-space-8: 32px;
+  --mila-space-10: 40px;
+  --mila-space-14: 56px;
+  --mila-radius-photo: 0px;
+  --mila-radius-thumb: 4px;
+  --mila-radius-chip: 9px;
+  --mila-radius-button: 12px;
+  --mila-radius-sheet: 22px;
+  --mila-radius-pill: 999px;
+  --mila-font-serif: 'Instrument Serif';
+  --mila-font-sans: 'Geist';
+}
+
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) {
+  --mila-paper: #0F0F0F;
+  --mila-soft: #1B1B1A;
+  --mila-ink: #F6F6F4;
+  --mila-ink2: #A8A8A5;
+  --mila-ink3: #6F6F6C;
+  --mila-hairline: #2A2A29;
+  --mila-field-line: #7A7A78;
+  --mila-chip-line: #3A3A38;
+  --mila-accent: #FF4D2E;
+  --mila-on-accent: #0A0A0A;
+  --mila-accent-text: #FF8066;
+  --mila-danger: #FF7A86;
+  --mila-on-danger: #0A0A0A;
+}
+}
+
+:root[data-theme="dark"] {
+  --mila-paper: #0F0F0F;
+  --mila-soft: #1B1B1A;
+  --mila-ink: #F6F6F4;
+  --mila-ink2: #A8A8A5;
+  --mila-ink3: #6F6F6C;
+  --mila-hairline: #2A2A29;
+  --mila-field-line: #7A7A78;
+  --mila-chip-line: #3A3A38;
+  --mila-accent: #FF4D2E;
+  --mila-on-accent: #0A0A0A;
+  --mila-accent-text: #FF8066;
+  --mila-danger: #FF7A86;
+  --mila-on-danger: #0A0A0A;
+}
+
+.mila-photo {
+  --mila-paper: #0A0A0A;
+  --mila-soft: #1B1B1A;
+  --mila-ink: #FFFFFF;
+  --mila-ink2: #BDBDBD;
+  --mila-ink3: #7A7A78;
+  --mila-hairline: #262626;
+  --mila-field-line: #7A7A78;
+  --mila-chip-line: #3A3A38;
+  --mila-accent: #FF4D2E;
+  --mila-on-accent: #0A0A0A;
+  --mila-accent-text: #FF8066;
+  --mila-danger: #FF7A86;
+  --mila-on-danger: #0A0A0A;
+}
