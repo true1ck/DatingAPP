@@ -175,6 +175,19 @@ first. Set any of these with `sudo mila config set <KEY>`.
 **Cafés.** Dates are booked at cafés and times that an owner adds on the staff site, under
 `/admin/venues`. Until a city has a café with free times, a mutual yes there has nothing to book.
 
+**The date pass (off).** Nothing mentions money until you switch it on. Set `RAZORPAY_KEY_ID`,
+`RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` with `sudo mila config set`. In the Razorpay
+dashboard add a webhook with that same secret for
+`https://api.mila.example.in/functions/v1/razorpay-webhook` and the events `payment.authorized`,
+`payment.captured`, `payment.failed`, `order.paid`, `refund.created`, `refund.processed` and
+`refund.failed`. Then:
+
+```sh
+db "update public.app_config set value = 'true' where key = 'payments_enabled'"
+```
+
+The apps show it within five minutes. This has only been tried against a stand-in.
+
 **A second opinion on chat messages (off).** The scam rules in the database always run. A model can
 also be asked to queue suspicious messages for a person; the words are sent without names or ids.
 Name that processor in the consent notice first. Then set the key and a model id, and switch it on:
@@ -345,6 +358,8 @@ Nothing below can be tested without your own accounts and hardware.
 - [ ] A new person can get through the identity check: with manual checks that needs the staff
       screen for the video-call queue (section 5) and someone to make the calls
 - [ ] Both addresses open with a valid certificate from a phone on mobile data
+- [ ] If you sell the date pass: pay for a date and cancel it, with Razorpay test keys and then
+      live ones, and see the refund arrive
 - [ ] A sign-in code arrives on Jio, Airtel and Vi numbers
 - [ ] A staff sign-in email arrives (not in spam)
 - [ ] A push notification arrives on an Android phone
