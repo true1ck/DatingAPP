@@ -37,7 +37,11 @@ services:
       ANTHROPIC_BASE_URL: http://fakes:8200/anthropic
       ANTHROPIC_API_KEY: local-only-ai-key
       CHAT_SCREEN_MODEL: local-stand-in-model
-      VERIFICATION_PROVIDER: sandbox
+      # Which identity check runs is app_config verification_mode, as the
+      # end-to-end scripts switch it.
+      CASHFREE_CLIENT_ID: local-only-cashfree-id
+      CASHFREE_CLIENT_SECRET: local-only-cashfree-secret
+      CASHFREE_BASE_URL: http://fakes:8200/cashfree
       # Any value the test harness can read will do; this one is generated.
       SANDBOX_WEBHOOK_SECRET: ${CRON_SECRET}
       ENGINE_URL: ${MILA_CI_ENGINE_URL:-http://engine:8100}

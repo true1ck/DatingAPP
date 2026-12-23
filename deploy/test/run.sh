@@ -168,6 +168,8 @@ mila migrate
 
 step "The public door"
 node "$test_dir/check.mjs"
+step "Guessed codes and made-up addresses"
+node "$test_dir/lock.mjs"
 if [ -f "$repo/apps/mobile/web/index.html" ]; then
   step "The app in a browser"
   (cd "$repo" && node "$test_dir/app.mjs")
@@ -177,10 +179,12 @@ step "A sign-in link from mila staff link"
 (cd "$repo" && node "$test_dir/staff-link.mjs")
 
 step "End-to-end scripts"
-"$test_dir/e2e.sh" phone_sign_in onboarding matching intros date chat safety
+"$test_dir/e2e.sh" phone_sign_in onboarding matching intros date chat safety verification
 "$test_dir/e2e.sh" web_sign_in
-if [ -f "$repo/scripts/e2e/web/pages.mjs" ]; then "$test_dir/e2e.sh" web/pages; fi
-for check in onboarding mutual_yes; do
+for check in pages ops; do
+  if [ -f "$repo/scripts/e2e/web/$check.mjs" ]; then "$test_dir/e2e.sh" "web/$check"; fi
+done
+for check in onboarding mutual_yes book_and_chat; do
   if [ -f "$repo/scripts/e2e/app/$check.mjs" ]; then "$test_dir/e2e.sh" "app/$check"; fi
 done
 
