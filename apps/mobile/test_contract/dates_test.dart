@@ -52,24 +52,31 @@ void main() {
 
       final released = await asha.releaseSlot(pair.dateId);
       expect(released.step, DateStep.chooseSlot);
-      await asha.book(pair.dateId, first.slotId);
+      // Letting go draws the offers again, so the app reads them again.
+      final slot = (await asha.options(pair.dateId)).options.first.slotId;
+      await asha.book(pair.dateId, slot);
 
       final his = await ravi.date(pair.dateId);
       expect(his.step, DateStep.confirmSlot);
-      expect(his.slot?.slotId, first.slotId);
+      expect(his.slot?.slotId, slot);
 
-      // Her screen hears about his answer over Realtime.
+      // Her screen hears about his answer over Realtime. It is told twice on
+      // connecting, the second time once changes are being sent.
+      final ready = Completer<void>();
       final nudged = Completer<void>();
+      var signals = 0;
       final changes = asha.changes().listen((_) {
-        if (!nudged.isCompleted) nudged.complete();
+        signals++;
+        if (signals == 2) ready.complete();
+        if (signals == 3) nudged.complete();
       });
-      await Future<void>.delayed(const Duration(seconds: 3));
-      final booked = await ravi.book(pair.dateId, first.slotId);
+      addTearDown(changes.cancel);
+      await ready.future.timeout(const Duration(seconds: 20));
+      final booked = await ravi.book(pair.dateId, slot);
       expect(booked.date.step, anyOf(DateStep.booked, DateStep.today));
       expect(booked.date.conversationId, isNotNull);
       expect(booked.date.chatOpen, isTrue);
       await nudged.future.timeout(const Duration(seconds: 20));
-      await changes.cancel();
 
       final mine = await asha.date(pair.dateId);
       expect(mine.cancelPolicy.canCancel, isTrue);

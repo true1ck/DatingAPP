@@ -51,12 +51,14 @@ void main() {
 
     test('a message sent twice arrives once, live, and is read', () async {
       final live = <Message>[];
+      // Told twice: on joining, and again once changes are being sent.
       final connected = Completer<void>();
+      var connections = 0;
       final arrived = Completer<void>();
       final signals = ravi.watch(conversationId).listen((signal) {
         switch (signal) {
           case ChatConnected():
-            if (!connected.isCompleted) connected.complete();
+            if (++connections == 2) connected.complete();
           case ChatMessageSignal(:final message):
             live.add(message);
             if (!arrived.isCompleted) arrived.complete();
