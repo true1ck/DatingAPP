@@ -1,6 +1,423 @@
 {
   "datesTitle": "Dates",
-  "datesBookTitle": "Book your date",
-  "datesDetailTitle": "Your date",
-  "datesCancelTitle": "Cancel date"
+  "datesBack": "Back",
+  "datesLoading": "Loading your dates",
+  "datesStale": "Couldn't refresh. This is what we had.",
+  "datesEmptyTitle": "No dates yet",
+  "datesEmptyMessage": "When you both say yes, you'll pick a café here.",
+  "datesPickOne": "Choose a date to see it here.",
+  "datesNotFound": "We couldn't find this date.",
+  "datesSectionAlso": "Also coming up",
+  "datesSectionEarlier": "Earlier",
+  "datesUnread": "{count, plural, one{1 new message} other{{count} new messages}}",
+  "@datesUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "datesWith": "Coffee with {name}",
+  "@datesWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesDayTime": "{day}, {time}",
+  "@datesDayTime": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "datesAtToday": "today, {time}",
+  "@datesAtToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "datesAtTomorrow": "tomorrow, {time}",
+  "@datesAtTomorrow": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowChoose": "Pick a time",
+  "datesRowChooseBy": "Pick a time by {when}",
+  "@datesRowChooseBy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowWaitForOther": "Waiting for {name} to confirm",
+  "@datesRowWaitForOther": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowConfirm": "{name} picked a time. Confirm it.",
+  "@datesRowConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowPay": "Pay the date pass to book",
+  "datesRowWaitForPayment": "Waiting for {name} to pay",
+  "@datesRowWaitForPayment": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowNoSlots": "We're arranging times",
+  "datesRowBooked": "Booked",
+  "datesRowToday": "Today",
+  "datesRowTodayAt": "Today, {time}",
+  "@datesRowTodayAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowFeedback": "Tell us how it went",
+  "datesRowCompleted": "You met",
+  "datesRowMetOn": "You met on {date}",
+  "@datesRowMetOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowNoShow": "Marked as missed",
+  "datesRowLapsed": "Not booked in time",
+  "datesRowCancelled": "Cancelled",
+  "datesRowUnknown": "Something changed",
+  "datesSafety": "Safety for the day",
+  "datesSafetyHint": "Share it with a friend, check in, get help",
+  "datesMessage": "Message",
+  "datesMessageUnread": "{count, plural, one{Message (1 new)} other{Message ({count} new)}}",
+  "@datesMessageUnread": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "datesDirections": "Directions",
+  "datesAddToCalendar": "Add to calendar",
+  "datesNoMaps": "We couldn't open maps on this device.",
+  "datesNoCalendar": "We couldn't make the calendar file.",
+  "datesMutualTitle": "It's mutual.",
+  "datesMutualSubtitle": "You and {name} both said yes. Pick a time.",
+  "@datesMutualSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesBookBy": "Pick a time by {when}.",
+  "@datesBookBy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesNewTimes": "Here are other times.",
+  "datesSlotGone": "No longer free",
+  "datesTravelMine": "{minutes} min for you",
+  "@datesTravelMine": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "datesMenu": "First-date menu: {menu}",
+  "@datesMenu": {
+    "placeholders": {
+      "menu": {
+        "type": "String"
+      }
+    }
+  },
+  "datesPartnerCafes": "These are partner cafés, picked with travel for both of you in mind.",
+  "datesYouPay": "You'll pay the {price} date pass once {name} confirms.",
+  "@datesYouPay": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesFirstPickerPays": "If you pick first, you pay the {price} date pass once {name} confirms.",
+  "@datesFirstPickerPays": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesChooseTime": "Choose this time",
+  "datesNeither": "Neither time works",
+  "datesWaitingTitle": "We've asked {name} to confirm",
+  "@datesWaitingTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesHeldUntil": "Your time is held until {when}.",
+  "@datesHeldUntil": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesChooseAnother": "Choose a different time",
+  "datesConfirmTitle": "{name} picked a time",
+  "@datesConfirmTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesConfirmBy": "Confirm by {when}, or the time is released.",
+  "@datesConfirmBy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesPayAfterConfirm": "After you confirm, you pay the {price} date pass.",
+  "@datesPayAfterConfirm": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "datesConfirm": "Confirm this time",
+  "datesDoesNotWork": "That time doesn't work",
+  "datesPayTitle": "Nearly booked",
+  "datesPayBy": "Pay by {when}, or the time is released.",
+  "@datesPayBy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesPayAction": "Pay {price}",
+  "@datesPayAction": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "datesLetGo": "Let this time go",
+  "datesWaitPayTitle": "{name} is paying",
+  "@datesWaitPayTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesWaitPayBy": "We'll tell you when it's booked. If the payment hasn't arrived by {when}, the time is released.",
+  "@datesWaitPayBy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesNoSlotsTitle": "We're arranging times",
+  "datesNoSlotsMessage": "There's no café time for the two of you right now. We'll tell you when there is.",
+  "datesBookedTitle": "You're booked.",
+  "datesBookedChatOpen": "You can message {name} now.",
+  "@datesBookedChatOpen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesOpenChat": "Open chat",
+  "datesSeeDate": "See the date",
+  "datesLapsedTitle": "This one wasn't booked in time",
+  "datesLapsedMessage": "That's all right. There's nothing you need to do, and your next introductions arrive as usual.",
+  "datesBackToDates": "Back to dates",
+  "datesUnknownTitle": "This date has changed",
+  "datesUnknownMessage": "Update Mila to see the latest.",
+  "datesNeedConnection": "You need a connection to do this.",
+  "datesCancelLink": "Cancel this date",
+  "datesStatusToday": "It's today.",
+  "datesStatusCompleted": "You met. Thank you for going.",
+  "datesStatusNoShow": "This date was marked as missed.",
+  "datesCancelledByMe": "You cancelled this date.",
+  "datesCancelledByOther": "{name} cancelled this date.",
+  "@datesCancelledByOther": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesCancelledByVenue": "The café couldn't host this date.",
+  "datesCancelledByMila": "Mila cancelled this date.",
+  "datesCancelledPlain": "This date was cancelled.",
+  "datesCancelFreeUntil": "Cancel free until {when}. After that the date pass isn't refunded.",
+  "@datesCancelFreeUntil": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesCancelRefunded": "Cancel now and the date pass is refunded.",
+  "datesCancelNoRefund": "Cancelling now won't refund the date pass.",
+  "datesCancelPlain": "If plans change, you can cancel until it starts.",
+  "datesFeedbackTitle": "How did it go with {name}?",
+  "@datesFeedbackTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesFeedbackHint": "A short, private answer",
+  "datesMenuLabel": "First-date menu",
+  "datesWho": "{name}, {age}",
+  "@datesWho": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "age": {
+        "type": "int"
+      }
+    }
+  },
+  "datesReceipt": "Date pass, {amount}",
+  "@datesReceipt": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "datesReceiptNumber": "Receipt {number}",
+  "@datesReceiptNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRefunded": "{amount} has been refunded.",
+  "@datesRefunded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRefundPending": "A refund of {amount} is on its way. It takes 5 to 7 working days.",
+  "@datesRefundPending": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRefundFailed": "The refund of {amount} didn't go through yet. We're on it.",
+  "@datesRefundFailed": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "datesReport": "Report or block {name}",
+  "@datesReport": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesCancelTitle": "Cancel date?",
+  "datesCancelFull": "You'll get your {price} back. Refunds take 5 to 7 working days.",
+  "@datesCancelFull": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "datesCancelNone": "It's too close to the date for a refund, so the {price} isn't refunded.",
+  "@datesCancelNone": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "datesCancelTell": "We'll tell {name} you can't make it.",
+  "@datesCancelTell": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesCancelUnknown": "We couldn't read the refund rule, so you can't cancel here. Update Mila and try again.",
+  "datesCancelNot": "This date can't be cancelled now.",
+  "datesCancelReason": "Reason (optional)",
+  "datesCancelReasonHelp": "Only our team reads this.",
+  "datesCharacters": "{count} of {max} characters",
+  "@datesCharacters": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "datesCancelConfirm": "Cancel date",
+  "datesCancelKeep": "Keep it"
 }
