@@ -109,3 +109,24 @@ class InterviewLoader extends ConsumerWidget {
     );
   }
 }
+
+/// The server asked for an answer and sent nothing to ask.
+class NoQuestions extends ConsumerWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return MilaScaffold(
+      body: Padding(
+        padding: const EdgeInsets.only(top: 24),
+        child: EmptyBlock(
+          title: l10n.interviewNoQuestions,
+          message: l10n.interviewNoQuestionsBody,
+          actionLabel: l10n.coreRetry,
+          onAction: () => ref.invalidate(interviewProvider),
+        ),
+      ),
+    );
+  }
+}

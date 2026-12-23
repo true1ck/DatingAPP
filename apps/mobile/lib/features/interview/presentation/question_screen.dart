@@ -29,6 +29,7 @@ class QuestionScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => InterviewLoader(
     builder: (context, interview) {
       final quick = interview.quick;
+      if (quick.isEmpty) return const NoQuestions();
       if (step < 1 || step > quick.length) {
         // Past the last one: on to the written answers.
         scheduleMicrotask(() {
