@@ -358,16 +358,26 @@ class _MilaScaffoldState extends State<MilaScaffold> {
                   tooltip: widget.backLabel,
                   icon: MilaIcon(MilaIcons.back, size: 24, color: colors.ink),
                 ),
-              const Spacer(),
-              if (widget.stepLabel case final text?)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Text(
-                    text,
-                    style: context.type.label.copyWith(color: colors.ink2),
-                  ),
+              // Wraps onto a second line when large text leaves no room.
+              Expanded(
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (widget.stepLabel case final text?)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          text,
+                          style: context.type.label.copyWith(
+                            color: colors.ink2,
+                          ),
+                        ),
+                      ),
+                    ?widget.trailing,
+                  ],
                 ),
-              ?widget.trailing,
+              ),
             ],
           ),
         ),

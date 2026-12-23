@@ -1,21 +1,20 @@
-/// Selfie and ID check.
+/// Identity verification.
 library;
 
 import 'package:go_router/go_router.dart';
 import 'package:mila/app/links.dart';
-import 'package:mila/core/placeholder.dart';
+import 'package:mila/features/verification/presentation/selfie_screen.dart';
+import 'package:mila/features/verification/presentation/verify_screen.dart';
 
 List<RouteBase> verificationRoutes() => [
   GoRoute(
     path: '/onboarding/verify',
-    builder: (context, state) =>
-        PlaceholderScreen(title: (l10n) => l10n.verificationTitle),
+    builder: (context, state) => const VerifyScreen(),
     routes: [
       GoRoute(
         path: 'selfie',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) =>
-            PlaceholderScreen(title: (l10n) => l10n.verificationSelfieTitle),
+        builder: (context, state) => const SelfieScreen(),
       ),
     ],
   ),

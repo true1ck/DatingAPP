@@ -18,10 +18,6 @@ import '../support/app.dart';
 import '../support/devices.dart';
 import '../support/json.dart';
 
-/// The title of the screen on top.
-Finder _title(String text) =>
-    find.descendant(of: find.byType(AppBar).last, matching: find.text(text));
-
 /// The providers of the running app.
 ProviderContainer _reader(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(MilaApp)));
@@ -34,7 +30,7 @@ void main() {
     final app = TestApp();
     await app.pump(tester);
     expect(app.location, '/welcome');
-    expect(_title('Welcome'), findsOneWidget);
+    expect(find.text('One person a week, worth meeting.'), findsOneWidget);
     expect(app.onboarding.calls, isEmpty);
   });
 
