@@ -179,12 +179,12 @@ step "A sign-in link from mila staff link"
 (cd "$repo" && node "$test_dir/staff-link.mjs")
 
 step "End-to-end scripts"
-"$test_dir/e2e.sh" phone_sign_in onboarding matching intros date chat safety verification
+"$test_dir/e2e.sh" phone_sign_in onboarding matching intros date payment event chat safety verification
 "$test_dir/e2e.sh" web_sign_in
 for check in pages ops; do
   if [ -f "$repo/scripts/e2e/web/$check.mjs" ]; then "$test_dir/e2e.sh" "web/$check"; fi
 done
-for check in onboarding mutual_yes book_and_chat; do
+for check in onboarding mutual_yes book_and_chat safety_and_you; do
   if [ -f "$repo/scripts/e2e/app/$check.mjs" ]; then "$test_dir/e2e.sh" "app/$check"; fi
 done
 

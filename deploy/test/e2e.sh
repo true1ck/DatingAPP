@@ -52,17 +52,20 @@ cleanup() {
 trap cleanup EXIT
 (
   umask 077
-  printf 'CRON_SECRET=%s\nSANDBOX_WEBHOOK_SECRET=%s\nENGINE_SECRET=%s\nFCM_SERVICE_ACCOUNT=%s\n' \
-    "$(value CRON_SECRET)" "$(value CRON_SECRET)" "$(value ENGINE_SECRET)" \
-    "$(value FCM_SERVICE_ACCOUNT)" >"$functions_env"
-  # The safety check expects the on-call SMS at one of these.
-  echo 'ONCALL_PHONES=+910000000009' >>"$functions_env"
-  # The chat check asks the model only where a stand-in for it is set.
-  printf 'ANTHROPIC_BASE_URL=http://fakes:8200/anthropic\nCHAT_SCREEN_MODEL=local-stand-in-model\n' \
-    >>"$functions_env"
+  {
+    printf 'CRON_SECRET=%s\nSANDBOX_WEBHOOK_SECRET=%s\nENGINE_SECRET=%s\nFCM_SERVICE_ACCOUNT=%s\n' \
+      "$(value CRON_SECRET)" "$(value CRON_SECRET)" "$(value ENGINE_SECRET)" \
+      "$(value FCM_SERVICE_ACCOUNT)"
+    # The safety check expects the on-call SMS at one of these.
+    echo 'ONCALL_PHONES=+910000000009'
+    # The chat check asks the model only where a stand-in for it is set.
+    printf 'ANTHROPIC_BASE_URL=http://fakes:8200/anthropic\nCHAT_SCREEN_MODEL=local-stand-in-model\n'
+    # The stand-in's Razorpay account, as compose.ci.yml gives it to the functions.
+    printf 'RAZORPAY_KEY_ID=rzp_test_local_only\nRAZORPAY_WEBHOOK_SECRET=local-only-razorpay-webhook-secret\n'
+  } >"$functions_env"
 )
 
-[ $# -gt 0 ] || set -- phone_sign_in onboarding matching intros date chat safety verification
+[ $# -gt 0 ] || set -- phone_sign_in onboarding matching intros date payment event chat safety verification
 failed=0
 for script in "$@"; do
   echo "== $script"
@@ -76,15 +79,15 @@ for script in "$@"; do
       WEB_URL=$(value SITE_URL)
       ;;
   esac
-  if [ "$script" = matching ]; then
-    # It starts an engine of its own, as the database role whose password it
-    # changes; the functions call that one meanwhile. engine.mjs tests ours.
-    env MILA_CI_ENGINE_URL=http://hostgw:8100 "$repo/deploy/mila" up >/dev/null
-  fi
+  # These start an engine of their own, as the database role whose password they
+  # change; the functions call that one meanwhile. engine.mjs tests ours.
+  case $script in
+    matching | event) env MILA_CI_ENGINE_URL=http://hostgw:8100 "$repo/deploy/mila" up >/dev/null ;;
+  esac
   served=()
   # The app's checks run against the client this install serves.
   case $script in app/*) served=(--import "$test_dir/app-served.mjs") ;; esac
   (cd "$repo" && PATH="$MILA_SHIM_DIR:$PATH" node "${served[@]}" "scripts/e2e/$script.mjs") || failed=1
-  if [ "$script" = matching ]; then mila up >/dev/null; fi
+  case $script in matching | event) mila up >/dev/null ;; esac
 done
 exit $failed

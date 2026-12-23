@@ -34,6 +34,11 @@ services:
       STAND_IN_PUSH: "yes"
       STAND_IN_VERIFICATION: "yes"
       STAND_IN_AI: "yes"
+      STAND_IN_PAYMENTS: "yes"
+      RAZORPAY_BASE_URL: http://fakes:8200/razorpay
+      RAZORPAY_KEY_ID: rzp_test_local_only
+      RAZORPAY_KEY_SECRET: local-only-razorpay-secret
+      RAZORPAY_WEBHOOK_SECRET: local-only-razorpay-webhook-secret
       ANTHROPIC_BASE_URL: http://fakes:8200/anthropic
       ANTHROPIC_API_KEY: local-only-ai-key
       CHAT_SCREEN_MODEL: local-stand-in-model
