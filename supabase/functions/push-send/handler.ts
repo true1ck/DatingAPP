@@ -37,7 +37,14 @@ export interface PushDeps {
   /** Left out when Firebase isn't configured. */
   push?: (token: string, message: PushMessage) => Promise<PushOutcome>;
   /** Left out when the SMS provider isn't configured. */
-  sms?: (phone: string, templateId: string, variables: Record<string, string>) => Promise<void>;
+  sms?: (
+    phone: string,
+    templateId: string | null,
+    variables: Record<string, string>,
+    text: string,
+  ) => Promise<void>;
+  /** False when the vendor sends plain text, so no template id is needed. */
+  smsNeedsTemplate?: boolean;
   now?: () => number;
 }
 
@@ -63,9 +70,10 @@ async function sendSms(row: PushRow, deps: PushDeps, reason?: string): Promise<S
   const done = (error: string): SendRecord => ({ id: row.id, result: "done", error });
   if (!deps.sms) return done("sms_not_configured");
   if (!row.sms?.phone) return done("no_phone");
-  if (!row.sms.template_id) return done("sms_no_template");
+  if (!row.sms.template_id && deps.smsNeedsTemplate !== false) return done("sms_no_template");
+  const text = row.body.startsWith("Mila") ? row.body : `Mila: ${row.body}`;
   try {
-    await deps.sms(row.sms.phone, row.sms.template_id, row.sms.variables);
+    await deps.sms(row.sms.phone, row.sms.template_id, row.sms.variables, text);
   } catch (error) {
     console.error("sms_send_failed", error instanceof Error ? error.message : "");
     return { id: row.id, result: "retry", error: "sms_failed" };

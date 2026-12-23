@@ -1,3 +1,106 @@
 {
-  "chatTitle": "Chat"
+  "chatTitle": "Chat",
+  "chatBack": "Back",
+  "chatLoading": "Loading messages",
+  "chatGoneTitle": "This chat has ended",
+  "chatGoneMessage": "It isn't available any more.",
+  "chatNotYetTitle": "No chat yet",
+  "chatNotYetMessage": "Chat opens when your date is booked.",
+  "chatClosed": "This chat has closed.",
+  "chatUnavailable": "You can't send messages in this chat.",
+  "chatReadUntil": "You can still read it until {date}.",
+  "@chatReadUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "chatOpenUntil": "This chat stays open until {date}.",
+  "@chatOpenUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSafetyTip": "Keep plans here until you meet. Nobody from Mila will ever ask you for money or codes.",
+  "chatEmpty": "Say hello to {name}.",
+  "@chatEmpty": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatToday": "Today",
+  "chatYesterday": "Yesterday",
+  "chatYou": "You",
+  "chatFrom": "{name}, {time}",
+  "@chatFrom": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chatOlderRetry": "Load earlier messages",
+  "chatTipMoney": "Never send money or codes to someone you're dating. Report this chat if they ask.",
+  "chatSending": "Sending…",
+  "chatWaiting": "Waiting for a connection",
+  "chatNotSent": "Not sent. Tap to try again.",
+  "chatNotSentFinal": "Not sent. This chat doesn't take messages now.",
+  "chatHint": "Message",
+  "chatSend": "Send",
+  "chatCount": "{count} of {max}",
+  "@chatCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "chatMeeting": "{day}, {time} · {venue}",
+  "@chatMeeting": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      },
+      "venue": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSafetyTitle": "Safety",
+  "chatSafetyClose": "Close",
+  "chatReport": "Report or block {name}",
+  "@chatReport": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatReportHint": "They aren't told who reported them.",
+  "chatDaySafety": "Safety for the day",
+  "chatDaySafetyHint": "Share it with a friend, check in, get help",
+  "chatSeeDate": "See your date",
+  "chatMeetAgain": "Would you meet {name} again?",
+  "@chatMeetAgain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatMeetAgainHint": "If you both say yes, this chat stays open 30 days longer."
 }

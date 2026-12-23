@@ -4,7 +4,7 @@ import { requireCron } from "../_shared/cron.ts";
 import { fromPostgres, serviceClient } from "../_shared/db.ts";
 import { endpoint } from "../_shared/http.ts";
 import { handlePush, type PushRow } from "./handler.ts";
-import { pushFromEnv, smsFromEnv } from "./providers.ts";
+import { pushFromEnv, smsFromEnv, smsNeedsTemplate } from "./providers.ts";
 
 const db = serviceClient();
 // Kept between runs, so the access token is reused.
@@ -25,5 +25,6 @@ Deno.serve(endpoint(async (req) => {
     },
     push,
     sms,
+    smsNeedsTemplate: smsNeedsTemplate(),
   });
 }));

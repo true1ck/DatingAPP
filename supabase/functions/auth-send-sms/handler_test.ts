@@ -21,12 +21,20 @@ function signedRequest(payload: unknown, signWith = secret): Request {
   });
 }
 
+/** What Auth will answer the app with: it reads the body of a 200. */
+async function refusal(response: Response): Promise<number> {
+  assertEquals(response.status, 200);
+  return (await response.json()).error.http_code;
+}
+
 function fakeDeps(overrides: Partial<SendSmsDeps> = {}) {
   const sent: [string, string][] = [];
   const deps: SendSmsDeps = {
     hookSecret: secret,
     isPhoneBlocked: () => Promise.resolve(false),
     consumeOtpQuota: () => Promise.resolve(true),
+    reserve: () => Promise.resolve({ id: "send-1" }),
+    report: () => Promise.resolve(),
     sendOtp: (phone, otp) => {
       sent.push([phone, otp]);
       return Promise.resolve();
@@ -60,36 +68,34 @@ Deno.test("refuses an unsigned or wrongly signed call", async () => {
 Deno.test("only texts Indian mobile numbers", async () => {
   const { deps, sent } = fakeDeps();
   const foreign = { user: { id: "u1", phone: "14155550100" }, sms: { otp: "123456" } };
-  assertEquals((await handleSendSms(signedRequest(foreign), deps)).status, 422);
+  assertEquals(await refusal(await handleSendSms(signedRequest(foreign), deps)), 422);
   assertEquals(sent.length, 0);
 });
 
 Deno.test("a number change sends nothing, to either number", async () => {
   const { deps, sent } = fakeDeps();
   const change = { ...payload, sms: { otp: "123456", phone: "919800000000" } };
-  assertEquals((await handleSendSms(signedRequest(change), deps)).status, 403);
+  assertEquals(await refusal(await handleSendSms(signedRequest(change), deps)), 403);
   assertEquals(sent.length, 0);
 });
 
 Deno.test("a blocked number gets no code", async () => {
   const { deps, sent } = fakeDeps({ isPhoneBlocked: () => Promise.resolve(true) });
-  assertEquals((await handleSendSms(signedRequest(payload), deps)).status, 403);
+  assertEquals(await refusal(await handleSendSms(signedRequest(payload), deps)), 403);
   assertEquals(sent.length, 0);
 });
 
 Deno.test("stops at the hourly limit", async () => {
   const { deps, sent } = fakeDeps({ consumeOtpQuota: () => Promise.resolve(false) });
-  const response = await handleSendSms(signedRequest(payload), deps);
-  assertEquals(response.status, 429);
-  assertEquals((await response.json()).error.http_code, 429);
+  assertEquals(await refusal(await handleSendSms(signedRequest(payload), deps)), 429);
   assertEquals(sent.length, 0);
 });
 
 Deno.test("reports a provider failure without leaking it", async () => {
   const { deps } = fakeDeps({ sendOtp: () => Promise.reject(new Error("boom")) });
   const response = await handleSendSms(signedRequest(payload), deps);
-  assertEquals(response.status, 500);
-  assertEquals((await response.json()).error.message, "sms_failed");
+  assertEquals(response.status, 200);
+  assertEquals((await response.json()).error, { http_code: 500, message: "sms_failed" });
 });
 
 Deno.test("MSG91 request carries the template variable and treats type:error as failure", async () => {
@@ -110,4 +116,36 @@ Deno.test("MSG91 request carries the template variable and treats type:error as 
     Error,
     "bad template",
   );
+});
+
+Deno.test("the daily and per-address limits refuse before anything is sent", async () => {
+  for (const [refused, status] of [["daily_cap", 503], ["ip_limit", 429]] as const) {
+    const { deps, sent } = fakeDeps({ reserve: () => Promise.resolve({ refused }) });
+    assertEquals(await refusal(await handleSendSms(signedRequest(payload), deps)), status);
+    assertEquals(sent.length, 0);
+  }
+});
+
+Deno.test("the address is passed on, and the result is counted", async () => {
+  const seen: unknown[] = [];
+  const { deps } = fakeDeps({
+    reserve: (ip) => {
+      seen.push(ip);
+      return Promise.resolve({ id: "send-7" });
+    },
+    report: (id, ok) => {
+      seen.push([id, ok]);
+      return Promise.resolve();
+    },
+  });
+  await handleSendSms(
+    signedRequest({ ...payload, metadata: { ip_address: "203.0.113.5" } }),
+    deps,
+  );
+  assertEquals(seen, ["203.0.113.5", ["send-7", true]]);
+
+  seen.length = 0;
+  const failing = { ...deps, sendOtp: () => Promise.reject(new Error("down")) };
+  assertEquals(await refusal(await handleSendSms(signedRequest(payload), failing)), 500);
+  assertEquals(seen, [null, ["send-7", false]]);
 });

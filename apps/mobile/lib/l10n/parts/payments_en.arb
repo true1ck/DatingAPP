@@ -1,3 +1,81 @@
 {
-  "paymentsTitle": "Pay"
+  "paymentsTitle": "Date pass",
+  "paymentsYourDate": "Your date",
+  "paymentsLoading": "Loading",
+  "paymentsSummary": "Coffee with {name}",
+  "@paymentsSummary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentsPlace": "{day}, {time} at {venue}",
+  "@paymentsPlace": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      },
+      "venue": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentsLinePass": "Date pass",
+  "paymentsTotal": "Total",
+  "paymentsRefundRule": "Refunded in full if you cancel more than 6 hours before, if {name} or the café cancels, or if {name} doesn't turn up. Not refunded if you cancel within 6 hours of the date.",
+  "@paymentsRefundRule": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentsPayByToday": "Pay by {time} today, or the time is released.",
+  "@paymentsPayByToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentsPayBy": "Pay by {day}, {time}, or the time is released.",
+  "@paymentsPayBy": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentsPay": "Pay {price}",
+  "@paymentsPay": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentsNotNow": "Not now",
+  "paymentsWaiting": "Waiting for your UPI app…",
+  "paymentsStopWaiting": "Cancel",
+  "paymentsConfirming": "Confirming your payment…",
+  "paymentsPaidTitle": "You're booked.",
+  "paymentsPaidMessage": "Your receipt is with the date.",
+  "paymentsPendingTitle": "Still confirming",
+  "paymentsPendingMessage": "We'll tell you. You won't be charged twice.",
+  "paymentsReleasedTitle": "Time released",
+  "paymentsReleasedMessage": "If money left your account, it comes back within 5 to 7 working days.",
+  "paymentsFailedTitle": "Payment failed",
+  "paymentsFailedMessage": "If money left your account, it comes back within 5 to 7 working days.",
+  "paymentsTryAgain": "Try again",
+  "paymentsDone": "Done",
+  "paymentsClose": "Close",
+  "paymentsNothing": "There's nothing to do here.",
+  "paymentsOffline": "You're offline. Paying needs a connection."
 }

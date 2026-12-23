@@ -1,17 +1,23 @@
 // Onboarding from phone sign-in to an approved profile, through the real Edge
 // Functions, storage and database, plus the under-21 refusal. Uses the sandbox
-// verification provider. Run with the local stack up: npm run e2e:onboarding
+// verification provider, so VERIFICATION_PROVIDER must be empty or sandbox in
+// supabase/functions/.env. Run with the local stack up: npm run e2e:onboarding
 import { createHmac, randomUUID } from "node:crypto";
-import { check, client, finish, functionEnv, psql, signInByPhone, sleep, stackEnv } from "./lib.mjs";
+import {
+  check,
+  client,
+  finish,
+  functionEnv,
+  photo,
+  psql,
+  signInByPhone,
+  sleep,
+  stackEnv,
+} from "./lib.mjs";
 
 const env = stackEnv();
 const secrets = functionEnv();
 const call = client(env);
-// A 16x20 JPEG whose EXIF block carries a camera name and GPS position.
-const photo = Buffer.from(
-  "/9j/4AAQSkZJRgABAQAAAQABAAD/4QBuRXhpZgAATU0AKgAAAAgAAgEPAAIAAAAKAAAAJoglAAQAAAABAAAAMAAAAABFMkVDQU1FUkEAAAIAAQACAAAAAk4AAAAAAgAFAAAAAwAAAE4AAAAAAAAADAAAAAEAAAA6AAAAAQAAABEAAAAB/9sAQwANCQoLCggNCwoLDg4NDxMgFRMSEhMnHB4XIC4pMTAuKS0sMzpKPjM2RjcsLUBXQUZMTlJTUjI+WmFaUGBKUVJP/9sAQwEODg4TERMmFRUmTzUtNU9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09P/8AAEQgAFAAQAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/aAAwDAQACEQMRAD8Ay6KKK5DqCiiigD//2Q==",
-  "base64",
-);
 
 const rpc = (user, name, body) => call(`/rest/v1/rpc/${name}`, { token: user.token, body });
 const invoke = (user, name, body) => call(`/functions/v1/${name}`, { token: user.token, body });
@@ -64,6 +70,8 @@ try {
   const config = await call("/rest/v1/rpc/get_public_config");
   check("public config is readable before sign-in",
     config.body?.verification_mode === "manual" && config.body?.min_join_age === 21, config.body);
+  // The sandbox is a stand-in: chosen here, and refused in production.
+  psql(`update public.app_config set value = '"sandbox"' where key = 'verification_mode'`);
 
   // Verification
   const member = await admitted();
@@ -267,6 +275,7 @@ try {
         delete from public.blocked_phones where phone_hash not in (${keep});
         delete from vault.secrets where name in ('project_url', 'cron_secret');
         delete from auth.users where id::text in (${ids.join(",") || "''"});
+        update public.app_config set value = '"manual"' where key = 'verification_mode';
         update public.cities set is_open = ${cityWasOpen} where code = 'blr';`);
 }
 finish();

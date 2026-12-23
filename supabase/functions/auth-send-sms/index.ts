@@ -1,22 +1,15 @@
 import { hmacHex } from "../_shared/crypto.ts";
 import { serviceClient } from "../_shared/db.ts";
 import { requireEnv } from "../_shared/env.ts";
-import { msg91BaseUrl, sendOtpViaMsg91 } from "../_shared/msg91.ts";
+import { smsSender } from "../_shared/sms.ts";
 import { handleSendSms } from "./handler.ts";
 
 const db = serviceClient();
+const sender = smsSender();
 
 async function sendOtp(phone: string, otp: string): Promise<void> {
-  await sendOtpViaMsg91(
-    {
-      baseUrl: msg91BaseUrl(),
-      authKey: requireEnv("MSG91_AUTH_KEY"),
-      templateId: requireEnv("MSG91_OTP_TEMPLATE_ID"),
-      otpVar: Deno.env.get("MSG91_OTP_VAR") || "otp",
-    },
-    phone,
-    otp,
-  );
+  if (!sender) throw new Error("no SMS vendor is configured");
+  await sender.code(phone, otp);
 }
 
 Deno.serve((req) =>
@@ -38,6 +31,21 @@ Deno.serve((req) =>
       });
       if (error) throw new Error(error.message);
       return data === true;
+    },
+    async reserve(ipAddress) {
+      const { data, error } = await db.rpc("sms_reserve", {
+        p_provider: sender?.name ?? "none",
+        // Kept two days, hashed, to hold one address to its hourly limit.
+        p_ip_hash: ipAddress
+          ? await hmacHex(requireEnv("PHONE_HASH_SECRET"), `ip:${ipAddress}`)
+          : null,
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    async report(id, ok) {
+      const { error } = await db.rpc("sms_result", { p_id: id, p_ok: ok });
+      if (error) throw new Error(error.message);
     },
     sendOtp,
   })

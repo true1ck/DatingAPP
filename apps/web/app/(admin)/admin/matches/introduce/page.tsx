@@ -1,0 +1,420 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ActionForm } from "@/components/action-form";
+import { button, input, textLink } from "@/components/button";
+import { ProfileCard } from "@/components/mini-profile";
+import { NoteField } from "@/components/note-field";
+import { Empty, ErrorNotice, Notice } from "@/components/notice";
+import { PageHead } from "@/components/page-head";
+import { SubmitButton } from "@/components/submit-button";
+import {
+  introducible,
+  isTestRun,
+  matchError,
+  matchNotice,
+  miniProfile,
+  nameQuery,
+  partnersFor,
+  peopleIn,
+  type FoundMember,
+  type MatchRun,
+  type MemberProfile,
+  type MiniProfile,
+  type Partner,
+  type RunSummary,
+  type SwapCandidate,
+} from "@/lib/admin/matches";
+import { signedPhotoUrls } from "@/lib/admin/photos";
+import { requireStaff } from "@/lib/auth";
+import { isUuid } from "@/lib/codes";
+import { rpcCode } from "@/lib/errors";
+import { formatDate } from "@/lib/format";
+import { hasRole, memberLookupRoles, reviewerRoles } from "@/lib/roles";
+import { getPublicConfig } from "@/lib/rpc/public";
+import { createClient } from "@/lib/supabase/server";
+import { createIntro } from "./actions";
+
+export const metadata: Metadata = { title: "Introduce by hand" };
+
+/** The longest note the database takes (`intro_note_max_chars`). */
+const NOTE_MAX = 220;
+/** The most names one search gives back. */
+const SEARCH_MAX = 25;
+
+const one = (value: string | string[] | undefined) =>
+  typeof value === "string" ? value : undefined;
+
+const about = (member: MiniProfile) =>
+  [member.age, member.gender, member.area ?? "no area", member.job_title]
+    .filter(Boolean)
+    .join(" · ");
+
+const heading = "mb-2 font-serif text-[28px] leading-tight";
+const listName = "pt-2 text-xs font-medium text-ink2";
+
+type Query = Record<string, string>;
+type To = (query: Query) => { pathname: string; query: Query };
+
+function PersonRow({
+  href,
+  name,
+  details,
+  extra,
+}: {
+  href: ReturnType<To>;
+  name: string;
+  details: string;
+  extra?: string;
+}) {
+  return (
+    <li className="border-b border-hairline">
+      <Link href={href} className="flex min-h-11 flex-wrap items-baseline gap-x-3 py-2 hover:bg-soft">
+        <span className="font-medium">{name}</span>
+        <span className="text-sm text-ink2">{details}</span>
+        {extra ? <span className="ml-auto text-sm text-ink2">{extra}</span> : null}
+      </Link>
+    </li>
+  );
+}
+
+/** Looks any member up by first name. A plain form, so it works without scripts. */
+function FindByName({
+  hidden,
+  name,
+  found,
+  eligible,
+  choose,
+}: {
+  hidden: Query;
+  name: string | null;
+  found: FoundMember[] | null;
+  eligible: FoundMember[];
+  choose: (id: string) => ReturnType<To>;
+}) {
+  const others = (found?.length ?? 0) - eligible.length;
+  return (
+    <div className="space-y-2">
+      <form action="/admin/matches/introduce" className="flex max-w-xl items-end gap-2">
+        {Object.entries(hidden).map(([key, value]) => (
+          <input key={key} type="hidden" name={key} value={value} />
+        ))}
+        <div className="min-w-0 flex-1">
+          <label htmlFor="q" className="mb-1 block text-xs font-medium text-ink2">
+            Find any member by first name
+          </label>
+          <input
+            key={name ?? ""}
+            id="q"
+            name="q"
+            type="search"
+            required
+            minLength={2}
+            maxLength={40}
+            pattern="[^0-9]*"
+            title="A first name, without numbers"
+            defaultValue={name ?? ""}
+            className={input}
+          />
+        </div>
+        <button type="submit" className={button.quiet}>
+          Find
+        </button>
+      </form>
+      {found ? (
+        <>
+          {eligible.length > 0 ? <p className={listName}>Found by name</p> : null}
+          {eligible.length > 0 ? (
+            <ul aria-label="Found by name" className="border-t border-ink">
+              {eligible.map((member) => (
+                <PersonRow
+                  key={member.id}
+                  href={choose(member.id)}
+                  name={member.first_name}
+                  details={[member.age, member.is_test ? "test member" : null]
+                    .filter(Boolean)
+                    .join(" · ")}
+                />
+              ))}
+            </ul>
+          ) : null}
+          <p role="status" className="text-sm text-ink2">
+            {found.length === 0 ? "Nobody's first name starts with that. " : ""}
+            {others > 0
+              ? `${others} more with that name can't be introduced here: not approved yet, suspended or in another city. `
+              : ""}
+            {found.length >= SEARCH_MAX ? "Only the first 25 are searched: type more of the name." : ""}
+          </p>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+const scoreWords = (partner: Partner) =>
+  [
+    partner.score === null ? "not scored together" : `score ${partner.score}`,
+    partner.at_cap ? "already at this week's limit" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+export default async function IntroducePage({
+  searchParams,
+}: PageProps<"/admin/matches/introduce">) {
+  const viewer = await requireStaff(reviewerRoles);
+  const canSearch = hasRole(viewer.roles, memberLookupRoles);
+  const params = await searchParams;
+  const supabase = await createClient();
+
+  const cities = await supabase.from("cities").select("code, name").order("code");
+  if (cities.error) throw new Error(`could not list cities: ${cities.error.code}`);
+  const city = cities.data.find((c) => c.code === one(params.city)) ??
+    cities.data.find((c) => c.code === "blr") ??
+    cities.data[0] ?? { code: "blr", name: "Bengaluru" };
+
+  const listed = await supabase.rpc("admin_runs", { city_code: city.code });
+  if (listed.error) throw new Error(`could not list runs: ${listed.error.code}`);
+  // Only runs that paired someone have people to show.
+  const runs = (listed.data as unknown as RunSummary[]).filter((r) => (r.pairs_proposed ?? 0) > 0);
+  const runId = runs.find((r) => r.id === one(params.run))?.id ?? runs[0]?.id;
+
+  let run: MatchRun | null = null;
+  if (runId) {
+    const loaded = await supabase.rpc("admin_match_run", { run_id: runId });
+    if (loaded.error) return <ErrorNotice>{matchError(rpcCode(loaded.error))}</ErrorNotice>;
+    run = loaded.data as unknown as MatchRun;
+  }
+  const people = peopleIn(run?.pairs ?? []);
+
+  /** Someone found by name needn't be in a run. The database logs each look. */
+  const lookUp = async (id: string | undefined) => {
+    if (!canSearch || !id || !isUuid(id)) return undefined;
+    const { data, error } = await supabase.rpc("admin_member", { user_id: id });
+    if (error) return undefined;
+    const { profile } = data as unknown as { profile: MemberProfile };
+    return profile.city_code === city.code ? miniProfile(profile) : undefined;
+  };
+
+  const inRun = people.find((p) => p.member.id === one(params.a));
+  const first = inRun?.member ?? (await lookUp(one(params.a)));
+
+  let partners: Partner[] = [];
+  if (inRun) {
+    const scored = await supabase.rpc("admin_swap_candidates", {
+      intro_id: inRun.intro_id,
+      keep_id: inRun.member.id,
+    });
+    if (scored.error) return <ErrorNotice>{matchError(rpcCode(scored.error))}</ErrorNotice>;
+    partners = partnersFor(inRun, scored.data as unknown as SwapCandidate[], people);
+  } else if (first) {
+    partners = people
+      .filter((p) => p.member.id !== first.id)
+      .map((p) => ({ member: p.member, score: null, at_cap: false }));
+  }
+  let second = partners.find((p) => p.member.id === one(params.b));
+  if (first && !second && one(params.b) !== first.id) {
+    const member = await lookUp(one(params.b));
+    if (member) second = { member, score: null, at_cap: false };
+  }
+
+  const name = canSearch && !second ? nameQuery(params.q) : null;
+  let found: FoundMember[] | null = null;
+  if (name) {
+    const searched = await supabase.rpc("admin_member_search", { q: name });
+    if (searched.error) return <ErrorNotice>{matchError(rpcCode(searched.error))}</ErrorNotice>;
+    found = searched.data as unknown as FoundMember[];
+  }
+  const eligible = introducible(found ?? [], city.code, first?.id);
+
+  const base: Query = { city: city.code, ...(runId ? { run: runId } : {}) };
+  const to: To = (query) => ({ pathname: "/admin/matches/introduce", query: { ...base, ...query } });
+  const urls =
+    first && second
+      ? await signedPhotoUrls(
+          [first.photo_path, second.member.photo_path].filter((p) => p !== null),
+        )
+      : new Map<string, string>();
+  const hours = first && second ? ((await getPublicConfig())?.intro_window_hours ?? 48) : 48;
+  const notice = matchNotice(params.notice, undefined);
+  const source = run?.run.week_start ?? runs.find((r) => r.id === runId)?.started_at;
+  const fromRun = run
+    ? `the run of ${source ? formatDate(source) : "earlier"}${isTestRun(run.run.params) ? " (test members only)" : ""}`
+    : null;
+
+  return (
+    <div className="space-y-6">
+      <PageHead
+        context={
+          <>
+            <Link href={{ pathname: "/admin/matches", query: { city: city.code } }} className={textLink}>
+              Match review
+            </Link>
+            {` · ${city.name} · sent at once`}
+          </>
+        }
+        title="Introduce by hand"
+      />
+      {notice ? <Notice>{notice}</Notice> : null}
+
+      {cities.data.length > 1 ? (
+        <nav className="flex flex-wrap gap-2" aria-label="City">
+          {cities.data.map((c) => (
+            <Link
+              key={c.code}
+              href={{ pathname: "/admin/matches/introduce", query: { city: c.code } }}
+              aria-current={c.code === city.code ? "page" : undefined}
+              className={`${button.quiet} aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-paper`}
+            >
+              {c.name}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+
+      {!run && !canSearch ? (
+        <Empty>
+          Nobody to choose from yet. The people listed here come from matching runs that made pairs
+          in {city.name}.
+        </Empty>
+      ) : null}
+      {fromRun ? (
+        <p className="text-sm text-ink2">
+          The list here is from {fromRun}.
+          {canSearch ? " Find anyone else by name." : " Only they can be listed."}
+        </p>
+      ) : null}
+      {runs.length > 1 && !first ? (
+        <details className="text-sm">
+          <summary className="flex min-h-11 cursor-pointer items-center side:min-h-9">
+            Choose from another run
+          </summary>
+          <ul className="border-t border-ink">
+            {runs.map((r) => (
+              <li key={r.id} className="border-b border-hairline">
+                <Link
+                  href={{ pathname: "/admin/matches/introduce", query: { city: city.code, run: r.id } }}
+                  aria-current={r.id === runId ? "page" : undefined}
+                  className="flex min-h-11 items-center hover:bg-soft aria-[current=page]:font-semibold side:min-h-9"
+                >
+                  {formatDate(r.week_start ?? r.started_at)} · {r.kind} · {r.pairs_proposed} pairs
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+
+      {!first && (run || canSearch) ? (
+        <section aria-labelledby="first" className="space-y-3">
+          <h2 id="first" className={heading}>
+            Who is the first person?
+          </h2>
+          {canSearch ? (
+            <FindByName
+              hidden={base}
+              name={name}
+              found={found}
+              eligible={eligible}
+              choose={(id) => to({ a: id })}
+            />
+          ) : null}
+          {canSearch && people.length > 0 ? <p className={listName}>From the run</p> : null}
+          {people.length > 0 ? (
+            <ul aria-label="From the run" className="border-t border-ink">
+              {people.map((person) => (
+                <PersonRow
+                  key={person.member.id}
+                  href={to({ a: person.member.id })}
+                  name={person.member.first_name}
+                  details={about(person.member)}
+                />
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
+
+      {first && !second ? (
+        <section aria-labelledby="second" className="space-y-3">
+          <h2 id="second" className={heading}>
+            Who should meet {first.first_name}?
+          </h2>
+          <p className="text-sm">
+            {first.first_name} · {about(first)} ·{" "}
+            <Link href={to({})} className={textLink}>
+              Choose someone else
+            </Link>
+          </p>
+          {canSearch ? (
+            <FindByName
+              hidden={{ ...base, a: first.id }}
+              name={name}
+              found={found}
+              eligible={eligible}
+              choose={(id) => to({ a: first.id, b: id })}
+            />
+          ) : null}
+          {canSearch && partners.length > 0 ? <p className={listName}>From the run</p> : null}
+          {partners.length > 0 ? (
+            <ul aria-label="From the run" className="border-t border-ink">
+              {partners.map((partner) => (
+                <PersonRow
+                  key={partner.member.id}
+                  href={to({ a: first.id, b: partner.member.id })}
+                  name={partner.member.first_name}
+                  details={about(partner.member)}
+                  extra={scoreWords(partner)}
+                />
+              ))}
+            </ul>
+          ) : canSearch ? null : (
+            <Empty>Nobody else in this run could be introduced to them.</Empty>
+          )}
+        </section>
+      ) : null}
+
+      {first && second ? (
+        <section aria-labelledby="review" className="space-y-5">
+          <h2 id="review" className={heading}>
+            {first.first_name} and {second.member.first_name}
+          </h2>
+          <p className="text-sm">
+            {scoreWords(second).replace(/^./, (c) => c.toUpperCase())} ·{" "}
+            <Link href={to({ a: first.id })} className={textLink}>
+              Choose someone else
+            </Link>
+          </p>
+          <div className="grid gap-6 border-t border-ink pt-3 wide:grid-cols-2">
+            <ProfileCard member={first} url={urls.get(first.photo_path ?? "")} />
+            <ProfileCard member={second.member} url={urls.get(second.member.photo_path ?? "")} />
+          </div>
+          <ActionForm key={`${first.id}:${second.member.id}`} action={createIntro} className="max-w-xl">
+            <input type="hidden" name="city" value={city.code} />
+            <input type="hidden" name="run" value={runId ?? ""} />
+            <input type="hidden" name="a" value={first.id} />
+            <input type="hidden" name="b" value={second.member.id} />
+            <NoteField
+              name="note_for_a"
+              label={`Note ${first.first_name} will see`}
+              maxLength={NOTE_MAX}
+              required
+              warnUnsaved
+            />
+            <NoteField
+              name="note_for_b"
+              label={`Note ${second.member.first_name} will see`}
+              maxLength={NOTE_MAX}
+              required
+              warnUnsaved
+            />
+            <label className="flex min-h-11 items-center gap-3 text-sm">
+              <input type="checkbox" name="confirm" required className="size-5 shrink-0 accent-ink" />
+              Send to both now. They have {hours} hours to answer, and this can&apos;t be undone.
+            </label>
+            <SubmitButton className={button.primary}>Send introduction</SubmitButton>
+          </ActionForm>
+        </section>
+      ) : null}
+    </div>
+  );
+}

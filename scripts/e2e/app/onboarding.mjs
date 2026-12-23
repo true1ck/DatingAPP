@@ -11,21 +11,20 @@
 // SHOTS=<folder> keeps screenshots. WEB_DIR points at another build.
 // FAKES_PORT moves the SMS stand-in, as supabase/functions/.env then must too.
 //
-// The server does not have `get_verification` and `verification-selfie` yet
-// (backend WP7). While it doesn't, this script answers those two calls itself in
-// the shapes of docs/api.md, checks what the app sent, and moves the member on
-// with the sandbox provider's signed result. Everything else is the real stack.
-import { createHmac, randomInt } from "node:crypto";
+// The identity check is the manual one (VERIFICATION_PROVIDER empty in
+// supabase/functions/.env): the app sends a real selfie, and a staff member
+// passes it through the same call the admin pages make.
+import { randomInt } from "node:crypto";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import {
   check,
   client,
   finish,
-  functionEnv,
   signInByPhone,
   smsCode,
   stackEnv,
+  staffUser,
   startFakes,
   until,
 } from "../lib.mjs";
@@ -33,7 +32,6 @@ import { App } from "./driver.mjs";
 import { psql, serveApp } from "./support.mjs";
 
 const env = stackEnv();
-const secrets = functionEnv();
 const call = client(env);
 let origin = "";
 const shots = process.env.SHOTS;
@@ -44,89 +42,42 @@ const state = (digits) =>
         join auth.users u on u.id = p.id where u.phone = '91${digits}'`);
 const idOf = (digits) => psql(`select id from auth.users where phone = '91${digits}'`);
 
-const cors = {
-  "access-control-allow-origin": "*",
-  "access-control-allow-headers": "*",
-  "access-control-allow-methods": "POST, GET, OPTIONS",
-};
-const answer = (route, body) =>
-  route.fulfill(
-    route.request().method() === "OPTIONS"
-      ? { status: 204, headers: cors }
-      : { status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(body) },
-  );
-
-/** Whether the server has the manual check of backend WP7. */
-async function hasManualCheck() {
-  const probe = await call("/rest/v1/rpc/get_verification", { token: env.PUBLISHABLE_KEY });
-  return probe.body?.code !== "PGRST202";
-}
-
-/** Answers for the two calls the server doesn't have, and records the upload. */
-async function standInForManualCheck(context) {
+/** What the app sends for the check, watched as it goes by. */
+function watchCheck(context) {
   const seen = { ref: null, uploads: [] };
-  await context.route("**/functions/v1/verification-start", async (route) => {
-    if (route.request().method() === "OPTIONS") return route.continue();
-    const response = await route.fetch();
-    seen.ref = (await response.json()).sdk_config?.ref ?? null;
-    await route.fulfill({ response });
+  context.on("response", async (response) => {
+    if (!response.url().endsWith("/functions/v1/verification-start")) return;
+    if (response.request().method() !== "POST") return;
+    seen.ref = (await response.json().catch(() => null))?.sdk_config?.ref ?? seen.ref;
   });
-  await context.route("**/functions/v1/verification-selfie", (route) => {
-    const request = route.request();
-    if (request.method() === "POST") {
-      seen.uploads.push({
-        body: request.postDataBuffer() ?? Buffer.alloc(0),
-        headers: request.headers(),
-      });
-    }
-    return answer(route, { step: "call" });
-  });
-  await context.route("**/rest/v1/rpc/get_verification", (route) => {
-    const token = route.request().headers().authorization?.split(" ")[1] ?? "";
-    const claims = token.split(".")[1];
-    const user = claims ? JSON.parse(Buffer.from(claims, "base64url")).sub : null;
-    const passed = user &&
-      psql(`select onboarding_state <> 'phone_verified' from public.profiles
-            where id = '${user}'`) === "t";
-    const sent = seen.uploads.length > 0;
-    return answer(route, {
-      status: passed ? "passed" : sent ? "pending" : "none",
-      provider: "manual",
-      step: passed ? "done" : sent ? "call" : "start",
-      attempts_today: sent ? 1 : 0,
-      attempts_left: sent ? 2 : 3,
-      failure_reason: null,
-      call_window: "10:00-20:00",
-      started_at: sent ? new Date().toISOString() : null,
+  context.on("request", (request) => {
+    if (!request.url().endsWith("/functions/v1/verification-selfie")) return;
+    if (request.method() !== "POST") return;
+    seen.uploads.push({
+      body: request.postDataBuffer() ?? Buffer.alloc(0),
+      headers: request.headers(),
     });
   });
   return seen;
 }
 
-/** The sandbox provider saying the person is who they say, as staff would. */
-async function pass(ref) {
-  const body = JSON.stringify({
-    ref,
-    status: "passed",
-    liveness_passed: true,
-    face_match_score: 0.98,
-    name_match: true,
+/** A staff member rings, sees the person and their ID, and passes them. */
+async function ringAndPass(userId) {
+  const staff = await staffUser(call, env, "safety");
+  const rpc = (name, body) => call(`/rest/v1/rpc/${name}`, { token: staff.token, body });
+  const queue = (await rpc("admin_verification_queue", {})).body;
+  const item = queue.find?.((entry) => entry.user_id === userId);
+  check("staff see the check waiting, with the selfie", Boolean(item?.selfie_path), queue);
+  const result = await rpc("admin_verify_member", {
+    verification_id: item?.verification_id,
+    decision: "pass",
     dob: "1996-02-03",
-    doc_last4: "4321",
     legal_name: "Asha Rao",
-    gender: "woman",
+    doc_kind: "aadhaar",
+    doc_last4: "4321",
+    face_matches: true,
   });
-  const at = String(Math.floor(Date.now() / 1000));
-  return call("/functions/v1/verification-webhook", {
-    raw: body,
-    headers: {
-      "content-type": "application/json",
-      "x-sandbox-timestamp": at,
-      "x-sandbox-signature": createHmac("sha256", secrets.SANDBOX_WEBHOOK_SECRET)
-        .update(`${at}.${body}`)
-        .digest("hex"),
-    },
-  });
+  return { staff, result };
 }
 
 /** An invite from a member who is already in Bengaluru. */
@@ -198,7 +149,7 @@ async function interview(app) {
   return questions.length;
 }
 
-async function withInvite(context, seen, manual) {
+async function withInvite(context, seen) {
   const { code, inviter } = await invite();
   const digits = newNumber();
   const app = new App(context, origin, shots);
@@ -253,31 +204,29 @@ async function withInvite(context, seen, manual) {
   await app.tap("Use this photo");
   await app.arrive("/onboarding/verify");
 
-  if (!manual) {
-    const [upload] = seen.uploads;
-    const body = upload?.body ?? Buffer.alloc(0);
-    check("the app uploads once, with an idempotency key",
-      seen.uploads.length === 1 && Boolean(upload.headers["idempotency-key"]), seen.uploads.length);
-    check("under the attempt's ref",
-      Boolean(seen.ref) && body.includes(`name="ref"`) && body.includes(seen.ref), seen.ref);
-    const start = body.indexOf(Buffer.from([0xff, 0xd8, 0xff]));
-    check("with a JPEG from the camera",
-      body.includes(`name="selfie"`) && /image\/jpeg/i.test(body.toString("latin1")) && start > 0,
-      body.length);
-  }
   await app.see("We'll ring you");
+  const [upload] = seen.uploads;
+  const body = upload?.body ?? Buffer.alloc(0);
+  check("the app uploads once, with an idempotency key",
+    seen.uploads.length === 1 && Boolean(upload.headers["idempotency-key"]), seen.uploads.length);
+  check("under the attempt's ref",
+    Boolean(seen.ref) && body.includes(`name="ref"`) && body.includes(seen.ref), seen.ref);
+  const start = body.indexOf(Buffer.from([0xff, 0xd8, 0xff]));
+  check("with a JPEG from the camera",
+    body.includes(`name="selfie"`) && /image\/jpeg/i.test(body.toString("latin1")) && start > 0,
+    body.length);
+  const stored = psql(`select v.step || ' ' || (select count(*) from storage.objects o
+      where o.bucket_id = 'selfies' and o.name = v.user_id || '/' || v.id || '.jpg')
+    from public.verifications v where v.user_id = '${idOf(digits)}'`);
+  check("and the server keeps it, waiting for the call", stored === "call 1", stored);
   await app.shot("09-call");
   await app.restart();
   await app.arrive("/onboarding/verify");
   await app.see("We'll ring you");
 
-  if (!manual) {
-    const result = await pass(seen.ref);
-    check("the identity check passes", result.status === 200, result.body);
-  } else {
-    psql(`update public.profiles set onboarding_state = 'id_verified', birth_date = '1996-02-03'
-          where id = '${idOf(digits)}'`);
-  }
+  const { staff, result } = await ringAndPass(idOf(digits));
+  made.staff.push(staff.id);
+  check("the identity check passes", result.body?.state === "id_verified", result.body);
   await app.tap("Check again");
 
   await app.arrive("/onboarding/basics/1");
@@ -373,6 +322,11 @@ async function throughTheWaitlist(context, returning) {
   await app.restart();
   // Admission is what onboarding reads: the app goes straight on.
   await app.page.waitForURL((url) => ["/join", "/onboarding/verify"].includes(url.pathname));
+  // /join can show for a moment before the app goes on, or stay with the news.
+  await Promise.race([
+    app.see("You're in.").catch(() => {}),
+    app.arrive("/onboarding/verify").catch(() => {}),
+  ]);
   if (app.path() === "/join") {
     await app.see("You're in.");
     await app.shot("20-admitted");
@@ -392,23 +346,20 @@ async function throughTheWaitlist(context, returning) {
   return { digits, app };
 }
 
-const made = [];
+const made = { phones: [], staff: [] };
 const cityWasOpen = psql("select is_open from public.cities where code = 'blr'") === "t";
+const mode = psql("select value from public.app_config where key = 'verification_mode'");
 let server = null;
 let browser = null;
 try {
   await startFakes();
   server = await serveApp();
   origin = server.url;
-  psql("update public.cities set is_open = true where code = 'blr'");
+  psql(`update public.cities set is_open = true where code = 'blr';
+        update public.app_config set value = '"manual"' where key = 'verification_mode'`);
   browser = await chromium.launch({
     args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
   });
-  const manual = await hasManualCheck();
-  if (!manual) {
-    console.log("NOTE get_verification and verification-selfie are answered by this script:");
-    console.log("NOTE the server does not have them yet (backend WP7).");
-  }
   const device = {
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
@@ -417,14 +368,12 @@ try {
   };
 
   const first = await browser.newContext(device);
-  const seen = manual ? { ref: null, uploads: [] } : await standInForManualCheck(first);
-  const invited = await withInvite(first, seen, manual);
-  made.push(invited.digits, invited.inviter.digits.slice(2));
+  const invited = await withInvite(first, watchCheck(first));
+  made.phones.push(invited.digits, invited.inviter.digits.slice(2));
 
   const second = await browser.newContext(device);
-  if (!manual) await standInForManualCheck(second);
   const waited = await throughTheWaitlist(second, invited.digits);
-  made.push(waited.digits);
+  made.phones.push(waited.digits);
 
   const errors = [...invited.app.errors, ...waited.app.errors];
   check("no uncaught errors in the browser", errors.length === 0, errors.slice(0, 3));
@@ -441,10 +390,17 @@ try {
 } finally {
   await browser?.close();
   server?.close();
-  for (const digits of made) {
+  for (const digits of made.phones) {
+    const id = idOf(digits);
+    if (id) {
+      psql(`set storage.allow_delete_query = 'true';
+            delete from storage.objects where split_part(name, '/', 1) = '${id}'`);
+    }
     psql(`delete from public.waitlist where phone_e164 = '+91${digits}';
           delete from auth.users where phone = '91${digits}';`);
   }
+  for (const id of made.staff) psql(`delete from auth.users where id = '${id}'`);
+  psql(`update public.app_config set value = '${mode}' where key = 'verification_mode'`);
   if (!cityWasOpen) psql("update public.cities set is_open = false where code = 'blr'");
 }
 finish();

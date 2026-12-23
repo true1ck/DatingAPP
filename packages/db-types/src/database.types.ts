@@ -1521,6 +1521,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"sms_sends": {
+                  Row: {
+                    "created_at": string,"id": string,"ip_hash": string | null,"ok": boolean | null,"provider": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"ip_hash"?: string | null,"ok"?: boolean | null,"provider": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"ip_hash"?: string | null,"ok"?: boolean | null,"provider"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"staff_roles": {
                   Row: {
                     "granted_at": string,"granted_by": string | null,"revoked_at": string | null,"role": Database["public"]['Enums']["staff_role"],"user_id": string
@@ -1589,14 +1603,14 @@ isOneToOne: false
                   ]
                 },"verifications": {
                   Row: {
-                    "attempts": number,"completed_at": string | null,"created_at": string,"dob": string | null,"face_match_score": number | null,"failure_reason": string | null,"id": string,"liveness_passed": boolean | null,"name_match": boolean | null,"provider": string,"provider_ref": string,"selfie_deleted_at": string | null,"status": Database["public"]['Enums']["verification_status"],"user_id": string
+                    "attempts": number,"completed_at": string | null,"created_at": string,"dob": string | null,"doc_kind": string | null,"face_match_score": number | null,"failure_reason": string | null,"id": string,"liveness_passed": boolean | null,"name_match": boolean | null,"next_check_at": string | null,"provider": string,"provider_ref": string,"provider_state": NonNullable<Json>,"review_note": string | null,"reviewed_by": string | null,"selfie_at": string | null,"selfie_deleted_at": string | null,"status": Database["public"]['Enums']["verification_status"],"step": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"completed_at"?: string | null,"created_at"?: string,"dob"?: string | null,"face_match_score"?: number | null,"failure_reason"?: string | null,"id"?: string,"liveness_passed"?: boolean | null,"name_match"?: boolean | null,"provider": string,"provider_ref": string,"selfie_deleted_at"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"user_id": string
+                    "attempts"?: number,"completed_at"?: string | null,"created_at"?: string,"dob"?: string | null,"doc_kind"?: string | null,"face_match_score"?: number | null,"failure_reason"?: string | null,"id"?: string,"liveness_passed"?: boolean | null,"name_match"?: boolean | null,"next_check_at"?: string | null,"provider": string,"provider_ref": string,"provider_state"?: NonNullable<Json>,"review_note"?: string | null,"reviewed_by"?: string | null,"selfie_at"?: string | null,"selfie_deleted_at"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"step"?: string,"user_id": string
                   }
                   Update: {
-                    "attempts"?: number,"completed_at"?: string | null,"created_at"?: string,"dob"?: string | null,"face_match_score"?: number | null,"failure_reason"?: string | null,"id"?: string,"liveness_passed"?: boolean | null,"name_match"?: boolean | null,"provider"?: string,"provider_ref"?: string,"selfie_deleted_at"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"user_id"?: string
+                    "attempts"?: number,"completed_at"?: string | null,"created_at"?: string,"dob"?: string | null,"doc_kind"?: string | null,"face_match_score"?: number | null,"failure_reason"?: string | null,"id"?: string,"liveness_passed"?: boolean | null,"name_match"?: boolean | null,"next_check_at"?: string | null,"provider"?: string,"provider_ref"?: string,"provider_state"?: NonNullable<Json>,"review_note"?: string | null,"reviewed_by"?: string | null,"selfie_at"?: string | null,"selfie_deleted_at"?: string | null,"status"?: Database["public"]['Enums']["verification_status"],"step"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1649,6 +1663,9 @@ isOneToOne: false
           Functions: {
             "accept_consents":
 { Args: { "notice_version": string,"purposes": (string)[] }; Returns: undefined
+                           },
+"account_by_email":
+{ Args: { "p_email": string }; Returns: Json
                            },
 "admin_ack_alert":
 { Args: { "alert_id": string }; Returns: undefined
@@ -1716,6 +1733,12 @@ isOneToOne: false
 "admin_slot_cancel":
 { Args: { "reason": string,"slot_id": string }; Returns: Json
                            },
+"admin_staff":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_staff_revoke":
+{ Args: { "role": Database["public"]['Enums']["staff_role"],"user_id": string }; Returns: undefined
+                           },
 "admin_suspend":
 { Args: { "reason": string,"user_id": string }; Returns: Json
                            },
@@ -1743,6 +1766,12 @@ isOneToOne: false
 "admin_venues":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"admin_verification_queue":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_verify_member":
+{ Args: { "decision": string,"dob"?: string,"doc_kind"?: string,"doc_last4"?: string,"face_matches"?: boolean,"legal_name"?: string,"reason"?: string,"verification_id": string }; Returns: Json
+                           },
 "admit_all_waitlists":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -1766,6 +1795,12 @@ isOneToOne: false
                            },
 "audit":
 { Args: { "p_action": string,"p_actor_kind": string,"p_meta"?: Json,"p_target_id"?: string,"p_target_type"?: string }; Returns: undefined
+                           },
+"auth_attempt":
+{ Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: boolean
+                           },
+"auth_attempt_settle":
+{ Args: { "p_key": string,"p_outcome": string }; Returns: undefined
                            },
 "ban_member":
 { Args: { "p_reason": string,"p_staff": string,"p_user_id": string }; Returns: Json
@@ -1857,6 +1892,9 @@ isOneToOne: false
 "claim_push":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
+"claim_verification_checks":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
 "client_ip":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -1914,6 +1952,9 @@ isOneToOne: false
 "drop_watch":
 { Args: { "p_now"?: string }; Returns: undefined
                            },
+"email_link_allowed":
+{ Args: { "p_token_hash": string }; Returns: boolean
+                           },
 "end_contact":
 { Args: { "p_actor"?: string,"p_one": string,"p_two": string }; Returns: number
                            },
@@ -1968,11 +2009,17 @@ isOneToOne: false
 "get_shared_date":
 { Args: { "token": string }; Returns: Json
                            },
+"get_verification":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "get_waitlist":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_week_intros":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"grant_access":
+{ Args: { "p_by": string,"p_kind": string,"p_partner_id": string,"p_role": Database["public"]['Enums']["staff_role"],"p_user_id": string }; Returns: string
                            },
 "hand_pick_problem":
 { Args: { "p_one": string,"p_two": string }; Returns: string
@@ -1995,6 +2042,9 @@ isOneToOne: false
 "hold_unreviewed_pairs":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"hook_before_user_created":
+{ Args: { "event": Json }; Returns: Json
+                           },
 "in_drop_week":
 { Args: { "p_sent_at": string,"p_week_start": string }; Returns: boolean
                            },
@@ -2009,6 +2059,9 @@ isOneToOne: false
                            },
 "intro_is_stale":
 { Args: { "p_intro": Omit<Database["public"]['Tables']["introductions"]['Row'], Database["public"]['Tables']["introductions"]['ComputedFields']>,"p_week_start": string }; Returns: boolean
+                           },
+"invite_email":
+{ Args: { "p_by": string,"p_email": string }; Returns: undefined
                            },
 "invoke_edge_function":
 { Args: { "p_body"?: Json,"p_name": string }; Returns: number
@@ -2354,6 +2407,12 @@ isOneToOne: false
 "slot_take":
 { Args: { "p_slot_id": string }; Returns: boolean
                            },
+"sms_reserve":
+{ Args: { "p_ip_hash"?: string,"p_provider": string }; Returns: Json
+                           },
+"sms_result":
+{ Args: { "p_id": string,"p_ok": boolean }; Returns: undefined
+                           },
 "start_event_runs":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -2361,7 +2420,7 @@ isOneToOne: false
 { Args: { "p_canceller": string,"p_canceller_refund"?: string,"p_date_id": string,"p_reason": string }; Returns: undefined
                            },
 "start_verification":
-{ Args: { "p_provider": string,"p_provider_ref": string,"p_user_id": string }; Returns: string
+{ Args: { "p_provider": string,"p_provider_ref": string,"p_user_id": string }; Returns: Json
                            },
 "start_weekly_runs":
 { Args: { "p_now"?: string }; Returns: number
@@ -2398,6 +2457,12 @@ isOneToOne: false
                            },
 "venue_slot_list":
 { Args: { "p_from": string,"p_venue_id": string }; Returns: Json
+                           },
+"verification_for_selfie":
+{ Args: { "p_ref": string,"p_user_id": string }; Returns: Json
+                           },
+"verification_step":
+{ Args: { "p_ref": string,"p_selfie"?: boolean,"p_state"?: Json,"p_step"?: string }; Returns: undefined
                            },
 "waitlist_band":
 { Args: { "p_entry": Omit<Database["public"]['Tables']["waitlist"]['Row'], Database["public"]['Tables']["waitlist"]['ComputedFields']> }; Returns: string

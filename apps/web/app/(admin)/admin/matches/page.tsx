@@ -3,22 +3,22 @@ import Link from "next/link";
 import { button, textLink } from "@/components/button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Figures } from "@/components/figures";
+import { ProfileCard } from "@/components/mini-profile";
 import { NoteField } from "@/components/note-field";
 import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
-import { PrivatePhoto } from "@/components/private-photo";
 import { SubmitButton } from "@/components/submit-button";
 import {
   BULK_APPROVE_SCORE,
   canStillSend,
   formatParts,
   holdTime,
+  isTestRun,
   matchError,
   matchNotice,
   medianScore,
   pageOf,
   type MatchRun,
-  type MiniProfile,
   type ReviewPair,
   type RunSummary,
   type SwapCandidate,
@@ -26,7 +26,7 @@ import {
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
-import { formatClock, formatDate, words } from "@/lib/format";
+import { formatClock, formatDate } from "@/lib/format";
 import { reviewerRoles } from "@/lib/roles";
 import { getPublicConfig } from "@/lib/rpc/public";
 import { createClient } from "@/lib/supabase/server";
@@ -46,32 +46,6 @@ function Where({ city, run, page }: { city: string; run?: string; page: number }
       <input type="hidden" name="run" value={run ?? ""} />
       <input type="hidden" name="page" value={String(page)} />
     </>
-  );
-}
-
-function Profile({ member, url }: { member: MiniProfile; url?: string }) {
-  return (
-    <div className="space-y-3">
-      <h3 className="font-serif text-[24px] leading-tight">
-        {member.first_name}, {member.age} · {member.gender} · {member.area ?? "no area"}
-      </h3>
-      <p className="text-sm">
-        {[member.job_title, member.intent ? words(member.intent) : null].filter(Boolean).join(" · ")}
-      </p>
-      {url ? (
-        <div className="max-w-60">
-          <PrivatePhoto src={url} alt={`Photo of ${member.first_name}`} />
-        </div>
-      ) : null}
-      <dl className="space-y-2">
-        {member.prompts.map((prompt) => (
-          <div key={prompt.question}>
-            <dt className="text-xs text-ink2">{prompt.question}</dt>
-            <dd className="break-words">{prompt.answer}</dd>
-          </div>
-        ))}
-      </dl>
-    </div>
   );
 }
 
@@ -95,20 +69,38 @@ function Thumb({ url }: { url?: string }) {
   );
 }
 
+/** Which runs tried the engine on test members only. */
+async function testRunIds(supabase: Awaited<ReturnType<typeof createClient>>, runs: RunSummary[]) {
+  if (runs.length === 0) return new Set<string>();
+  const { data, error } = await supabase
+    .from("match_runs")
+    .select("id, params")
+    .in(
+      "id",
+      runs.map((r) => r.id),
+    );
+  if (error) throw new Error(`could not read runs: ${error.code}`);
+  return new Set(data.filter((r) => isTestRun(r.params)).map((r) => r.id));
+}
+
 export default async function MatchesPage({ searchParams }: PageProps<"/admin/matches">) {
   await requireStaff(reviewerRoles);
   const params = await searchParams;
   const supabase = await createClient();
 
-  const cities = await supabase.from("cities").select("code, name").order("code");
+  const cities = await supabase
+    .from("cities")
+    .select("code, name, weekly_matching_open")
+    .order("code");
   if (cities.error) throw new Error(`could not list cities: ${cities.error.code}`);
   const city = cities.data.find((c) => c.code === one(params.city)) ??
     cities.data.find((c) => c.code === "blr") ??
-    cities.data[0] ?? { code: "blr", name: "Bengaluru" };
+    cities.data[0] ?? { code: "blr", name: "Bengaluru", weekly_matching_open: false };
 
   const listed = await supabase.rpc("admin_runs", { city_code: city.code });
   if (listed.error) throw new Error(`could not list runs: ${listed.error.code}`);
   const runs = listed.data as unknown as RunSummary[];
+  const tests = await testRunIds(supabase, runs);
 
   const runId = runs.find((r) => r.id === one(params.run))?.id ?? runs[0]?.id;
   let detail: MatchRun | null = null;
@@ -159,7 +151,13 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
   return (
     <div className="space-y-6">
       <PageHead
-        context={week ? `${city.name} · week of ${formatDate(week)}` : city.name}
+        context={[
+          city.name,
+          week ? `week of ${formatDate(week)}` : null,
+          runId && tests.has(runId) ? "test run: test members only" : null,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
         title="Match review"
         actions={
           <form action={startRun} className="flex flex-wrap gap-2">
@@ -170,6 +168,15 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
             <SubmitButton name="kind" value="manual" className={button.quiet}>
               Extra run
             </SubmitButton>
+            <SubmitButton name="kind" value="test" className={button.quiet}>
+              Test run
+            </SubmitButton>
+            <Link
+              href={{ pathname: "/admin/matches/introduce", query: { city: city.code } }}
+              className={button.quiet}
+            >
+              Introduce by hand
+            </Link>
           </form>
         }
       />
@@ -191,6 +198,11 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
         </nav>
       ) : null}
 
+      {city.weekly_matching_open ? null : (
+        <Notice>
+          Weekly matching isn&apos;t open in {city.name}, so a run finds nobody to pair there.
+        </Notice>
+      )}
       {runs.length === 0 ? <Empty>No runs yet.</Empty> : null}
       {runs.length > 1 ? (
         <details className="text-sm">
@@ -205,8 +217,8 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
                   aria-current={r.id === runId ? "page" : undefined}
                   className="flex min-h-11 items-center hover:bg-soft aria-[current=page]:font-semibold side:min-h-9"
                 >
-                  {formatDate(r.week_start ?? r.started_at)} · {r.kind} · {r.status} ·{" "}
-                  {r.pairs_proposed ?? 0} pairs
+                  {formatDate(r.week_start ?? r.started_at)} · {tests.has(r.id) ? "test" : r.kind} ·{" "}
+                  {r.status} · {r.pairs_proposed ?? 0} pairs
                 </Link>
               </li>
             ))}
@@ -377,11 +389,11 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
                   </summary>
                   <div className="grid gap-6 pt-3 wide:grid-cols-2">
                     <div className="space-y-2">
-                      <Profile member={p.a} url={urls.get(p.a.photo_path ?? "")} />
+                      <ProfileCard member={p.a} url={urls.get(p.a.photo_path ?? "")} />
                       <Fit name={p.a.first_name} score={p.score_ab} parts={p.parts?.ab} />
                     </div>
                     <div className="space-y-2">
-                      <Profile member={p.b} url={urls.get(p.b.photo_path ?? "")} />
+                      <ProfileCard member={p.b} url={urls.get(p.b.photo_path ?? "")} />
                       <Fit name={p.b.first_name} score={p.score_ba} parts={p.parts?.ba} />
                     </div>
                   </div>

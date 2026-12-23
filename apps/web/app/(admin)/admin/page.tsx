@@ -15,7 +15,7 @@ import type { RunSummary } from "@/lib/admin/matches";
 import { requireStaff } from "@/lib/auth";
 import { errorText, rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime, waitingFor, words } from "@/lib/format";
-import { hasRole, reviewerRoles } from "@/lib/roles";
+import { hasRole, ownerOnly, reviewerRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { acknowledgeAlert } from "./actions";
 
@@ -59,7 +59,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
 
   const alerts = await supabase
     .from("ops_alerts")
-    .select("id, severity, text, created_at, acked_at")
+    .select("id, kind, severity, text, created_at, acked_at")
     .is("resolved_at", null)
     .order("severity")
     .order("created_at", { ascending: false })
@@ -172,6 +172,11 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                     {alert.acked_at ? ` · acknowledged ${formatDateTime(alert.acked_at)}` : ""}
                   </p>
                 </div>
+                {alert.kind.startsWith("slots_") && hasRole(viewer.roles, ownerOnly) ? (
+                  <Link href="/admin/venues" className={`${textLink} text-sm`}>
+                    Add times
+                  </Link>
+                ) : null}
                 {alert.acked_at ? null : (
                   <form action={acknowledgeAlert}>
                     <input type="hidden" name="alert_id" value={alert.id} />
