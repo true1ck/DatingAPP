@@ -21,6 +21,8 @@ export function hasRole(roles: readonly StaffRole[], allowed: readonly StaffRole
 /** The role lists pages pass to `requireStaff`. */
 export const reviewerRoles = reviewers;
 export const ownerOnly: readonly StaffRole[] = ["owner"];
+/** Who may look any member up (`admin_member_search`, `admin_member`). */
+export const memberLookupRoles: readonly StaffRole[] = ["owner", "support", "safety"];
 
 export function adminMenu(roles: readonly StaffRole[]) {
   return adminSections.filter((section) => hasRole(roles, section.roles));

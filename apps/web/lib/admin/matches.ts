@@ -82,6 +82,7 @@ const errors: ErrorTable = {
   engine_unavailable: "The matching engine didn't answer. Try again.",
   invalid_pair: "These two can't be introduced.",
   mixed_world: "Test members and real members can't be introduced to each other.",
+  too_short: "Type at least 2 letters of the name.",
 };
 
 export function matchError(code: unknown): string | null {
@@ -200,4 +201,55 @@ export function partnersFor(
     }
   }
   return partners;
+}
+
+/** A line of `admin_member_search`. */
+export type FoundMember = {
+  id: string;
+  first_name: string;
+  age: number;
+  city_code: string | null;
+  state: string;
+  suspended: boolean;
+  is_test: boolean;
+};
+
+/** What a hand introduction shows of `admin_member`'s answer. */
+export type MemberProfile = {
+  id: string;
+  first_name: string;
+  age: number;
+  gender: string;
+  city_code: string | null;
+  area: string | null;
+  job_title: string | null;
+  intent: string | null;
+  photos: { path: string; moderation: string }[];
+  prompts: { question: string; answer: string }[];
+};
+
+/**
+ * Only a first name is looked up from these pages: what is typed goes in the
+ * page's address, which servers log, so a phone number mustn't.
+ */
+export function nameQuery(value: unknown): string | null {
+  const name = typeof value === "string" ? value.trim() : "";
+  return name.length >= 2 && name.length <= 40 && !/\d/.test(name) ? name : null;
+}
+
+/** Those found who could be introduced in this city: approved and not suspended. */
+export function introducible(found: FoundMember[], cityCode: string, except?: string): FoundMember[] {
+  return found.filter(
+    (m) =>
+      m.id !== except &&
+      m.city_code === cityCode &&
+      !m.suspended &&
+      (m.state === "approved" || m.state === "active"),
+  );
+}
+
+export function miniProfile(member: MemberProfile): MiniProfile {
+  const { id, first_name, age, gender, area, job_title, intent, prompts } = member;
+  const photo_path = member.photos.find((p) => p.moderation === "approved")?.path ?? null;
+  return { id, first_name, age, gender, area, job_title, intent, photo_path, prompts };
 }

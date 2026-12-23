@@ -4,10 +4,13 @@ import {
   canStillSend,
   formatParts,
   holdTime,
+  introducible,
   isTestRun,
   matchError,
   matchNotice,
   medianScore,
+  miniProfile,
+  nameQuery,
   PAGE_SIZE,
   pageOf,
   partnersFor,
@@ -93,4 +96,56 @@ test("lists who can be introduced by hand, leaving out pairs already made", () =
     partnersFor(first, scored, people).map((p) => [p.member.id, p.score, p.at_cap]),
     [["e", 0.8, true], ["z", 0.6, false], ["d", null, false]],
   );
+});
+
+test("only a first name is looked up, never a number", () => {
+  assert.equal(nameQuery("  Anika "), "Anika");
+  assert.equal(nameQuery("A"), null);
+  assert.equal(nameQuery("98765 43210"), null);
+  assert.equal(nameQuery(["Anika"]), null);
+});
+
+test("only approved members of the city can be picked from a search", () => {
+  const found = (id: string, more = {}) => ({
+    id,
+    first_name: id,
+    age: 30,
+    city_code: "pnq",
+    state: "active",
+    suspended: false,
+    is_test: false,
+    ...more,
+  });
+  const all = [
+    found("a"),
+    found("b", { state: "approved" }),
+    found("c", { state: "profile_submitted" }),
+    found("d", { suspended: true }),
+    found("e", { city_code: "blr" }),
+    found("f"),
+  ];
+  assert.deepEqual(
+    introducible(all, "pnq", "f").map((m) => m.id),
+    ["a", "b"],
+  );
+});
+
+test("a looked-up member shows their first approved photo", () => {
+  const card = miniProfile({
+    id: "a",
+    first_name: "Anika",
+    age: 28,
+    gender: "woman",
+    city_code: "pnq",
+    area: null,
+    job_title: null,
+    intent: null,
+    photos: [
+      { path: "rejected.jpg", moderation: "rejected" },
+      { path: "fine.jpg", moderation: "approved" },
+    ],
+    prompts: [],
+  });
+  assert.equal(card.photo_path, "fine.jpg");
+  assert.equal("city_code" in card, false);
 });
