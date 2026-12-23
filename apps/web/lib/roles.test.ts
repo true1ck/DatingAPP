@@ -11,26 +11,39 @@ test("an owner sees everything, safety first", () => {
     "/admin",
     "/admin/safety",
     "/admin/verification",
+    "/admin/support",
     "/admin/members",
     "/admin/payments",
     ...review,
     "/admin/events",
     "/admin/venues",
     "/admin/partners",
+    "/admin/numbers",
+    "/admin/data-requests",
+    "/admin/config",
     "/admin/staff",
   ]);
 });
 
 test("other staff see only what they may open", () => {
-  assert.deepEqual(menu("reviewer"), ["/admin", ...review, "/admin/events"]);
+  assert.deepEqual(menu("reviewer"), ["/admin", ...review, "/admin/events", "/admin/numbers"]);
   assert.deepEqual(menu("safety"), [
     "/admin",
     "/admin/safety",
     "/admin/verification",
     "/admin/members",
+    "/admin/events",
+    "/admin/numbers",
   ]);
-  assert.deepEqual(menu("support"), ["/admin", "/admin/members", "/admin/payments"]);
-  assert.deepEqual(menu("analyst"), ["/admin"]);
+  assert.deepEqual(menu("support"), [
+    "/admin",
+    "/admin/support",
+    "/admin/members",
+    "/admin/payments",
+    "/admin/numbers",
+    "/admin/data-requests",
+  ]);
+  assert.deepEqual(menu("analyst"), ["/admin", "/admin/numbers"]);
 });
 
 test("two roles add up, and no role opens nothing", () => {

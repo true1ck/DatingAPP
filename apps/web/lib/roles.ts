@@ -9,20 +9,26 @@ const reviewers: readonly StaffRole[] = ["owner", "reviewer"];
 const safety: readonly StaffRole[] = ["owner", "safety"];
 const lookup: readonly StaffRole[] = ["owner", "support", "safety"];
 const money: readonly StaffRole[] = ["owner", "support"];
+const support: readonly StaffRole[] = ["owner", "support"];
+const events: readonly StaffRole[] = ["owner", "reviewer", "safety"];
 
 // Safety first: it is the one that can't wait.
 export const adminSections = [
   { href: "/admin", label: "Overview", roles: anyRole },
   { href: "/admin/safety", label: "Safety", roles: safety },
   { href: "/admin/verification", label: "Identity checks", roles: safety },
+  { href: "/admin/support", label: "Support", roles: support },
   { href: "/admin/members", label: "Members", roles: lookup },
   { href: "/admin/payments", label: "Payments", roles: money },
   { href: "/admin/matches", label: "Match review", roles: reviewers },
   { href: "/admin/review", label: "Profile review", roles: reviewers },
   { href: "/admin/edits", label: "Edits and flags", roles: reviewers },
-  { href: "/admin/events", label: "Events", roles: reviewers },
+  { href: "/admin/events", label: "Events", roles: events },
   { href: "/admin/venues", label: "Venues", roles: ["owner"] },
   { href: "/admin/partners", label: "Partners", roles: ["owner"] },
+  { href: "/admin/numbers", label: "Numbers", roles: anyRole },
+  { href: "/admin/data-requests", label: "Data requests", roles: support },
+  { href: "/admin/config", label: "Settings", roles: ["owner"] },
   { href: "/admin/staff", label: "Staff", roles: ["owner"] },
 ] as const;
 
@@ -39,6 +45,10 @@ export const memberLookupRoles = lookup;
 export const safetyRoles = safety;
 /** Refunds (`admin_refund`). */
 export const moneyRoles = money;
+/** The support inbox and privacy requests. */
+export const supportRoles = support;
+/** Approved events that can still be cancelled (`admin_events`). */
+export const eventRoles = events;
 
 export function adminMenu(roles: readonly StaffRole[]) {
   return adminSections.filter((section) => hasRole(roles, section.roles));
