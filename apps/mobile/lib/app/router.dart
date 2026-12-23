@@ -10,7 +10,6 @@ import 'package:mila/app/redirect.dart';
 import 'package:mila/app/shell.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/env.dart';
-import 'package:mila/core/placeholder.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/features/auth/routes.dart';
 import 'package:mila/features/basics/routes.dart';
@@ -28,6 +27,7 @@ import 'package:mila/features/preferences/routes.dart';
 import 'package:mila/features/profile_builder/routes.dart';
 import 'package:mila/features/report/routes.dart';
 import 'package:mila/features/review/routes.dart';
+import 'package:mila/features/system/presentation/loading_screen.dart';
 import 'package:mila/features/system/routes.dart';
 import 'package:mila/features/verification/routes.dart';
 import 'package:mila/features/welcome/routes.dart';
@@ -101,11 +101,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
 List<RouteBase> appRoutes({required bool dev}) => [
   // Never shown: the redirect always moves on from here.
-  GoRoute(
-    path: Paths.root,
-    builder: (context, state) =>
-        PlaceholderScreen(title: (l10n) => l10n.appTitle),
-  ),
+  GoRoute(path: Paths.root, builder: (context, state) => const LoadingScreen()),
   ...systemRoutes(),
   ...welcomeRoutes(),
   ...joinRoutes(),
