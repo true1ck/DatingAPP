@@ -89,6 +89,19 @@ void main() {
       expect(app.haptics.felt, contains('success'));
     });
 
+    testWidgets('asks for notifications while the call is awaited', (
+      tester,
+    ) async {
+      final app = _app(const {'status': 'pending', 'step': 'call'})
+        ..push.status = PushPermission.notAsked;
+      await app.pump(tester);
+      expect(find.text('Allow notifications'), findsOneWidget);
+
+      app.push.status = PushPermission.granted;
+      await tapOn(tester, find.text('Allow notifications'));
+      expect(find.text('Allow notifications'), findsNothing);
+    });
+
     testWidgets('says when the call will come, and can check again', (
       tester,
     ) async {
