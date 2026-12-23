@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the repository's end-to-end scripts against a test install.
-#   MILA_ENV_FILE=... deploy/test/e2e.sh [phone_sign_in onboarding matching intros web_sign_in]
+#   MILA_ENV_FILE=... deploy/test/e2e.sh [phone_sign_in onboarding matching intros date chat web_sign_in]
 # web_sign_in also needs app.mila.test and api.mila.test in /etc/hosts and Caddy's
 # test certificate trusted by the browser (see .github/workflows/prod-stack.yml).
 set -euo pipefail
@@ -21,6 +21,9 @@ export MILA_SHIM_DIR="$test_dir/shim"
 # Where compose.ci.yml publishes the vendor stand-ins.
 export FAKES_PORT=${FAKES_PORT:-58200}
 export MILA_SHIM_PROJECT MILA_SHIM_PUBLISHABLE_KEY MILA_SHIM_SECRET_KEY MILA_SHIM_DB_PASSWORD
+export MILA_SHIM_ANON_KEY MILA_SHIM_JWT_SECRET
+MILA_SHIM_ANON_KEY=$(value ANON_KEY)
+MILA_SHIM_JWT_SECRET=$(value JWT_SECRET)
 MILA_SHIM_PROJECT=$(value MILA_PROJECT)
 MILA_SHIM_PUBLISHABLE_KEY=$(value SUPABASE_PUBLISHABLE_KEY)
 MILA_SHIM_SECRET_KEY=$(value SUPABASE_SECRET_KEY)
@@ -52,9 +55,12 @@ trap cleanup EXIT
   printf 'CRON_SECRET=%s\nSANDBOX_WEBHOOK_SECRET=%s\nENGINE_SECRET=%s\nFCM_SERVICE_ACCOUNT=%s\n' \
     "$(value CRON_SECRET)" "$(value CRON_SECRET)" "$(value ENGINE_SECRET)" \
     "$(value FCM_SERVICE_ACCOUNT)" >"$functions_env"
+  # The chat check asks the model only where a stand-in for it is set.
+  printf 'ANTHROPIC_BASE_URL=http://fakes:8200/anthropic\nCHAT_SCREEN_MODEL=local-stand-in-model\n' \
+    >>"$functions_env"
 )
 
-[ $# -gt 0 ] || set -- phone_sign_in onboarding matching intros
+[ $# -gt 0 ] || set -- phone_sign_in onboarding matching intros date chat
 failed=0
 for script in "$@"; do
   echo "== $script"

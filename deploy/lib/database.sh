@@ -118,7 +118,8 @@ SQL
 apply_app_config() {
   local mfa=true
   if internal_mode; then mfa=false; fi
-  db_psql -q -v "site=$(cfg SITE_URL)" -v "mfa=$mfa" -v "support=$(cfg SUPPORT_EMAIL)" \
+  db_psql -q -v "site=$(cfg SITE_URL)" -v "api=$(cfg SUPABASE_PUBLIC_URL)" \
+    -v "mfa=$mfa" -v "support=$(cfg SUPPORT_EMAIL)" \
     -v "privacy_name=$(cfg PRIVACY_NAME)" -v "privacy_email=$(cfg PRIVACY_EMAIL)" \
     -v "grievance_name=$(cfg GRIEVANCE_NAME)" -v "grievance_email=$(cfg GRIEVANCE_EMAIL)" \
     -f - >/dev/null <<'SQL'
@@ -127,6 +128,8 @@ insert into public.app_config (key, value, is_public)
 select v.key, v.value, v.is_public
 from (values
   ('site_url', to_jsonb(:'site'::text), true),
+  -- Links to public files (café photos) are built from this.
+  ('api_url', to_jsonb(:'api'::text), false),
   ('staff_mfa_required', to_jsonb(:'mfa'::boolean), false),
   ('support_email', case when :'support' <> '' then to_jsonb(:'support'::text) end, true),
   ('privacy_contact', case when :'privacy_email' <> '' then

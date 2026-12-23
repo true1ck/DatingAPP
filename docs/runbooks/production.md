@@ -109,19 +109,21 @@ sudo ./deploy/mila setup
 ```
 
 Setup asks a few questions (keys are typed unseen), generates every secret, and prints the
-**backup password**. For push notifications it asks for the path of the Firebase service account
-file: in the Firebase console, Project settings, Service accounts, "Generate new private key".
-Copy that file to the PC, give its full path, and delete the file afterwards.
+**backup password**. Write it down and keep it away from this PC: without it no backup can be
+opened. The first run downloads and builds for a while. It then creates the database, starts
+everything, makes your owner account, installs the timers (hourly backup, a health check each
+minute, a weekly restore test), takes a backup, proves it restores, and runs `mila doctor`.
 
-The website's privacy, terms and safety pages are drafts with blanks: the business's legal name and
-address, the court city, where data is kept, who checks identities and photos, and the grievance,
-privacy and support contacts. Setup asks for each and stops while one is empty. For a private test
-that nobody else will use, `sudo mila setup --allow-legal-blanks` publishes them as they are, says
-so loudly, and `mila doctor` fails until they are filled. Don't use `'` in any answer (write `’`). Write it
-down and keep it away from this PC: without it no backup can be opened. The first run downloads
-and builds for a while. It then creates the database, starts everything, makes your owner
-account, installs the timers (hourly backup, a health check each minute, a weekly restore test),
-takes a backup, proves it restores, and runs `mila doctor`.
+For push notifications setup asks for the path of the Firebase service account file: in the
+Firebase console, Project settings, Service accounts, "Generate new private key". Copy that file
+to the PC, give its full path, and delete the file afterwards.
+
+The website's privacy, terms and safety pages are drafts with blanks: the business's legal name
+and address, the court city, where data is kept, who checks identities and photos, and the
+grievance, privacy and support contacts. Setup asks for each and stops while one is empty. For a
+private test that nobody else will use, `sudo mila setup --allow-legal-blanks` publishes them as
+they are, says so loudly, and `mila doctor` fails until they are filled. Don't use `'` in any
+answer (write `’`).
 
 It is safe to run again; secrets and answers are kept. To change the domain or the mode, edit
 `/etc/mila/.env` (`MILA_DOMAIN`, `MILA_API_DOMAIN`, `MILA_MODE`, `TUNNEL_TOKEN`) and run
@@ -161,6 +163,20 @@ db "update public.notification_templates set dlt_template_id = '<id>' where chan
 ```
 
 The alert template (`MSG91_ALERT_TEMPLATE_ID`) has one variable, `kind`.
+
+**Cafés.** Dates are booked at cafés and times that an owner adds with `admin_venue_save` and
+`admin_venue_slots_bulk` (`docs/api.md`). This release's staff site has no screen for that yet.
+Until a city has a café with free times, a mutual yes there has nothing to book.
+
+**A second opinion on chat messages (off).** The scam rules in the database always run. A model can
+also be asked to queue suspicious messages for a person; the words are sent without names or ids.
+Name that processor in the consent notice first. Then set the key and a model id, and switch it on:
+
+```sh
+sudo mila config set ANTHROPIC_API_KEY
+sudo mila config set CHAT_SCREEN_MODEL
+db "update public.app_config set value = 'true' where key = 'chat_ai_screening'"
+```
 
 **Sign in.** With SMTP set, open `https://mila.example.in/login` and enter the owner's email
 address. Add colleagues with `sudo mila staff add person@example.com reviewer` (roles: owner,

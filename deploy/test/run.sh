@@ -127,6 +127,8 @@ fi
 step "Set up from nothing"
 mila setup --answers "$work/answers" --internal-tls
 trust_ca
+# Links to public files are built from the API's public address.
+[ "$(db "select value #>> '{}' from public.app_config where key = 'api_url'")" = "$(value SUPABASE_PUBLIC_URL)" ]
 step "Setup again changes nothing"
 before=$(sha256sum "$MILA_ENV_FILE")
 mila setup --answers "$work/answers" --internal-tls >"$work/setup-again.log" 2>&1 ||
@@ -169,7 +171,7 @@ if [ -f "$repo/apps/mobile/web/index.html" ]; then
 fi
 
 step "End-to-end scripts"
-"$test_dir/e2e.sh" phone_sign_in onboarding matching intros
+"$test_dir/e2e.sh" phone_sign_in onboarding matching intros date chat
 "$test_dir/e2e.sh" web_sign_in
 if [ -f "$repo/scripts/e2e/web/pages.mjs" ]; then "$test_dir/e2e.sh" web/pages; fi
 

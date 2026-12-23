@@ -33,6 +33,10 @@ services:
       STAND_IN_EMAIL: "yes"
       STAND_IN_PUSH: "yes"
       STAND_IN_VERIFICATION: "yes"
+      STAND_IN_AI: "yes"
+      ANTHROPIC_BASE_URL: http://fakes:8200/anthropic
+      ANTHROPIC_API_KEY: local-only-ai-key
+      CHAT_SCREEN_MODEL: local-stand-in-model
       VERIFICATION_PROVIDER: sandbox
       # Any value the test harness can read will do; this one is generated.
       SANDBOX_WEBHOOK_SECRET: ${CRON_SECRET}

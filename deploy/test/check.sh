@@ -27,7 +27,7 @@ fi
 
 # Every edge function is either published by the proxy or internal. auth-verify
 # is published as /auth/v1/verify.
-internal=' auth-send-sms auth-verify email-send embed-answers export-build ops-alert purge-files push-send '
+internal=' auth-send-sms auth-verify chat-screen email-send embed-answers export-build ops-alert purge-files push-send '
 listed=$(grep -oE '/functions/v1/[a-z0-9-]+' "$MILA_DEPLOY/caddy/Caddyfile" | sed 's|.*/||' | sort -u)
 unsorted=
 for dir in "$MILA_REPO"/supabase/functions/*/ "$MILA_DEPLOY"/functions/*/; do
