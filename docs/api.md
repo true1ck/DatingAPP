@@ -302,22 +302,29 @@ After blocking or reporting, drop the person from local caches. The report scree
 
 `felt_safe: false` blocks the other person and files a P1 report.
 
-## 8. Events [NEW WP8]
+## 8. Events [EXISTS]
 ```
 Event {"event_id": uuid, "title": string, "description": string?, "image_url": string?,
   "host": string, "venue": Venue?, "starts_at": ts, "ends_at": ts, "age_min": int?, "age_max": int?,
-  "price_paise": int, "capacity": int, "going": int, "spots_left": int,
+  "price_paise": int, "capacity": int, "going": int, "spots_left": int, "cancelled": bool,
   "my_rsvp": {"status": "going"|"waitlisted"|"cancelled", "ticket_code": string?, "checked_in": bool}?,
   "picks": {"open": bool, "closes_at": ts, "submitted": int}?}
 ```
-Tickets are paid at the door in v1: `price_paise > 0` is shown with a note that the money is paid at the venue. `ticket_code` only when `going`; draw it as a QR of the bare code. `image_url` is an absolute public URL.
+Tickets are paid at the door in v1: `price_paise > 0` is shown with a note that the money is paid at the venue. `ticket_code` (12 characters, case matters) only when `going` on an event that isn't cancelled; draw it as a QR of the bare code. `image_url` is an absolute public URL. `picks` is `null` unless the caller checked in. `spots_left` is free places, not a promise: the balance rule may still put the caller on the waiting list. There are no counts by gender anywhere.
+
 | RPC | Returns | Errors |
 | --- | --- | --- |
-| `list_events()` states approved, active, paused | `{"upcoming": [Event], "past": [Event]}` (past: attended, 60 days) | |
-| `get_event(event_id uuid)` | `Event` | `not_found` |
-| `rsvp_event(event_id uuid, going bool)` | `Event`; full or balance reached → `waitlisted`, not an error | `not_eligible, age_out_of_range, too_late` |
-| `get_event_people(event_id uuid)` checked-in callers, while picks are open | `[{"person": Person, "picked": bool}]` | `not_attended, picks_closed` |
-| `submit_event_picks(event_id uuid, picked_ids uuid[])` replaces earlier picks | `{"saved": int}` | `not_attended, picks_closed, invalid_pick` |
+| `list_events()` states approved, active, paused | `{"upcoming": [Event], "past": [Event]}`. Upcoming: the caller's city, approved, not ended or cancelled. Past: those they checked in to, 60 days | |
+| `get_event(event_id uuid)` also a cancelled or finished one the caller had a place at | `Event` | `not_found` |
+| `rsvp_event(event_id uuid, going bool)` safe to repeat. `going: false` gives the place up | `Event`; full or balance reached → `waitlisted`, not an error | `not_found` (also cancelled, or not taking names), `not_eligible` (on hold, paused, not yet approved; show `details`), `age_out_of_range, too_late` (started), `consent_required` |
+| `get_event_people(event_id uuid)` checked-in callers, while picks are open | `[{"person": Person, "picked": bool}]`: others who checked in; blocked pairs, and anyone on hold or paused, are left out | `not_attended, picks_closed` (not yet open, or over; show `details`), `suspended, not_eligible` (paused) |
+| `submit_event_picks(event_id uuid, picked_ids uuid[])` replaces earlier picks; `[]` clears | `{"saved": int}` | `not_attended, picks_closed, invalid_pick, suspended, not_eligible, consent_required` |
+
+- **Waiting list**: with a target share set, neither women nor men may take the places the other side is owed, until 24 h before the start; nonbinary members need only a free place. A freed place goes to the first on the list who fits, who gets `event_spot`.
+- **Picks** open when the event ends and close 48 hours later. Mutual picks become introductions (`event_match`) within an hour of closing; the app never says who picked whom.
+- **Pictures**: while picks are open, two people who both checked in can read each other's profile (`get_profile`) and photos (signed URLs work), whatever the city's "hidden until mutual" setting. `private_photos` stay locked.
+- **A cancelled event** reads `cancelled: true`, `my_rsvp.status: "cancelled"`; guests get `event_cancelled`.
+- A safety report from an event (context `event`, P0 or P1) hides that host's events from people without a place until staff close it.
 
 ## 9. You: settings, notifications, privacy
 | Call | Returns | Errors |
@@ -367,19 +374,20 @@ A route whose id the server doesn't have becomes `/you/updates`.
 
 Screen `/dates/book/{introId}` needs the date: read it from `get_profile`/`get_week_intros` (`date_id`).
 
-## 10. Partner web (partner session; every call checks `current_partner_id()`) [NEW WP8]
+## 10. Partner web (partner session; every call checks `current_partner_id()`) [EXISTS]
+Without a partner account, or with the partner switched off, every call answers `not_allowed`.
 | RPC | Returns | Errors |
 | --- | --- | --- |
-| `partner_dashboard()` | `{"partner": {"id","name","kind","city_code","share_bps","share_months"}, "month": {"members_brought","verified","passes","share_paise"}, "all_time": {same}, "referral": {"code","url"}?, "upcoming": [PartnerEvent]}` | `not_allowed` |
-| `partner_events_list()` | `[PartnerEvent]` = `{"event_id","title","description","image_path","starts_at","ends_at","venue_id","venue_name","capacity","age_min","age_max","target_women_share","price_paise","status":"draft"\|"waiting_approval"\|"live"\|"past"\|"cancelled","review_note","counts":{"going","waitlisted","checked_in","women","men","nonbinary"},"picks":{"made","mutual"}}`; `picks` null until closed and `mutual` null when fewer than 5 attended (small numbers would name people) | |
-| `partner_event_save(event jsonb, submit bool)`; `event_id` null creates | `PartnerEvent` | `invalid_event` (`hint` = JSON array of fields), `not_editable, contains_contact_details` |
-| `partner_event_cancel(event_id, reason)` | void; guests are told | `not_editable` |
-| `partner_guest_list(event_id)` | `[{"guest_ref": string, "first_name", "initial", "verified": bool, "status", "checked_in_at": ts?}]`; no user ids, no gender per person | `not_found` |
-| `partner_check_in(event_id, ticket_code text)` | `{"first_name","initial","checked_in_at","already": bool}` | `ticket_invalid, wrong_event, not_open` (2 h before to end) |
-| `partner_codes_list()` / `partner_code_create(code text=null, event_id uuid=null, max_uses int=null)` | `[{"code","event_id","uses","max_uses","is_active","url"}]` / one | `code_taken, invalid_code` |
-| `partner_ledger_list(month date=null)` | `{"months":[{"month","total_paise"}],"lines":[{"id","at","kind":"share"\|"reversal","amount_paise"}]}` | |
+| `partner_dashboard()` | `{"partner": {"id","name","kind","city_code","share_bps","share_months"}, "month": {"members_brought","verified","passes","share_paise"}, "all_time": {same}, "referral": {"code","url"?}?, "upcoming": [PartnerEvent]}`. The month is the calendar month in India. `url` is `null` until `site_url` is set | `not_allowed` |
+| `partner_events_list()` latest start first | `[PartnerEvent]` = `{"event_id","title","description"?,"image_path"?,"starts_at","ends_at","venue_id"?,"venue_name"?,"capacity","age_min"?,"age_max"?,"target_women_share"?,"price_paise","status":"draft"\|"waiting_approval"\|"live"\|"past"\|"cancelled","review_note"?,"counts":{"going","waitlisted","checked_in","women"?,"men"?,"nonbinary"?},"picks":{"made","mutual"?}?}`. `women`, `men`, `nonbinary` are `null` below 5 going; `picks` is `null` until they close and `mutual` is `null` when fewer than 5 checked in | `not_allowed` |
+| `partner_event_save(event jsonb, submit bool=false)`; without `event_id` creates, with it changes only the keys sent. Keys: `title` 3..80, `description` ≤2000, `starts_at`, `ends_at` (with an offset; in the future, ≤180 days ahead, ≤24 h long), `venue_id` (an active café of the partner's city, from the `venues` table; needed to submit), `capacity` 2..1000, `age_min`, `age_max` 18..99, `target_women_share` 0..1 (left out: 0.5; `null`: no balance rule), `price_paise` 0..1000000, `image_path`. Editable while `draft` or `waiting_approval`; `submit: false` takes it back to draft. At most 20 unapproved coming events (`invalid_event`, `hint` `[]`, show `details`) | `PartnerEvent` | `invalid_event` (`hint` = JSON array of fields), `not_editable` (approved, cancelled, or not yours), `contains_contact_details, not_allowed` |
+| `partner_event_cancel(event_id uuid, reason text 3..300)` until it ends | void; guests are told, the event's codes stop working | `not_editable, invalid_event` (reason), `not_allowed` |
+| `partner_guest_list(event_id uuid)` | `[{"guest_ref","first_name","initial"?,"verified": bool,"status": "going"\|"waitlisted","checked_in_at": ts?}]`; `initial` is the surname's from the ID, else `null`; no user ids, no gender per person | `not_found, not_allowed` |
+| `partner_check_in(event_id uuid, ticket_code text)` | `{"first_name","initial"?,"checked_in_at","already": bool}` | `ticket_invalid` (also someone on hold or waiting), `wrong_event` (another of your events), `not_open` (from 2 h before to the end, approved events only), `not_found, not_allowed` |
+| `partner_codes_list()` / `partner_code_create(code text=null, event_id uuid=null, max_uses int=null 1..100000)` | `[{"code","event_id"?,"uses","max_uses"?,"is_active","url"?}]` / one. `url` is `{site_url}/p/{code}`, or `/e/{code}` for an event. A chosen code is 4..20 letters and digits (spaces and dashes are dropped); at most 100 per partner | `code_taken, invalid_code, not_allowed` |
+| `partner_ledger_list(month date=null)` any day of the month; `null` = this month | `{"months":[{"month","total_paise"}],"lines":[{"id","at","kind":"share"\|"reversal","amount_paise"}]}`: all months with totals, the lines of one | `not_allowed` |
 
-Event pictures go to Storage `event-assets/{event_id}/{uuid}.jpg` after the first save.
+Event pictures: upload after the first save to Storage `event-assets/{event_id}/{uuid}.jpg` (JPEG, PNG or WebP, ≤ 8 MB, public bucket, only the host and only before approval, no overwrite), then save `image_path` = `{event_id}/{uuid}.jpg`. Show it with the bucket's public URL.
 
 ## 11. Staff web
 Every call checks the role in brackets and returns `not_allowed` otherwise.
@@ -437,8 +445,12 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 | `admin_message_member(user_id, text ≤500)` [owner, support, safety] | void (in-app plus push) | `too_short, too_long, not_found` |
 | `admin_refund(payment_id uuid, amount_paise int, note text 5..500)` [owner, support] [EXISTS] part or all of what is left. Also how a disputed no-show is refunded: the reason is then recorded as `no_show`. Audited | `{"refund_id","status":"pending"}` | `too_much, not_captured, note_required, not_found, not_allowed` |
 | `admin_payments(status text=null)` [owner, support] [EXISTS] last 200, newest first; `status` is a payment status or `problem` | `[{"payment_id","user":{"id","first_name"},"date_id","purpose","amount_paise","currency","status","receipt_number","problem","razorpay_order_id","razorpay_payment_id","created_at","refundable_paise","refunds":[{"refund_id","amount_paise","reason","status","note","created_at"}]}]`; `problem` is `amount_mismatch` or `null` | `invalid_status, not_allowed` |
-| `admin_partners()`, `admin_partner_save(partner jsonb)`, `admin_partner_vet(partner_id, checklist jsonb)`, `admin_partner_users(partner_id)`, `admin_partner_user_remove(user_id)` [owner] WP8 | | `invalid_partner` |
-| `admin_events_queue()`, `admin_event_decide(event_id, decision 'approve'\|'request_changes', note)` [owner, reviewer] WP8 | | `note_required, not_pending` |
+| `admin_partners()` [owner] [EXISTS] | `[AdminPartner]` = `{"id","name","kind","city_code","contact_email","share_bps","share_months","is_active","vetted_at"?,"vetting"?,"live": bool,"held": bool,"created_at","users": int,"events": int}`; `held` = hidden by an open event report | `not_allowed` |
+| `admin_partner_save(partner jsonb)` [owner] without `id` creates. Keys: `name` 1..80, `kind`, `city_code`, `contact_email`, `share_bps` 0..5000 (default 2500), `share_months` 0..36 (default 6), `is_active`. Switching a partner off cancels their coming events and tells the guests | `AdminPartner` | `invalid_partner` (`hint` = fields), `not_allowed` |
+| `admin_partner_vet(partner_id uuid, checklist jsonb)` [owner]: booleans `video_call, two_references, venue_permission, code_of_conduct`, optional `note` ≤500. All four true makes the partner live | `AdminPartner` | `invalid_partner, not_allowed` |
+| `admin_partner_users(partner_id uuid)` / `admin_partner_user_remove(user_id uuid)` [owner] | `[{"user_id","email","added_at","last_sign_in_at"?}]` / void | `invalid_partner, not_allowed` |
+| `admin_events_queue()` [owner, reviewer] [EXISTS] waiting events, oldest first | `[{"event_id","title","description"?,"image_url"?,"partner":{"id","name","kind","live","vetted"},"city_code","venue": Venue?,"starts_at","ends_at","capacity","age_min"?,"age_max"?,"target_women_share"?,"price_paise","is_test","submitted_at"}]` | `not_allowed` |
+| `admin_event_decide(event_id uuid, decision 'approve'\|'request_changes', note text=null 5..500)` [owner, reviewer] | `{"event_id","status":"live"\|"draft"}`; `request_changes` needs the note, which the host reads as `review_note` | `note_required, not_pending, invalid_decision, partner_not_vetted, not_allowed` |
 | `admin-invite-user` Edge `{"email","kind":"partner","partner_id"}` or `{"email","kind":"staff","role"}` [owner] | `{"invited": true, "link": string?}`; `link` when no mail server is configured or the mail failed, to hand over personally. It works once, for an hour; inviting again sends a fresh one to someone who never signed in | `invalid_email, invalid_request, already_member` (a member's address, or they have that access and have signed in), `not_found` (partner), `site_url_missing, not_allowed` (403) |
 | `admin_staff()`, `admin_staff_revoke(user_id uuid, role)` [owner] | `[{"user_id","email","roles": [staff_role],"mfa": bool,"granted_at","last_sign_in_at"?}]`; revoke → void | `not_found, last_owner` |
 | `admin_config()` → `{"config":[{"key","value","is_public","description","updated_at"}],"flags":[{"key","city_code","enabled","supported"}],"cities":[…],"history":[…]}`; `admin_config_set(key, value jsonb)`, `admin_flag_set(key, city_code, enabled)`, `admin_city_set(city_code, is_open, weekly_matching_open, require_pair_review, max_male_share)` [owner] WP10 | | `unknown_key, invalid_value, not_supported` |
@@ -470,6 +482,6 @@ Fewer than 6 free real times in a city in the next 7 days raises the `slots_low`
 ## 13. Never callable by clients
 Service role, cron or internal only, blocked at the proxy as well: `push-send, payments-reconcile, refunds-send, email-send, ops-alert, chat-screen, member-access, embed-answers, purge-files, export-build, hard-delete, auth-send-sms`. The database signs its scheduled calls (`x-cron-signature`, so the secret never sits in its request queue); an operator may send `x-cron-secret` instead. `auth-verify` is reached only through the `/auth/v1/verify` rewrite, which must cover **GET as well as POST**, or the lock can be walked around. The `before-user-created` hook is a database function only Auth may call. `healthz` (GET, no key) is open for the uptime monitor. Reachable by providers with a signature: `verification-webhook, razorpay-webhook`.
 
-Granted to signed-in users only because row policies call them, not for client use: `can_see_profile(target)`, `can_see_photos(target)`, `is_date_participant(p_date_id)`, `is_staff(roles)`, `current_partner_id()`, `caller_is_test()`, `caller_is_open()`. The web may call `is_staff` and `current_partner_id` for routing.
+Granted to signed-in users only because row policies call them, not for client use: `can_see_profile(target)`, `can_see_photos(target)`, `is_date_participant(p_date_id)`, `is_staff(roles)`, `current_partner_id()`, `caller_is_test()`, `caller_is_open()`, `partner_is_hidden(p_partner_id)`. The web may call `is_staff` and `current_partner_id` for routing.
 
 `chat-screen` [EXISTS] is an optional second opinion on flagged messages and one in ten others, by a model, off unless `app_config.chat_ai_screening` is true **and** the function has `ANTHROPIC_API_KEY` and `CHAT_SCREEN_MODEL`. It sends the message and up to five before it, marked A and B, without names or ids. Turn it on only once the consent notice names the processor. A bad or refused answer goes to the moderation queue as `ai_screen`; nothing is removed by the model.
