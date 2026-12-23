@@ -185,7 +185,7 @@ step "A sign-in link from mila staff link"
 (cd "$repo" && node "$test_dir/staff-link.mjs")
 
 step "End-to-end scripts"
-"$test_dir/e2e.sh" phone_sign_in onboarding matching intros date payment event chat safety verification privacy
+"$test_dir/e2e.sh" phone_sign_in onboarding matching intros date payment event chat safety verification privacy ops
 "$test_dir/e2e.sh" web_sign_in
 for check in pages ops safety verification payments partner; do
   if [ -f "$repo/scripts/e2e/web/$check.mjs" ]; then "$test_dir/e2e.sh" "web/$check"; fi
