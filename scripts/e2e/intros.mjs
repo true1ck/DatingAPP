@@ -80,9 +80,11 @@ const phoneToken = (name) => `${name}-${randomUUID()}-${"x".repeat(30)}`;
 /** Quiet hours would hold these back if the check ran at night. */
 const sendNow = () =>
   psql("update public.notifications set scheduled_for = now() where sent_at is null");
+/** What is due now: at night the earlier rows wait for the morning. */
 const pending = (where = "true") =>
   Number(psql(`select count(*) from public.notifications
-               where sent_at is null and channel in ('push', 'sms') and ${where}`));
+               where sent_at is null and channel in ('push', 'sms') and scheduled_for <= now()
+                 and ${where}`));
 
 /** A psql session of its own, for two transactions that overlap. */
 function session() {
