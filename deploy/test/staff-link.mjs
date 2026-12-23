@@ -24,6 +24,8 @@ try {
     await page.goto(link);
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL((url) => !url.pathname.startsWith("/auth/"));
+    // /home sends someone with one role straight on: wait for where they end up.
+    await page.getByRole("heading", { level: 1 }).filter({ hasNotText: "One more step" }).waitFor();
     return page;
   };
   const page = await open();
