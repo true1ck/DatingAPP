@@ -1,3 +1,160 @@
 {
-  "feedbackTitle": "How did it go?"
+  "feedbackTitle": "How did it go?",
+  "feedbackBack": "Back",
+  "feedbackDone": "Done",
+  "feedbackLoading": "Loading your date",
+  "feedbackKicker": "{venue} · {day}",
+  "@feedbackKicker": {
+    "placeholders": {
+      "venue": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackShowedUp": "Did {name} come?",
+  "@feedbackShowedUp": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackYes": "Yes",
+  "feedbackNo": "No",
+  "feedbackMostly": "Mostly",
+  "feedbackMeetAgain": "Would you meet {name} again?",
+  "@feedbackMeetAgain": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackMeetYes": "Yes, I'd like to",
+  "feedbackMeetUnsure": "Not sure yet",
+  "feedbackMatched": "Did {name} match their profile?",
+  "@feedbackMatched": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackSafe": "Did you feel safe?",
+  "feedbackDanger": "If you're in danger now, call {number}.",
+  "@feedbackDanger": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackCall": "Call {number}",
+  "@feedbackCall": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackWillBlock": "When you send this, {name} is blocked and Mila gets a safety report. {name} isn't told what you said.",
+  "@feedbackWillBlock": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackComment": "Anything else? Optional",
+  "feedbackCommentHelper": "{name} never sees this.",
+  "@feedbackCommentHelper": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackCommentCounter": "{count} of {max} characters",
+  "@feedbackCommentCounter": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "feedbackPrivate": "Your answers are private. {name} only finds out if you both want to meet again.",
+  "@feedbackPrivate": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackReport": "Report or block {name}",
+  "@feedbackReport": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackOffline": "You're offline. Send this when you're back online.",
+  "feedbackSend": "Send",
+  "feedbackThanks": "Thank you.",
+  "feedbackThanksMessage": "Your answers help us choose better next time.",
+  "feedbackYesMessage": "If {name} says yes too, your chat stays open longer.",
+  "@feedbackYesMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackNoShowMessage": "Before anything changes for {name}, we check their side too.",
+  "@feedbackNoShowMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackBlockedMessage": "{name} is blocked and your safety report is with Mila.",
+  "@feedbackBlockedMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackAddMore": "Add what happened",
+  "feedbackBothTitle": "You both want to meet again.",
+  "feedbackBothMessage": "Your chat stays open longer.",
+  "feedbackOpenChat": "Open chat",
+  "feedbackAlreadyTitle": "You've told us about this date.",
+  "feedbackAlreadyMessage": "If something was wrong, you can still report or block {name}.",
+  "@feedbackAlreadyMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "feedbackCancelled": "This date was cancelled.",
+  "feedbackEarlyTitle": "Tell us after your date.",
+  "feedbackEarlyMessage": "This opens a few hours after it starts.",
+  "feedbackLateTitle": "Feedback has closed.",
+  "feedbackLateMessage": "It closes two weeks after a date. You can still report or block {name}.",
+  "@feedbackLateMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }
