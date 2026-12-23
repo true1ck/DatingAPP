@@ -20,6 +20,7 @@ import 'package:mila/core/logger.dart';
 import 'package:mila/core/notifications.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/stale.dart';
+import 'package:mila/data/dates_revision.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
@@ -106,6 +107,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           if (!mounted) return;
           ref.read(listsStaleProvider.notifier).mark();
         }
+        ref.read(datesRevisionProvider.notifier).bump();
         unawaited(ref.read(badgesProvider.notifier).refresh());
         setState(() {
           _sending = false;

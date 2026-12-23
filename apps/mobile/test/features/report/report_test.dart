@@ -1,7 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mila/app/app.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/data/dates_revision.dart';
 import 'package:mila/data/providers.dart';
 
 import '../../support/app.dart';
@@ -82,7 +85,13 @@ void main() {
     await _tap(tester, find.text('Asked for money or codes'));
     int weeks() => app.intros.calls.where((c) => c.startsWith('week')).length;
     final read = weeks();
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(MilaApp)),
+    );
+    final dates = scope.read(datesRevisionProvider);
     await _tap(tester, find.text('Send report'));
+    // Dates and chats are told too.
+    expect(scope.read(datesRevisionProvider), greaterThan(dates));
 
     expect(app.safety.calls, contains('report $otherId scam true'));
     expect(find.text('We have your report.'), findsOneWidget);

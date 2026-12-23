@@ -4,6 +4,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/data/dates_revision.dart';
 import 'package:mila/data/providers.dart';
 
 /// With no connection, the saved list answers for a date that was never opened
@@ -11,6 +12,7 @@ import 'package:mila/data/providers.dart';
 final FutureProviderFamily<DateCard, String> dateDayProvider = FutureProvider
     .autoDispose
     .family<DateCard, String>((ref, dateId) async {
+      ref.watch(datesRevisionProvider);
       final repository = ref.watch(datesRepositoryProvider);
       try {
         return await repository.date(dateId);
