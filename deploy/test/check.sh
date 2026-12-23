@@ -136,7 +136,7 @@ for mode in public tunnel internal; do
   esac
   if docker run --rm --network none -v "$MILA_DEPLOY/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
     "${site[@]}" -e MILA_HTTP_PORT=8080 -e MILA_HTTPS_PORT=8443 -e API_ORIGIN=https://api.mila.test \
-    -e API_HOST=api.mila.test -e VERIFY_PATH=/auth/v1/verify -e TRUSTED_PROXIES=127.0.0.1/32 \
+    -e API_WS_ORIGIN=wss://api.mila.test -e VERIFY_PATH=/auth/v1/verify -e TRUSTED_PROXIES=127.0.0.1/32 \
     "$caddy_server" caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile >"$work/err" 2>&1; then
     passed "Caddyfile, $mode mode"
   else

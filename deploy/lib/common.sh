@@ -72,6 +72,10 @@ export_derived() {
   # The website offers the browser version once the proxy serves it.
   export WEB_APP_URL=''
   if [ "$MILA_APP_BUILD" = flutter ]; then WEB_APP_URL=/app/; fi
+  # The web client's live updates: the API's address, port and all, as a socket.
+  local api
+  api=$(cfg SUPABASE_PUBLIC_URL)
+  export API_WS_ORIGIN=wss${api#https}
   # Where the web client may send crash reports, if a Sentry address is set.
   export APP_SENTRY_ORIGIN='' APP_SENTRY_SCRIPT=''
   if [[ $(cfg APP_SENTRY_DSN) =~ ^https://([^@/]+@)?([A-Za-z0-9.-]+(:[0-9]+)?)/ ]]; then

@@ -182,7 +182,7 @@
 			route {
 				root * /srv/app
 				header {
-					Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://checkout.razorpay.com {$APP_SENTRY_SCRIPT}; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$API_ORIGIN} https://*.razorpay.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' blob: data: {$API_ORIGIN} wss://{$API_HOST} https://fonts.gstatic.com https://*.razorpay.com {$APP_SENTRY_ORIGIN}; frame-src https://api.razorpay.com https://checkout.razorpay.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+					Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://checkout.razorpay.com {$APP_SENTRY_SCRIPT}; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: {$API_ORIGIN} https://*.razorpay.com; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' blob: data: {$API_ORIGIN} {$API_WS_ORIGIN} https://fonts.gstatic.com https://*.razorpay.com {$APP_SENTRY_ORIGIN}; frame-src https://api.razorpay.com https://checkout.razorpay.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
 					X-Content-Type-Options nosniff
 					X-Frame-Options DENY
 					Referrer-Policy strict-origin-when-cross-origin

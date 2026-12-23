@@ -212,7 +212,7 @@ if (existsSync(new URL("../../apps/mobile/web/index.html", import.meta.url))) {
     shell.status === 200 && html.includes('<base href="/app/">'), shell.status);
   const policy = shell.headers.get("content-security-policy") ?? "";
   check("under a content policy that lets it reach the API and nothing else of ours",
-    policy.includes(`connect-src 'self' blob: data: ${api} wss:`), policy);
+    policy.includes(`connect-src 'self' blob: data: ${api} ${api.replace(/^https/, "wss")} `), policy);
   const script = await fetch(`${web}/app/main.dart.js`);
   const code = await script.text();
   check("its code is built for this server",
