@@ -21,6 +21,12 @@ can reach, a modified client can reach too.
   ones by row policies and triggers.
 - **Members don't see how they are scored** (reliability, ignored weeks, review marks) or the
   staff's suspension notes.
+- **Scheduled calls are signed, not authenticated with the secret.** `pg_net` keeps requests in a
+  table any database login can read, so the database sends an HMAC over the time, function name and
+  body, valid for five minutes. A reader of the queue could at most repeat that one call, and every
+  scheduled function is safe to run twice.
+- **Notifications are read through functions only**, and their text is made from templates: no
+  member's message or note is ever copied into one.
 
 `supabase/tests/010_security_model.sql` fails if a new table lacks RLS, a client role gains a
 table-wide write grant, or a definer function forgets its `search_path`.
@@ -66,8 +72,10 @@ table-wide write grant, or a definer function forgets its `search_path`.
 ## Open items
 
 - No verification provider is chosen. Only the `sandbox` stand-in exists; production refuses it.
-- `pg_net` leaves its request queue and responses readable by any database login, so the cron
-  secret is briefly visible to `mila_engine` there. Members and visitors cannot run SQL.
+- `pg_net` leaves its request queue and responses readable by any database login, and their
+  privileges can't be changed by the database owner. The queue holds only signed calls (above), and
+  the function responses hold counts.
+- FCM has never been called for real; `_shared/fcm.ts` runs against the stand-in only.
 - Rekognition, OpenAI embeddings and MSG91 have never been called for real. In particular the
   Rekognition label names in `_shared/moderation.ts` need checking against live responses.
 - The plan asks for a 15-minute lock after 5 wrong codes for a number. Supabase's auth hooks

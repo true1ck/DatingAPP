@@ -74,9 +74,9 @@ Phone numbers starting `+91 00` are test accounts and never meet real members.
    - Email: confirmations **on**, site URL and redirect URL (`https://<web>/auth/callback`).
      Set up SMTP; the built-in sender is for testing only.
 4. MSG91 needs a DLT-registered sender and template before any real code can be sent.
-5. Let the database call the scheduled functions (weekly matching, event matching, alerts,
-   embeddings, file purge). Nothing scheduled works without this. In the SQL editor, with the same
-   value as the `CRON_SECRET` function secret:
+5. Let the database call the scheduled functions (notifications, weekly matching, event
+   matching, alerts, embeddings, file purge). Nothing scheduled works without this. In the SQL
+   editor, with the same value as the `CRON_SECRET` function secret:
 
    ```sql
    select vault.create_secret('https://<ref>.supabase.co', 'project_url');
@@ -94,6 +94,24 @@ Phone numbers starting `+91 00` are test accounts and never meet real members.
    ```sql
    alter role mila_engine password '<random, at least 32 characters>';
    ```
+
+9. Push and SMS. `FCM_SERVICE_ACCOUNT` is the Firebase service account file (JSON, or base64 of
+   it). Without it nothing is pushed: notifications stay in the app, and only the ones that must
+   not be missed go by SMS. Those need DLT-approved templates. The texts to register are the `sms`
+   rows of `notification_templates`; then give each its MSG91 template id:
+
+   ```sql
+   select kind, body from public.notification_templates where channel = 'sms' order by kind;
+   update public.notification_templates set dlt_template_id = '<template id>'
+   where kind = '<kind>' and channel = 'sms';
+   ```
+
+   Until then a `sms_fallback_off` alert is raised when such a message can't get through.
+   `email-send` uses `RESEND_API_KEY` and `EMAIL_FROM`.
+
+The database runs `push-send` every ten seconds while something is due. One run takes at most
+1,000 notifications, to stay within the function runtime's CPU limit; a drop of 10,000 goes out in
+under two minutes.
 
 ## The matching engine (Render)
 

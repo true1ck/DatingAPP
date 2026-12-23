@@ -14,12 +14,15 @@ export async function sendViaResend(
   account: ResendAccount,
   message: { to: string[]; subject: string; text: string },
   fetchFn: typeof fetch = fetch,
+  /** Resend drops a second send with the same key within a day. */
+  idempotencyKey?: string,
 ): Promise<void> {
   const response = await fetchFn(`${account.baseUrl}/emails`, {
     method: "POST",
     headers: {
       authorization: `Bearer ${account.apiKey}`,
       "content-type": "application/json",
+      ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}),
     },
     body: JSON.stringify({ from: account.from, ...message }),
     signal: AbortSignal.timeout(10_000),
