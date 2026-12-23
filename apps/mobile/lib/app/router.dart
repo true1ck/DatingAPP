@@ -1,13 +1,131 @@
-import 'package:go_router/go_router.dart';
-import 'package:mila/app/placeholder_screen.dart';
+/// Puts the feature route lists together. No screens live here.
+library;
 
-/// The route table in plan section 5 is added with the screens. Onboarding
-/// redirects come from the `get_onboarding` RPC's `next_route`.
-GoRouter createRouter({required bool configured}) => GoRouter(
-  routes: [
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mila/app/links.dart';
+import 'package:mila/app/redirect.dart';
+import 'package:mila/app/shell.dart';
+import 'package:mila/core/config.dart';
+import 'package:mila/core/env.dart';
+import 'package:mila/core/placeholder.dart';
+import 'package:mila/core/session.dart';
+import 'package:mila/features/auth/routes.dart';
+import 'package:mila/features/basics/routes.dart';
+import 'package:mila/features/chat/routes.dart';
+import 'package:mila/features/consent/routes.dart';
+import 'package:mila/features/date_day/routes.dart';
+import 'package:mila/features/dates/routes.dart';
+import 'package:mila/features/events/routes.dart';
+import 'package:mila/features/feedback/routes.dart';
+import 'package:mila/features/interview/routes.dart';
+import 'package:mila/features/intros/routes.dart';
+import 'package:mila/features/join/routes.dart';
+import 'package:mila/features/payments/routes.dart';
+import 'package:mila/features/preferences/routes.dart';
+import 'package:mila/features/profile_builder/routes.dart';
+import 'package:mila/features/report/routes.dart';
+import 'package:mila/features/review/routes.dart';
+import 'package:mila/features/system/routes.dart';
+import 'package:mila/features/verification/routes.dart';
+import 'package:mila/features/welcome/routes.dart';
+import 'package:mila/features/you/routes.dart';
+
+/// A link waiting until the member can be sent there.
+final class PendingLink {
+  String? location;
+}
+
+final pendingLinkProvider = Provider<PendingLink>((ref) => PendingLink());
+
+final routerProvider = Provider<GoRouter>((ref) {
+  final changes = ValueNotifier<int>(0);
+  final pending = ref.watch(pendingLinkProvider);
+  final router = GoRouter(
+    navigatorKey: rootNavigatorKey,
+    refreshListenable: changes,
+    redirect: (context, state) {
+      final decision = redirect(
+        gate: ref.read(appGateProvider),
+        session: ref.read(sessionProvider),
+        uri: state.uri,
+        remembered: pending.location,
+      );
+      pending.location = decision.remember;
+      return decision.to;
+    },
+    onException: (context, state, router) => router.go(Paths.root),
+    routes: appRoutes(dev: ref.watch(envProvider).isDev),
+  );
+  ref
+    ..listen(appGateProvider, (_, _) => changes.value++)
+    ..listen(sessionProvider, (previous, next) {
+      if (next is SignedOut && previous != null && previous is! SignedOut) {
+        // Signing out leaves nothing to come back to.
+        pending.location = null;
+        router.go(Paths.welcome);
+      } else {
+        changes.value++;
+      }
+    })
+    ..onDispose(() {
+      router.dispose();
+      changes.dispose();
+    });
+  return router;
+});
+
+List<RouteBase> appRoutes({required bool dev}) => [
+  // Never shown: the redirect always moves on from here.
+  GoRoute(
+    path: Paths.root,
+    builder: (context, state) =>
+        PlaceholderScreen(title: (l10n) => l10n.appTitle),
+  ),
+  ...systemRoutes(),
+  ...welcomeRoutes(),
+  ...joinRoutes(),
+  ...consentRoutes(),
+  ...authRoutes(),
+  ...verificationRoutes(),
+  ...basicsRoutes(),
+  ...interviewRoutes(),
+  ...preferencesRoutes(),
+  ...profileBuilderRoutes(),
+  ...reviewRoutes(),
+  StatefulShellRoute.indexedStack(
+    builder: (context, state, shell) => AppShell(shell: shell),
+    branches: [
+      StatefulShellBranch(routes: introsRoutes()),
+      StatefulShellBranch(
+        routes: datesRoutes(
+          children: [
+            ...paymentsDateRoutes(),
+            ...chatDateRoutes(),
+            ...dateDayDateRoutes(),
+            ...feedbackDateRoutes(),
+          ],
+        ),
+      ),
+      StatefulShellBranch(routes: eventsRoutes()),
+      StatefulShellBranch(
+        routes: youRoutes(
+          children: [
+            ...profileBuilderYouRoutes(children: basicsEditRoutes()),
+            ...preferencesYouRoutes(),
+            ...interviewYouRoutes(),
+          ],
+        ),
+      ),
+    ],
+  ),
+  ...reportRoutes(),
+  // The component gallery, in development builds only.
+  if (dev)
     GoRoute(
-      path: '/',
-      builder: (context, state) => PlaceholderScreen(configured: configured),
+      path: Paths.gallery,
+      builder: (context, state) =>
+          PlaceholderScreen(title: (l10n) => l10n.appTitle),
     ),
-  ],
-);
+];

@@ -1,0 +1,163 @@
+/// Where the router must be, given what stands in the way, who is signed in and
+/// what `get_onboarding` says. Pure, with a table test.
+library;
+
+import 'package:mila/app/links.dart';
+import 'package:mila/core/config.dart';
+import 'package:mila/core/session.dart';
+import 'package:mila/domain/onboarding.dart';
+
+/// `to` is null to stay. `remember` is a link to open once it becomes possible;
+/// null means nothing is waiting any more.
+typedef Redirect = ({String? to, String? remember});
+
+Redirect redirect({
+  required AppGate gate,
+  required Session session,
+  required Uri uri,
+  String? remembered,
+}) {
+  final path = uri.path;
+  if (_isLegal(path)) return (to: null, remember: remembered);
+  // Something to come back to, if this location turns out not to be possible.
+  final wanted = _isContent(path) ? uri.toString() : remembered;
+
+  final blockedBy = switch (gate) {
+    AppGate.open => null,
+    AppGate.loading => Paths.loading,
+    AppGate.maintenance => Paths.maintenance,
+    AppGate.update => Paths.update,
+    AppGate.offline => Paths.offline,
+  };
+  if (blockedBy != null) {
+    return (to: path == blockedBy ? null : blockedBy, remember: wanted);
+  }
+
+  if (session is SessionLoading) {
+    return (to: path == Paths.loading ? null : Paths.loading, remember: wanted);
+  }
+
+  if (remembered != null && _allowed(session, Uri.parse(remembered))) {
+    return (
+      to: remembered == uri.toString() ? null : remembered,
+      remember: null,
+    );
+  }
+
+  // Membership is the last step: a link that is not possible now never will be.
+  final member = _isMember(session);
+  if (_allowed(session, uri)) {
+    return (to: null, remember: member ? null : remembered);
+  }
+
+  // A member's preferences live under You.
+  if (path == Paths.preferences && member) {
+    return (to: Paths.myPreferences, remember: null);
+  }
+  final home = _home(session);
+  return (to: home == path ? null : home, remember: member ? null : wanted);
+}
+
+bool _isLegal(String path) => path.startsWith('/legal/');
+
+bool _isContent(String path) => const [
+  Paths.join,
+  Paths.intros,
+  Paths.dates,
+  Paths.events,
+  Paths.you,
+].any((root) => path == root || path.startsWith('$root/'));
+
+bool _isMember(Session session) =>
+    session is SignedIn && session.onboarding.nextRoute == Paths.intros;
+
+/// Where the member belongs when the current path is not possible.
+String _home(Session session) => switch (session) {
+  SignedOut() => Paths.welcome,
+  SessionLoading() => Paths.loading,
+  SignedIn() => _target(session),
+};
+
+/// `next_route`, with the basics screen filled in.
+String _target(SignedIn session) {
+  final onboarding = session.onboarding;
+  final next = onboarding.nextRoute;
+  if (onboarding.state == OnboardingState.banned) return Paths.blocked;
+  // `get_onboarding` may not name the basics screens; the profile row does.
+  if (onboarding.state == OnboardingState.idVerified &&
+      session.basicsStep != null) {
+    return Paths.basics(session.basicsStep!);
+  }
+  if (next == '/onboarding/basics') return Paths.basics(1);
+  // A route this build does not know: the app is out of date.
+  return _rank(next) == null && !_resting.contains(next) ? Paths.update : next;
+}
+
+const Set<String> _resting = {Paths.intros, Paths.blocked, Paths.restore};
+
+/// The order of the steps to membership. Null for any other path.
+int? _rank(String path) {
+  final segments = Uri.parse(path).pathSegments;
+  return switch (segments) {
+    ['welcome'] || ['auth', 'phone' || 'otp'] => 0,
+    ['consent'] => 1,
+    ['join'] => 2,
+    ['onboarding', 'verify', ...] => 3,
+    ['onboarding', 'basics', _] => 4,
+    ['onboarding', 'interview', _] => 5,
+    ['onboarding', 'written', _] => 6,
+    ['onboarding', 'preferences'] => 7,
+    ['onboarding', 'profile', ...] || ['onboarding', 'preview'] => 8,
+    ['onboarding', 'review'] => 9,
+    _ => null,
+  };
+}
+
+/// Steps from this rank on can be gone back to; the ones before are done with.
+const _firstRevisitable = 4;
+
+/// Ranks whose screens are numbered, where a later number is ahead.
+const _numbered = {4, 5, 6};
+
+int _step(String path) => int.tryParse(Uri.parse(path).pathSegments.last) ?? 0;
+
+bool _allowed(Session session, Uri uri) {
+  final path = uri.path;
+  if (path == Paths.gallery) return true;
+  switch (session) {
+    case SessionLoading():
+      return path == Paths.loading;
+    case SignedOut():
+      return path == Paths.welcome ||
+          path == Paths.join ||
+          path == Paths.consent ||
+          path == Paths.phone ||
+          path == Paths.otp;
+    case SignedIn(:final onboarding):
+      final target = _target(session);
+      if (target == Paths.intros) {
+        return path == '/report' ||
+            const [
+              Paths.intros,
+              Paths.dates,
+              Paths.events,
+              Paths.you,
+            ].any((root) => path == root || path.startsWith('$root/'));
+      }
+      if (path == target) return true;
+      // While a profile is being reviewed the server refuses edits.
+      if (onboarding.state == OnboardingState.profileSubmitted) {
+        return path == Paths.preview;
+      }
+      final rank = _rank(path);
+      final targetRank = _rank(target);
+      if (rank == null || targetRank == null) return false;
+      if (rank == targetRank) {
+        // Every screen of the current section, but no running ahead in it.
+        return _numbered.contains(rank)
+            ? _step(path) <= _step(target)
+            : rank > 0;
+      }
+      return rank >= _firstRevisitable && rank < targetRank;
+  }
+}
