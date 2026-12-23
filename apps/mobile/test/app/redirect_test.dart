@@ -1,0 +1,293 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mila/app/redirect.dart';
+import 'package:mila/core/config.dart';
+import 'package:mila/core/errors.dart';
+import 'package:mila/core/session.dart';
+import 'package:mila/domain/onboarding.dart';
+
+SignedIn _at(String state, String next, {int? basicsStep}) => SignedIn(
+  'u',
+  Onboarding(
+    state: OnboardingState.values.firstWhere((s) => s.wire == state),
+    nextRoute: next,
+  ),
+  basicsStep: basicsStep,
+);
+
+/// Where [from] ends up; `from` itself when it stays.
+String _go(
+  Session session,
+  String from, {
+  AppGate gate = AppGate.open,
+  String? remembered,
+}) =>
+    redirect(
+      gate: gate,
+      session: session,
+      uri: Uri.parse(from),
+      remembered: remembered,
+    ).to ??
+    from;
+
+void main() {
+  const out = SignedOut();
+  final member = _at('active', '/intros');
+
+  test('what stands in the way comes first, whoever it is', () {
+    for (final (gate, path) in [
+      (AppGate.maintenance, '/maintenance'),
+      (AppGate.update, '/update'),
+      (AppGate.offline, '/offline'),
+      (AppGate.loading, '/loading'),
+    ]) {
+      for (final session in [out, member]) {
+        expect(_go(session, '/intros', gate: gate), path, reason: '$gate');
+        expect(_go(session, path, gate: gate), path);
+      }
+    }
+  });
+
+  test('legal pages are always open', () {
+    expect(
+      _go(out, '/legal/privacy', gate: AppGate.maintenance),
+      '/legal/privacy',
+    );
+    expect(_go(_at('banned', '/blocked'), '/legal/terms'), '/legal/terms');
+  });
+
+  group('signed out', () {
+    for (final (from, to) in [
+      ('/', '/welcome'),
+      ('/welcome', '/welcome'),
+      ('/join', '/join'),
+      ('/join?code=ABC', '/join?code=ABC'),
+      ('/consent', '/consent'),
+      ('/auth/phone', '/auth/phone'),
+      ('/auth/otp', '/auth/otp'),
+      ('/intros', '/welcome'),
+      ('/you/privacy', '/welcome'),
+      ('/onboarding/verify', '/welcome'),
+      ('/loading', '/welcome'),
+      ('/maintenance', '/welcome'),
+    ]) {
+      test('$from goes to $to', () => expect(_go(out, from), to));
+    }
+  });
+
+  test('while onboarding loads, everything waits', () {
+    const loading = SessionLoading('u');
+    expect(_go(loading, '/intros'), '/loading');
+    expect(_go(loading, '/loading'), '/loading');
+    expect(
+      _go(const SessionLoading('u', error: NetworkError()), '/'),
+      '/loading',
+    );
+  });
+
+  group('follows next_route', () {
+    final cases = <(SignedIn, String, String)>[
+      (_at('new', '/consent'), '/', '/consent'),
+      // The notice changed under a member.
+      (_at('active', '/consent'), '/intros', '/consent'),
+      (_at('new', '/consent'), '/intros', '/consent'),
+      (_at('new', '/consent'), '/auth/otp', '/consent'),
+      (_at('new', '/join'), '/consent', '/join'),
+      (_at('new', '/join'), '/join?code=X1Y', '/join?code=X1Y'),
+      (_at('phone_verified', '/onboarding/verify'), '/', '/onboarding/verify'),
+      (
+        _at('phone_verified', '/onboarding/verify'),
+        '/join',
+        '/onboarding/verify',
+      ),
+      (
+        _at('phone_verified', '/onboarding/verify'),
+        '/onboarding/verify/selfie',
+        '/onboarding/verify/selfie',
+      ),
+      // No running ahead.
+      (
+        _at('phone_verified', '/onboarding/verify'),
+        '/onboarding/profile',
+        '/onboarding/verify',
+      ),
+      // The basics screens come from the profile row.
+      (
+        _at('id_verified', '/onboarding/interview/1', basicsStep: 1),
+        '/',
+        '/onboarding/basics/1',
+      ),
+      (
+        _at('id_verified', '/onboarding/interview/1', basicsStep: 3),
+        '/onboarding/basics/2',
+        '/onboarding/basics/2',
+      ),
+      (
+        _at('id_verified', '/onboarding/interview/1', basicsStep: 2),
+        '/onboarding/basics/3',
+        '/onboarding/basics/2',
+      ),
+      (
+        _at('id_verified', '/onboarding/interview/1', basicsStep: 2),
+        '/onboarding/interview/1',
+        '/onboarding/basics/2',
+      ),
+      // The optional fifth screen, once the required four are done.
+      (
+        _at('id_verified', '/onboarding/interview/1'),
+        '/onboarding/basics/5',
+        '/onboarding/basics/5',
+      ),
+      (_at('id_verified', '/onboarding/basics'), '/', '/onboarding/basics/1'),
+      // Back to a finished step, but not ahead.
+      (
+        _at('id_verified', '/onboarding/interview/4'),
+        '/onboarding/interview/2',
+        '/onboarding/interview/2',
+      ),
+      (
+        _at('id_verified', '/onboarding/interview/4'),
+        '/onboarding/interview/5',
+        '/onboarding/interview/4',
+      ),
+      (
+        _at('id_verified', '/onboarding/written/2'),
+        '/onboarding/interview/9',
+        '/onboarding/interview/9',
+      ),
+      (
+        _at('id_verified', '/onboarding/written/2'),
+        '/onboarding/written/3',
+        '/onboarding/written/2',
+      ),
+      (
+        _at('interview_done', '/onboarding/profile'),
+        '/onboarding/preferences',
+        '/onboarding/preferences',
+      ),
+      (
+        _at('interview_done', '/onboarding/profile'),
+        '/onboarding/profile/prompt/2',
+        '/onboarding/profile/prompt/2',
+      ),
+      (
+        _at('interview_done', '/onboarding/profile'),
+        '/onboarding/preview',
+        '/onboarding/preview',
+      ),
+      // Verification is not repeated.
+      (
+        _at('interview_done', '/onboarding/profile'),
+        '/onboarding/verify',
+        '/onboarding/profile',
+      ),
+      // While under review the server refuses edits.
+      (
+        _at('profile_submitted', '/onboarding/review'),
+        '/onboarding/profile',
+        '/onboarding/review',
+      ),
+      (
+        _at('profile_submitted', '/onboarding/review'),
+        '/onboarding/preview',
+        '/onboarding/preview',
+      ),
+      // Sent back, so the builder opens again.
+      (
+        _at('rejected', '/onboarding/review'),
+        '/onboarding/profile',
+        '/onboarding/profile',
+      ),
+      (_at('banned', '/blocked'), '/intros', '/blocked'),
+      (_at('banned', '/blocked'), '/blocked', '/blocked'),
+      (_at('deleted', '/restore'), '/you', '/restore'),
+      // A step this build has never heard of.
+      (_at('unknown', '/onboarding/something-new'), '/', '/update'),
+    ];
+    for (final (session, from, to) in cases) {
+      final next = session.onboarding.nextRoute;
+      test(
+        '${session.onboarding.state.wire} at $next: $from goes to $to',
+        () => expect(_go(session, from), to),
+      );
+    }
+  });
+
+  group('members', () {
+    for (final state in ['approved', 'active', 'paused']) {
+      final session = _at(state, '/intros');
+      for (final (from, to) in [
+        ('/', '/intros'),
+        ('/intros', '/intros'),
+        ('/dates/abc/chat', '/dates/abc/chat'),
+        ('/events', '/events'),
+        ('/you/edit/basics/2', '/you/edit/basics/2'),
+        ('/report?type=chat&id=1&user=2', '/report?type=chat&id=1&user=2'),
+        ('/welcome', '/intros'),
+        ('/join', '/intros'),
+        ('/loading', '/intros'),
+        ('/onboarding/review', '/intros'),
+        ('/onboarding/preferences', '/you/preferences'),
+      ]) {
+        test('$state: $from goes to $to', () {
+          expect(_go(session, from), to);
+        });
+      }
+    }
+  });
+
+  test('a link waits for sign-in and onboarding, then opens once', () {
+    var step = redirect(
+      gate: AppGate.open,
+      session: out,
+      uri: Uri.parse('/dates/abc'),
+    );
+    expect(step, (to: '/welcome', remember: '/dates/abc'));
+
+    // Still waiting through the sign-in screens and onboarding.
+    step = redirect(
+      gate: AppGate.open,
+      session: out,
+      uri: Uri.parse('/auth/otp'),
+      remembered: step.remember,
+    );
+    expect(step, (to: null, remember: '/dates/abc'));
+    step = redirect(
+      gate: AppGate.open,
+      session: _at('phone_verified', '/onboarding/verify'),
+      uri: Uri.parse('/auth/otp'),
+      remembered: step.remember,
+    );
+    expect(step, (to: '/onboarding/verify', remember: '/dates/abc'));
+
+    step = redirect(
+      gate: AppGate.open,
+      session: member,
+      uri: Uri.parse('/onboarding/review'),
+      remembered: step.remember,
+    );
+    expect(step, (to: '/dates/abc', remember: null));
+  });
+
+  test('a cold start keeps the link through loading', () {
+    final loading = redirect(
+      gate: AppGate.loading,
+      session: out,
+      uri: Uri.parse('/join?code=ABC'),
+    );
+    expect(loading, (to: '/loading', remember: '/join?code=ABC'));
+    expect(
+      _go(out, '/loading', remembered: loading.remember),
+      '/join?code=ABC',
+    );
+  });
+
+  test('a link that a member cannot open is dropped', () {
+    final step = redirect(
+      gate: AppGate.open,
+      session: member,
+      uri: Uri.parse('/intros'),
+      remembered: '/join?code=ABC',
+    );
+    expect(step, (to: null, remember: null));
+  });
+}

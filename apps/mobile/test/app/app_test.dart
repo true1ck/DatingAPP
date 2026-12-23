@@ -1,18 +1,338 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/app.dart';
-import 'package:mila/app/router.dart';
+import 'package:mila/app/links.dart';
+import 'package:mila/core/errors.dart';
+import 'package:mila/core/platform/platform.dart';
+import 'package:mila/core/rpc.dart';
+import 'package:mila/core/session.dart';
+import 'package:mila/domain/config.dart';
+import 'package:mila/domain/consent.dart';
+import 'package:mila/domain/onboarding.dart';
+import 'package:mila/domain/profile.dart';
+
+import '../support/app.dart';
+import '../support/devices.dart';
+import '../support/json.dart';
+
+/// The title of the screen on top.
+Finder _title(String text) =>
+    find.descendant(of: find.byType(AppBar).last, matching: find.text(text));
+
+/// The providers of the running app.
+ProviderContainer _reader(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(MilaApp)));
+
+Onboarding _onboarding(String state, String next) =>
+    Onboarding.fromJson(onboardingJson(state, next));
 
 void main() {
-  testWidgets('shows the placeholder', (tester) async {
-    await tester.pumpWidget(MilaApp(router: createRouter(configured: true)));
-    await tester.pumpAndSettle();
-    expect(find.text('Mila'), findsOneWidget);
-    expect(find.text('Screens arrive with the new design.'), findsOneWidget);
+  testWidgets('signed out opens the welcome screen', (tester) async {
+    final app = TestApp();
+    await app.pump(tester);
+    expect(app.location, '/welcome');
+    expect(_title('Welcome'), findsOneWidget);
+    expect(app.onboarding.calls, isEmpty);
   });
 
-  testWidgets('says so when no project is configured', (tester) async {
-    await tester.pumpWidget(MilaApp(router: createRouter(configured: false)));
+  testWidgets('a member gets the four tabs', (tester) async {
+    final app = TestApp.member();
+    await app.pump(tester);
+    expect(app.location, '/intros');
+    expect(find.byType(NavigationBar), findsOneWidget);
+
+    await tester.tap(find.text('Events'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('No Supabase project'), findsOneWidget);
+    expect(app.location, '/events');
+
+    // Badges, reminders and the push token follow sign-in.
+    expect(app.dates.calls, contains('dates'));
+    expect(
+      app.device.calls,
+      contains('register push-token-0123456789 android 1.0.0'),
+    );
+  });
+
+  testWidgets('a wide window gets a rail instead', (tester) async {
+    final app = TestApp.member();
+    await app.pump(tester, on: Devices.tabletLandscape);
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets('onboarding opens the step the server names', (tester) async {
+    final app = TestApp.member()
+      ..onboarding.current = _onboarding(
+        'phone_verified',
+        '/onboarding/verify',
+      );
+    await app.pump(tester);
+    expect(app.location, '/onboarding/verify');
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets('an empty basics row is filled in first', (tester) async {
+    final app = TestApp.member()
+      ..onboarding.current = _onboarding(
+        'id_verified',
+        '/onboarding/interview/1',
+      )
+      ..profile.profile = OwnProfile.fromJson(
+        profileJson(state: 'id_verified', areaId: null),
+      );
+    await app.pump(tester);
+    expect(app.location, '/onboarding/basics/3');
+  });
+
+  testWidgets('finishing a step moves on', (tester) async {
+    final app = TestApp.member()
+      ..onboarding.current = _onboarding('new', '/join');
+    await app.pump(tester);
+    expect(app.location, '/join');
+
+    app.onboarding.current = _onboarding(
+      'phone_verified',
+      '/onboarding/verify',
+    );
+    app.router.go(Paths.root);
+    await tester.pumpAndSettle();
+    // Not read again until a screen or a push asks.
+    expect(app.location, '/join');
+
+    app.push.messages.add(
+      const PushMessage(kind: 'waitlist_admitted', route: '/onboarding/verify'),
+    );
+    await tester.pumpAndSettle();
+    expect(app.location, '/onboarding/verify');
+  });
+
+  testWidgets('signing in applies what was agreed before', (tester) async {
+    final app = TestApp()..onboarding.current = _onboarding('new', '/join');
+    await app.pump(tester);
+    app.router.go(Paths.consent);
+    await tester.pumpAndSettle();
+
+    _reader(tester).read(pendingSignupProvider.notifier)
+      ..agree('v2', {ConsentPurpose.coreService})
+      ..code('ABC123');
+    app.auth.emit(userId);
+    await tester.pumpAndSettle();
+
+    expect(app.consent.calls, contains('accept v2 core_service'));
+    expect(app.join.calls, contains('redeemCode ABC123'));
+    expect(app.location, '/join');
+  });
+
+  testWidgets('sign-out leaves nothing behind', (tester) async {
+    final app = TestApp.member();
+    await app.pump(tester);
+    await app.cache.put('week', weekJson());
+
+    await _reader(tester).read(sessionProvider.notifier).signOut();
+    await tester.pumpAndSettle();
+
+    expect(app.location, '/welcome');
+    expect(app.device.calls, contains('unregister push-token-0123456789'));
+    expect(app.auth.calls, contains('signOut'));
+    await app.cache.bindUser(userId);
+    expect(await app.cache.get('week'), isNull);
+  });
+
+  testWidgets('a closed account is shown as closed', (tester) async {
+    final app = TestApp.member();
+    await app.pump(tester);
+
+    app.onboarding.current = _onboarding('banned', '/blocked');
+    _reader(tester)
+        .read(errorBusProvider)
+        .add(const RuleError('account_closed'));
+    await tester.pumpAndSettle();
+
+    expect(app.location, '/blocked');
+    expect(find.text('This account is closed'), findsOneWidget);
+    await tester.tap(find.text('Write to us'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Please look at it again.');
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(app.account.calls, contains('contactSupport help'));
+    expect(find.textContaining('S-0001'), findsOneWidget);
+  });
+
+  testWidgets('a deleted account can be brought back', (tester) async {
+    final app = TestApp.member()
+      ..onboarding.current = Onboarding.fromJson({
+        ...onboardingJson('deleted', '/restore'),
+        'hard_delete_on': '2027-01-22',
+      });
+    await app.pump(tester);
+    expect(find.textContaining('22 January'), findsOneWidget);
+
+    app.onboarding.current = _onboarding('active', '/intros');
+    await tester.tap(find.text('Bring it back'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/intros');
+  });
+
+  testWidgets('maintenance blocks, then lets go', (tester) async {
+    final app = TestApp.member()
+      ..config.config = PublicConfig.fromJson(configJson(maintenance: true));
+    await app.pump(tester);
+    expect(app.location, '/maintenance');
+
+    app.config.config = PublicConfig.fromJson(configJson());
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/intros');
+  });
+
+  testWidgets('an old build is asked to update', (tester) async {
+    final app = TestApp.member()
+      ..config.config = PublicConfig.fromJson(configJson(minVersion: '2.0.0'));
+    await app.pump(tester);
+    expect(app.location, '/update');
+    await tester.tap(find.text('Get the new version'));
+    expect(app.hosted.opened.single.toString(), 'https://site.test/download');
+  });
+
+  testWidgets('a first start with no connection says so', (tester) async {
+    final app = TestApp.member()..config.failWith = const NetworkError();
+    await app.pump(tester);
+    // Past the retries.
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(app.location, '/offline');
+
+    app.config.failWith = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/intros');
+  });
+
+  testWidgets('a failed load can be retried or left', (tester) async {
+    final app = TestApp.member()..onboarding.failWith = const ServerError();
+    await app.pump(tester);
+    expect(app.location, '/loading');
+    expect(find.text('Sign out'), findsOneWidget);
+
+    app.onboarding.failWith = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/intros');
+  });
+
+  testWidgets('the offline banner comes and goes', (tester) async {
+    final app = TestApp.member();
+    await app.pump(tester);
+    const banner = "You're offline. Showing what we last loaded.";
+    expect(find.text(banner), findsNothing);
+
+    app.network.add(false);
+    await tester.pumpAndSettle();
+    expect(find.text(banner), findsOneWidget);
+    expect(app.location, '/intros');
+
+    app.network.add(true);
+    await tester.pumpAndSettle();
+    expect(find.text(banner), findsNothing);
+  });
+
+  testWidgets('links and notifications open their screen', (tester) async {
+    final app = TestApp.member();
+    await app.pump(tester);
+
+    app.links.opened.add(Uri.parse('https://site.test/d/$dateId'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/dates/$dateId');
+
+    app.push.taps.add(
+      const PushMessage(
+        kind: 'checkin_due',
+        route: '/dates/$dateId/today',
+        notificationId: 'n1',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(app.location, '/dates/$dateId/today');
+    expect(app.account.calls, contains('markNotificationsRead n1'));
+
+    app.reminders.onOpen!('/dates/$dateId/feedback');
+    await tester.pumpAndSettle();
+    expect(app.location, '/dates/$dateId/feedback');
+  });
+
+  testWidgets('a link followed signed out opens after sign-in', (tester) async {
+    final app = TestApp();
+    await app.pump(tester);
+    app.links.opened.add(Uri.parse('https://site.test/d/$dateId'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/welcome');
+
+    app.auth.emit(userId);
+    await tester.pumpAndSettle();
+    expect(app.location, '/dates/$dateId');
+  });
+
+  testWidgets('a message while open is announced', (tester) async {
+    final app = TestApp.member();
+    await app.pump(tester);
+    app.push.messages.add(
+      const PushMessage(
+        kind: 'date_booked',
+        route: '/dates/$dateId',
+        title: 'Your date is booked',
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Your date is booked'), findsOneWidget);
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/dates/$dateId');
+  });
+
+  testWidgets('a legal page opened by address can be left', (tester) async {
+    final app = TestApp();
+    await app.pump(tester);
+    app.router.go(Paths.legal('privacy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Read it on the web'));
+    expect(app.hosted.opened.single.toString(), 'https://site.test/privacy');
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(app.location, '/welcome');
+  });
+
+  testWidgets('sheets sit over their parent and close alone', (tester) async {
+    final app = TestApp.member();
+    await app.pump(tester);
+    app.router.go(Paths.introYes(introId));
+    await tester.pumpAndSettle();
+    expect(find.text('Say yes'), findsOneWidget);
+
+    app.router.pop();
+    await tester.pumpAndSettle();
+    expect(app.location, '/intros/$introId');
+  });
+
+  group('the system screens and shell fit', () {
+    for (final device in Devices.all) {
+      testWidgets('$device, at twice the text size', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final app = TestApp.member();
+        await app.pump(tester, on: device);
+        for (final path in [Paths.legal('privacy'), Paths.intros, Paths.you]) {
+          app.router.go(path);
+          await tester.pumpAndSettle();
+        }
+        app.onboarding.current = _onboarding('banned', '/blocked');
+        await _reader(tester).read(sessionProvider.notifier).refresh();
+        await tester.pumpAndSettle();
+        expect(app.location, '/blocked');
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }
