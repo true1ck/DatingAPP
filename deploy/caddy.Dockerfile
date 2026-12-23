@@ -3,8 +3,19 @@
 # Build context: the repository root.
 # `mila` passes the pinned images from versions.lock.
 ARG CADDY_IMAGE=caddy:2.11.9-alpine
+ARG CADDY_BUILDER_IMAGE=caddy:2.11.9-builder-alpine
 ARG FLUTTER_BASE_IMAGE=buildpack-deps:bookworm
 ARG APP=none
+
+# Caddy has no rate limiting of its own: this module, by Caddy's author, adds it.
+FROM ${CADDY_BUILDER_IMAGE} AS caddy-build
+ARG CADDY_RATELIMIT_VERSION=v0.1.0
+RUN xcaddy build --with "github.com/mholt/caddy-ratelimit@${CADDY_RATELIMIT_VERSION}" \
+      --output /usr/bin/caddy-mila
+
+# The server alone, which deploy/test/check.sh validates the Caddyfile with.
+FROM ${CADDY_IMAGE} AS server
+COPY --from=caddy-build /usr/bin/caddy-mila /usr/bin/caddy
 
 FROM ${CADDY_IMAGE} AS app-none
 RUN mkdir /out
@@ -31,6 +42,6 @@ RUN export PATH="/opt/flutter/bin:$PATH" \
 
 FROM app-${APP} AS app
 
-FROM ${CADDY_IMAGE}
+FROM server
 COPY --from=app /out /srv/app
 COPY deploy/caddy/Caddyfile /etc/caddy/Caddyfile

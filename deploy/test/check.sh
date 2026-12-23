@@ -86,6 +86,31 @@ else
   problem "shellcheck"
 fi
 
+# The web app's settings, likewise: build arguments and runtime environment.
+web_example="$MILA_REPO/apps/web/.env.example"
+web_wired=$(sed -n '/^  web:/,/^  caddy:/s/^ *\([A-Z][A-Z0-9_]*\):.*/\1/p' "$MILA_DEPLOY/compose.yml")
+missing=
+while read -r name; do
+  grep -qx "$name" <<<"$web_wired" || missing+=" $name"
+done < <(sed -n 's/^#\{0,1\} *\([A-Z][A-Z0-9_]*\)=.*/\1/p' "$web_example")
+# A build argument the Dockerfile doesn't declare is silently dropped.
+while read -r name; do
+  grep -q "^ARG $name\b" "$MILA_DEPLOY/web.Dockerfile" || missing+=" $name(no-ARG)"
+done < <(sed -n '/^  web:/,/^    mem_limit:/s/^        \([A-Z][A-Z0-9_]*\):.*/\1/p' "$MILA_DEPLOY/compose.yml")
+if [ -z "$missing" ]; then
+  passed "every web setting is wired into the stack"
+else
+  problem "deploy/compose.yml or web.Dockerfile is missing:$missing"
+fi
+
+# The proxy with its rate-limit module, to validate the Caddyfile with.
+caddy_server=mila-check/caddy:server
+docker build -q -f "$MILA_DEPLOY/caddy.Dockerfile" --target server -t "$caddy_server" \
+  --build-arg CADDY_IMAGE="$(locked CADDY_IMAGE)" \
+  --build-arg CADDY_BUILDER_IMAGE="$(locked CADDY_BUILDER_IMAGE)" \
+  --build-arg CADDY_RATELIMIT_VERSION="$(locked CADDY_RATELIMIT_VERSION)" \
+  "$MILA_REPO" >/dev/null
+
 # The Compose files and the Caddyfile, as each mode would use them.
 for mode in public tunnel internal; do
   MILA_ENV_FILE="$work/$mode.env"
@@ -112,7 +137,7 @@ for mode in public tunnel internal; do
   if docker run --rm --network none -v "$MILA_DEPLOY/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" \
     "${site[@]}" -e MILA_HTTP_PORT=8080 -e MILA_HTTPS_PORT=8443 -e API_ORIGIN=https://api.mila.test \
     -e API_HOST=api.mila.test -e VERIFY_PATH=/auth/v1/verify -e TRUSTED_PROXIES=127.0.0.1/32 \
-    "$(locked CADDY_IMAGE)" caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile >"$work/err" 2>&1; then
+    "$caddy_server" caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile >"$work/err" 2>&1; then
     passed "Caddyfile, $mode mode"
   else
     problem "Caddyfile, $mode mode: $(tail -n 3 "$work/err")"

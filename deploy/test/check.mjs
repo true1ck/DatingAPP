@@ -221,6 +221,48 @@ if (existsSync(new URL("../../apps/mobile/web/index.html", import.meta.url))) {
     ![env.SUPABASE_SECRET_KEY, env.SERVICE_ROLE_KEY, env.JWT_SECRET].some((s) => code.includes(s)));
 }
 
+// ---- What a release of the website adds -----------------------------------------
+const has = (path) => existsSync(new URL(`../../${path}`, import.meta.url));
+if (has("apps/web/app/healthz")) {
+  const up = await fetch(`${web}/healthz`);
+  check("the website's health check reads the database", up.status === 200, up.status);
+}
+if (has("packages/copy")) {
+  for (const path of ["/privacy", "/terms"]) {
+    const page = await (await fetch(`${web}${path}`)).text();
+    check(
+      `${path} names the business, with no blank left`,
+      page.includes(env.LEGAL_ENTITY_NAME) && !/\[(legal entity name|registered address)\]/.test(page),
+      page.match(/\[[a-z ]+\]/g),
+    );
+  }
+}
+if (has("apps/web/app/.well-known") && env.ANDROID_PACKAGE) {
+  const links = await fetch(`${web}/.well-known/assetlinks.json`);
+  check("app links are published", links.status === 200 && (await links.text()).includes(env.ANDROID_PACKAGE), links.status);
+}
+
+// ---- Guessing codes is slowed down --------------------------------------------
+const answers = [];
+for (let attempt = 0; attempt < 26; attempt++) {
+  answers.push(await call("/rest/v1/rpc/check_code", { body: { code: `NOSUCH${attempt}` } }));
+}
+const limited = answers.findIndex((answer) => answer.status === 429);
+check("code checks are limited after twenty a minute", limited === 20, answers.map((a) => a.status));
+check(
+  "with an error the app can read",
+  answers.at(-1).body?.message === "rate_limited" &&
+    answers.at(-1).headers.get("access-control-allow-origin") === "*",
+  answers.at(-1).body,
+);
+const disguised = await call("/rest/v1/rpc/check%5Fcode", { body: { code: "NOSUCH" } });
+check("however the path is written", disguised.status === 429, disguised.status);
+let views = 0;
+for (let attempt = 0; attempt < 36 && views !== 429; attempt++) {
+  views = (await fetch(`${web}/i/NOSUCH${attempt}`)).status;
+}
+check("and so are the pages that look a code up", views === 429, views);
+
 // ---- Nothing secret in the proxy's log -----------------------------------------
 const logFile = execFileSync("docker", ["exec", container("caddy"), "cat", "/data/log/access.log"], {
   encoding: "utf8",

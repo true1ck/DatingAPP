@@ -17,7 +17,7 @@ publish_test_ca() {
 
 start_stack() {
   if internal_mode; then publish_test_ca; fi
-  compose up -d --wait --wait-timeout 300 --remove-orphans
+  compose_up --remove-orphans
   rm -f "$MILA_DATA/state/stopped" "$MILA_DATA/state/restoring"
 }
 
@@ -74,9 +74,9 @@ cmd_update_apply() {
   # One at a time, so the rest keeps serving.
   for service in $(compose config --services); do
     case $service in db | auth | rest | storage) continue ;; esac
-    compose up -d --no-deps --wait --wait-timeout 300 "$service"
+    compose_up --no-deps "$service"
   done
-  compose up -d --wait --wait-timeout 300 --remove-orphans
+  compose_up --remove-orphans
   # Only what a release can break: a full disk must not undo a good update.
   cmd_doctor --release
 }

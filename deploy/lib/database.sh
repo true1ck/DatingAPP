@@ -160,7 +160,7 @@ apply_auth_hook() {
 
 apply_database() {
   # Auth and Storage create their own tables first; ours refer to them.
-  compose up -d --wait --wait-timeout 300 db rest auth storage
+  compose_up db rest auth storage
   apply_migrations
   apply_seed
   apply_engine_role

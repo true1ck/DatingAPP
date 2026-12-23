@@ -51,12 +51,16 @@ trap cleanup EXIT
 failed=0
 for script in "$@"; do
   echo "== $script"
+  # One of its checks expects the matching engine to be down.
   if [ "$script" = web_sign_in ]; then
-    # One of its checks expects the matching engine to be down.
     docker compose -p "$MILA_SHIM_PROJECT" stop engine >/dev/null
-    export WEB_URL
-    WEB_URL=$(value SITE_URL)
   fi
+  case $script in
+    web*)
+      export WEB_URL
+      WEB_URL=$(value SITE_URL)
+      ;;
+  esac
   if [ "$script" = matching ]; then
     # It starts an engine of its own, as the database role whose password it
     # changes; the functions call that one meanwhile. engine.mjs tests ours.

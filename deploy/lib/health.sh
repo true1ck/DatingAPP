@@ -216,6 +216,19 @@ vendor() {
 # Whether this release's functions read a setting at all.
 release_reads() { grep -rqsF -- "$1" "$MILA_REPO/supabase/functions"; }
 
+doctor_legal() {
+  local missing
+  publishes_legal_texts || return 0
+  missing=$(legal_missing)
+  if [ -n "$missing" ]; then
+    fail "the legal pages have blanks (private testing only): set $missing"
+  elif [ "$(cfg LEGAL_APPROVED)" != yes ]; then
+    note "legal pages are marked Draft: after a lawyer approves them, mila config set LEGAL_APPROVED (yes)"
+  else
+    pass "the legal pages are filled and approved"
+  fi
+}
+
 # Text messages about a date or a safety check need a template id approved by
 # the SMS vendor, stored in the database.
 doctor_sms_templates() {
@@ -366,6 +379,7 @@ cmd_doctor() {
     [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = no ]; then
     fail "the clock is not synchronised"
   fi
+  doctor_legal
   doctor_vendors
   if [ -n "$send_alert" ]; then
     alert warn "test-$(date +%s)" "this is a test alert from mila doctor"

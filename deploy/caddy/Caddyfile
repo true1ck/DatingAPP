@@ -79,6 +79,12 @@
 
 {$API_SITE} {
 	import common
+	# In the shape of a database error, which the app already reads.
+	handle_errors 429 {
+		header Access-Control-Allow-Origin *
+		header Content-Type application/json
+		respond `{"code":"P0001","message":"rate_limited","details":"Too many tries. Wait a minute.","hint":null}` 429
+	}
 	route {
 		import no_traversal
 
@@ -90,6 +96,19 @@
 		handle @verify_code {
 			rewrite * {$VERIFY_PATH}
 			import to_gateway
+		}
+
+		# Anyone may ask whether a code is good; not hundreds of times a minute.
+		rate_limit {
+			zone check_code {
+				match {
+					method GET POST
+					path /rest/v1/rpc/check_code
+				}
+				key {client_ip}
+				events 20
+				window 1m
+			}
 		}
 
 		@auth path /auth/v1/otp /auth/v1/token /auth/v1/user /auth/v1/logout /auth/v1/factors /auth/v1/factors/* /auth/v1/.well-known/* /auth/v1/callback
@@ -139,9 +158,24 @@
 
 {$WEB_SITE} {
 	import common
+	handle_errors 429 {
+		respond "Too many tries. Wait a minute and try again." 429
+	}
 	route {
 		import no_traversal
 		redir /app /app/
+
+		# Each view of a code's page looks the code up.
+		rate_limit {
+			zone code_pages {
+				match {
+					path /i/* /p/* /e/*
+				}
+				key {client_ip}
+				events 30
+				window 1m
+			}
+		}
 
 		# The Flutter web client, as static files (an empty folder until built).
 		handle_path /app/* {

@@ -248,11 +248,27 @@ cmd_config() {
     value=$(service_account_value "$value") ||
       die "that is not a Firebase service account (give the full path of the .json file)"
   fi
+  if publishes_legal_texts && [ -z "$value" ] && [ "$(cfg LEGAL_BLANKS)" != allow ] &&
+    [[ " ${LEGAL_SETTINGS[*]} " == *" $key "* ]]; then
+    die "the legal pages need $key"
+  fi
+  if [ "$key" = LEGAL_BLANKS ]; then
+    case $value in
+      allow) warn "THE LEGAL PAGES MAY NOW SHOW BLANKS: private testing only, never for real people" ;;
+      '') [ -z "$(legal_missing)" ] || die "fill these first: $(legal_missing)" ;;
+      *) die "LEGAL_BLANKS is 'allow' or empty" ;;
+    esac
+  fi
   env_set "$key" "$value"
   export_derived
-  # The app's Sentry address is compiled into the app.
-  if [ "$key" = APP_SENTRY_DSN ]; then compose build caddy; fi
-  compose up -d --wait --wait-timeout 300
+  # Some settings are compiled into an image.
+  case $key in
+    APP_SENTRY_DSN) compose build caddy ;;
+    LEGAL_* | GRIEVANCE_* | PRIVACY_EMAIL | SUPPORT_EMAIL)
+      if publishes_legal_texts; then compose build web; fi
+      ;;
+  esac
+  compose_up
   apply_app_config
   say "$key saved. Check with: mila doctor"
 }

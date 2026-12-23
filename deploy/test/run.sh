@@ -37,6 +37,17 @@ counts() {
     || ' profiles, ' || (select count(*) from storage.objects) || ' files, '
     || (select count(*) from public.staff_roles) || ' staff'"
 }
+# What the stand-in webhook has received, within two and a half minutes.
+webhook_got() {
+  local i sent
+  for ((i = 0; i < 150; i += 3)); do
+    sent=$(curl -fsS --noproxy '*' "http://127.0.0.1:$FAKES_PORT/sent?channel=webhook")
+    grep -qF -- "$1" <<<"$sent" && return 0
+    sleep 3
+  done
+  echo "the webhook never received: $1" >&2
+  return 1
+}
 trust_ca() {
   export NODE_EXTRA_CA_CERTS="$work/data/state/test-ca.crt"
   mkdir -p "$HOME/.pki/nssdb"
@@ -63,7 +74,8 @@ finish() {
   fi
   if [ -z "${KEEP:-}" ]; then
     if [ -f "$MILA_ENV_FILE" ]; then mila down -v >/dev/null 2>&1 || true; fi
-    rm -rf "$work/data" "$work/backups" "$work/mila.env" "$work/written-down" "$work/firebase.json"
+    rm -rf "$work/data" "$work/backups" "$work/mila.env" "$work/written-down" "$work/firebase.json" \
+      "$work/answers-blank"
     certutil -D -d "$nss" -n mila-deploy-test >/dev/null 2>&1 || true
     if [ -n "$added_hosts" ]; then sed -i '/# mila-deploy-test$/d' /etc/hosts; fi
   fi
@@ -81,7 +93,6 @@ fi
 step "Static checks"
 "$test_dir/check.sh"
 
-step "Set up from nothing"
 overlays="$test_dir/compose.ci.yml${MILA_CI_EXTRA_COMPOSE:+,$MILA_CI_EXTRA_COMPOSE}"
 sed -e "s|^MILA_DATA=.*|MILA_DATA='$work/data'|" \
   -e "s|^BACKUP_LOCAL=.*|BACKUP_LOCAL='$work/backups'|" \
@@ -91,6 +102,19 @@ sed -e "s|^MILA_DATA=.*|MILA_DATA='$work/data'|" \
 # setup as a file, the way the owner gives the real one.
 node "$repo/tools/fakes/fcm-account.mjs" | cut -d= -f2- | base64 -d >"$work/firebase.json"
 printf "FCM_SERVICE_ACCOUNT='%s'\n" "$work/firebase.json" >>"$work/answers"
+if [ -d "$repo/packages/copy" ]; then
+  step "Setup refuses to publish blank legal texts"
+  grep -v '^LEGAL_ENTITY_NAME=' "$work/answers" >"$work/answers-blank"
+  if mila setup --answers "$work/answers-blank" --internal-tls >"$work/blank.log" 2>&1; then
+    cat "$work/blank.log"
+    exit 1
+  fi
+  grep -q 'legal pages would have blanks. Still empty: LEGAL_ENTITY_NAME' "$work/blank.log" ||
+    { cat "$work/blank.log"; exit 1; }
+  rm -f "$MILA_ENV_FILE"
+fi
+
+step "Set up from nothing"
 mila setup --answers "$work/answers" --internal-tls
 trust_ca
 step "Setup again changes nothing"
@@ -107,12 +131,20 @@ if grep '^FAIL' "$work/doctor.log" | grep -v 'no stand-ins'; then exit 1; fi
 
 step "An alert from this machine reaches the webhook through the database"
 mila doctor --alert >"$work/doctor-alert.log" 2>&1 || true
-for ((i = 0; i < 150; i += 3)); do
-  sent=$(curl -fsS --noproxy '*' "http://127.0.0.1:$FAKES_PORT/sent?channel=webhook")
-  grep -q 'test alert from mila doctor' <<<"$sent" && break
-  sleep 3
+webhook_got 'test alert from mila doctor' || { cat "$work/doctor-alert.log"; exit 1; }
+
+step "A service that dies is restarted and reported, then closed"
+docker kill "$project-engine-1" >/dev/null
+mila health
+[ "$(docker inspect -f '{{.State.Running}}' "$project-engine-1")" = true ]
+webhook_got 'engine was unhealthy and has been restarted'
+open_alerts="select count(*) from public.ops_alerts where dedupe_key = 'host:engine' and resolved_at is null"
+for ((i = 0; i < 90; i += 5)); do
+  mila health
+  [ "$(db "$open_alerts")" != 0 ] || break
+  sleep 5
 done
-grep -q 'test alert from mila doctor' <<<"$sent" || { cat "$work/doctor-alert.log"; exit 1; }
+[ "$(db "$open_alerts")" = 0 ]
 
 step "Database tests on the production database image"
 db "delete from vault.secrets where name in ('project_url', 'cron_secret')" >/dev/null
@@ -130,6 +162,7 @@ fi
 step "End-to-end scripts"
 "$test_dir/e2e.sh" phone_sign_in onboarding matching intros
 "$test_dir/e2e.sh" web_sign_in
+if [ -f "$repo/scripts/e2e/web/pages.mjs" ]; then "$test_dir/e2e.sh" web/pages; fi
 
 step "Test members"
 mila seed-test --count 4

@@ -226,11 +226,33 @@ services:
         # Baked into the build, so the image belongs to one domain.
         NEXT_PUBLIC_SUPABASE_URL: ${SUPABASE_PUBLIC_URL}
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
+        SITE_URL: ${SITE_URL}
+        # The legal texts are filled while the site is built.
+        LEGAL_ENTITY_NAME: ${LEGAL_ENTITY_NAME:-}
+        LEGAL_ENTITY_ADDRESS: ${LEGAL_ENTITY_ADDRESS:-}
+        LEGAL_COURT_CITY: ${LEGAL_COURT_CITY:-}
+        LEGAL_HOSTING: ${LEGAL_HOSTING:-}
+        LEGAL_IDENTITY_PROVIDER: ${LEGAL_IDENTITY_PROVIDER:-}
+        LEGAL_PHOTO_PROVIDER: ${LEGAL_PHOTO_PROVIDER:-}
+        GRIEVANCE_OFFICER_NAME: ${GRIEVANCE_NAME:-}
+        GRIEVANCE_OFFICER_EMAIL: ${GRIEVANCE_EMAIL:-}
+        PRIVACY_CONTACT_EMAIL: ${PRIVACY_EMAIL:-}
+        SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+        LEGAL_APPROVED: ${LEGAL_APPROVED:-}
+        LEGAL_BLANKS: ${LEGAL_BLANKS:-}
     mem_limit: 768m
     environment:
       SITE_URL: ${SITE_URL}
-      # For server-side calls, once apps/web reads it.
+      # Server-side calls stay inside the stack.
       SUPABASE_INTERNAL_URL: http://api-gw:8000
+      WEB_APP_URL: ${WEB_APP_URL:-}
+      ANDROID_APK_URL: ${ANDROID_APK_URL:-}
+      ANDROID_APK_VERSION: ${ANDROID_APK_VERSION:-}
+      ANDROID_APK_SIZE: ${ANDROID_APK_SIZE:-}
+      ANDROID_APK_SHA256: ${ANDROID_APK_SHA256:-}
+      ANDROID_PACKAGE: ${ANDROID_PACKAGE:-}
+      ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
+      APPLE_APP_ID: ${APPLE_APP_ID:-}
     networks:
       default: {}
       edge: {}
@@ -249,6 +271,8 @@ services:
       dockerfile: deploy/caddy.Dockerfile
       args:
         CADDY_IMAGE: ${CADDY_IMAGE}
+        CADDY_BUILDER_IMAGE: ${CADDY_BUILDER_IMAGE}
+        CADDY_RATELIMIT_VERSION: ${CADDY_RATELIMIT_VERSION}
         APP: ${MILA_APP_BUILD:-none}
         FLUTTER_BASE_IMAGE: ${FLUTTER_BASE_IMAGE}
         FLUTTER_VERSION: ${FLUTTER_VERSION}

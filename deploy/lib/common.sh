@@ -28,7 +28,7 @@ cfg() { printf '%s' "${CFG[$1]-}"; }
 # Writes one value back to the settings file, keeping its place.
 env_set() {
   local key=$1 value=$2 tmp line found=
-  case $value in *"$QUOTE"* | *$'\n'*) die "$key can't contain a quote or a line break" ;; esac
+  case $value in *"$QUOTE"* | *$'\n'*) die "$key can't contain ' (write ’) or a line break" ;; esac
   CFG[$key]=$value
   tmp=$(mktemp "$MILA_ENV_FILE.XXXXXX")
   while IFS= read -r line || [ -n "$line" ]; do
@@ -69,6 +69,9 @@ export_derived() {
   # The app is built in once it has a web platform.
   MILA_APP_BUILD=none
   if [ -f "$MILA_REPO/apps/mobile/web/index.html" ]; then MILA_APP_BUILD=flutter; fi
+  # The website offers the browser version once the proxy serves it.
+  export WEB_APP_URL=''
+  if [ "$MILA_APP_BUILD" = flutter ]; then WEB_APP_URL=/app/; fi
   # Where the web client may send crash reports, if a Sentry address is set.
   export APP_SENTRY_ORIGIN='' APP_SENTRY_SCRIPT=''
   if [[ $(cfg APP_SENTRY_DSN) =~ ^https://([^@/]+@)?([A-Za-z0-9.-]+(:[0-9]+)?)/ ]]; then
@@ -107,6 +110,35 @@ compose() {
   if [ -n "${MILA_RESTORE:-}" ]; then files+=(-f "$MILA_DEPLOY/compose.restore.yml"); fi
   docker compose --env-file "$MILA_ENV_FILE" --env-file "$MILA_DEPLOY/versions.lock" \
     -p "$(cfg MILA_PROJECT)" "${files[@]}" "$@"
+}
+
+# `up --wait` gives up as soon as one service reports unhealthy, which a service
+# does while its database is being replaced under it. Give it time and retry.
+compose_up() {
+  local attempt
+  for attempt in 1 2; do
+    compose up -d --wait --wait-timeout 300 "$@" && return 0
+    warn "not every service is healthy yet (attempt $attempt): waiting, then trying again"
+    sleep 30
+  done
+  compose up -d --wait --wait-timeout 300 "$@"
+}
+
+# What the blanks in the legal texts (packages/copy) are filled from.
+LEGAL_SETTINGS=(LEGAL_ENTITY_NAME LEGAL_ENTITY_ADDRESS LEGAL_COURT_CITY LEGAL_HOSTING
+  LEGAL_IDENTITY_PROVIDER LEGAL_PHOTO_PROVIDER GRIEVANCE_NAME GRIEVANCE_EMAIL PRIVACY_EMAIL
+  SUPPORT_EMAIL)
+
+# A release whose website publishes those texts.
+publishes_legal_texts() { [ -d "$MILA_REPO/packages/copy" ]; }
+
+# The settings among them that are still empty, space separated.
+legal_missing() {
+  local key missing=''
+  for key in "${LEGAL_SETTINGS[@]}"; do
+    [ -n "$(cfg "$key")" ] || missing+=" $key"
+  done
+  printf '%s' "${missing# }"
 }
 
 # The Firebase service account as one line of base64, from the path of the

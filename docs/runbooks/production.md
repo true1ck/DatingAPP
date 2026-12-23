@@ -21,6 +21,7 @@ cloud server (backup, then restore there) when members depend on it.
 
 | Account | Settings | Without it |
 | --- | --- | --- |
+| Your business's details for the legal pages | `LEGAL_*`, the grievance, privacy and support contacts | setup stops: the website is not published with blanks |
 | MSG91 with DLT registration (takes days to weeks) | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` | nobody real can sign in |
 | Any SMTP sender | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` | staff and partners can't sign in to the website |
 | Alert webhook (Slack or similar) | `ALERT_WEBHOOK_URL` | nobody hears when something breaks |
@@ -110,7 +111,13 @@ sudo ./deploy/mila setup
 Setup asks a few questions (keys are typed unseen), generates every secret, and prints the
 **backup password**. For push notifications it asks for the path of the Firebase service account
 file: in the Firebase console, Project settings, Service accounts, "Generate new private key".
-Copy that file to the PC, give its full path, and delete the file afterwards. Write it
+Copy that file to the PC, give its full path, and delete the file afterwards.
+
+The website's privacy, terms and safety pages are drafts with blanks: the business's legal name and
+address, the court city, where data is kept, who checks identities and photos, and the grievance,
+privacy and support contacts. Setup asks for each and stops while one is empty. For a private test
+that nobody else will use, `sudo mila setup --allow-legal-blanks` publishes them as they are, says
+so loudly, and `mila doctor` fails until they are filled. Don't use `'` in any answer (write `’`). Write it
 down and keep it away from this PC: without it no backup can be opened. The first run downloads
 and builds for a while. It then creates the database, starts everything, makes your owner
 account, installs the timers (hourly backup, a health check each minute, a weekly restore test),
@@ -160,13 +167,20 @@ address. Add colleagues with `sudo mila staff add person@example.com reviewer` (
 reviewer, safety, support, analyst). `mila staff link <email>` prints a one-time link for handing
 over in person; it says so if the release's website can't accept such links yet.
 
+**Legal pages and downloads.** These are built into the website, so change them with
+`sudo mila config set <KEY>`, which rebuilds it. The pages say "Draft" until a lawyer has approved
+the texts and you set `LEGAL_APPROVED` to `yes`. To offer the Android app from your own site, set
+`ANDROID_APK_URL`, `ANDROID_APK_VERSION`, `ANDROID_APK_SIZE` (bytes) and `ANDROID_APK_SHA256`. For
+links that open the app, set `ANDROID_PACKAGE`, `ANDROID_CERT_SHA256` and `APPLE_APP_ID`
+(`TEAMID.bundle.id`). Anything unset is not shown.
+
 **Alerts.** Problems are recorded in the database and sent to the webhook, the on-call phones and
 the on-call inbox within a minute. A serious one (`p0`) repeats every five minutes until staff
 acknowledge it, twelve times at most. If the database or the functions are down, the health check
 writes to the webhook itself, so set a webhook even if you use phones.
 
 **Watch it from outside.** Point the uptime monitor at
-`https://api.mila.example.in/functions/v1/healthz` and `https://mila.example.in/login`, and have
+`https://api.mila.example.in/functions/v1/healthz` and `https://mila.example.in/healthz`, and have
 it call or message the person on call. Then `sudo mila doctor --alert` and check that the test
 alert arrives.
 
@@ -291,6 +305,7 @@ you get an alert. The proxy keeps an access log for 14 days, without query strin
 | A service keeps restarting | `mila status`, `mila logs <service>`; disk space with `df -h /srv/mila` |
 | No recent backup | `systemctl list-timers 'mila-*'`, `journalctl -u mila-backup` |
 | Staff get no sign-in mail | the `SMTP_*` settings, `mila logs auth` |
+| "Too many tries" on invite codes | the proxy allows 20 code checks and 30 code pages a minute from one address; people behind the same mobile network share it. It clears within a minute |
 | No push notifications | `mila doctor`; `mila logs functions`, search for `fcm` |
 | Alerts don't arrive | `sudo mila doctor --alert`; `mila logs functions`, search for `ops` |
 | Lost the backup password | while the PC works: `sudo grep BACKUP_PASSWORD /etc/mila/.env`. Without both, the backups are unreadable |
@@ -306,4 +321,5 @@ Nothing below can be tested without your own accounts and hardware.
 - [ ] The test alert and an uptime alert reach the on-call person
 - [ ] A restore on a second machine from the off-site copy works
 - [ ] After pulling the power plug, Mila comes back by itself (or you know it waits for the disk passphrase)
-- [ ] Consent notice, terms and the grievance officer's details are reviewed and in place
+- [ ] A lawyer has approved the consent notice, privacy, terms and safety texts; `LEGAL_APPROVED` is `yes`
+- [ ] The grievance officer's details are real and the inbox is read

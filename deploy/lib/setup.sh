@@ -119,6 +119,39 @@ ask_questions() {
   [ -n "$(cfg OWNER_EMAIL)" ] || die "the owner's email address is required"
 }
 
+# The website's legal texts have blanks; a release that publishes them needs
+# every one filled.
+ask_legal() {
+  publishes_legal_texts || return 0
+  say "These appear on the website's privacy and terms pages:"
+  ask LEGAL_ENTITY_NAME "Legal name of the business that runs Mila"
+  ask LEGAL_ENTITY_ADDRESS "Its registered address, on one line"
+  ask LEGAL_COURT_CITY "City whose courts have jurisdiction"
+  ask LEGAL_HOSTING "Where the data is kept, for example: our own server in Bengaluru, India"
+  ask LEGAL_IDENTITY_PROVIDER "Who checks identities (the provider's name)"
+  ask LEGAL_PHOTO_PROVIDER "Who checks photos (the provider's name, or: our own staff)"
+}
+
+# check_legal <1 to publish with blanks anyway>
+check_legal() {
+  local missing
+  publishes_legal_texts || return 0
+  missing=$(legal_missing)
+  if [ -z "$missing" ]; then
+    env_set LEGAL_BLANKS ''
+    return 0
+  fi
+  if [ -n "$1" ]; then env_set LEGAL_BLANKS allow; fi
+  [ "$(cfg LEGAL_BLANKS)" = allow ] ||
+    die "the website's legal pages would have blanks. Still empty: $missing
+      Run setup again to be asked, or put them in $MILA_ENV_FILE.
+      For a private test only, never for real people: sudo mila setup --allow-legal-blanks"
+  warn "############################################################"
+  warn "PUBLISHING LEGAL PAGES WITH BLANKS. Private testing only."
+  warn "Do not invite anyone until these are set: $missing"
+  warn "############################################################"
+}
+
 derive_settings() {
   local mode domain api http https suffix=
   mode=$(cfg MILA_MODE)
@@ -275,7 +308,7 @@ install_timers() {
 }
 
 cmd_setup() {
-  local answers='' internal=''
+  local answers='' internal='' blanks=''
   while [ $# -gt 0 ]; do
     case $1 in
       --answers)
@@ -284,6 +317,10 @@ cmd_setup() {
         ;;
       --internal-tls)
         internal=1
+        shift
+        ;;
+      --allow-legal-blanks)
+        blanks=1
         shift
         ;;
       *) die "unknown option $1" ;;
@@ -310,6 +347,8 @@ cmd_setup() {
     die "this is a test install: pass --internal-tls"
   fi
   ask_questions
+  ask_legal
+  check_legal "$blanks"
   derive_settings
   export_derived
   make_directories
