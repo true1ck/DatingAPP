@@ -82,7 +82,7 @@ void main() {
 
       await expectLater(
         consent.setConsent(ConsentPurpose.coreService, granted: false),
-        rule('core_service_required'),
+        rule('use_delete'),
       );
     });
   });
