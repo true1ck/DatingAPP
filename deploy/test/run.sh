@@ -287,7 +287,7 @@ before=$(newest)
 RESTIC_PASSWORD=$(value BACKUP_PASSWORD) docker run --rm -e RESTIC_PASSWORD -v "$work/backups:/repo" \
   "$(sed -n 's/^RESTIC_IMAGE=//p' "$deploy/versions.lock")" -r /repo rewrite --quiet --forget \
   --new-time '2020-01-01 00:00:00' "$before"
-before=$(mila restore --list | grep ' 2020-01-01 ' | grep -oE '^[0-9a-f]{8}')
+before=$(mila restore --list | grep ' 2020-01-01 ' | grep -oE '^[0-9a-f]{8}' | tail -n 1)
 erase "$first"
 mila backup # the first erasure is now on record in the newest backup,
 erase "$second" # the second only in the database about to be replaced
