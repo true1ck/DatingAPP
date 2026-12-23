@@ -310,4 +310,38 @@ void main() {
       '/join?code=MEET1',
     );
   });
+
+  test('updates are open to anyone on the way to joining', () {
+    for (final joining in [
+      _at('phone_verified', '/join'),
+      _at('phone_verified', '/onboarding/verify'),
+      _at('profile_submitted', '/onboarding/review'),
+      _at('rejected', '/onboarding/review'),
+    ]) {
+      expect(_go(joining, '/updates'), '/updates');
+      // A push or an older link names the members' place for the same list.
+      expect(_go(joining, '/you/updates'), '/updates');
+    }
+    expect(_go(member, '/updates'), '/you/updates');
+    expect(_go(out, '/updates'), '/welcome');
+    expect(_go(_at('banned', '/blocked'), '/updates'), '/blocked');
+    expect(_go(_at('deleted', '/restore'), '/you/updates'), '/restore');
+
+    // A tap on a push that started the app.
+    final loading = redirect(
+      gate: AppGate.open,
+      session: const SessionLoading('u'),
+      uri: Uri.parse('/you/updates'),
+    );
+    final waiting = _at('phone_verified', '/onboarding/verify');
+    expect(
+      redirect(
+        gate: AppGate.open,
+        session: waiting,
+        uri: Uri.parse('/loading'),
+        remembered: loading.remember,
+      ),
+      (to: '/updates', remember: null),
+    );
+  });
 }

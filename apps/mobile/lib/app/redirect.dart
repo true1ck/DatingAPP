@@ -38,18 +38,31 @@ Redirect redirect({
   }
 
   // An event's link is for members; anyone else gets its code, to join with.
+  // The list of updates is under You for a member and on its own before that.
   final member = _isMember(session);
+  final joining = _isJoining(session);
   if (!member) {
     if (_codeOfEventLink(uri) case final code?) {
       return (to: Paths.joinWith(code), remember: remembered);
     }
   }
-  final kept = remembered == null || member
-      ? remembered
-      : switch (_codeOfEventLink(Uri.parse(remembered))) {
-          final code? => Paths.joinWith(code),
-          null => remembered,
-        };
+  if (joining && path == Paths.updates) {
+    return (
+      to: Paths.earlyUpdates,
+      remember: remembered == Paths.updates ? null : remembered,
+    );
+  }
+  if (member && path == Paths.earlyUpdates) {
+    return (to: Paths.updates, remember: null);
+  }
+  var kept = remembered;
+  if (kept != null && !member) {
+    if (_codeOfEventLink(Uri.parse(kept)) case final code?) {
+      kept = Paths.joinWith(code);
+    } else if (joining && kept == Paths.updates) {
+      kept = Paths.earlyUpdates;
+    }
+  }
 
   if (kept != null && _allowed(session, Uri.parse(kept))) {
     return (to: kept == uri.toString() ? null : kept, remember: null);
@@ -89,6 +102,17 @@ String? _codeOfEventLink(Uri uri) => switch (uri.pathSegments) {
 
 bool _isMember(Session session) =>
     session is SignedIn && session.onboarding.nextRoute == Paths.intros;
+
+/// Signed in and on the way to joining: there can be news (a missed call, a
+/// decision), and the server answers. Not for a closed or outdated session.
+bool _isJoining(Session session) =>
+    session is SignedIn &&
+    !_isMember(session) &&
+    !const {
+      Paths.blocked,
+      Paths.restore,
+      Paths.update,
+    }.contains(_target(session));
 
 /// Where the member belongs when the current path is not possible.
 String _home(Session session) => switch (session) {
@@ -164,6 +188,7 @@ bool _allowed(Session session, Uri uri) {
             ].any((root) => path == root || path.startsWith('$root/'));
       }
       if (path == target) return true;
+      if (path == Paths.earlyUpdates) return _isJoining(session);
       // While a profile is being reviewed the server refuses edits.
       if (onboarding.state == OnboardingState.profileSubmitted) {
         return path == Paths.preview;

@@ -73,3 +73,11 @@ List<RouteBase> youRoutes({required List<RouteBase> children}) => [
     ],
   ),
 ];
+
+/// The updates of someone who has not joined yet: outside the tabs.
+List<RouteBase> earlyUpdatesRoutes() => [
+  GoRoute(
+    path: Paths.earlyUpdates,
+    builder: (context, state) => const UpdatesScreen(backTo: Paths.root),
+  ),
+];

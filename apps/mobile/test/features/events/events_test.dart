@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/platform/platform.dart';
 import 'package:mila/domain/event.dart';
 import 'package:mila/domain/join.dart';
 import 'package:mila/domain/json.dart';
@@ -125,6 +126,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(app.location, '/events');
     });
+  });
+
+  testWidgets('a push about an open event reads it again', (tester) async {
+    final t = _app();
+    await _open(tester, t, _detail);
+    final asked = t.events.calls.length;
+
+    t.push.messages.add(
+      const PushMessage(
+        kind: 'event_changed',
+        route: _detail,
+        title: 'An event has moved',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(t.events.calls.length, greaterThan(asked));
+    // Already looking at it, so nothing pops up over it.
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   group('the list', () {

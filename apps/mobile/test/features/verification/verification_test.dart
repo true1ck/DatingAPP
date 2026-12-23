@@ -102,6 +102,24 @@ void main() {
       expect(find.text('Allow notifications'), findsNothing);
     });
 
+    testWidgets('updates can be read while the call is awaited', (
+      tester,
+    ) async {
+      final app = _app(const {'status': 'pending', 'step': 'call'});
+      await app.pump(tester);
+      await tapOn(tester, find.text('Updates'));
+      expect(find.text('Nothing yet.'), findsOneWidget);
+      await tapOn(tester, find.byTooltip('Back'));
+      expect(find.text("We'll ring you"), findsWidgets);
+
+      // A push or an older link names the members' address for the same list.
+      app.router.go('/you/updates');
+      await tester.pumpAndSettle();
+      expect(app.location, '/updates');
+      await tapOn(tester, find.byTooltip('Back'));
+      expect(app.location, _verify);
+    });
+
     testWidgets('says when the call will come, and can check again', (
       tester,
     ) async {

@@ -346,6 +346,12 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
         ),
       ],
       ..._notifications(context, step),
+      // A missed call is written there, with what to do about it.
+      if (step == VerificationStep.call || step == VerificationStep.checking)
+        MilaRow(
+          title: l10n.youUpdatesTitle,
+          onTap: () => unawaited(context.push(Paths.earlyUpdates)),
+        ),
       const SizedBox(height: 12),
       Align(
         alignment: AlignmentDirectional.centerStart,

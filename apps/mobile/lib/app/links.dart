@@ -77,6 +77,9 @@ abstract final class Paths {
   static const answers = '/you/answers';
   static const invites = '/you/invites';
   static const updates = '/you/updates';
+
+  /// The same list for someone signed in and still joining, who has no You tab.
+  static const earlyUpdates = '/updates';
   static const notificationSettings = '/you/notifications';
   static const receipts = '/you/receipts';
   static const privacy = '/you/privacy';
