@@ -6,6 +6,8 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:mila/core/clock.dart';
+import 'package:mila/core/errors.dart';
+import 'package:mila/core/logger.dart';
 import 'package:mila/core/supabase.dart';
 
 /// Signs storage paths with the member's own token, so the server decides again
@@ -72,14 +74,31 @@ final class PhotoUrls {
     }
   }
 
-  /// An image ready to draw, or null if the picture may not be seen.
+  /// An image ready to draw, or null if the picture may not be seen. With no
+  /// connection, a picture that was downloaded before is shown from the file.
   Future<ImageProvider?> image(String path, {bool small = false}) async {
-    final url = await (small ? thumbnail(path) : large(path));
+    final key = small ? '$path@small' : path;
+    final String? url;
+    try {
+      url = await (small ? thumbnail(path) : large(path));
+    } on NetworkError {
+      final saved = await _saved(key) ?? (small ? await _saved(path) : null);
+      if (saved == null) rethrow;
+      return saved;
+    }
     if (url == null) return null;
-    return CachedNetworkImageProvider(
-      url,
-      cacheKey: small ? '$path@small' : path,
-    );
+    return CachedNetworkImageProvider(url, cacheKey: key);
+  }
+
+  Future<ImageProvider?> _saved(String key) async {
+    try {
+      final entry = await cache?.getFileFromCache(key);
+      if (entry == null) return null;
+      return MemoryImage(await entry.file.readAsBytes());
+    } on Exception catch (error) {
+      logError('saved picture', error);
+      return null;
+    }
   }
 
   /// Drops everything about one person, after a block.

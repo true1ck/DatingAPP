@@ -168,7 +168,8 @@ class _ProfileViewState extends State<ProfileView> {
     _keepPlace((window.size, window.tabletop, window.sideBySide));
     return AnnotatedRegion(
       value: milaOverlayStyle(colors),
-      child: ColoredBox(
+      // A surface of its own: in two panes the photo has no scaffold under it.
+      child: Material(
         color: colors.paper,
         child: window.tabletop
             ? _tabletop(context, window)
