@@ -1,0 +1,537 @@
+// The safety, member and staff pages, and the page a trusted contact opens,
+// through a browser: a shared date that ends, a call for help and a missed
+// check-in closed, a report claimed and ending in a ban, a disputed no-show and
+// its refund, an appeal, searches, an invitation and the second step. Run with
+// the local stack and the web app up: npm run e2e:web
+// SHOTS=<folder> also saves screenshots at 360, 768 and 1280 wide.
+import { randomUUID } from "node:crypto";
+import { chromium } from "playwright";
+import {
+  check,
+  cleanUp,
+  createStaff,
+  finish,
+  look,
+  member,
+  psql,
+  signInWithLink,
+  sleep,
+  stackConfig,
+  totp,
+  watchPolicy,
+  web,
+} from "./lib.mjs";
+
+const PHONES = Array.from({ length: 7 }, (_, i) => `9198000000${61 + i}`);
+const CAFE = "E2E Lantern";
+const browser = await chromium.launch();
+
+async function visitor(options = {}) {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options });
+  const page = await context.newPage();
+  const blocked = options.javaScriptEnabled === false ? [] : await watchPolicy(page);
+  return { context, page, blocked };
+}
+
+async function signedIn(email) {
+  const visit = await visitor();
+  await signInWithLink(visit.page, email);
+  return visit;
+}
+
+/** Runs SQL as a member, through the same functions the app calls. */
+function as(id, expression) {
+  const out = psql(`begin;
+    select set_config('request.jwt.claims', '{"sub":"${id}","role":"authenticated"}', true);
+    set local role authenticated;
+    select 'answer:' || coalesce((${expression})::text, '');
+    commit;`);
+  return out.split("\n").find((line) => line.startsWith("answer:")).slice(7);
+}
+
+const MINE = `(select id from auth.users where phone in (${PHONES.map((p) => `'${p}'`).join(",")}))`;
+
+function clean() {
+  psql(`delete from public.ops_alerts a using public.reports r
+          where (r.reporter_id in ${MINE} or r.reported_id in ${MINE})
+            and a.context ->> 'report_id' = r.id::text;
+        delete from public.ops_alerts a using public.date_checkins c
+          where c.user_id in ${MINE} and a.context ->> 'checkin_id' = c.id::text;
+        delete from public.reports where reporter_id in ${MINE} or reported_id in ${MINE};
+        delete from public.refunds where payment_id in (
+          select id from public.payments where user_id in ${MINE});
+        delete from public.payments where user_id in ${MINE};
+        delete from public.introductions where a_id in ${MINE} or b_id in ${MINE};
+        delete from public.venue_slots where venue_id in (
+          select id from public.venues where name = '${CAFE}');
+        delete from public.venues where name = '${CAFE}';`);
+  cleanUp(PHONES);
+}
+
+/** Two members with a booked date starting `minutes` from now. */
+function bookedDate(venue, one, two, minutes) {
+  const slot = psql(`insert into public.venue_slots (venue_id, starts_at, capacity)
+    values ('${venue}', date_trunc('minute', now()) + interval '${minutes} minutes', 5)
+    returning id`).split("\n")[0];
+  const intro = psql(`insert into public.introductions (city_code, a_id, b_id, status,
+      note_for_a, note_for_b, sent_at, expires_at, mutual_at)
+    values ('blr', least('${one}'::uuid, '${two}'), greatest('${one}'::uuid, '${two}'),
+      'mutual', 'a', 'b', now(), now() + interval '48 hours', now())
+    returning id`).split("\n")[0];
+  const id = psql(`insert into public.dates (intro_id, offered_slot_ids, mutual_at, book_by)
+    values ('${intro}', '{}', now(), now() + interval '72 hours') returning id`).split("\n")[0];
+  psql(`select public.slot_take('${slot}');
+    update public.dates set status = 'booked', confirmed_at = now(), slot_id = '${slot}'
+    where id = '${id}'`);
+  return { id, slot };
+}
+
+const moveSlot = (slot, interval) =>
+  psql(`update public.venue_slots set starts_at = date_trunc('minute', now()) ${interval}
+        where id = '${slot}'`);
+
+async function world() {
+  const venue = psql(`insert into public.venues (name, city_code, area_id, address)
+    select '${CAFE}', 'blr', id, '4 Museum Road' from public.areas
+    where city_code = 'blr' and name = 'Indiranagar' returning id`).split("\n")[0];
+  const ids = {};
+  const names = ["Asha", "Ravi", "Meera", "Kiran", "Devi", "Nisha", "Arjun"];
+  for (const [i, name] of names.entries()) {
+    const gender = ["Asha", "Meera", "Devi", "Nisha"].includes(name) ? "woman" : "man";
+    ids[name] = await member(
+      PHONES[i],
+      `first_name = '${name}', gender = '${gender}', birth_date = date '1996-02-03',
+       city_code = 'blr', onboarding_state = 'active',
+       interested_in = array['${gender === "woman" ? "man" : "woman"}']::public.gender[],
+       area_id = (select id from public.areas where city_code = 'blr' and name = 'Indiranagar')`,
+    );
+    // What a member has agreed to, without which they can't act.
+    psql(`insert into public.consents (user_id, purpose, notice_version, granted)
+          values ('${ids[name]}', 'core_service', public.cfg('consent_notice_version') #>> '{}', true)`);
+  }
+
+  const tonight = bookedDate(venue, ids.Asha, ids.Ravi, 20);
+
+  // A report from a chat, about someone with another date to come.
+  const second = bookedDate(venue, ids.Meera, ids.Kiran, 26 * 60);
+  const other = bookedDate(venue, ids.Devi, ids.Kiran, 50 * 60);
+  const chat = psql(`select id from public.conversations where date_id = '${second.id}'`);
+  psql(`insert into public.messages (id, conversation_id, sender_id, body, delivered_at)
+        values ('${randomUUID()}', '${chat}', '${ids.Kiran}', 'Send me some money before we meet.', now())`);
+
+  // Two accounts of who turned up.
+  const past = bookedDate(venue, ids.Nisha, ids.Arjun, 5 * 24 * 60);
+  moveSlot(past.slot, "- interval '49 hours'");
+  psql(`insert into public.payments (user_id, date_id, purpose, amount_paise, status,
+          idempotency_key, razorpay_order_id, razorpay_payment_id)
+        values ('${ids.Nisha}', '${past.id}', 'date_pass', 39900, 'captured', '${randomUUID()}',
+          'order_e2e_${randomUUID().slice(0, 12)}', 'pay_e2e_${randomUUID().slice(0, 12)}')`);
+  as(ids.Nisha, `public.submit_feedback('${past.id}', false)`);
+  as(ids.Arjun, `public.submit_feedback('${past.id}', true, 'no', 'yes', true, 'I waited by the door.')`);
+  psql("select public.finish_dates()");
+
+  return { venue, ids, tonight, second, other, past };
+}
+
+async function sharedPage({ ids, tonight }) {
+  const url = as(ids.Asha, `public.create_share_link('${tonight.id}') ->> 'url'`);
+  const path = new URL(url).pathname;
+  const { context, page, blocked } = await visitor();
+  const response = await page.goto(`${web}${path}`);
+  const headers = response.headers();
+  check("a friend opens the link without signing in", response.status() === 200, response.status());
+  check("it is never cached", /no-store/.test(headers["cache-control"] ?? ""), headers["cache-control"]);
+  check("or indexed", /noindex/.test(headers["x-robots-tag"] ?? ""), headers["x-robots-tag"]);
+  check("and sends no referrer", headers["referrer-policy"] === "no-referrer", headers["referrer-policy"]);
+  const robots = await page.locator('meta[name="robots"]').first().getAttribute("content");
+  check("the page says so too", /noindex/.test(robots ?? ""), robots);
+  const text = await page.locator("body").innerText();
+  check(
+    "they see who, where and how the check-in stands",
+    text.includes("Asha's date") && text.includes(CAFE) && text.includes("4 Museum Road") &&
+      text.includes("Not time to check in yet") && text.includes("112"),
+    text,
+  );
+  const html = await page.content();
+  check("and nothing about the other person", !html.includes("Ravi") && !html.includes(ids.Ravi), null);
+  check("no sign-in cookie is set", (await context.cookies()).length === 0, await context.cookies());
+  await look(page, "share-live");
+  check("shared date: nothing blocked by the script policy", blocked.length === 0, blocked);
+
+  as(ids.Asha, `public.revoke_share_link('${tonight.id}')`);
+  const ended = await page.goto(`${web}${path}`);
+  const after = await page.locator("body").innerText();
+  check(
+    "a link that has been stopped says so",
+    ended.status() === 404 && after.includes("This link has ended") && !after.includes("Asha"),
+    [ended.status(), after],
+  );
+  await look(page, "share-ended");
+  for (const bad of ["/s/short", "/s/AAAAAAAAAAAAAAAAAAAAAAAA"]) {
+    const none = await page.goto(`${web}${bad}`);
+    check(`${bad} shows the same`, none.status() === 404 && /This link has ended/.test(await page.locator("body").innerText()), none.status());
+  }
+  await context.close();
+}
+
+/** Ravi asks for help; Asha's check-in is missed. */
+function escalate({ ids, tonight }) {
+  as(ids.Ravi, `public.checkin('${tonight.id}', 'need_help')`);
+  moveSlot(tonight.slot, "- interval '80 minutes'");
+  psql(`update public.date_checkins set due_at = now() - interval '35 minutes'
+          where date_id = '${tonight.id}' and user_id = '${ids.Asha}';
+        select public.run_checkins();`);
+}
+
+async function incidents(page, { ids }) {
+  await page.goto(`${web}/admin`);
+  check(
+    "the overview leads with safety",
+    (await page.getByRole("heading", { name: "Safety" }).count()) === 1 &&
+      (await page.getByRole("link", { name: "Open incident" }).count()) >= 1,
+    await page.getByRole("main").innerText(),
+  );
+
+  await page.goto(`${web}/admin/safety`);
+  const items = page.getByRole("main").getByRole("article");
+  const headings = await items.getByRole("heading").allInnerTexts();
+  check(
+    "incidents come before reports, urgent first",
+    headings.findIndex((h) => h.includes("Asked for help: Ravi")) === 0 &&
+      headings.some((h) => h === "Missed check-in: Asha") &&
+      headings.indexOf("Missed check-in: Asha") < headings.findIndex((h) => h.startsWith("Disputed")),
+    headings,
+  );
+  check("the tab shows how many are open", /^\(\d+\) Safety/.test(await page.title()), await page.title());
+  const help = items.filter({ hasText: "Asked for help: Ravi" });
+  const tel = await help.getByRole("link", { name: "Call Ravi" }).getAttribute("href");
+  check("the member can be phoned from the queue", tel === `tel:+${PHONES[1]}`, tel);
+  await look(page, "safety-queue");
+  await page.getByRole("link", { name: /^Incidents \(/ }).click();
+  await page.waitForURL(/show=incidents/);
+  check(
+    "incidents can be seen alone",
+    (await items.filter({ hasText: "Disputed" }).count()) === 0 && (await items.count()) === 2,
+    await items.count(),
+  );
+
+  await help.getByRole("link", { name: "Open incident" }).click();
+  await page.waitForURL(/safety\/checkin\//);
+  const text = await page.getByRole("main").innerText();
+  check(
+    "the incident says who, where and what to do first",
+    text.includes("Call Ravi now") && text.includes("4 Museum Road") &&
+      text.includes("I need help") && text.includes("Call 112"),
+    text,
+  );
+  await look(page, "safety-incident");
+  const acked = () =>
+    psql(`select count(*) from public.ops_alerts a, public.date_checkins c
+          where c.user_id = '${ids.Ravi}' and a.context ->> 'checkin_id' = c.id::text
+            and a.acked_at is not null`);
+  await page.getByRole("button", { name: /stop the alerts/ }).click();
+  await page.waitForURL(/done=acknowledged/);
+  check("picking it up stops the repeat alerts", acked() === "1", acked());
+
+  await page.getByLabel("Safe: I reached them and they're fine").check();
+  await page.getByLabel("Note for the record").fill("Spoke on the phone. Ravi is at home.");
+  await page.getByRole("button", { name: "Close incident" }).click();
+  await page.waitForURL(/done=checkin_closed/);
+  const closed = psql(`select outcome || ':' || resolution_note from public.date_checkins
+                       where user_id = '${ids.Ravi}'`);
+  check("it is closed with what happened", closed === "safe:Spoke on the phone. Ravi is at home.", closed);
+  const his = items.filter({ has: page.getByRole("heading", { name: /: Ravi$/ }) });
+  check("and leaves the queue", (await his.count()) === 0, await items.allInnerTexts());
+
+  await items.filter({ hasText: "Missed check-in: Asha" }).getByRole("link", { name: "Open incident" }).click();
+  await page.waitForURL(/safety\/checkin\//);
+  await page.getByLabel(/^Unreachable/).check();
+  await page.getByLabel("Note for the record").fill("Three calls, no answer.");
+  await page.getByRole("button", { name: "Close incident" }).click();
+  await page.waitForURL(/done=checkin_closed/);
+}
+
+function fileReport({ ids, second }) {
+  const chat = psql(`select id from public.conversations where date_id = '${second.id}'`);
+  const report = as(
+    ids.Meera,
+    `public.report_user('${ids.Kiran}', 'chat', '${chat}', 'scam', 'Asked for money.')`,
+  );
+  return JSON.parse(report).report_id;
+}
+
+async function reportToBan(page, { ids, other }, report) {
+  await page.goto(`${web}/admin/safety`);
+  const item = page.getByRole("article").filter({ hasText: "Scam or asking for money: Kiran" });
+  await item.getByRole("link", { name: "Open report" }).click();
+  await page.waitForURL(new RegExp(report));
+  const text = await page.getByRole("main").innerText();
+  check(
+    "the report shows the account of it, both people and the copied chat",
+    text.includes("Asked for money.") && text.includes("Meera") &&
+      text.includes("Send me some money before we meet.") && text.includes("other dates to come") &&
+      text.includes("Devi"),
+    text,
+  );
+  await look(page, "safety-report");
+  await page.getByRole("button", { name: "I'm on it" }).click();
+  await page.waitForURL(/done=claim/);
+  const status = () => psql(`select status from public.reports where id = '${report}'`);
+  check("claiming it says someone is on it", status() === "in_review", status());
+
+  // A second tab, left behind by someone slower.
+  const stale = await page.context().newPage();
+  await stale.goto(`${web}/admin/safety/${report}`);
+
+  const upcoming = page.getByRole("listitem").filter({ hasText: "Devi" });
+  await upcoming.getByText("Cancel this date").click();
+  await upcoming.getByLabel("Why").fill("Reported for asking for money.");
+  await upcoming.getByRole("button", { name: "Cancel the date" }).click();
+  await page.waitForURL(/done=date_cancelled/);
+  const date = psql(`select status from public.dates where id = '${other.id}'`);
+  check("their other date can be called off from the report", date === "cancelled", date);
+
+  await page.getByText("Ban this member").click();
+  await page.locator("#ban-note").fill("Asked members for money.");
+  await page.getByRole("button", { name: "Ban member" }).click();
+  await page.waitForURL(/done=ban/);
+  const state = psql(`select onboarding_state from public.profiles where id = '${ids.Kiran}'`);
+  check("banning closes the report and bans them", state === "banned" && status() === "actioned", [state, status()]);
+  const closed = await page.getByRole("main").innerText();
+  check("which then shows the decision", closed.includes("Closed: action taken"), closed);
+
+  await stale.getByText("Dismiss this report").click();
+  await stale.locator("#dismiss-note").fill("Nothing to see.");
+  await stale.getByRole("button", { name: "Dismiss report" }).click();
+  const alert = stale.getByRole("main").getByRole("alert");
+  await alert.waitFor();
+  check("a decision already made can't be made again", /already closed/.test(await alert.innerText()), await alert.innerText());
+  await stale.close();
+}
+
+async function noShow(page, { ids }) {
+  await page.goto(`${web}/admin/safety?show=no-shows`);
+  await page.getByRole("article").getByRole("link", { name: "Open report" }).click();
+  await page.waitForURL(/safety\/[0-9a-f-]{36}$/);
+  const text = await page.getByRole("main").innerText();
+  check(
+    "a dispute shows both accounts side by side",
+    text.includes("Who turned up") && text.includes("did not turn up") &&
+      text.includes("I waited by the door.") && text.includes("can refund it"),
+    text,
+  );
+  check("safety staff can't refund", (await page.getByText("Refund this payment").count()) === 0, null);
+  await look(page, "safety-no-show");
+  const address = page.url();
+
+  const support = await signedIn("support@e2e.test");
+  await support.page.goto(`${web}/admin/members/${ids.Nisha}`);
+  await support.page.getByText("Refund this payment").click();
+  const amount = support.page.getByLabel("Amount in rupees");
+  await amount.fill("500");
+  await support.page.getByLabel("Why").fill("Goodwill after the dispute.");
+  await support.page.getByRole("button", { name: "Refund", exact: true }).click();
+  const alert = support.page.getByRole("main").getByRole("alert");
+  await alert.waitFor();
+  check("more than was paid is refused", /more than is left/.test(await alert.innerText()), await alert.innerText());
+  await amount.fill("100");
+  await support.page.getByRole("button", { name: "Refund", exact: true }).click();
+  await support.page.waitForURL(/done=refunded/);
+  const refund = psql(`select r.amount_paise from public.refunds r join public.payments p on p.id = r.payment_id
+                       where p.user_id = '${ids.Nisha}'`);
+  check("support staff refund part of it", refund === "10000", refund);
+
+  const menu = await support.page
+    .getByRole("navigation", { name: "Sections" })
+    .getByRole("link")
+    .allInnerTexts();
+  const member = await support.page.getByRole("main").innerText();
+  check(
+    "and see no suspend, ban or photos",
+    !menu.join().includes("Safety") && !/^(Suspend|Ban)$/m.test(member) &&
+      (await support.page.getByRole("main").getByRole("img").count()) === 0,
+    member,
+  );
+  await look(support.page, "member-support");
+  await support.page.goto(address);
+  check("nor can they open a report", /denied=1/.test(support.page.url()), support.page.url());
+  await support.context.close();
+
+  await page.getByText("Dismiss this report").click();
+  await page.locator("#dismiss-note").fill("Both were there; no penalty.");
+  await page.getByRole("button", { name: "Dismiss report" }).click();
+  await page.waitForURL(/done=dismiss/);
+}
+
+async function appealAndMembers(page, { ids }) {
+  await page.goto(`${web}/admin/safety/bans`);
+  await look(page, "safety-bans");
+  await page.getByLabel("Find the person appealing").fill(PHONES[3].slice(2));
+  await page.getByRole("button", { name: "Search" }).click();
+  const found = page.getByRole("list", { name: "Found" }).getByRole("listitem");
+  await found.first().waitFor();
+  check("a banned person is found by phone", (await found.count()) === 1 && /Banned/.test(await found.innerText()), await found.allInnerTexts());
+  check("and the number stays out of the address", !page.url().includes(PHONES[3].slice(2)), page.url());
+  await found.getByRole("link", { name: /Kiran/ }).click();
+  await page.waitForURL(new RegExp(ids.Kiran));
+  await page.getByText("Lift the ban").click();
+  await page.locator("#unban-note").fill("The messages were from a shared phone.");
+  await page.getByRole("button", { name: "Lift ban" }).click();
+  await page.waitForURL(/done=unbanned/);
+  const state = psql(`select onboarding_state from public.profiles where id = '${ids.Kiran}'`);
+  check("lifting the ban restores the account", state === "active", state);
+
+  await page.goto(`${web}/admin/members`);
+  await look(page, "members");
+  await page.getByLabel("Phone number, first name or id").fill("Ash");
+  await page.getByRole("button", { name: "Search" }).click();
+  await found.first().waitFor();
+  await found.getByRole("link", { name: /Asha/ }).first().click();
+  await page.waitForURL(new RegExp(ids.Asha));
+  await look(page, "member");
+  const profile = () =>
+    psql(`select coalesce(suspended_at is not null, false)::text || ':' || coalesce(suspend_reason, '')
+          from public.profiles where id = '${ids.Asha}'`);
+  await page.getByText("Suspend", { exact: true }).click();
+  await page.locator("#suspend-note").fill("Checking a complaint.");
+  await page.getByRole("button", { name: "Suspend member" }).click();
+  await page.waitForURL(/done=suspended/);
+  check("a member is suspended, with why", profile() === "true:Checking a complaint.", profile());
+  await page.getByText("Lift the suspension").click();
+  await page.locator("#unsuspend-note").fill("Nothing in it.");
+  await page.getByRole("button", { name: "Lift suspension" }).click();
+  await page.waitForURL(/done=unsuspended/);
+  check("and the suspension lifted", profile() === "false:", profile());
+  await page.getByText("Send them a message").click();
+  await page.locator("#message-text").fill("Thanks for your patience.");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await page.waitForURL(/done=messaged/);
+  const sent = psql(`select count(*) > 0 from public.notifications
+                     where user_id = '${ids.Asha}' and kind = 'staff_message'
+                       and payload ->> 'text' = 'Thanks for your patience.'`);
+  check("a message reaches them", sent === "t", sent);
+  const history = await page.getByRole("main").innerText();
+  check("and the history says what was done", history.includes("Sent a message by you") && history.includes("Suspended by you"), history);
+}
+
+async function staff() {
+  const owner = await signedIn("owner@e2e.test");
+  const page = owner.page;
+  await page.goto(`${web}/admin/safety/bans`);
+  const recent = await page.getByRole("main").innerText();
+  check("an owner sees recent decisions", recent.includes("Ban lifted") && recent.includes("Banned"), recent);
+
+  await page.goto(`${web}/admin/staff`);
+  await look(page, "staff");
+  await page.getByLabel("Work email").fill("invitee@e2e.test");
+  await page.getByLabel("Role", { exact: true }).selectOption("support");
+  await page.getByRole("button", { name: "Invite" }).click();
+  const link = page.getByLabel("Sign-in link");
+  const mailed = page.getByRole("status").filter({ hasText: "We emailed" });
+  await link.or(mailed).waitFor();
+  const granted = () =>
+    psql(`select coalesce(string_agg(r.role::text, ','), '') from public.staff_roles r
+          join auth.users u on u.id = r.user_id
+          where u.email = 'invitee@e2e.test' and r.revoked_at is null`);
+  check("an owner invites support staff", granted() === "support", granted());
+  if (await link.count()) {
+    const url = await link.inputValue();
+    check("the link is shown, not put in the address", url.startsWith(web) && !page.url().includes("token"), url);
+    await look(page, "staff-invited");
+    const invitee = await visitor();
+    await invitee.page.goto(url);
+    await invitee.page.getByRole("button", { name: "Sign in" }).click();
+    await invitee.page.waitForURL(/\/admin$/);
+    check("and it signs them in", true, null);
+    await invitee.context.close();
+  } else {
+    console.log("skip the invitation link: this stack sends mail");
+  }
+
+  await page.goto(`${web}/admin/staff`);
+  const row = page.getByRole("row").filter({ hasText: "invitee@e2e.test" });
+  await row.getByText("Support: remove").click();
+  await row.getByRole("button", { name: "Remove Support" }).click();
+  await page.waitForURL(/done=removed/);
+  check("and takes the role away again", granted() === "", granted());
+
+  const owners = psql("select count(*) from public.staff_roles where role = 'owner' and revoked_at is null");
+  if (owners === "1") {
+    const me = page.getByRole("row").filter({ hasText: "owner@e2e.test" });
+    await me.getByText("Owner: remove").click();
+    await me.getByRole("button", { name: "Remove Owner" }).click();
+    const alert = me.getByRole("alert");
+    await alert.waitFor();
+    check("the last owner can't be removed", /always be an owner/.test(await alert.innerText()), await alert.innerText());
+  }
+  check("staff pages: nothing blocked by the script policy", owner.blocked.length === 0, owner.blocked);
+  await owner.context.close();
+}
+
+async function secondStep() {
+  if (!/\[auth\.mfa\.totp\][^[]*?\nverify_enabled\s*=\s*true/.test(stackConfig)) {
+    console.log("skip second step: authenticator codes are off in supabase/config.toml");
+    return;
+  }
+  const before = psql("select value::text from public.app_config where key = 'staff_mfa_required'");
+  psql("update public.app_config set value = 'true' where key = 'staff_mfa_required'");
+  let secret;
+  try {
+    const { context, page } = await visitor();
+    await signInWithLink(page, "safety@e2e.test");
+    check("where it is required, staff are asked to set it up", new URL(page.url()).pathname === "/admin/mfa", page.url());
+    await page.goto(`${web}/admin/safety`);
+    check("and can't pass it by", new URL(page.url()).pathname === "/admin/mfa", page.url());
+    await page.getByRole("button", { name: "Set up an authenticator" }).click();
+    secret = await page.locator("code").innerText();
+    await page.getByLabel("Six-digit code").fill(totp(secret));
+    await page.getByRole("button", { name: "Verify" }).click();
+    await page.waitForURL(/\/admin$/);
+    await page.goto(`${web}/admin/safety`);
+    check("with it they get in", new URL(page.url()).pathname === "/admin/safety", page.url());
+    await context.close();
+  } finally {
+    psql(`update public.app_config set value = '${before}' where key = 'staff_mfa_required'`);
+  }
+
+  // Not required any more, but someone who set it up is still asked. A code
+  // can't be used twice, so wait for the next one.
+  await sleep(30_000 - (Date.now() % 30_000) + 1000);
+  const { context, page } = await visitor();
+  await signInWithLink(page, "safety@e2e.test");
+  await page.goto(`${web}/admin/safety`);
+  check("someone who set it up is still asked", new URL(page.url()).pathname === "/admin/mfa", page.url());
+  await page.getByLabel("Six-digit code").fill(totp(secret));
+  await page.getByRole("button", { name: "Verify" }).click();
+  await page.waitForURL(/\/admin$/);
+  await context.close();
+}
+
+const site = psql("select value::text from public.app_config where key = 'site_url'");
+
+try {
+  clean();
+  psql(`update public.app_config set value = to_jsonb('${web}'::text) where key = 'site_url'`);
+  await createStaff("owner@e2e.test", "owner");
+  await createStaff("safety@e2e.test", "safety");
+  await createStaff("support@e2e.test", "support");
+  const data = await world();
+
+  await sharedPage(data);
+  escalate(data);
+  const officer = await signedIn("safety@e2e.test");
+  await incidents(officer.page, data);
+  const report = fileReport(data);
+  await reportToBan(officer.page, data, report);
+  await noShow(officer.page, data);
+  await appealAndMembers(officer.page, data);
+  check("safety pages: nothing blocked by the script policy", officer.blocked.length === 0, officer.blocked);
+  await officer.context.close();
+  await staff();
+  await secondStep();
+} finally {
+  await browser.close();
+  clean();
+  psql(`update public.app_config set value = '${site}' where key = 'site_url'`);
+}
+finish();

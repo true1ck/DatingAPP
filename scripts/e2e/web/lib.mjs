@@ -1,10 +1,11 @@
 // Shared by the web app's browser checks. Local stack only.
+import AxeBuilder from "@axe-core/playwright";
 import { execFileSync } from "node:child_process";
 import { createHmac, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { sleep, stackEnv } from "../lib.mjs";
+import { check, sleep, stackEnv } from "../lib.mjs";
 
 export { check, finish, sleep } from "../lib.mjs";
 
@@ -146,7 +147,7 @@ export async function proposedPair([phoneA, phoneB]) {
 }
 
 // Only these checks' own accounts: other suites leave theirs in the same stack.
-const EMAILS = ["staff", "nobody", "host", "owner", "support", "second", "cafe", "both", "ops", "matcher"]
+const EMAILS = ["staff", "nobody", "host", "owner", "support", "second", "cafe", "both", "ops", "matcher", "safety", "invitee"]
   .map((name) => `'${name}@e2e.test'`)
   .join(",");
 
@@ -165,6 +166,37 @@ export function cleanUp(phones) {
         delete from public.ops_alerts where dedupe_key like 'e2e-web%';
         delete from auth.users where phone in (${list}) or email in (${EMAILS});
         delete from public.partners where contact_email in (${EMAILS});`);
+}
+
+const shots = process.env.SHOTS;
+
+/**
+ * Accessibility, one heading, no sideways scroll at three widths, and (with
+ * SHOTS=<folder>) screenshots.
+ */
+export async function look(page, name) {
+  if (shots) mkdirSync(shots, { recursive: true });
+  await page.waitForLoadState("networkidle");
+  const headings = await page.getByRole("heading", { level: 1 }).count();
+  check(`${name}: one main heading`, headings === 1, headings);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  check(
+    `${name}: no accessibility violations`,
+    violations.length === 0,
+    violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 4).join(", ")}`),
+  );
+  const size = page.viewportSize();
+  for (const [width, height] of [[360, 780], [768, 1024], [1280, 900]]) {
+    await page.setViewportSize({ width, height });
+    const extra = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    check(`${name}: fits a ${width}px screen`, extra <= 0, extra);
+    if (shots) await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true });
+  }
+  await page.setViewportSize(size);
 }
 
 /** Collects what the page's script policy blocked. */
