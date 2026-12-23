@@ -66,7 +66,7 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
  "grievance_officer": {"name": "…", "email": "…"},
  "emergency_number": "112", "safety_phone": null}
 ```
-`verification_mode`: `manual | cashfree | sandbox`; a production database never reports `sandbox`. Until the owner fills them in, `site_url`, `support_email` and the contacts' `name` and `email` are `""`, and `maintenance_message`, `store_url.*` and `safety_phone` are `null`: treat `""` and `null` alike as not set up and hide the control. Call at every cold start; cache the last answer. `min_app_version` above the build → blocking update screen. `maintenance` true → blocking screen.
+`verification_mode`: `manual | cashfree | sandbox`; a production database never reports `sandbox`. The functions' `VERIFICATION_PROVIDER`, when set, overrides it, so take the provider of a check from `verification-start` or `get_verification`, not from here. Until the owner fills them in, `site_url`, `support_email` and the contacts' `name` and `email` are `""`, and `maintenance_message`, `store_url.*` and `safety_phone` are `null`: treat `""` and `null` alike as not set up and hide the control. Call at every cold start; cache the last answer. `min_app_version` above the build → blocking update screen. `maintenance` true → blocking screen.
 
 ### `cities` table read [EXISTS] anon, authenticated
 `code text, name text, timezone text, is_open bool, weekly_matching_open bool`.
@@ -76,10 +76,11 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
 
 Wrong codes are counted (only `code_invalid`): 30 per address in 15 minutes for `check_code`, 20 per member in an hour for `redeem_code`. After that the answer is HTTP **429** with the usual error body and `message: "rate_limited"`. The address is `X-Mila-Client-IP` when the proxy in front sends it, else the last entry of `X-Forwarded-For`; the production proxy must set it on requests to PostgREST and strip any a client sent.
 
-### Phone sign-in (GoTrue) [EXISTS, CHANGE WP7]
+### Phone sign-in (GoTrue) [EXISTS]
 - `POST /auth/v1/otp {"phone": "+91XXXXXXXXXX"}` (`signInWithOtp`). Only `+91[6-9]` followed by nine digits. The code is 6 digits, valid **10 minutes** on our servers; resend allowed after 30 s; 5 per hour per number.
-- `POST /auth/v1/verify` (`verifyOTP(type: sms)`). WP7 puts a per-number lock in front of it at the same URL: after 5 wrong codes in 15 minutes the answer is HTTP 429 `{"code": 429, "error_code": "over_request_rate_limit", "msg": "Too many wrong codes. Try again in 15 minutes."}`. That is GoTrue's own error shape, so `AuthException.statusCode == '429'` works unchanged. Wrong or expired code: 403 `otp_expired`.
-- Send failures: `sms_failed` (provider down) or 429. Sign-in by email is refused for the app (`signup_disabled` style 4xx).
+- `POST /auth/v1/verify` (`verifyOTP(type: sms)`). `auth-verify` sits in front of it at the same URL and locks a number or an email address after 5 wrong codes in 15 minutes: HTTP 429 `{"code": 429, "error_code": "over_request_rate_limit", "msg": "Too many wrong codes. Try again in 15 minutes."}`. That is GoTrue's own error shape, so `AuthException.statusCode == '429'` works unchanged. A right code clears the count. Wrong or expired code: 403 `otp_expired`. While the database can't be asked: 503.
+- Refusals when sending a code, all `{"code", "error_code": "unknown", "msg"}`: 403 `Sign-up is by invitation.` (a foreign or landline number, or an email address nobody invited), 403 (a banned or recently deleted number, or a change of number), 422, 429 (5 codes an hour for one number, or 30 an hour from one network address), 500 `sms_failed` (provider down), 503 (the day's limit for all texts). `msg` may be shown as it is, except `sms_failed`.
+- A new account is made only for an Indian mobile number or an invited email address (`before-user-created` hook). Sign-in by email is for staff and partners; the app offers none.
 - Session refresh is automatic. A 4xx on refresh means the session was revoked (ban, deletion): drop local data, go to `/welcome`.
 
 ## 3. Onboarding
@@ -103,21 +104,21 @@ WP9 change: a deleted account inside its 30 days gets `next_route: "/restore"` a
 → `null` or `{"city_code","gender","position_band","joined_at": ts,"admitted": bool}`. Needed so `/join` can show the honest place after a restart.
 
 ### Verification
-**`verification-start`** Edge **Idem** [EXISTS, CHANGE WP7], body `{}` → `{"provider": string, "session_token": string, "sdk_config": object}`. Errors `already_verified, too_many_attempts` (3 a day), `consent_required, not_admitted, account_closed, verification_unavailable` (503). `sdk_config` after WP7:
+**`verification-start`** Edge **Idem** [EXISTS], body `{}` → `{"provider": string, "session_token": string, "sdk_config": object}`. A manual or Cashfree check that is still pending is **returned again with the same `ref`** and uses no try; that is how the app gets the `ref` back after a restart, also when `attempts_left` is 0. (A check still waiting for its selfie or DigiLocker is given up after a day.) Errors `already_verified, too_many_attempts` (3 new checks in 24 h), `consent_required, not_admitted, account_closed, verification_unavailable` (503). `sdk_config`:
 - `provider: "manual"` → `{"ref": uuid, "steps": ["selfie", "call"], "call_window": "10:00-20:00"}`
-- `provider: "cashfree"` → `{"ref": uuid, "steps": ["selfie", "digilocker"], "digilocker_url": string, "return_url": "{site_url}/verified"}`. Open the URL in a custom tab / SFSafariViewController; no native vendor SDK. The return page is an app link; coming back proves nothing, always read `get_verification`.
-- `provider: "sandbox"` → `{"sandbox": true, "ref": uuid}`. Exists only outside production; the app shows no control for it.
+- `provider: "cashfree"` → `{"ref": uuid, "steps": ["selfie", "digilocker"], "digilocker_url": string, "return_url": "{site_url}/verified"}`. Open the URL in a custom tab / SFSafariViewController; no native vendor SDK. A link lives about ten minutes; call again for a fresh one. The return page is an app link; coming back proves nothing, always read `get_verification`.
+- `provider: "sandbox"` → `{"sandbox": true, "ref": uuid}`. Exists only outside production; the app shows no control for it. Every call is a new check.
 
-**`verification-selfie`** Edge **Idem** [NEW WP7], multipart: `ref` (uuid), `selfie` (JPEG ≤ 5 MB, taken now with the front camera; the app must not offer the gallery) → `{"step": VerificationStep}`. Errors `not_found, invalid_image, no_face, too_large, already_done`.
+**`verification-selfie`** Edge **Idem** [EXISTS], multipart: `ref` (uuid), `selfie` (JPEG ≤ 5 MB, taken now with the front camera; the app must not offer the gallery) → `{"step": VerificationStep}`: `call` (manual, or Cashfree couldn't decide), `digilocker` (Cashfree) or `done` (failed the liveness test). Metadata is stripped and the picture is kept 30 days. Errors `not_found, invalid_image, no_face, too_large, already_done`.
 
-**`get_verification()`** RPC [NEW WP7]
+**`get_verification()`** RPC [EXISTS]
 ```json
 {"status": "none|pending|passed|failed|expired", "provider": "manual",
  "step": "start|selfie|digilocker|call|checking|done",
  "attempts_today": 1, "attempts_left": 2,
  "failure_reason": null, "call_window": "10:00-20:00", "started_at": "ts?"}
 ```
-`failure_reason`: `liveness | face_mismatch | document | name | underage | provider | other`. Poll every 3 s while in the foreground on `checking`, up to 60 s, then say you will notify. On `call`, tell the member that staff will phone them for a short video check and to keep their ID at hand.
+`failure_reason`: `liveness | face_mismatch | document | name | underage | provider | other`, only when `failed`. Read `step` before asking for a selfie: on `call` it is already in. Poll every 3 s while in the foreground on `digilocker` or `checking`, up to 60 s, then say you will notify. On `call`, tell the member that staff will phone them for a short video check and to keep their ID at hand. Someone found under age on the call is removed: their session stops working and the number is blocked.
 
 `verification-webhook` is for providers, never for clients.
 
@@ -384,7 +385,9 @@ SafetyItem = {"item": "report"|"checkin", "id", "priority": "p0"|"p1"|"p2", "cat
            "other": {"id","first_name"}?}?,
   "details": string?}
 ```
-A `checkin` item's `category` is `missed`, `need_help` or `missed_offline`, its `reporter` is the member to phone and `reported` is null. A moderation item of type `profile` may carry `reason` `did_not_match_photos` (two dates said so) or `similar_to_banned` (same name and birthday as a banned member); rejecting one asks the member to change the profile. From WP7, when `staff_mfa_required` is on, all of them (and staff table reads) also need an `aal2` session: without it `is_staff` is false and the web sends staff to `/admin/mfa` (GoTrue TOTP enrol/challenge/verify).
+A `checkin` item's `category` is `missed`, `need_help` or `missed_offline`, its `reporter` is the member to phone and `reported` is null. A moderation item of type `profile` may carry `reason` `did_not_match_photos` (two dates said so) or `similar_to_banned` (same name and birthday as a banned member); rejecting one asks the member to change the profile. When `staff_mfa_required` is on, all of them (and staff table reads) also need an `aal2` session: without it `is_staff` is false. Staff can still read their own `staff_roles` rows, so the web can tell them apart from a member and send them to `/admin/mfa` (GoTrue TOTP enrol/challenge/verify).
+
+Staff and partners sign in by email at `/login`; only invited addresses get an account. A link is `{site_url}/auth/callback?token_hash=…&type=magiclink`; `auth-verify` passes a `token_hash` only for an account with an email address and no phone number.
 
 ### Existing [EXISTS]
 ```
@@ -409,12 +412,12 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 ### New
 | RPC [roles] | Returns | Errors |
 | --- | --- | --- |
-| `admin_home()` [any] | `{"queues":[{"queue":"review"\|"moderation"\|"verification"\|"safety"\|"pairs"\|"events"\|"data_requests","count": int,"oldest_at": ts?,"overdue": int}],"alerts":[{"id","kind","severity":"p0"\|"warn"\|…,"text","at"}]}`, only queues the role may open: review, moderation, pairs, events (owner, reviewer); verification, safety (owner, safety); data_requests (owner, support). `overdue` counts items past their time | |
+| `admin_home()` [any] | `{"queues":[{"queue":"review"\|"moderation"\|"verification"\|"safety"\|"pairs"\|"events"\|"data_requests","count": int,"oldest_at": ts?,"overdue": int}],"alerts":[{"id","kind","severity":"p0"\|"warn"\|…,"text","at"}]}`, only queues the role may open: review, moderation, pairs, events (owner, reviewer); verification, safety (owner, safety); data_requests (owner, support). `overdue` counts items past their time. `verification` counts checks waiting for a call, late after 48 h | |
 | `admin_ack_alert(alert_id uuid)` [any] [EXISTS] | void | `not_found` |
 | `admin_create_intro(a_id uuid, b_id uuid, note_for_a text, note_for_b text)` [owner, reviewer] hand-picked, sent at once | `{"intro_id","status":"sent"}` | `invalid_pair` (the `details` say which rule: same person, not approved or on hold, other city, introduced or blocked before, not looking for each other, a must unmet), `note_required, too_long, contains_contact_details, mixed_world` |
 | `admin_runs(city_code text=null)` [owner, reviewer] [EXISTS] | last 20 `{"id","city_code","kind","week_start","status","pool_size","pairs_proposed","approved","held","error","started_at"}` | |
-| `admin_verification_queue()` [owner, safety] WP7 | `[{"verification_id","user_id","first_name","phone_e164","provider","step","selfie_path","attempts","failure_reason","waiting_since"}]` | |
-| `admin_verify_member(verification_id uuid, decision 'pass'\|'fail', dob date=null, legal_name text=null, doc_kind text=null, doc_last4 text=null, face_matches bool=null, reason text=null)` [owner, safety] WP7 | `{"status","state"}`; `state: "removed"` when under age | `not_pending, dob_required, last4_only, reason_required` |
+| `admin_verification_queue()` [owner, safety] | `[{"verification_id","user_id","first_name"?,"phone_e164","provider","step","selfie_path"?,"attempts","failure_reason"?,"waiting_since"}]`, oldest first, never yourself. The selfie: Storage `createSignedUrl` on bucket `selfies`; it is deleted 30 days after the check, or 30 days after it started if unfinished | |
+| `admin_verify_member(verification_id uuid, decision 'pass'\|'fail', dob date=null, legal_name text=null, doc_kind 'aadhaar'\|'pan'\|'passport'\|'driving_licence'\|'voter_id'=null, doc_last4 text=null, face_matches bool=null, reason text=null 5..500)` [owner, safety]. A pass needs `dob, doc_kind, doc_last4, face_matches: true`; a fail needs `reason`. A date of birth under `min_join_age` removes the person, whichever decision was sent | `{"status": "passed"\|"failed","state"}`; `state: "removed"` when under age | `invalid_decision, not_pending, not_allowed` (yourself), `dob_required, doc_required, last4_only, face_required, reason_required` |
 | `admin_safety_queue()` [owner, safety] | SafetyItem[]: open reports and escalated check-ins, open first, then by priority and `respond_by`; a check-in the member answered late stays for 24 h | |
 | `admin_report(report_id uuid)` [owner, safety] | SafetyItem plus `"resolution"?, "evidence":{"messages":[{"id","sender_id","body","created_at","held"}],"profile":{…}}, "history":[{"id","category","priority","status","created_at","resolution"}], "other_dates":[{"date_id","starts_at","venue_name","status","with":{"id","first_name"}}]`; reading it is audited | `not_found` |
 | `admin_report_action(report_id uuid, action 'claim'\|'dismiss'\|'warn'\|'suspend'\|'ban', note text=null 5..500)`; a note is needed except to claim. `warn` sends the member a fixed warning; the reporter is told that it was reviewed or acted on | `{"status": "in_review"\|"actioned"\|"dismissed"}` | `invalid_action, not_found, already_closed, note_required, not_allowed` (a report about yourself) |
@@ -429,8 +432,8 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 | `admin_payments(status text=null)` [owner, support] WP4 | recent payments with refund and problem flag | |
 | `admin_partners()`, `admin_partner_save(partner jsonb)`, `admin_partner_vet(partner_id, checklist jsonb)`, `admin_partner_users(partner_id)`, `admin_partner_user_remove(user_id)` [owner] WP8 | | `invalid_partner` |
 | `admin_events_queue()`, `admin_event_decide(event_id, decision 'approve'\|'request_changes', note)` [owner, reviewer] WP8 | | `note_required, not_pending` |
-| `admin-invite-user` Edge `{"email","kind":"partner","partner_id"}` or `{"email","kind":"staff","role"}` [owner] WP7 | `{"invited": true, "link": string?}`; `link` when no mail server is configured, to hand over personally | `invalid_email, already_member` |
-| `admin_staff()`, `admin_staff_revoke(user_id, role)` [owner] WP7 | | `last_owner` |
+| `admin-invite-user` Edge `{"email","kind":"partner","partner_id"}` or `{"email","kind":"staff","role"}` [owner] | `{"invited": true, "link": string?}`; `link` when no mail server is configured or the mail failed, to hand over personally. It works once, for an hour; inviting again sends a fresh one to someone who never signed in | `invalid_email, invalid_request, already_member` (a member's address, or they have that access and have signed in), `not_found` (partner), `site_url_missing, not_allowed` (403) |
+| `admin_staff()`, `admin_staff_revoke(user_id uuid, role)` [owner] | `[{"user_id","email","roles": [staff_role],"mfa": bool,"granted_at","last_sign_in_at"?}]`; revoke → void | `not_found, last_owner` |
 | `admin_config()` → `{"config":[{"key","value","is_public","description","updated_at"}],"flags":[{"key","city_code","enabled","supported"}],"cities":[…],"history":[…]}`; `admin_config_set(key, value jsonb)`, `admin_flag_set(key, city_code, enabled)`, `admin_city_set(city_code, is_open, weekly_matching_open, require_pair_review, max_male_share)` [owner] WP10 | | `unknown_key, invalid_value, not_supported` |
 | `admin_metrics(city_code text=null, from_date date, to_date date)` [any] WP10 | `{"tiles":[{"key","value","numerator","denominator","target"}],"weeks":[{"week","sent","mutual","booked","completed","both_showed","meet_again"}],"partners":[…]}`; test members excluded | |
 | `admin_support_queue()`, `admin_support_reply(request_id, text, close bool)`, `admin_data_requests()` [owner, support] WP9 | | |
@@ -458,7 +461,7 @@ Fewer than 6 free real times in a city in the next 7 days raises the `slots_low`
 `/s/{token}` sends `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `X-Robots-Tag: noindex`.
 
 ## 13. Never callable by clients
-Service role, cron or internal only, blocked at the proxy as well: `push-send, payments-reconcile, refunds-send, email-send, ops-alert, chat-screen, member-access, embed-answers, purge-files, export-build, hard-delete, auth-send-sms`. The database signs its scheduled calls (`x-cron-signature`, so the secret never sits in its request queue); an operator may send `x-cron-secret` instead. `auth-verify` is reached only through the `/auth/v1/verify` rewrite. `healthz` (GET, no key) is open for the uptime monitor. Reachable by providers with a signature: `verification-webhook, razorpay-webhook`.
+Service role, cron or internal only, blocked at the proxy as well: `push-send, payments-reconcile, refunds-send, email-send, ops-alert, chat-screen, member-access, embed-answers, purge-files, export-build, hard-delete, auth-send-sms`. The database signs its scheduled calls (`x-cron-signature`, so the secret never sits in its request queue); an operator may send `x-cron-secret` instead. `auth-verify` is reached only through the `/auth/v1/verify` rewrite, which must cover **GET as well as POST**, or the lock can be walked around. The `before-user-created` hook is a database function only Auth may call. `healthz` (GET, no key) is open for the uptime monitor. Reachable by providers with a signature: `verification-webhook, razorpay-webhook`.
 
 Granted to signed-in users only because row policies call them, not for client use: `can_see_profile(target)`, `can_see_photos(target)`, `is_date_participant(p_date_id)`, `is_staff(roles)`, `current_partner_id()`, `caller_is_test()`, `caller_is_open()`. The web may call `is_staff` and `current_partner_id` for routing.
 
