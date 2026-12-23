@@ -181,7 +181,9 @@ db "update public.app_config set value = 'true' where key = 'chat_ai_screening'"
 **Sign in.** With SMTP set, open `https://mila.example.in/login` and enter the owner's email
 address. Add colleagues with `sudo mila staff add person@example.com reviewer` (roles: owner,
 reviewer, safety, support, analyst). `mila staff link <email>` prints a one-time link for handing
-over in person; it says so if the release's website can't accept such links yet.
+over in person; it says so if the release's website can't accept such links yet. Everyone on
+staff should then add an authenticator app at `https://mila.example.in/admin/mfa`; the database
+is told to require it on a real install, for releases that enforce that.
 
 **Legal pages and downloads.** These are built into the website, so change them with
 `sudo mila config set <KEY>`, which rebuilds it. The pages say "Draft" until a lawyer has approved
@@ -330,6 +332,8 @@ you get an alert. The proxy keeps an access log for 14 days, without query strin
 
 Nothing below can be tested without your own accounts and hardware.
 
+- [ ] `mila doctor` shows identity checks as configured. Without a provider that works in
+      production, real members stop at that step of signing up; test members don't go through it
 - [ ] Both addresses open with a valid certificate from a phone on mobile data
 - [ ] A sign-in code arrives on Jio, Airtel and Vi numbers
 - [ ] A staff sign-in email arrives (not in spam)
