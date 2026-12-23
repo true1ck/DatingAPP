@@ -96,10 +96,20 @@ export function itemText(item: ModerationItem): string | null {
   return written?.trim() ? written : null;
 }
 
+/** Flags about the member themselves: there are no words or picture to show, only a decision. */
+const ABOUT_THE_MEMBER = new Set(["did_not_match_photos", "similar_to_banned"]);
+
+export function aboutTheMember(item: ModerationItem): boolean {
+  return item.item_type === "profile" && ABOUT_THE_MEMBER.has(item.reason);
+}
+
 /** What each decision does, where it isn't obvious. */
 export function decisionEffect(item: ModerationItem): string | null {
   if (item.item_type === "note") {
     return "If you reject it, the note is never shown. Their yes still counts.";
+  }
+  if (item.item_type === "profile") {
+    return "Approve clears the flag. Reject sends an approved profile back to them with your reason, and takes them out of matching until a reviewer approves it again.";
   }
   if (item.item_type !== "message") return null;
   return item.reason === "chat_hold"
@@ -123,6 +133,8 @@ const FLAGS: Readonly<Record<string, string>> = {
   note_check: "Note needs a person to look",
   chat_hold: "Asks for money and says where to send it",
   ai_screen: "Flagged by the automatic second check",
+  did_not_match_photos: "Two people who met them say they don't match their photos",
+  similar_to_banned: "Same first name and birthday as a banned member",
 };
 
 const TYPES: Readonly<Record<string, string>> = {

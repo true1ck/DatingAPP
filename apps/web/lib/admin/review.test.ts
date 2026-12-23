@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  aboutTheMember,
   decisionEffect,
   editError,
   flagWords,
@@ -83,4 +84,13 @@ test("says what deciding about a chat message does", () => {
   assert.match(decisionEffect(queued("message", { reason: "ai_screen" }))!, /Already delivered/);
   assert.equal(decisionEffect(queued("prompt", {})), null);
   assert.equal(flagWords("chat_hold"), "Asks for money and says where to send it");
+});
+
+test("a flag about the member can be cleared with nothing to show", () => {
+  const flagged = queued("profile", { reason: "did_not_match_photos" });
+  assert.equal(aboutTheMember(flagged), true);
+  assert.equal(aboutTheMember(queued("profile", { reason: "similar_to_banned" })), true);
+  assert.equal(aboutTheMember(queued("profile", { reason: "profile_text_edited" })), false);
+  assert.equal(aboutTheMember(queued("photo", { reason: "similar_to_banned" })), false);
+  assert.match(decisionEffect(flagged)!, /takes them out of matching/);
 });

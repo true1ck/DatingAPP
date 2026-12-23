@@ -6,6 +6,7 @@ import { PrivatePhoto } from "@/components/private-photo";
 import { SubmitButton } from "@/components/submit-button";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import {
+  aboutTheMember,
   decisionEffect,
   EDIT_QUEUE_LIMIT,
   editError,
@@ -67,7 +68,8 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
         {items.map((item) => {
           const text = itemText(item);
           const photo = item.photo_path ? urls.get(item.photo_path) : undefined;
-          const visible = Boolean(photo ?? text);
+          // Nothing is approved unseen, except a flag with nothing to show.
+          const visible = Boolean(photo ?? text) || aboutTheMember(item);
           const effect = decisionEffect(item);
           return (
             <article
