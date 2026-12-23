@@ -5,6 +5,15 @@
 //   node tools/fakes/server.mjs            (port 8200, FAKES_PORT to change)
 //
 //   POST /msg91/api/v5/flow   MSG91: prints the message, including sign-in codes
+//   POST /twilio/2010-04-01/Accounts/{sid}/Messages.json
+//                             Twilio, the other SMS vendor
+//   POST /cashfree/verification/face-liveness, /face-match, /digilocker
+//   GET  /cashfree/verification/digilocker, /digilocker/document/AADHAAR
+//                             Cashfree identity checks. The shapes are our
+//                             reading of the vendor's pages, not yet tried
+//   POST /cashfree/settings   what the next checks answer:
+//                             {"live": bool, "score": n, "status": "...",
+//                              "dob": "DD-MM-YYYY", "name": "..."}
 //   POST /resend/emails       Resend
 //   POST /webhook             a Slack-compatible incoming webhook
 //   POST /google/token        Google's token endpoint for a service account.
@@ -33,6 +42,15 @@ const pushes = new Map(); // notification id -> times delivered
 const accessTokens = new Set();
 let publicKey = null;
 let pushDelayMs = 0;
+const links = new Map(); // DigiLocker verification_id -> redirect URL
+const cashfreeDefaults = {
+  live: true,
+  score: 0.93,
+  status: "AUTHENTICATED",
+  dob: "03-02-1996",
+  name: "Asha Rao",
+};
+let cashfreeSays = { ...cashfreeDefaults };
 
 function record(entry) {
   sent.push({ ...entry, at: new Date().toISOString() });
@@ -92,7 +110,81 @@ async function fcmSend(request) {
   return [200, { name: `projects/fake/messages/${randomUUID()}` }];
 }
 
+async function twilioSend(request) {
+  if (!request.headers.authorization?.startsWith("Basic ")) {
+    return [401, { code: 20003, message: "authenticate" }];
+  }
+  const form = new URLSearchParams(await readText(request));
+  const to = form.get("To");
+  const text = form.get("Body");
+  if (!to || !text || !form.get("MessagingServiceSid")) {
+    return [400, { code: 21604, message: "missing To, Body or MessagingServiceSid" }];
+  }
+  // A code is read back by the tests the same way as MSG91's.
+  const otp = /^\d{4,10}/.exec(text)?.[0];
+  record({ channel: "sms", to, vendor: "twilio", text, variables: otp ? { otp } : {} });
+  console.log(`[fake twilio] ${to} ${text}`);
+  return [201, { sid: `SM${randomUUID()}`, status: "queued" }];
+}
+
+/** Every Cashfree call carries both keys. */
+const cashfree = (handler) => async (request, url) =>
+  request.headers["x-client-id"] && request.headers["x-client-secret"]
+    ? await handler(request, url)
+    : [401, { code: "authentication_failed" }];
+
+async function drain(request) {
+  // Multipart with pictures: read and thrown away.
+  let size = 0;
+  for await (const chunk of request) size += chunk.length;
+  return size;
+}
+
 const routes = {
+  "POST /cashfree/settings": async (request) => {
+    cashfreeSays = { ...cashfreeDefaults, ...await readJson(request) };
+    return [200, cashfreeSays];
+  },
+  "POST /cashfree/verification/face-liveness": cashfree(async (request) => {
+    if (await drain(request) === 0) return [400, { code: "image_missing" }];
+    record({ channel: "cashfree", call: "liveness" });
+    return [200, { status: "SUCCESS", liveness: cashfreeSays.live }];
+  }),
+  "POST /cashfree/verification/face-match": cashfree(async (request) => {
+    if (await drain(request) === 0) return [400, { code: "image_missing" }];
+    record({ channel: "cashfree", call: "face-match" });
+    return [200, { status: "SUCCESS", face_match_score: cashfreeSays.score }];
+  }),
+  "POST /cashfree/verification/digilocker": cashfree(async (request) => {
+    const body = await readJson(request);
+    if (!body.verification_id || !body.redirect_url) return [400, { code: "invalid_request" }];
+    links.set(body.verification_id, body.redirect_url);
+    record({ channel: "cashfree", call: "link", id: body.verification_id });
+    return [200, {
+      verification_id: body.verification_id,
+      url: `https://digilocker.example.test/${body.verification_id}`,
+      status: "PENDING",
+    }];
+  }),
+  "GET /cashfree/verification/digilocker": cashfree((_request, url) => {
+    const id = url.searchParams.get("verification_id");
+    return links.has(id)
+      ? [200, { verification_id: id, status: cashfreeSays.status }]
+      : [404, { code: "verification_id_not_found" }];
+  }),
+  "GET /cashfree/verification/digilocker/document/AADHAAR": cashfree((_request, url) => {
+    if (!links.has(url.searchParams.get("verification_id"))) {
+      return [404, { code: "verification_id_not_found" }];
+    }
+    return [200, {
+      status: "SUCCESS",
+      name: cashfreeSays.name,
+      dob: cashfreeSays.dob,
+      gender: "F",
+      uid: "xxxxxxxx4321",
+      photo_link: Buffer.from("not a real photo").toString("base64"),
+    }];
+  }),
   "POST /msg91/api/v5/flow": async (request) => {
     if (!request.headers.authkey) return [401, { type: "error", message: "missing authkey" }];
     const body = await readJson(request);
@@ -179,9 +271,12 @@ const routes = {
 
 createServer(async (request, response) => {
   const url = new URL(request.url, "http://fakes");
+  const posted = request.method === "POST" ? url.pathname : "";
   const route = routes[`${request.method} ${url.pathname}`] ??
-    (request.method === "POST" && /^\/fcm\/v1\/projects\/[^/]+\/messages:send$/.test(url.pathname)
+    (/^\/fcm\/v1\/projects\/[^/]+\/messages:send$/.test(posted)
       ? fcmSend
+      : /^\/twilio\/2010-04-01\/Accounts\/[^/]+\/Messages\.json$/.test(posted)
+      ? twilioSend
       : undefined);
   let status = 404;
   let body = { message: "not found" };

@@ -1,9 +1,10 @@
 // What is configured. Without FCM_SERVICE_ACCOUNT nothing is pushed: rows stay
 // in the app's list and only what must not be missed goes by SMS.
 //   FCM_SERVICE_ACCOUNT  the Firebase service account file, JSON or base64
-//   MSG91_AUTH_KEY       with the template ids in notification_templates
+//   an SMS vendor        see _shared/sms.ts; MSG91 uses the template ids in
+//                        notification_templates
 import { fcmBaseUrl, fcmClient, googleOauthUrl, parseServiceAccount } from "../_shared/fcm.ts";
-import { msg91BaseUrl, sendFlowViaMsg91 } from "../_shared/msg91.ts";
+import { smsSender } from "../_shared/sms.ts";
 import { type Env, processEnv } from "../_shared/stage.ts";
 import type { PushDeps } from "./handler.ts";
 
@@ -28,13 +29,13 @@ export function pushFromEnv(
 }
 
 export function smsFromEnv(env: Env = processEnv, fetchFn: typeof fetch = fetch): PushDeps["sms"] {
-  const authKey = env("MSG91_AUTH_KEY");
-  if (!authKey) return undefined;
-  return (phone, templateId, variables) =>
-    sendFlowViaMsg91(
-      { authKey, templateId, baseUrl: msg91BaseUrl(env) },
-      phone,
-      variables,
-      fetchFn,
-    );
+  const sender = smsSender(env, fetchFn);
+  if (!sender) return undefined;
+  return (phone, templateId, variables, text) =>
+    sender.send(phone, { templateId, variables, text });
+}
+
+/** MSG91 can only send what is registered; see push-send's handler. */
+export function smsNeedsTemplate(env: Env = processEnv): boolean {
+  return smsSender(env)?.needsTemplate ?? true;
 }

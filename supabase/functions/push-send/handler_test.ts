@@ -37,7 +37,7 @@ function fake(
   over: Partial<PushDeps> = {},
 ) {
   const pushed: string[] = [];
-  const texts: [string, string, Record<string, string>][] = [];
+  const texts: [string, string | null, Record<string, string>][] = [];
   const records: SendRecord[] = [];
   const deps: PushDeps = {
     claim: () => Promise.resolve(batches.shift() ?? []),
@@ -171,6 +171,21 @@ Deno.test("says why an SMS could not go, and retries one that failed", async () 
     devices: [],
     sms: { phone: null, template_id: "t", variables: {} },
   });
+  // A vendor that sends plain text needs no registered template.
+  const plain = critical({
+    devices: [],
+    body: "Your date is off.",
+    sms: { phone: "+919900000002", template_id: null, variables: {} },
+  });
+  const sent: unknown[] = [];
+  await fake([[plain]], () => "sent", {
+    smsNeedsTemplate: false,
+    sms: (phone, template, _variables, text) => {
+      sent.push([phone, template, text]);
+      return Promise.resolve();
+    },
+  }).run();
+  assertEquals(sent, [["+919900000002", null, "Mila: Your date is off."]]);
   const t = fake([[noTemplate, noPhone]]);
   const { by } = await t.run();
   assertEquals(by.get(noTemplate.id)!.error, "sms_no_template");
