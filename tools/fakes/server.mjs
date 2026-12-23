@@ -14,7 +14,10 @@
 //                             FCM. A device token starting dead- is
 //                             unregistered, busy- gets 503, reject- gets 400
 //   POST /fcm/settings        {"delay_ms": n} to answer as slowly as a network
-//   GET  /sent?channel=sms|email|webhook|push   what was received, oldest first
+//   POST /anthropic/v1/messages
+//                             the Messages API, as the chat check uses it:
+//                             answers by looking for a few words
+//   GET  /sent?channel=sms|email|webhook|push|ai   what was received, oldest first
 //   GET  /pushes              {"total", "distinct", "repeated": [ids]}, counted
 //                             by notification id however many there were
 //   DELETE /sent              forget it
@@ -118,6 +121,27 @@ const routes = {
     record({ channel: "webhook", body });
     console.log(`[fake webhook] ${body.text ?? ""}`);
     return [200, { ok: true }];
+  },
+  "POST /anthropic/v1/messages": async (request) => {
+    if (!request.headers["x-api-key"] || !request.headers["anthropic-version"]) {
+      return [401, { type: "error", error: { type: "authentication_error" } }];
+    }
+    const body = await readJson(request);
+    if (!body.model || !body.max_tokens || !body.messages?.length) {
+      return [400, { type: "error", error: { type: "invalid_request_error" } }];
+    }
+    record({ channel: "ai", body });
+    const last = JSON.parse(body.messages[0].content).at(-1)?.text ?? "";
+    const verdict = /money|crypto|otp/i.test(last)
+      ? "scam"
+      : /idiot|pathetic|hate you/i.test(last) ? "harassment" : "ok";
+    console.log(`[fake ai] ${verdict}`);
+    return [200, {
+      type: "message",
+      role: "assistant",
+      content: [{ type: "text", text: JSON.stringify({ verdict }) }],
+      stop_reason: "end_turn",
+    }];
   },
   "POST /google/keys": async (request) => {
     publicKey = (await readJson(request)).public_key;
