@@ -557,6 +557,26 @@ void main() {
       expect(find.text('Shows when Aarav says yes'), findsOneWidget);
     });
 
+    for (final device in [phone, landscape, tablet]) {
+      testWidgets('is a whole page by itself, $device', (tester) async {
+        // No scaffold around it, as the screens use it.
+        await pumpUi(
+          tester,
+          const ProfileView(data: profileData),
+          device: device,
+        );
+        // Words with no surface under them get the framework's underline.
+        expect(
+          tester
+              .widgetList<RichText>(find.byType(RichText))
+              .where(
+                (w) => w.text.style?.decoration == TextDecoration.underline,
+              ),
+          isEmpty,
+        );
+      });
+    }
+
     testWidgets('a preview offers no yes', (tester) async {
       await pumpUi(
         tester,

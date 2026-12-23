@@ -3,5 +3,116 @@
   "profileBuilderCropTitle": "Crop photo",
   "profileBuilderPromptTitle": "A prompt",
   "profileBuilderPreviewTitle": "Preview",
-  "profileBuilderEditTitle": "Edit profile"
+  "profileBuilderEditTitle": "Edit profile",
+  "profileBuilderBack": "Back",
+  "profileBuilderLoading": "Loading your profile",
+  "profileBuilderHeading": "Show them who you are.",
+  "profileBuilderSubtitle": "Add at least 3 photos and answer 3 prompts.",
+  "profileBuilderEditSubtitle": "We check changes before others see them.",
+  "profileBuilderPhotos": "Photos",
+  "profileBuilderPhotosHint": "Your first photo should show you clearly. Hold and drag to reorder.",
+  "profileBuilderAddPhoto": "Add a photo",
+  "profileBuilderPhotoN": "Photo {n}",
+  "@profileBuilderPhotoN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "profileBuilderMain": "Main",
+  "profileBuilderCamera": "Take a photo",
+  "profileBuilderLibrary": "Choose from library",
+  "profileBuilderUploading": "Uploading",
+  "profileBuilderQueued": "Waiting to upload",
+  "profileBuilderUploadFailed": "Didn't upload",
+  "profileBuilderRetry": "Try again",
+  "profileBuilderDiscard": "Discard",
+  "profileBuilderNotReviewed": "Not reviewed yet",
+  "profileBuilderInReview": "In review",
+  "profileBuilderApproved": "Approved",
+  "profileBuilderRejected": "Not accepted",
+  "profileBuilderRefusedNoFace": "We couldn't find a face. Your first photo needs to show yours.",
+  "profileBuilderRefusedNotYou": "This doesn't look like your selfie.",
+  "profileBuilderRefusedInappropriate": "This photo isn't allowed.",
+  "profileBuilderRefusedTooLarge": "That file is too large.",
+  "profileBuilderRefusedFormat": "That file type isn't supported. Choose a JPEG or PNG.",
+  "profileBuilderRefusedOther": "We couldn't accept this photo.",
+  "profileBuilderMakeMain": "Make main photo",
+  "profileBuilderMoveEarlier": "Move earlier",
+  "profileBuilderMoveLater": "Move later",
+  "profileBuilderReplace": "Replace",
+  "profileBuilderRemove": "Remove photo",
+  "profileBuilderCantRead": "We can't read that file. Choose a JPEG or PNG photo.",
+  "profileBuilderCantOpen": "We couldn't open your camera or photos. Check the app's permissions.",
+  "profileBuilderTooSmall": "That photo is too small. Choose a larger, sharper one.",
+  "profileBuilderCropTooSmall": "Turned this way the picture is too small. Turn it again.",
+  "profileBuilderNoPicture": "Choose a photo first.",
+  "profileBuilderCropHint": "Pinch or scroll to zoom. Drag to move.",
+  "profileBuilderRotate": "Rotate",
+  "profileBuilderUsePhoto": "Use photo",
+  "profileBuilderCropFailed": "That didn't work. Try another photo.",
+  "profileBuilderPreparing": "Preparing your photo",
+  "profileBuilderPrompts": "Prompts",
+  "profileBuilderPromptN": "Prompt {n}",
+  "@profileBuilderPromptN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "profileBuilderAddAnswer": "Pick a prompt and answer it",
+  "profileBuilderChoosePrompt": "Choose a prompt",
+  "profileBuilderSearchPrompts": "Search prompts",
+  "profileBuilderNoPrompts": "No prompt matches",
+  "profileBuilderAnswerLabel": "Your answer",
+  "profileBuilderAnswerHint": "Write it as you would say it",
+  "profileBuilderAnswerHelper": "At least {min} characters.",
+  "@profileBuilderAnswerHelper": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "profileBuilderAnswerCounter": "{count} of {max} characters",
+  "@profileBuilderAnswerCounter": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "profileBuilderPickFirst": "Choose a prompt first.",
+  "profileBuilderSave": "Save",
+  "profileBuilderChecklist": "Before you send it",
+  "profileBuilderNeedPhotos": "At least 3 photos",
+  "profileBuilderNeedMain": "A first photo of you",
+  "profileBuilderNeedPrompts": "3 answered prompts",
+  "profileBuilderDone": "Done",
+  "profileBuilderToDo": "To do",
+  "profileBuilderPreview": "Preview",
+  "profileBuilderSubmit": "Send for review",
+  "profileBuilderResubmit": "Send again",
+  "profileBuilderPreviewNote": "This is how others will see you.",
+  "profileBuilderPreviewPrivate": "Your photos stay hidden from someone until you say yes to them.",
+  "profileBuilderPreviewPending": "New photos and answers show once we've checked them.",
+  "profileBuilderAboutYou": "About you",
+  "profileBuilderName": "Name",
+  "profileBuilderNameLocked": "{name}. To change your first name, contact support.",
+  "@profileBuilderNameLocked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileBuilderMeet": "Who you'd like to meet",
+  "profileBuilderArea": "Area",
+  "profileBuilderIntent": "Looking for",
+  "profileBuilderMore": "More about you"
 }

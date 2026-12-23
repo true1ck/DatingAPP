@@ -80,9 +80,11 @@ const phoneToken = (name) => `${name}-${randomUUID()}-${"x".repeat(30)}`;
 /** Quiet hours would hold these back if the check ran at night. */
 const sendNow = () =>
   psql("update public.notifications set scheduled_for = now() where sent_at is null");
+/** What is due now: at night the earlier rows wait for the morning. */
 const pending = (where = "true") =>
   Number(psql(`select count(*) from public.notifications
-               where sent_at is null and channel in ('push', 'sms') and ${where}`));
+               where sent_at is null and channel in ('push', 'sms') and scheduled_for <= now()
+                 and ${where}`));
 
 /** A psql session of its own, for two transactions that overlap. */
 function session() {
@@ -265,10 +267,11 @@ try {
   psql(`update public.private_details set email = 'asha-${Date.now()}@example.test'
         where user_id = '${asha.id}';
         select public.enqueue_notification('${asha.id}', 'date_booked',
-          '{"date_id":"${mutual.date_id}"}', 'email', now(), true);`);
+          '{"date_id":"${mutual.date_id}","name":"Ravi","time":"Saturday at 7 pm"}',
+          'email', now(), true);`);
   await callSender("email-send");
   const mail = await until(async () =>
-    (await received("email")).find((m) => m.subject === "Your date is booked"), 20);
+    (await received("email")).find((m) => m.subject === "You're meeting Ravi"), 20);
   check("email goes through the email provider", mail?.to?.[0]?.startsWith("asha-"), mail);
 
   const refused = await call("/functions/v1/push-send");

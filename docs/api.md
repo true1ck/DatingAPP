@@ -72,7 +72,9 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
 `code text, name text, timezone text, is_open bool, weekly_matching_open bool`.
 
 ### `check_code(code text)` [EXISTS] anon, authenticated
-→ `{"kind": "invite"|"partner"|"event", "city_code": string, "event_id": uuid?}`; `event_id` is set for `event` codes. Errors `code_invalid, code_used, code_expired, city_closed`. Checks only; redeeming happens after sign-in.
+→ `{"kind": "invite"|"partner"|"event", "city_code": string, "event_id": uuid?}`; `event_id` is set for `event` codes. Errors `code_invalid, code_used, code_expired, city_closed, rate_limited`. Checks only; redeeming happens after sign-in.
+
+Wrong codes are counted (only `code_invalid`): 30 per address in 15 minutes for `check_code`, 20 per member in an hour for `redeem_code`. After that the answer is HTTP **429** with the usual error body and `message: "rate_limited"`. The address is `X-Mila-Client-IP` when the proxy in front sends it, else the last entry of `X-Forwarded-For`; the production proxy must set it on requests to PostgREST and strip any a client sent.
 
 ### Phone sign-in (GoTrue) [EXISTS, CHANGE WP7]
 - `POST /auth/v1/otp {"phone": "+91XXXXXXXXXX"}` (`signInWithOtp`). Only `+91[6-9]` followed by nine digits. The code is 6 digits, valid **10 minutes** on our servers; resend allowed after 30 s; 5 per hour per number.
@@ -91,7 +93,7 @@ WP9 change: a deleted account inside its 30 days gets `next_route: "/restore"` a
 | Call | Returns | Errors |
 | --- | --- | --- |
 | `accept_consents(notice_version text, purposes text[])`; purposes `core_service, analytics, marketing, research` | void | `notice_outdated, invalid_purpose, core_service_required` |
-| `redeem_code(code text)` *consented* | `{"kind","city_code"}` or `{"already_member": true, "city_code": string?}` | as `check_code` |
+| `redeem_code(code text)` *consented* | `{"kind","city_code","event_id"}` or `{"already_member": true, "city_code": string?}` | as `check_code` |
 | `join_waitlist(city_code text, gender gender)` *consented* | `{"position_band": "soon"\|"weeks"\|"later", "admitted": bool}` | `gender_required, unknown_city, already_listed` |
 | `create_invite()` states approved/active/paused | `{"code": string, "expires_at": ts}`; link is `{site_url}/i/{code}` | `no_invites_left` |
 
@@ -250,34 +252,47 @@ Flow: `choose_slot` → first person books → they see `wait_for_other`, the ot
 - When `date_pass.enabled` is false, `payer` is always `nobody` and nothing about money may be shown.
 - Own history: table `payments(id, user_id, date_id?, event_id?, purpose, amount_paise, status, invoice_number?, created_at, updated_at)`, `refunds(id, payment_id, amount_paise, reason, status, created_at)` [EXISTS].
 
-## 6. Chat [NEW WP5]
-`Message {"id": uuid, "conversation_id": uuid, "sender_id": uuid, "body": string, "created_at": ts, "tip": "never_send_money"?}`
+## 6. Chat [EXISTS]
+`Message {"id": uuid, "conversation_id": uuid, "sender_id": uuid, "body": string, "created_at": ts, "tip": "never_send_money"?}` (`tip` is `null` except on a flagged message you received).
+
+A conversation is made when a date is booked (`DateCard.conversation_id`, `chat_open`, `unread`). It closes 7 days after the date (`closes_at`; 30 more, once, if both said `meet_again = yes`), at once if the date is cancelled, and stays open with `closes_at: null` while a café cancellation is being re-booked. Closed chats stay readable until `read_only_until` (30 days), then the messages are erased.
+
 | RPC | Returns | Errors |
 | --- | --- | --- |
-| `get_conversation(conversation_id uuid)` | `{"id", "date_id", "other": Person, "is_open": bool, "closes_at": ts?, "closed_at": ts?, "read_only_until": ts?}` | `not_found` |
-| `get_messages(conversation_id uuid, before ts=null, page_size int=50 ≤100)` | `Message[]` newest first | `not_found` |
-| `send_message(id uuid, conversation_id uuid, body text 1..1000)` | `Message`; same `id` again returns the stored one | `chat_closed, rate_limited` (30/min, 200/day), `invalid_message, not_found` |
-| `mark_read(conversation_id uuid)` | void; for the unread badge only, never shown to the other person | |
+| `get_conversation(conversation_id uuid)` | `{"id", "date_id", "other": Person, "is_open": bool, "closes_at": ts?, "closed_at": ts?, "read_only_until": ts?}`; `is_open` false means sending gives `chat_closed` (closed, blocked, or an account that can't send), which is never explained | `not_found` |
+| `get_messages(conversation_id uuid, before ts=null, page_size int=50 ≤100)` pass the last row's `created_at` as `before`; a page can hold a few more when rows share one instant | `Message[]` newest first | `not_found` |
+| `send_message(id uuid, conversation_id uuid, body text 1..1000)` *consented*; the body is trimmed | `Message`; same `id` again returns the stored one | `chat_closed, rate_limited` (30/min, 200/day), `invalid_message, not_found` |
+| `mark_read(conversation_id uuid)` | void; for the unread badge only, never shown to the other person. Also drops a push not yet sent | `not_found` |
 
-Make the `id` on the phone and keep it in the outbox until the row returns. A held message looks exactly like a sent one to its sender: there is no "delivered" state (WP5 removes `delivered_at` from the member's grant, because `null` would reveal the hold). `tip` is set only for the recipient of a flagged message.
+Make the `id` on the phone and keep it in the outbox until the row returns. A held message looks exactly like a sent one to its sender: there is no "delivered" state (`delivered_at`, `flagged` and `held` are not readable). One push per chat waits at a time (`new_message`, never with the text); on the day of the date it ignores quiet hours.
+
+**Scan**: every message is checked on the server for links, phone numbers, email and UPI ids, requests for money and, in the first day, other chat apps. A match shows the recipient `tip`. A request for money together with somewhere to send it (or to go) is held for staff review; if refused it is never delivered, and a third refusal in 30 days opens a P1 `scam` report.
 
 ### Realtime
-Channel per open conversation, Postgres changes on `public.messages` with `filter: conversation_id=eq.{id}`, events **INSERT and UPDATE** (a released message arrives as UPDATE). Payload row: `id, conversation_id, sender_id, body, created_at`; merge by `id`, sort by `created_at, id`. Also subscribe to `public.introductions` and `public.dates` [added WP3], unfiltered (RLS limits rows to the caller's), and treat any event as "refetch", never as data. On reconnect or app resume always refetch: Realtime does not replay. DELETE events are not used.
+Channel per open conversation, Postgres changes on `public.messages` with `filter: conversation_id=eq.{id}`, events **INSERT and UPDATE** (a released message arrives as UPDATE, to both). Payload row: `id, conversation_id, sender_id, body, created_at`; it carries no `tip`, so after an event for a message from the other person, re-read with `get_messages` to get the warning. Merge by `id`, sort by `created_at, id`. Also subscribe to `public.introductions` and `public.dates`, unfiltered (RLS limits rows to the caller's), and treat any event there as "refetch", never as data. On reconnect or app resume always refetch: Realtime does not replay. DELETE events are not used. A stranger's subscription is accepted but receives nothing.
 
-## 7. Safety and feedback [NEW WP6]
+## 7. Safety and feedback [EXISTS]
 | RPC | Returns | Errors |
 | --- | --- | --- |
-| `checkin(date_id uuid, answer 'all_good'\|'left'\|'need_help')`; `left` = "I've left and I'm fine" | `{"checkin": Checkin, "emergency_number": "112"}`; `need_help` may follow any answer | `not_found, not_today` (allowed from 1 h before start to 12 h after) |
-| `create_share_link(date_id uuid)` | `{"url": string, "expires_at": ts}`; returns the live link if there is one | `not_found, not_open` |
-| `revoke_share_link(date_id uuid)` | void | |
-| `submit_feedback(date_id uuid, other_showed_up bool, meet_again 'yes'\|'not_sure'\|'no'?, matched_profile 'yes'\|'mostly'\|'no'?, felt_safe bool?, comment text? ≤500)` | `{"both_yes": bool?}`: `true` only if both said yes, `null` until both answered, never `false` | `not_found, too_early, too_late` (14 days), `already_submitted, too_long, incomplete` (the three answers are needed when `other_showed_up` is true) |
-| `report_user(reported_id uuid, context_type text, context_id uuid, category text, details text? ≤1000, also_block bool=true)` | `{"report_id": uuid, "reference": string}` | `rate_limited` (10/day), `not_visible, invalid_category, too_long` |
-| `block_user(blocked_id uuid)` | void; closes introduction and chat, cancels any date | `not_visible` |
+| `checkin(date_id uuid, answer 'all_good'\|'left'\|'need_help')`; `left` = "I've left and I'm fine" | `{"checkin": Checkin, "emergency_number": "112"}`; `need_help` may follow any answer | `not_found, invalid_answer, not_today` (allowed from 1 h before start to 12 h after) |
+| `create_share_link(date_id uuid)` booked dates, until 12 h after the start | `{"url": "{site_url}/s/{token}", "expires_at": ts}` (start + 12 h); returns the live link if there is one | `not_found, not_open` (also while `site_url` is unset) |
+| `revoke_share_link(date_id uuid)` | void | `not_found` |
+| `submit_feedback(date_id uuid, other_showed_up bool, meet_again 'yes'\|'not_sure'\|'no'?, matched_profile 'yes'\|'mostly'\|'no'?, felt_safe bool?, comment text? ≤500)` from 3 h after the start, for 14 days | `{"both_yes": bool?}`: `true` only if both said yes, `null` until both answered, never `false` | `not_found` (also a cancelled date), `too_early, too_late, already_submitted, too_long, incomplete` (the three answers are needed when `other_showed_up` is true) |
+| `report_user(reported_id uuid, context_type text, context_id uuid?, category text, details text? ≤1000, also_block bool=true)`; `context_id` belongs to `context_type` (profile: their id; intro; chat: conversation or message; date; event) or is null | `{"report_id": uuid, "reference": "R-1A2B3C4D"}` | `rate_limited` (10/day), `not_visible, invalid_category, too_long` |
+| `block_user(blocked_id uuid)` repeatable | void; closes introduction and chat, cancels a date that hasn't started (the caller's own refund follows the six-hour rule) | `not_visible` |
 | `list_blocks()` | `[{"id", "first_name", "blocked_at"}]` | |
 | `unblock_user(blocked_id uuid)` | void; never brings anything back | |
-| `get_shared_date(token text)` **anon** (web page `/s/{token}` only) | `{"first_name", "venue_name", "venue_address", "starts_at", "duration_min", "checkin": "not_due"\|"waiting"\|"all_good"\|"left"\|"following_up", "expires_at"}` or `null` (expired, revoked, unknown: web answers 404) | |
+| `get_shared_date(token text)` **anon** (web page `/s/{token}` only) | `{"first_name", "venue_name", "venue_address", "starts_at", "duration_min", "checkin": "not_due"\|"waiting"\|"all_good"\|"left"\|"following_up", "expires_at"}` or `null` (expired, revoked, cancelled, unknown: web answers 404) | |
 
 After blocking or reporting, drop the person from local caches. The report screen always shows 112 first.
+
+**Check-ins** are made when a date is booked, due 45 minutes after the start (`DateCard.checkin`). Unanswered: a `checkin_due` push when due; at +10 minutes a `checkin_followup` push **and** text message; at +30 an urgent item for staff and the on-call alert. `need_help` does this at once; a later `all_good` does not close it. The other person is never told. If the server's clock was stopped for 6 hours or more, overdue ones become quiet P1 items.
+
+**Reports**: `underage`, and `safety` about someone with a date under way, are P0 (15 minutes); other `safety`, `harassment`, `scam`, `fake` are P1 (4 working hours, 08:00–23:00 IST); the rest P2 (48 h). A P0 or P1 report puts the reported member on hold and ends contact between the two (refunds in full to both). Their dates with others stay and staff are alerted. A P2 report with `also_block: false` changes nothing between them. The reported member is never told who reported: a cancelled date reads `cancelled_by: "mila"`, or `"other"` after a plain block.
+
+**No-shows**: `other_showed_up: false` waits 48 h from the start. If the other person said anything about the date or checked in `all_good`/`left`, it goes to staff and nothing is applied; otherwise they are paused from booking for 14 days and the caller's date pass is refunded.
+
+`felt_safe: false` blocks the other person and files a P1 report.
 
 ## 8. Events [NEW WP8]
 ```
@@ -359,7 +374,17 @@ Screen `/dates/book/{introId}` needs the date: read it from `get_profile`/`get_w
 Event pictures go to Storage `event-assets/{event_id}/{uuid}.jpg` after the first save.
 
 ## 11. Staff web
-Every call checks the role in brackets and returns `not_allowed` otherwise. From WP7, when `staff_mfa_required` is on, all of them (and staff table reads) also need an `aal2` session: without it `is_staff` is false and the web sends staff to `/admin/mfa` (GoTrue TOTP enrol/challenge/verify).
+Every call checks the role in brackets and returns `not_allowed` otherwise.
+```
+SafetyItem = {"item": "report"|"checkin", "id", "priority": "p0"|"p1"|"p2", "category", "opened_at",
+  "respond_by", "overdue": bool, "status": "open"|"in_review"|"resolved"|"actioned"|"dismissed",
+  "assigned_to": uuid?, "reporter": {"id","first_name","phone_e164"}?,
+  "reported": {"id","first_name","open_reports"}?,
+  "date": {"date_id","venue_name","venue_address","starts_at","share_link_active",
+           "other": {"id","first_name"}?}?,
+  "details": string?}
+```
+A `checkin` item's `category` is `missed`, `need_help` or `missed_offline`, its `reporter` is the member to phone and `reported` is null. A moderation item of type `profile` may carry `reason` `did_not_match_photos` (two dates said so) or `similar_to_banned` (same name and birthday as a banned member); rejecting one asks the member to change the profile. From WP7, when `staff_mfa_required` is on, all of them (and staff table reads) also need an `aal2` session: without it `is_staff` is false and the web sends staff to `/admin/mfa` (GoTrue TOTP enrol/challenge/verify).
 
 ### Existing [EXISTS]
 ```
@@ -370,7 +395,7 @@ Mini = {"id","first_name","gender","age","area","job_title","intent","photo_path
 | --- | --- | --- |
 | `admin_review_queue()` [owner, reviewer] | ≤50 × `{"user_id","first_name","age","gender","city_code","area","job_title","company","education","submitted_at","legal_initial","verification":{"status","liveness_passed","name_match","face_match_score"}?,"photos":[{"id","path","position","moderation","has_face","matches_selfie"}],"prompts":[{"id","question","answer","moderation"}],"flags":[string]}` | |
 | `admin_review_profile(user_id uuid, decision 'approve'\|'reject'\|'request_changes', reason text=null 5..500)` | `{"state"}` | `not_pending, need_3_photos, need_3_prompts, reason_required, invalid_decision` |
-| `admin_moderation_queue()` | ≤100 × `{"queue_id","item_type","item_id","user_id","reason","created_at","first_name","job_title","company","education","photo_path","prompt_answer","note_text"}` (`item_type` `note` is a note sent with a yes; `admin_moderate` approves or refuses it, and a refused one is never shown); WP5 adds `message_context` | |
+| `admin_moderation_queue()` | ≤100 × `{"queue_id","item_type","item_id","user_id","reason","created_at","first_name","job_title","company","education","photo_path","prompt_answer","note_text"}` (`item_type` `note` is a note sent with a yes; `admin_moderate` approves or refuses it, and a refused one is never shown). For `item_type` `message` also `message_text` and `message_context` (up to 5 earlier messages, oldest first: `{"from": "sender"\|"other", "body", "created_at", "held"}`); `reason` is `chat_hold` or `ai_screen`. Approve delivers a held message; reject keeps it hidden, or takes a delivered one out of the chat | |
 | `admin_moderate(queue_id uuid, decision 'approve'\|'reject', reason text=null)` | void | `invalid_decision, not_pending, reason_required` |
 | `admin_match_run(run_id uuid)` [owner, reviewer] | `{"run":{"id","city_code","kind","week_start","status","pool_size","pairs_considered","pairs_proposed","params"},"pairs":[{"intro_id","status","final","is_explore","note_for_a","note_for_b","score_ab","score_ba","parts":{"ab","ba"}?,"a":Mini,"b":Mini}]}` | `not_found` |
 | `admin_swap_candidates(intro_id uuid, keep_id uuid)` | `[{"member":Mini,"final","score_ab","score_ba","parts","at_cap"}]` | `not_found` |
@@ -384,21 +409,22 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 ### New
 | RPC [roles] | Returns | Errors |
 | --- | --- | --- |
-| `admin_home()` [any] WP6 | `{"queues":[{"queue":"review"\|"moderation"\|"verification"\|"safety"\|"pairs"\|"events"\|"support"\|"data_requests","count","oldest_at","overdue"}],"alerts":[{"id","kind","severity","text","at"}]}`, only queues the role may open | |
+| `admin_home()` [any] | `{"queues":[{"queue":"review"\|"moderation"\|"verification"\|"safety"\|"pairs"\|"events"\|"data_requests","count": int,"oldest_at": ts?,"overdue": int}],"alerts":[{"id","kind","severity":"p0"\|"warn"\|…,"text","at"}]}`, only queues the role may open: review, moderation, pairs, events (owner, reviewer); verification, safety (owner, safety); data_requests (owner, support). `overdue` counts items past their time | |
 | `admin_ack_alert(alert_id uuid)` [any] [EXISTS] | void | `not_found` |
 | `admin_create_intro(a_id uuid, b_id uuid, note_for_a text, note_for_b text)` [owner, reviewer] hand-picked, sent at once | `{"intro_id","status":"sent"}` | `invalid_pair` (the `details` say which rule: same person, not approved or on hold, other city, introduced or blocked before, not looking for each other, a must unmet), `note_required, too_long, contains_contact_details, mixed_world` |
 | `admin_runs(city_code text=null)` [owner, reviewer] [EXISTS] | last 20 `{"id","city_code","kind","week_start","status","pool_size","pairs_proposed","approved","held","error","started_at"}` | |
 | `admin_verification_queue()` [owner, safety] WP7 | `[{"verification_id","user_id","first_name","phone_e164","provider","step","selfie_path","attempts","failure_reason","waiting_since"}]` | |
 | `admin_verify_member(verification_id uuid, decision 'pass'\|'fail', dob date=null, legal_name text=null, doc_kind text=null, doc_last4 text=null, face_matches bool=null, reason text=null)` [owner, safety] WP7 | `{"status","state"}`; `state: "removed"` when under age | `not_pending, dob_required, last4_only, reason_required` |
-| `admin_safety_queue()` [owner, safety] WP6 | `[{"item":"report"\|"checkin","id","priority","category","opened_at","respond_by","overdue","status","assigned_to","reporter":{"id","first_name","phone_e164"}?,"reported":{"id","first_name","open_reports"}?,"date":{"date_id","venue_name","venue_address","starts_at","share_link_active"}?,"details"}]` | |
-| `admin_report(report_id uuid)` [owner, safety] WP6 | item above plus `"evidence":{"messages":[…],"profile":{…}}`, `"history":[…]`; reading it is audited | `not_found` |
-| `admin_report_action(report_id uuid, action 'claim'\|'dismiss'\|'warn'\|'suspend'\|'ban', note text)` WP6 | `{"status"}` | `note_required, already_closed` |
-| `admin_checkin_resolve(checkin_id uuid, outcome 'safe'\|'unreachable'\|'police', note text)` WP6 | void | `note_required` |
-| `admin_member_search(q text ≥2)` [owner, support, safety] WP6 | ≤25 × `{"id","first_name","age","city_code","state","suspended","is_test"}`; matches id, first name, full phone number only; audited | `too_short` |
-| `admin_member(user_id uuid)` same roles WP6 | `{"profile":{…},"account":{"phone_e164","email","created_at","last_active_at","state","suspended_at","suspend_reason","reliability","cooldown_until","is_test"},"verification":{"status","provider","completed_at","doc_last4"}?,"intros":[…],"dates":[DateCard-like],"payments":[…],"reports_by":[…],"reports_about":[…],"audit":[…]}`; audited | `not_found` |
+| `admin_safety_queue()` [owner, safety] | SafetyItem[]: open reports and escalated check-ins, open first, then by priority and `respond_by`; a check-in the member answered late stays for 24 h | |
+| `admin_report(report_id uuid)` [owner, safety] | SafetyItem plus `"resolution"?, "evidence":{"messages":[{"id","sender_id","body","created_at","held"}],"profile":{…}}, "history":[{"id","category","priority","status","created_at","resolution"}], "other_dates":[{"date_id","starts_at","venue_name","status","with":{"id","first_name"}}]`; reading it is audited | `not_found` |
+| `admin_report_action(report_id uuid, action 'claim'\|'dismiss'\|'warn'\|'suspend'\|'ban', note text=null 5..500)`; a note is needed except to claim. `warn` sends the member a fixed warning; the reporter is told that it was reviewed or acted on | `{"status": "in_review"\|"actioned"\|"dismissed"}` | `invalid_action, not_found, already_closed, note_required, not_allowed` (a report about yourself) |
+| `admin_checkin_resolve(checkin_id uuid, outcome 'safe'\|'unreachable'\|'police', note text 5..500)` | void | `not_found, already_closed, invalid_outcome, note_required` |
+| `admin_cancel_date(date_id uuid, note text 5..300)` [owner, safety] cancels one date that hasn't started, refunding both | `{"status": "cancelled"}` | `reason_required, not_found, not_open` |
+| `admin_member_search(q text ≥2)` [owner, support, safety] | ≤25 × `{"id","first_name","age","city_code","state","suspended","is_test"}`; matches the id, the start of the first name, or a whole phone number; audited without the text typed | `too_short` |
+| `admin_member(user_id uuid)` same roles | `{"profile":{"id","first_name","age","gender","city_code","area","intent","job_title","company","education","photos":[{"path","moderation"}],"prompts":[{"question","answer"}]},"account":{"phone_e164","email","created_at","last_active_at","state","suspended_at","suspend_reason","reliability","cooldown_until","is_test"},"verification":{"status","provider","completed_at","doc_last4"}?,"intros":[{"intro_id","status","sent_at","with"}],"dates":[{"date_id","status","starts_at","venue_name","cancel_kind","with"}],"payments":[{"payment_id","date_id","purpose","amount_paise","status","created_at"}],"reports_by":[{"id","reported_id","category","priority","status","created_at"}],"reports_about":[{"id","reporter_id","category","priority","status","created_at","resolution"}],"audit":[{"at","action","actor_kind","actor_id","meta"}]}`; audited | `not_found` |
 | `admin_suspend(user_id, reason)` / `admin_unsuspend(user_id, note)` [owner, safety] [EXISTS]; reason and note 5..500 | `{"suspended"}` | `reason_required, not_found, not_allowed` (lifting your own) |
-| `admin_ban(user_id, reason)` / `admin_unban(user_id, note)` [owner, safety] WP6 | `{"state","dates_cancelled","refunds"}` | `reason_required` |
-| `admin_message_member(user_id, text ≤500)` WP6 | void (in-app plus push) | |
+| `admin_ban(user_id, reason 5..500)` / `admin_unban(user_id, note 5..500)` [owner, safety]. A ban cancels their dates (refunding the other person), ends every session and, within a minute, stops sign-in and blocks the number. Unban restores the state they had; nothing cancelled comes back | `{"state","dates_cancelled","refunds"}` | `reason_required, not_found, not_allowed` (yourself) |
+| `admin_message_member(user_id, text ≤500)` [owner, support, safety] | void (in-app plus push) | `too_short, too_long, not_found` |
 | `admin_refund(payment_id uuid, amount_paise int, note text)` [owner, support] WP4 | `{"refund_id","status":"pending"}` | `too_much, not_captured, note_required` |
 | `admin_payments(status text=null)` [owner, support] WP4 | recent payments with refund and problem flag | |
 | `admin_partners()`, `admin_partner_save(partner jsonb)`, `admin_partner_vet(partner_id, checklist jsonb)`, `admin_partner_users(partner_id)`, `admin_partner_user_remove(user_id)` [owner] WP8 | | `invalid_partner` |
@@ -432,6 +458,8 @@ Fewer than 6 free real times in a city in the next 7 days raises the `slots_low`
 `/s/{token}` sends `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `X-Robots-Tag: noindex`.
 
 ## 13. Never callable by clients
-Service role, cron or internal only, blocked at the proxy as well: `push-send, payments-reconcile, refunds-send, email-send, ops-alert, member-access, embed-answers, purge-files, export-build, hard-delete, auth-send-sms`. The database signs its scheduled calls (`x-cron-signature`, so the secret never sits in its request queue); an operator may send `x-cron-secret` instead. `auth-verify` is reached only through the `/auth/v1/verify` rewrite. `healthz` (GET, no key) is open for the uptime monitor. Reachable by providers with a signature: `verification-webhook, razorpay-webhook`.
+Service role, cron or internal only, blocked at the proxy as well: `push-send, payments-reconcile, refunds-send, email-send, ops-alert, chat-screen, member-access, embed-answers, purge-files, export-build, hard-delete, auth-send-sms`. The database signs its scheduled calls (`x-cron-signature`, so the secret never sits in its request queue); an operator may send `x-cron-secret` instead. `auth-verify` is reached only through the `/auth/v1/verify` rewrite. `healthz` (GET, no key) is open for the uptime monitor. Reachable by providers with a signature: `verification-webhook, razorpay-webhook`.
 
-Granted to signed-in users only because row policies call them, not for client use: `can_see_profile(target)`, `can_see_photos(target)`, `is_date_participant(p_date_id)`, `is_staff(roles)`, `current_partner_id()`, `caller_is_test()`. The web may call `is_staff` and `current_partner_id` for routing.
+Granted to signed-in users only because row policies call them, not for client use: `can_see_profile(target)`, `can_see_photos(target)`, `is_date_participant(p_date_id)`, `is_staff(roles)`, `current_partner_id()`, `caller_is_test()`, `caller_is_open()`. The web may call `is_staff` and `current_partner_id` for routing.
+
+`chat-screen` [EXISTS] is an optional second opinion on flagged messages and one in ten others, by a model, off unless `app_config.chat_ai_screening` is true **and** the function has `ANTHROPIC_API_KEY` and `CHAT_SCREEN_MODEL`. It sends the message and up to five before it, marked A and B, without names or ids. Turn it on only once the consent notice names the processor. A bad or refused answer goes to the moderation queue as `ai_screen`; nothing is removed by the model.
