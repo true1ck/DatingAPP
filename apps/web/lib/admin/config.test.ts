@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  changeWords,
+  inputsFor,
+  parseSetting,
+  shareFrom,
+  shownValue,
+  specFor,
+  type Json,
+} from "./config.ts";
+
+/** What a form holding `value` would give back. */
+function round(key: string, value: Json) {
+  const inputs = inputsFor(specFor(key), value);
+  return parseSetting(specFor(key), (name) => inputs[name] ?? []);
+}
+const typed = (key: string, inputs: Record<string, string[]>) =>
+  parseSetting(specFor(key), (name) => inputs[name] ?? []);
+
+test("a saved value survives the form unchanged", () => {
+  const saved: [string, Json][] = [
+    ["booking_window_hours", 72],
+    ["payments_enabled", false],
+    ["date_pass_price_paise", 39900],
+    ["drop_weekday", 4],
+    ["drop_time", "19:00"],
+    ["verification_call_window", "10:00-20:00"],
+    ["verification_mode", "manual"],
+    ["safety_phone", null],
+    ["support_email", ""],
+    ["grievance_officer", { name: "", email: "" }],
+    ["store_url", { ios: null, android: "https://play.google.com/x" }],
+    ["weights", { values: 0.3, nice_to_haves: 0.2, lifestyle: 0.2, written: 0.2, taste: 0.1 }],
+    ["date_pass_free_genders", ["woman", "nonbinary"]],
+    ["note_review_terms", ["upi", "send money"]],
+    ["a_new_setting", { x: 1 }],
+  ];
+  for (const [key, value] of saved) assert.deepEqual(round(key, value), { ok: true, value }, key);
+});
+
+test("values outside the rule are refused with the input to mark", () => {
+  assert.equal(typed("booking_window_hours", { value: ["337"] }).ok, false);
+  assert.equal(typed("booking_window_hours", { value: ["1.5"] }).ok, false);
+  assert.equal(typed("date_pass_price_paise", { value: ["0.50"] }).ok, false);
+  assert.deepEqual(typed("date_pass_price_paise", { value: ["₹399.5"] }), { ok: true, value: 39950 });
+  assert.deepEqual(typed("verification_call_window", { from: ["20:00"], to: ["10:00"] }), {
+    ok: false,
+    error: "The first time must be the earlier.",
+    field: "to",
+  });
+  assert.equal(
+    typed("weights", { values: ["1"], nice_to_haves: ["1"], lifestyle: ["0"], written: ["0"], taste: ["0"] }).ok,
+    false,
+  );
+  assert.equal(typed("matching_age_range", { min: ["40"], max: ["30"] }).ok, false);
+  assert.equal(typed("photo_auto_moderation", { value: ["true"] }).ok, false);
+});
+
+test("values read as words", () => {
+  assert.equal(shownValue("maintenance", true), "On");
+  assert.equal(shownValue("date_pass_price_paise", 39900), "₹399");
+  assert.equal(shownValue("drop_weekday", 4), "Thursday");
+  assert.equal(shownValue("safety_phone", null), "Not set");
+  assert.equal(
+    shownValue("matching_age_range", { min: 21, max: 40 }),
+    "Youngest: 21; Oldest: 40",
+  );
+});
+
+test("the history says only what changed about a city", () => {
+  const city = { is_open: true, weekly_matching_open: false, require_pair_review: true, max_male_share: 0.6 };
+  const change = changeWords({
+    at: "",
+    by: null,
+    action: "city_set",
+    key: "blr",
+    before: city,
+    after: { ...city, max_male_share: 0.55 },
+  });
+  assert.deepEqual(change, { what: "City BLR", before: "most men 60%", after: "most men 55%" });
+  assert.equal(shareFrom("55"), 0.55);
+  assert.equal(shareFrom("101"), null);
+});
