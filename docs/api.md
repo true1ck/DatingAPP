@@ -66,7 +66,7 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
  "grievance_officer": {"name": "…", "email": "…"},
  "emergency_number": "112", "safety_phone": null}
 ```
-`verification_mode`: `manual | cashfree | sandbox`; a production database never reports `sandbox`. The functions' `VERIFICATION_PROVIDER`, when set, overrides it, so take the provider of a check from `verification-start` or `get_verification`, not from here. Until the owner fills them in, `site_url`, `support_email` and the contacts' `name` and `email` are `""`, and `maintenance_message`, `store_url.*` and `safety_phone` are `null`: treat `""` and `null` alike as not set up and hide the control. Call at every cold start; cache the last answer. `min_app_version` above the build → blocking update screen. `maintenance` true → blocking screen.
+`date_pass.enabled` is true only when the owner has switched payments on **and** the functions have reported that Razorpay keys are set (`payments-reconcile` checks every 5 minutes), so it can follow a change of keys by that long. `verification_mode`: `manual | cashfree | sandbox`; a production database never reports `sandbox`. The functions' `VERIFICATION_PROVIDER`, when set, overrides it, so take the provider of a check from `verification-start` or `get_verification`, not from here. Until the owner fills them in, `site_url`, `support_email` and the contacts' `name` and `email` are `""`, and `maintenance_message`, `store_url.*` and `safety_phone` are `null`: treat `""` and `null` alike as not set up and hide the control. Call at every cold start; cache the last answer. `min_app_version` above the build → blocking update screen. `maintenance` true → blocking screen.
 
 ### `cities` table read [EXISTS] anon, authenticated
 `code text, name text, timezone text, is_open bool, weekly_matching_open bool`.
@@ -197,14 +197,14 @@ A locked photo is `{"id": null, "path": null, "locked": true, "width": null, "he
 ### `respond_to_intro(intro_id uuid, kind text, target_type text=null, target_id uuid=null, note text=null, pass_reason text=null)`
 → `{"status": "waiting"|"mutual"|"closed", "date_id": uuid?}`. `date_id` only on `mutual`. `target_type` defaults to `profile` for a yes, with `target_id` null (the other member's id is accepted too). `photo` and `prompt` take the id of an approved photo (not locked) or answer of the other member. Errors `not_found, intro_closed` (expired, passed, withdrawn), `already_answered` (different answer than stored; repeating the same answer returns the same result), `note_too_long, contains_contact_details, invalid_target, pass_reason_required, invalid_response, suspended` (the caller is on hold). Paused members can still answer an introduction they already have. A note with a word on the review list is saved and held for staff; the yes counts at once. A mutual yes creates the date in `pending_slot` and notifies both (`intro_mutual`).
 
-## 5. Dates [EXISTS; payment WP4, check-ins and feedback WP6]
+## 5. Dates [EXISTS]
 ### Shapes
 ```
 Venue   {"id": uuid, "name": string, "address": string, "area": string,
          "lat": num?, "lng": num?, "first_date_menu": string?,
          "photo_url": string?}                      absolute public URL
 Slot    {"slot_id": uuid, "venue": Venue, "starts_at": ts, "duration_min": int,
-         "my_travel_minutes": int?, "available": bool}
+         "my_travel_minutes": int?, "their_travel_minutes": int?, "available": bool}
 Payment {"payment_id": uuid?, "amount_paise": int, "currency": "INR",
          "status": payment_status?, "receipt_number": string?,
          "refund": {"amount_paise": int, "status": "pending"|"processed"|"failed"}?}
@@ -230,6 +230,8 @@ Checkin {"due_at": ts, "answered_at": ts?, "answer": "all_good"|"left"|"need_hel
 - `today`: the date's day in the city's time zone, or within 3 h before it, until 3 h after it starts. Then `feedback_due` (`completed` once the caller's feedback is in).
 - `no_slots_yet`: no offered time can be taken now (none offered yet, all gone, or the other person can't be booked with, which is never said).
 - `venue.photo_url` is `null` without a picture.
+- `their_travel_minutes` is the other person's journey, rounded **up** to the next 15 minutes so that it says nothing closer about where they live. It is `null` when the two can't meet (on hold, blocked, account gone) and, like `my_travel_minutes`, when a home area isn't known.
+- `payment` while `status` is `pending_payment` is the open one; afterwards it is the captured or refunded one (never an abandoned attempt), with `refund` once money is going back.
 
 ### Calls
 | RPC | Returns | Errors |
@@ -247,11 +249,16 @@ Flow: `choose_slot` → first person books → they see `wait_for_other`, the ot
 ### Direct reads [EXISTS]
 `venues` and `venue_slots` rows of the caller's own world (active cafés only); `dates` columns `id, intro_id, slot_id, offered_slot_ids, held_by, held_until, status, payer_id, cancelled_by, cancelled_at, created_at, updated_at` of the caller's dates. Screens should use the calls above.
 
-### Payment
-- **`payments-create-order`** Edge **Idem** [NEW WP4] `{"date_id": uuid}` → `{"payment_id": uuid, "order_id": string, "amount_paise": int, "currency": "INR", "key_id": string, "name": string, "description": string, "prefill": {"contact": string, "email": string?}, "pay_by": ts}`. Errors `nothing_to_pay, already_paid, not_payer` 403, `hold_expired, payments_unavailable` 503. Pass `order_id`, `key_id`, amount and prefill to `razorpay_flutter`.
-- After checkout returns, **success or failure proves nothing**: poll `get_date` every 2 s for 30 s until `step` leaves `pay`, then say that the payment is still being confirmed and a notification will follow. A repeated create while the first order is open returns the same order.
+### Payment [EXISTS]
+- **`payments-create-order`** Edge `{"date_id": uuid}` → `{"payment_id": uuid, "order_id": string, "amount_paise": int, "currency": "INR", "key_id": string, "name": "Mila", "description": "Date pass, Saturday 8 PM", "prefill": {"contact": string, "email": string?}, "pay_by": ts}`. Errors: 400 `nothing_to_pay, already_paid, hold_expired, not_found, invalid_request`, 403 `not_payer` (also `account_closed`), 401 `not_signed_in`, 503 `payments_unavailable`. Pass `order_id`, `key_id`, amount and prefill to `razorpay_flutter`.
+- Repeating the call while the order is open returns the same `payment_id` and `order_id`, so no `Idempotency-Key` is needed; one sent is ignored.
+- `hold_expired`: the time was let go before payment arrived (also when money arrived late and is on its way back). Reload the date.
+- After checkout returns, **success or failure proves nothing**: poll `get_date` every 2 s for 30 s until `step` leaves `pay`, then say that the payment is still being confirmed and a notification will follow. Nothing is booked on the phone's word; the signed webhook or the 5-minute reconciliation does it.
 - When `date_pass.enabled` is false, `payer` is always `nobody` and nothing about money may be shown.
-- Own history: table `payments(id, user_id, date_id?, event_id?, purpose, amount_paise, status, invoice_number?, created_at, updated_at)`, `refunds(id, payment_id, amount_paise, reason, status, created_at)` [EXISTS].
+- Money that arrives when the date can no longer be booked, or a second time, is refunded in full without anyone asking. A receipt goes by email when the payer has one.
+- Own history: table `payments(id, user_id, date_id?, event_id?, purpose, amount_paise, status, invoice_number?, created_at, updated_at)`, `refunds(id, payment_id, amount_paise, reason, status, created_at)` [EXISTS]. `reason` is free to grow: `cancelled_by_you_in_time, cancelled_by_other, venue_cancelled, lapsed, banned, no_show, late_payment, duplicate_payment, support` and others; show a general line for one you don't know.
+
+**Server side** (nothing for a client to call): `razorpay-webhook` (signature `X-Razorpay-Signature` over the raw body; each `x-razorpay-event-id` is stored once, without the payer's details), `payments-reconcile` (every 5 minutes: asks Razorpay about orders older than 3 minutes and refunds older than 15) and `refunds-send` (every minute; one refund is never sent twice, because a retry first looks for it by our id). The webhook to set in the Razorpay dashboard is `{functions_url}/razorpay-webhook` with events `payment.authorized, payment.captured, payment.failed, order.paid, refund.created, refund.processed, refund.failed`. A refund made in the dashboard is recorded as `support` when its webhook arrives.
 
 ## 6. Chat [EXISTS]
 `Message {"id": uuid, "conversation_id": uuid, "sender_id": uuid, "body": string, "created_at": ts, "tip": "never_send_money"?}` (`tip` is `null` except on a flagged message you received).
@@ -419,7 +426,7 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 | `admin_verification_queue()` [owner, safety] | `[{"verification_id","user_id","first_name"?,"phone_e164","provider","step","selfie_path"?,"attempts","failure_reason"?,"waiting_since"}]`, oldest first, never yourself. The selfie: Storage `createSignedUrl` on bucket `selfies`; it is deleted 30 days after the check, or 30 days after it started if unfinished | |
 | `admin_verify_member(verification_id uuid, decision 'pass'\|'fail', dob date=null, legal_name text=null, doc_kind 'aadhaar'\|'pan'\|'passport'\|'driving_licence'\|'voter_id'=null, doc_last4 text=null, face_matches bool=null, reason text=null 5..500)` [owner, safety]. A pass needs `dob, doc_kind, doc_last4, face_matches: true`; a fail needs `reason`. A date of birth under `min_join_age` removes the person, whichever decision was sent | `{"status": "passed"\|"failed","state"}`; `state: "removed"` when under age | `invalid_decision, not_pending, not_allowed` (yourself), `dob_required, doc_required, last4_only, face_required, reason_required` |
 | `admin_safety_queue()` [owner, safety] | SafetyItem[]: open reports and escalated check-ins, open first, then by priority and `respond_by`; a check-in the member answered late stays for 24 h | |
-| `admin_report(report_id uuid)` [owner, safety] | SafetyItem plus `"resolution"?, "evidence":{"messages":[{"id","sender_id","body","created_at","held"}],"profile":{…}}, "history":[{"id","category","priority","status","created_at","resolution"}], "other_dates":[{"date_id","starts_at","venue_name","status","with":{"id","first_name"}}]`; reading it is audited | `not_found` |
+| `admin_report(report_id uuid)` [owner, safety] | SafetyItem plus `"resolution"?, "evidence":{"messages":[{"id","sender_id","body","created_at","held"}],"profile":{…}}, "history":[{"id","category","priority","status","created_at","resolution"}], "other_dates":[{"date_id","starts_at","venue_name","status","with":{"id","first_name"}}]`; for category `no_show` also `"claimant_payment": {"payment_id","amount_paise","status","refundable_paise"}?` (the reporter's date pass; refunding it takes `admin_refund`, so owner or support); reading it is audited | `not_found` |
 | `admin_report_action(report_id uuid, action 'claim'\|'dismiss'\|'warn'\|'suspend'\|'ban', note text=null 5..500)`; a note is needed except to claim. `warn` sends the member a fixed warning; the reporter is told that it was reviewed or acted on | `{"status": "in_review"\|"actioned"\|"dismissed"}` | `invalid_action, not_found, already_closed, note_required, not_allowed` (a report about yourself) |
 | `admin_checkin_resolve(checkin_id uuid, outcome 'safe'\|'unreachable'\|'police', note text 5..500)` | void | `not_found, already_closed, invalid_outcome, note_required` |
 | `admin_cancel_date(date_id uuid, note text 5..300)` [owner, safety] cancels one date that hasn't started, refunding both | `{"status": "cancelled"}` | `reason_required, not_found, not_open` |
@@ -428,8 +435,8 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 | `admin_suspend(user_id, reason)` / `admin_unsuspend(user_id, note)` [owner, safety] [EXISTS]; reason and note 5..500 | `{"suspended"}` | `reason_required, not_found, not_allowed` (lifting your own) |
 | `admin_ban(user_id, reason 5..500)` / `admin_unban(user_id, note 5..500)` [owner, safety]. A ban cancels their dates (refunding the other person), ends every session and, within a minute, stops sign-in and blocks the number. Unban restores the state they had; nothing cancelled comes back | `{"state","dates_cancelled","refunds"}` | `reason_required, not_found, not_allowed` (yourself) |
 | `admin_message_member(user_id, text ≤500)` [owner, support, safety] | void (in-app plus push) | `too_short, too_long, not_found` |
-| `admin_refund(payment_id uuid, amount_paise int, note text)` [owner, support] WP4 | `{"refund_id","status":"pending"}` | `too_much, not_captured, note_required` |
-| `admin_payments(status text=null)` [owner, support] WP4 | recent payments with refund and problem flag | |
+| `admin_refund(payment_id uuid, amount_paise int, note text 5..500)` [owner, support] [EXISTS] part or all of what is left. Also how a disputed no-show is refunded: the reason is then recorded as `no_show`. Audited | `{"refund_id","status":"pending"}` | `too_much, not_captured, note_required, not_found, not_allowed` |
+| `admin_payments(status text=null)` [owner, support] [EXISTS] last 200, newest first; `status` is a payment status or `problem` | `[{"payment_id","user":{"id","first_name"},"date_id","purpose","amount_paise","currency","status","receipt_number","problem","razorpay_order_id","razorpay_payment_id","created_at","refundable_paise","refunds":[{"refund_id","amount_paise","reason","status","note","created_at"}]}]`; `problem` is `amount_mismatch` or `null` | `invalid_status, not_allowed` |
 | `admin_partners()`, `admin_partner_save(partner jsonb)`, `admin_partner_vet(partner_id, checklist jsonb)`, `admin_partner_users(partner_id)`, `admin_partner_user_remove(user_id)` [owner] WP8 | | `invalid_partner` |
 | `admin_events_queue()`, `admin_event_decide(event_id, decision 'approve'\|'request_changes', note)` [owner, reviewer] WP8 | | `note_required, not_pending` |
 | `admin-invite-user` Edge `{"email","kind":"partner","partner_id"}` or `{"email","kind":"staff","role"}` [owner] | `{"invited": true, "link": string?}`; `link` when no mail server is configured or the mail failed, to hand over personally. It works once, for an hour; inviting again sends a fresh one to someone who never signed in | `invalid_email, invalid_request, already_member` (a member's address, or they have that access and have signed in), `not_found` (partner), `site_url_missing, not_allowed` (403) |
