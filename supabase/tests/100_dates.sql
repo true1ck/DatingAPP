@@ -765,9 +765,9 @@ select is(
     'public.slot_take(uuid)', 'public.slot_return(uuid)', 'public.create_date(uuid)',
     'public.pick_slots(uuid,uuid[])', 'public.open_slots(uuid)', 'public.date_card(uuid,uuid)',
     'public.date_options(uuid,uuid)', 'public.confirm_booking(uuid,uuid)',
-    'public.cancel_booking(uuid,text,uuid,text)',
+    'public.cancel_booking(uuid,text,uuid,text,text,boolean)',
     'public.reopen_booking(uuid,timestamptz,uuid)',
-    'public.start_refunds(uuid,uuid,text)', 'public.date_clock(timestamptz)',
+    'public.start_refunds(uuid,uuid,text,text)', 'public.date_clock(timestamptz)',
     'public.lock_my_date(uuid,uuid)', 'public.admin_venue_json(uuid)',
     'public.venue_slot_list(uuid,date)', 'public.check_slot_supply(text,timestamptz)',
     'public.tell_date(uuid,uuid,text,text,boolean,public.notif_channel)']) as f
