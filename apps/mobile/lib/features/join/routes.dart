@@ -2,12 +2,12 @@
 library;
 
 import 'package:go_router/go_router.dart';
-import 'package:mila/core/placeholder.dart';
+import 'package:mila/features/join/presentation/join_screen.dart';
 
 List<RouteBase> joinRoutes() => [
   GoRoute(
     path: '/join',
     builder: (context, state) =>
-        PlaceholderScreen(title: (l10n) => l10n.joinTitle),
+        JoinScreen(code: state.uri.queryParameters['code']),
   ),
 ];

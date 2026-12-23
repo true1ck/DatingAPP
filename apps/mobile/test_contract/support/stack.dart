@@ -33,6 +33,16 @@ SupabaseClient _client(String key) => SupabaseClient(
   ),
 );
 
+/// Does, with the secret key, what no member can do for a test.
+Future<T> asAdmin<T>(Future<T> Function(SupabaseClient admin) work) async {
+  final admin = _client(_secretKey);
+  try {
+    return await work(admin);
+  } finally {
+    await admin.dispose();
+  }
+}
+
 /// A cache that keeps nothing between members.
 OfflineCache scratchCache() =>
     OfflineCache(() => newDatabaseFactoryMemory().openDatabase('contract'));
