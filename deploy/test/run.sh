@@ -85,7 +85,7 @@ finish() {
   if [ -z "${KEEP:-}" ]; then
     if [ -f "$MILA_ENV_FILE" ]; then mila down -v >/dev/null 2>&1 || true; fi
     rm -rf "$work/data" "$work/backups" "$work/mila.env" "$work/written-down" "$work/firebase.json" \
-      "$work/answers-blank"
+      "$work/answers-blank" "$work/release"
     certutil -D -d "$nss" -n mila-deploy-test >/dev/null 2>&1 || true
     if [ -n "$added_hosts" ]; then sed -i '/# mila-deploy-test$/d' /etc/hosts; fi
   fi
@@ -173,10 +173,46 @@ if [ -f "$repo/apps/mobile/web/index.html" ]; then
   (cd "$repo" && node "$test_dir/app.mjs")
 fi
 
+step "A sign-in link from mila staff link"
+(cd "$repo" && node "$test_dir/staff-link.mjs")
+
 step "End-to-end scripts"
 "$test_dir/e2e.sh" phone_sign_in onboarding matching intros date chat safety
 "$test_dir/e2e.sh" web_sign_in
 if [ -f "$repo/scripts/e2e/web/pages.mjs" ]; then "$test_dir/e2e.sh" web/pages; fi
+if [ -f "$repo/scripts/e2e/app/mutual_yes.mjs" ]; then "$test_dir/e2e.sh" app/mutual_yes; fi
+
+step "An update to a new release, and one that can't be applied"
+# Releases are made in a throwaway clone, which then updates the install.
+release="$work/release"
+rm -rf "$release"
+git clone -q "$repo" "$release"
+in_release() { git -C "$release" -c user.name=test -c user.email=test@mila.test "$@"; }
+installed=$(in_release rev-parse HEAD)
+in_release commit -q --allow-empty -m "a new release"
+good=$(in_release rev-parse HEAD)
+echo 'select 1 / 0;' >"$release/supabase/migrations/9999_broken.sql"
+in_release add -A
+in_release commit -q -m "a release whose migration fails"
+broken=$(in_release rev-parse HEAD)
+in_release checkout -q --detach "$installed"
+version() { cat "$work/data/state/version"; }
+"$release/deploy/mila" update "$good"
+[ "$(version)" = "$(in_release rev-parse --short=12 "$good")" ]
+if "$release/deploy/mila" update "$broken" >"$work/update-broken.log" 2>&1; then
+  cat "$work/update-broken.log"
+  exit 1
+fi
+grep -q 'rolled back to' "$work/update-broken.log" || { cat "$work/update-broken.log"; exit 1; }
+[ "$(version)" = "$(in_release rev-parse --short=12 "$good")" ]
+[ "$(in_release rev-parse HEAD)" = "$good" ]
+[ "$(db "select value #>> '{}' from public.app_config where key = 'maintenance'")" = false ]
+[ "$(curl -s -o /dev/null -w '%{http_code}' --noproxy '*' --cacert "$NODE_EXTRA_CA_CERTS" \
+  "$(value SITE_URL)/login")" = 200 ]
+echo "ok    updated, and rolled back from the release that failed"
+# The containers go back to this checkout's files.
+mila up
+rm -rf "$release"
 
 step "Test members"
 mila seed-test --count 4
