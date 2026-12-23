@@ -4,7 +4,10 @@ on:
   push:
     paths: &paths
       - "apps/web/**"
+      - "apps/mobile/assets/fonts/**"
+      - "packages/copy/**"
       - "packages/db-types/**"
+      - "packages/design-tokens/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/web.yml"
@@ -33,4 +36,15 @@ jobs:
       - run: npm run web:lint
       - run: npm run web:typecheck
       - run: npm test --workspace apps/web
+      # A build that would publish blank company details must fail.
+      - name: Refuses to build with blanks in the legal texts
+        run: |
+          if npm run web:build > "$RUNNER_TEMP/refused.log" 2>&1; then
+            echo "Built with blanks in the legal texts." >&2
+            exit 1
+          fi
+          grep -q "legal texts still have blanks" "$RUNNER_TEMP/refused.log"
+      # This build is checked and thrown away, never published.
       - run: npm run web:build
+        env:
+          LEGAL_BLANKS: allow

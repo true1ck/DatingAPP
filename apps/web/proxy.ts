@@ -1,36 +1,57 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { supabaseEnv } from "@/lib/env";
-import { isProtectedPath } from "@/lib/paths";
+import { contentSecurityPolicy } from "@/lib/csp";
+import { sessionCookieOptions, siteUrl, supabaseEnv } from "@/lib/env";
+import { isProtectedPath, usesSession } from "@/lib/paths";
 
-/**
- * Refreshes the session cookie and turns signed-out visitors away early.
- * Role checks happen in the pages (lib/auth.ts), and row-level security is the
- * real boundary.
- */
+// Gives every page its script policy, and keeps the session fresh where one is
+// used. Deciding what someone may see is done in the pages and actions.
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
-  const { url, key } = supabaseEnv();
-  const supabase = createServerClient(url, key, {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll: (toSet, headers) => {
-        for (const { name, value } of toSet) request.cookies.set(name, value);
-        response = NextResponse.next({ request });
-        for (const { name, value, options } of toSet) response.cookies.set(name, value, options);
-        for (const [name, value] of Object.entries(headers ?? {})) {
-          response.headers.set(name, value);
-        }
-      },
-    },
+  const { pathname } = request.nextUrl;
+  const { url, publicUrl, key } = supabaseEnv();
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = contentSecurityPolicy({
+    nonce,
+    apiOrigin: new URL(publicUrl).origin,
+    secure: siteUrl().startsWith("https://"),
+    dev: process.env.NODE_ENV === "development",
   });
 
-  const { data } = await supabase.auth.getClaims();
-  if (!data && isProtectedPath(request.nextUrl.pathname)) {
-    const redirect = NextResponse.redirect(new URL("/login", request.url));
-    for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
-    return redirect;
+  // Next reads the nonce for its own scripts from these request headers.
+  const forward = () => {
+    const headers = new Headers(request.headers);
+    headers.set("x-nonce", nonce);
+    headers.set("content-security-policy", csp);
+    return NextResponse.next({ request: { headers } });
+  };
+  let response = forward();
+
+  if (usesSession(pathname)) {
+    const supabase = createServerClient(url, key, {
+      cookieOptions: sessionCookieOptions(),
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (toSet) => {
+          for (const { name, value } of toSet) request.cookies.set(name, value);
+          response = forward();
+          for (const { name, value, options } of toSet) response.cookies.set(name, value, options);
+        },
+      },
+    });
+
+    // Verifies the token and refreshes it if it has expired.
+    const { data } = await supabase.auth.getClaims();
+
+    if (!data && isProtectedPath(pathname)) {
+      const redirect = NextResponse.redirect(new URL("/login", request.url));
+      for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+      response = redirect;
+    }
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("X-Robots-Tag", "noindex");
   }
+
+  response.headers.set("Content-Security-Policy", csp);
   return response;
 }
 

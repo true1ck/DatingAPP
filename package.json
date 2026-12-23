@@ -6,6 +6,7 @@
   },
   "workspaces": [
     "apps/web",
+    "packages/copy",
     "packages/db-types"
   ],
   "scripts": {
@@ -28,7 +29,8 @@
     "e2e:intros": "node scripts/e2e/intros.mjs"
   },
   "devDependencies": {
-    "supabase": "2.122.1",
-    "playwright": "1.63.0"
+    "@axe-core/playwright": "4.14.1",
+    "playwright": "1.63.0",
+    "supabase": "2.122.1"
   }
 }
