@@ -4,11 +4,17 @@ import {
   canStillSend,
   formatParts,
   holdTime,
+  isTestRun,
   matchError,
   matchNotice,
   medianScore,
   PAGE_SIZE,
   pageOf,
+  partnersFor,
+  peopleIn,
+  runRequest,
+  type MiniProfile,
+  type ReviewPair,
 } from "./matches.ts";
 
 test("only known codes and numbers reach the page", () => {
@@ -45,4 +51,46 @@ test("a run can be sent until two days after its Thursday, by the Indian date", 
   assert.equal(canStillSend("2026-12-24", new Date("2026-12-26T18:00:00Z")), true);
   assert.equal(canStillSend("2026-12-24", new Date("2026-12-26T19:00:00Z")), false);
   assert.equal(canStillSend("2026-12-31", new Date("2026-12-23T10:00:00Z")), true);
+});
+
+const member = (id: string): MiniProfile => ({
+  id,
+  first_name: id.toUpperCase(),
+  gender: "woman",
+  age: 28,
+  area: null,
+  job_title: null,
+  intent: null,
+  photo_path: null,
+  prompts: [],
+});
+
+const pair = (intro_id: string, a: string, b: string) =>
+  ({ intro_id, a: member(a), b: member(b) }) as ReviewPair;
+
+test("a test run is a manual run over test members", () => {
+  assert.deepEqual(runRequest("test", "blr"), { kind: "manual", city_code: "blr", test: true });
+  assert.deepEqual(runRequest("weekly", "pnq"), { kind: "weekly", city_code: "pnq" });
+  assert.equal(isTestRun({ test: true }), true);
+  assert.equal(isTestRun({ test: "true" }), false);
+  assert.equal(isTestRun(null), false);
+});
+
+test("lists who can be introduced by hand, leaving out pairs already made", () => {
+  const people = peopleIn([pair("1", "c", "a"), pair("2", "a", "b"), pair("3", "d", "e")]);
+  assert.deepEqual(
+    people.map((p) => [p.member.id, p.paired]),
+    [["a", ["c", "b"]], ["b", ["a"]], ["c", ["a"]], ["d", ["e"]], ["e", ["d"]]],
+  );
+  const first = people[0]!;
+  const scored = [
+    { member: member("e"), final: 0.8, at_cap: true },
+    { member: member("b"), final: 0.7, at_cap: false },
+    // Scored in the run but in none of its pairs.
+    { member: member("z"), final: 0.6, at_cap: false },
+  ];
+  assert.deepEqual(
+    partnersFor(first, scored, people).map((p) => [p.member.id, p.score, p.at_cap]),
+    [["e", 0.8, true], ["z", 0.6, false], ["d", null, false]],
+  );
 });

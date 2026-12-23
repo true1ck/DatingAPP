@@ -55,6 +55,7 @@ export type MatchRun = {
     pool_size: number | null;
     pairs_considered: number | null;
     pairs_proposed: number | null;
+    params: unknown;
   };
   pairs: ReviewPair[];
 };
@@ -79,6 +80,8 @@ const errors: ErrorTable = {
   stale_run: "That run is too old to send. Start a new one.",
   engine_not_configured: "The matching engine isn't set up here.",
   engine_unavailable: "The matching engine didn't answer. Try again.",
+  invalid_pair: "These two can't be introduced.",
+  mixed_world: "Test members and real members can't be introduced to each other.",
 };
 
 export function matchError(code: unknown): string | null {
@@ -94,6 +97,7 @@ export function matchNotice(
   if (code === "sent") return `Sent to ${n} members.`;
   if (code === "started") return "Matching has started. Reload in a minute to see the run.";
   if (code === "rewritten") return "New notes written. Check them, then approve again.";
+  if (code === "introduced") return "Sent. Both are being told now.";
   return null;
 }
 
@@ -132,4 +136,68 @@ export function formatParts(parts: Record<string, number> | undefined): string {
   return Object.entries(parts ?? {})
     .map(([name, value]) => `${words(name)} ${value.toFixed(2)}`)
     .join(" · ");
+}
+
+/** The engine marks a run over test members only in what it was run with. */
+export function isTestRun(params: unknown): boolean {
+  return typeof params === "object" && params !== null && "test" in params && params.test === true;
+}
+
+/** What to ask `engine-trigger` for. A test run is a manual run over test members. */
+export function runRequest(kind: string, city_code: string): Record<string, unknown> {
+  return kind === "test" ? { kind: "manual", city_code, test: true } : { kind, city_code };
+}
+
+export type Person = {
+  member: MiniProfile;
+  /** One of their pairs in the run, which the list of scores is asked through. */
+  intro_id: string;
+  /** Who the run has already paired them with. */
+  paired: string[];
+};
+
+/** Everyone in a run's pairs, by first name. */
+export function peopleIn(pairs: ReviewPair[]): Person[] {
+  const people = new Map<string, Person>();
+  for (const pair of pairs) {
+    for (const [member, other] of [
+      [pair.a, pair.b],
+      [pair.b, pair.a],
+    ] as const) {
+      const person = people.get(member.id);
+      if (person) person.paired.push(other.id);
+      else people.set(member.id, { member, intro_id: pair.intro_id, paired: [other.id] });
+    }
+  }
+  return [...people.values()].sort((a, b) => a.member.first_name.localeCompare(b.member.first_name));
+}
+
+export type Partner = {
+  member: MiniProfile;
+  /** Null when the run didn't score these two together. */
+  score: number | null;
+  at_cap: boolean;
+};
+
+/**
+ * Who could be introduced to this person by hand: those the run scored with
+ * them, best first, then everyone else in it. Pairs the run already made are
+ * left out; they are approved on the review page.
+ */
+export function partnersFor(
+  person: Person,
+  scored: SwapCandidate[],
+  people: Person[],
+): Partner[] {
+  const taken = new Set([person.member.id, ...person.paired]);
+  const partners: Partner[] = scored
+    .filter((c) => !taken.has(c.member.id))
+    .map((c) => ({ member: c.member, score: c.final, at_cap: c.at_cap }));
+  for (const found of partners) taken.add(found.member.id);
+  for (const other of people) {
+    if (!taken.has(other.member.id)) {
+      partners.push({ member: other.member, score: null, at_cap: false });
+    }
+  }
+  return partners;
 }
