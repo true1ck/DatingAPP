@@ -22,7 +22,7 @@ cloud server (backup, then restore there) when members depend on it.
 | Account | Settings | Without it |
 | --- | --- | --- |
 | Your business's details for the legal pages | `LEGAL_*`, the grievance, privacy and support contacts | setup stops: the website is not published with blanks |
-| MSG91 with DLT registration (takes days to weeks) | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID` | nobody real can sign in |
+| MSG91 with DLT registration (takes days to weeks) | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID`, `SMS_TEMPLATE_*` (section 5) | nobody real can sign in |
 | Any SMTP sender | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` | staff and partners can't sign in to the website |
 | Alert webhook (Slack or similar) | `ALERT_WEBHOOK_URL` | nobody hears when something breaks |
 | On-call phone and inbox | `ONCALL_PHONES`, `MSG91_ALERT_TEMPLATE_ID`, `ONCALL_EMAILS` | alerts reach only the webhook |
@@ -153,14 +153,16 @@ sudo mila config set RESEND_API_KEY
 sudo mila config set FCM_SERVICE_ACCOUNT     # asks for the path of the .json file
 ```
 
-**Text messages for dates and safety checks.** Each kind needs its own template approved on the
-DLT platform; until its id is in the database that text is not sent, and `mila doctor` counts them.
-See the wording to register, then store each id:
+**Other text messages.** Besides the sign-in code and the on-call alert, each of these needs its
+own template approved on the DLT platform: `account_erase_notice`, `checkin_due`,
+`checkin_followup`, `date_cancelled`, `date_changed`, `profile_approved`, `verification_failed`,
+`verified`, `waitlist_admitted`. Until a template's id is set that text is not sent, and
+`mila doctor` names it. Read the wording to register, then enter each id (setup also asks):
 
 ```sh
 db() { sudo docker exec mila-prod-db-1 psql -U postgres -h 127.0.0.1 -c "$1"; }
 db "select kind, body from public.notification_templates where channel = 'sms' order by kind"
-db "update public.notification_templates set dlt_template_id = '<id>' where channel = 'sms' and kind = 'checkin_due'"
+sudo mila config set SMS_TEMPLATE_CHECKIN_DUE    # SMS_TEMPLATE_<KIND>, one for each
 ```
 
 The alert template (`MSG91_ALERT_TEMPLATE_ID`) has one variable, `kind`.
@@ -281,7 +283,6 @@ sudo mila backup --dump
 ```sh
 sudo mila restore --list
 sudo mila restore <snapshot id> --replace    # the current data is moved aside, not deleted
-sudo mila migrate
 ```
 
 **On a new PC**: do sections 2 and 4 up to the clone, then, from a folder:
@@ -301,12 +302,15 @@ export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
 ```
 
 It asks for the backup password, brings back the settings and data, shows what it found and asks
-before going live. Then run `sudo mila migrate` and `sudo mila doctor`, and point the tunnel or
+before going live. Then run `sudo mila doctor`, and point the tunnel or
 DNS at the new PC. Stop the old one first: two copies must never run at once.
 
-After any restore, accounts erased since that backup are erased again where the release supports
-it; otherwise the command says so and asks. Compare payments with the payment provider's records:
-it knows about those made after the backup.
+A restore also brings the database up to the installed release, and keeps erased accounts
+erased: it takes their records from the database it replaces and from the newest backup, closes any
+account that came back, and the nightly erasure removes it again. If the PC is lost, an erasure
+made after the last backup is on no record: go by what people asked for. Payments and refunds made
+after the restored backup are missing from the data too: compare `/admin/payments` with the
+Razorpay dashboard.
 
 ## 8. Updates
 

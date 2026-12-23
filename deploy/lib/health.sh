@@ -238,10 +238,10 @@ doctor_legal() {
 doctor_sms_templates() {
   local missing
   [ -n "$(container_of db)" ] || return 0
-  missing=$(sql_value "select count(*) from public.notification_templates
+  missing=$(sql_value "select string_agg(upper(kind), ', ' order by kind) from public.notification_templates
     where channel = 'sms' and coalesce(dlt_template_id, '') = ''" 2>/dev/null) || return 0
-  if [ "$missing" != 0 ]; then
-    note "notification SMS: $missing template(s) have no DLT id (see the runbook): those texts are not sent"
+  if [ -n "$missing" ]; then
+    note "notification SMS: no DLT id for $missing: those texts are not sent (mila config set SMS_TEMPLATE_<kind>)"
   fi
 }
 

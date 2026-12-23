@@ -127,6 +127,11 @@ fi
 step "Set up from nothing"
 mila setup --answers "$work/answers" --internal-tls
 trust_ca
+# Every kind of text message has its own setting for a DLT template id.
+for kind in $(db "select kind from public.notification_templates where channel = 'sms'"); do
+  grep -q "^SMS_TEMPLATE_${kind^^}=" "$deploy/env.example" ||
+    { echo "no setting for the '$kind' text message" >&2; exit 1; }
+done
 # Links to public files are built from the API's public address.
 [ "$(db "select value #>> '{}' from public.app_config where key = 'api_url'")" = "$(value SUPABASE_PUBLIC_URL)" ]
 step "Setup again changes nothing"
@@ -248,6 +253,57 @@ trust_ca
 echo "ok    restored: $rows; the test member's photo is byte for byte the same"
 mila restore drill
 node "$test_dir/check.mjs"
+
+step "A restore brings back nobody who has since been erased"
+keep=$(value SMS_TEST_OTP)
+keep=${keep%%:*}
+read -r first second <<<"$(db "select string_agg(u.id::text, ' ' order by u.phone) from auth.users u
+  join public.profiles p on p.id = u.id where p.is_test and u.phone <> '$keep'")"
+accounts="select count(*) from auth.users where id in ('$first', '$second')"
+closed="select count(*) from public.profiles where id in ('$first', '$second')
+  and onboarding_state = 'deleted' and erasing_at = 'epoch'"
+[ "$(db "$accounts")" = 2 ]
+# The nightly erasure, run now until the account is gone.
+erase_due() {
+  local i
+  for ((i = 0; i < 120; i += 5)); do
+    db "select public.invoke_edge_function('hard-delete')" >/dev/null
+    sleep 5
+    [ "$(db "select count(*) from auth.users where id = '$1'")" != 0 ] || return 0
+  done
+  echo "the account was not erased" >&2
+  return 1
+}
+erase() {
+  db "select public.schedule_erasure('$1', now())" >/dev/null
+  erase_due "$1"
+}
+newest() { mila restore --list | grep -oE '^[0-9a-f]{8}' | tail -n 1; }
+# A snapshot from before both erasures. A newer one in the same hour would
+# replace it, so it is given an old date.
+before=$(newest)
+RESTIC_PASSWORD=$(value BACKUP_PASSWORD) docker run --rm -e RESTIC_PASSWORD -v "$work/backups:/repo" \
+  "$(sed -n 's/^RESTIC_IMAGE=//p' "$deploy/versions.lock")" -r /repo rewrite --quiet --forget \
+  --new-time '2020-01-01 00:00:00' "$before"
+before=$(mila restore --list | grep ' 2020-01-01 ' | grep -oE '^[0-9a-f]{8}')
+erase "$first"
+mila backup # the first erasure is now on record in the newest backup,
+erase "$second" # the second only in the database about to be replaced
+mila restore "$before" --replace --yes
+trust_ca
+[ "$(db "$accounts")" = 2 ]
+[ "$(db "$closed")" = 2 ]
+echo "ok    both came back from the old snapshot, closed"
+# The same after losing the database: only the newest backup knows.
+mila down
+rm -rf "$work/data/db" "$work/data/db-config" "$work/data/storage"
+mila restore "$before" --yes
+trust_ca
+[ "$(db "$closed")" = 2 ]
+erase_due "$first"
+erase_due "$second"
+[ "$(db "$accounts")" = 0 ]
+echo "ok    and again with the database lost; the nightly erasure removed them"
 
 step "The same images without stand-ins"
 extra "${MILA_CI_EXTRA_COMPOSE:-}"

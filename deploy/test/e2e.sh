@@ -67,8 +67,16 @@ trap cleanup EXIT
 
 [ $# -gt 0 ] || set -- phone_sign_in onboarding matching intros date payment event chat safety verification privacy ops
 failed=0
+public_url=$(value SUPABASE_PUBLIC_URL)
+api_url_is() {
+  docker exec "$MILA_SHIM_PROJECT-db-1" psql -U postgres -h 127.0.0.1 -v ON_ERROR_STOP=1 -qc \
+    "update public.app_config set value = to_jsonb('$1'::text) where key = 'api_url'" >/dev/null
+}
 for script in "$@"; do
   echo "== $script"
+  # The scripts reach the gateway directly, and this one checks that a download
+  # link is on the public address: for it, that is the gateway's.
+  if [ "$script" = privacy ]; then api_url_is http://127.0.0.1:55421; else api_url_is "$public_url"; fi
   # One of its checks expects the matching engine to be down.
   if [ "$script" = web_sign_in ]; then
     docker compose -p "$MILA_SHIM_PROJECT" stop engine >/dev/null

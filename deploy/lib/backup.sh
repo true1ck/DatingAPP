@@ -51,10 +51,12 @@ write_backup_meta() {
     echo "counts_after=$(row_counts)"
     echo "migrations=$(applied_migrations | wc -l)"
   } >"$meta/manifest"
-  if has_relation public.erasures; then
-    db_psql -c "\\copy (select user_id_hash, erased_at from public.erasures order by erased_at) to stdout with (format csv)" \
-      >"$meta/erasures.csv"
-  fi
+  if has_relation public.erasures; then erasure_rows >"$meta/erasures.csv"; fi
+}
+
+# The erasures on record, one "hash,time" per line.
+erasure_rows() {
+  db_psql -c "\\copy (select user_id_hash, erased_at from public.erasures order by erased_at) to stdout with (format csv)"
 }
 
 cmd_backup() {
@@ -132,23 +134,29 @@ lay_out_snapshot() {
   cp -a "$from/storage/." "$storage_dir/"
 }
 
-# People erased after the backup was taken must not come back with it.
-replay_erasures() {
-  local csv=$1 hash at count
-  [ -s "$csv" ] || return 0
-  count=$(wc -l <"$csv")
-  if [ "$(sql_value "select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'public' and p.proname = 'replay_erasure'")" != 0 ]; then
-    say "  replaying $count erasure(s)"
-    while IFS=, read -r hash at; do
-      db_psql -q -v "hash=$hash" -v "at=$at" -f - >/dev/null <<'SQL'
-select public.replay_erasure(:'hash', :'at'::timestamptz);
-SQL
-    done <"$csv"
+# People erased since a backup was taken must not come back with it. Their
+# erasures are gathered into a list from the database about to be replaced and
+# from the newest backup, and the list is kept until it has been replayed.
+
+# Adds what the database being replaced has on record, starting it alone.
+keep_erasures() {
+  if MILA_RESTORE=1 compose up -d --no-deps --wait --wait-timeout 300 db >/dev/null 2>&1; then
+    if has_relation public.erasures; then erasure_rows >>"$1"; fi
   else
-    warn "$count account(s) were erased, and this release can't erase them again by itself"
-    confirm "Continue, and erase them by hand before members get access?" || die "stopped"
+    warn "the database being replaced does not start: erasures since the newest backup are not on record"
   fi
+  MILA_RESTORE=1 compose down >/dev/null 2>&1
+}
+
+# Closes any erased account the restore brought back; the nightly erasure then
+# removes it.
+replay_erasure_list() {
+  local rows back
+  rows=$(grep -E '^[0-9a-f]{64},[0-9: .+-]+$' "$1" 2>/dev/null | sort -u |
+    awk -F, '{printf "%s{\"user_id_hash\":\"%s\",\"erased_at\":\"%s\"}", sep, $1, $2; sep = ","}') || true
+  [ -n "$rows" ] || return 0
+  back=$(printf "select public.replay_erasures('[%s]'::jsonb);\n" "$rows" | db_psql -At -f -)
+  say "  erasures replayed: $back erased account(s) had come back, and are closed again"
 }
 
 confirm() {
@@ -181,7 +189,7 @@ recover_settings() {
 }
 
 cmd_restore() {
-  local snapshot=latest replace='' from='' list='' repo work aside latest_csv
+  local snapshot=latest replace='' from='' list='' repo work aside latest_csv erasures
   if [ "${1:-}" = drill ]; then
     cmd_drill
     return
@@ -231,7 +239,9 @@ cmd_restore() {
   : >"$MILA_DATA/state/restoring"
   step "Stopping Mila"
   compose --profile studio down --remove-orphans
+  erasures="$MILA_DATA/state/erasures-to-replay.csv"
   if [ -n "$(ls -A "$MILA_DATA/db" 2>/dev/null)" ]; then
+    keep_erasures "$erasures"
     aside="$MILA_DATA/replaced-$(date -u +%Y%m%d-%H%M%S)"
     mkdir -p "$aside"
     mv "$MILA_DATA/db" "$MILA_DATA/db-config" "$MILA_DATA/storage" "$aside/"
@@ -239,21 +249,25 @@ cmd_restore() {
     make_directories
   fi
   lay_out_snapshot "$work/mila" "$MILA_DATA/db" "$MILA_DATA/db-config" "$MILA_DATA/storage"
+  if [ -f "$latest_csv" ]; then cat "$latest_csv" >>"$erasures"; fi
 
   step "Database alone: no network, scheduled jobs off"
   MILA_RESTORE=1 compose up -d --no-deps --wait --wait-timeout 300 db
-  replay_erasures "$latest_csv"
   say "  accounts, profiles, files: $(row_counts)"
   if ! confirm "Start Mila with this data?"; then
     MILA_RESTORE=1 compose stop db
     die "stopped; the data is in place but nothing is running (mila up to start)"
   fi
   MILA_RESTORE=1 compose down
-  rm -f "$MILA_DATA/state/restoring"
   rm -rf "$work"
 
   step "Starting"
   compose build --quiet
+  # The data is brought up to this release, and the erasures are replayed,
+  # before anything is served.
+  apply_database
+  replay_erasure_list "$erasures"
+  rm -f "$erasures"
   start_stack
   # A new machine has no timers yet, and no backup of its own.
   if ! internal_mode; then install_timers; fi

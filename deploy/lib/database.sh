@@ -151,6 +151,22 @@ insert into public.app_config (key, value, is_public) values
   ('maintenance', 'false', true)
 on conflict (key) do nothing;
 SQL
+  apply_sms_templates
+}
+
+# Template ids from the settings, where the database's sender looks for them. An
+# empty setting leaves what is there.
+apply_sms_templates() {
+  local kind id
+  has_relation public.notification_templates || return 0
+  for kind in $SMS_KINDS; do
+    id=$(cfg "SMS_TEMPLATE_${kind^^}")
+    [ -n "$id" ] || continue
+    db_psql -q -v "id=$id" -v "kind=$kind" -f - >/dev/null <<'SQL'
+update public.notification_templates set dlt_template_id = :'id'
+where channel = 'sms' and kind = :'kind';
+SQL
+  done
 }
 
 # Auth gets the sign-up hook only once the function exists, or every sign-up fails.

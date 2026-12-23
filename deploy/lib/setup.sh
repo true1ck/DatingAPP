@@ -110,6 +110,13 @@ ask_questions() {
   ask MSG91_AUTH_KEY "MSG91 auth key (sign-in codes by SMS)"
   ask MSG91_OTP_TEMPLATE_ID "MSG91 template id for sign-in codes"
   ask MSG91_ALERT_TEMPLATE_ID "MSG91 template id for on-call alerts"
+  if [ -n "$(cfg MSG91_AUTH_KEY)" ]; then
+    local kind
+    say "Each kind of text message needs its own DLT template (the runbook has the wording):"
+    for kind in $SMS_KINDS; do
+      ask "SMS_TEMPLATE_${kind^^}" "MSG91 template id for $kind"
+    done
+  fi
   ask RESEND_API_KEY "Resend API key, for receipts and alert email"
   if [ -n "$(cfg RESEND_API_KEY)" ]; then
     ask EMAIL_FROM "Sender address for that email (on a domain verified in Resend)"

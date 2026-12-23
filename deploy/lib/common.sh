@@ -128,6 +128,12 @@ compose() {
 
 # `up --wait` gives up as soon as one service reports unhealthy, which a service
 # does while its database is being replaced under it. Give it time and retry.
+# The text messages that each need a DLT template of their own (the 'sms' rows of
+# notification_templates); the id of each is the setting SMS_TEMPLATE_<KIND>.
+# shellcheck disable=SC2034  # read by setup.sh and database.sh
+SMS_KINDS="account_erase_notice checkin_due checkin_followup date_cancelled date_changed
+  profile_approved verification_failed verified waitlist_admitted"
+
 compose_up() {
   local attempt
   for attempt in 1 2; do
