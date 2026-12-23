@@ -127,6 +127,8 @@ final class Pair {
       parse: (data) => data! as Map<String, Object?>,
     );
     _venueId = venue['id']! as String;
+    // Test members are only offered test cafés.
+    await _admin.from('venues').update({'is_test': true}).eq('id', _venueId!);
     final tomorrow = DateTime.now().toUtc().add(
       const Duration(days: 1, hours: 5, minutes: 30),
     );
