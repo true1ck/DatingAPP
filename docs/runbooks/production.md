@@ -33,7 +33,8 @@ cloud server (backup, then restore there) when members depend on it.
 | OpenAI | `OPENAI_API_KEY` | written answers don't count in matching |
 | Anthropic | `ANTHROPIC_API_KEY`, `NOTE_MODEL` | introduction notes come from the template |
 | AWS Rekognition | `PHOTO_MODERATION`, `AWS_*` | staff check every photo |
-| Cashfree, Razorpay | `CASHFREE_*`, `RAZORPAY_*` | used once a release supports them; `mila doctor` says so |
+| Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | no date pass: the apps never mention money |
+| Cashfree | `CASHFREE_*` | identity checks stay manual |
 
 ## 2. Prepare Ubuntu
 
@@ -175,9 +176,10 @@ first. Set any of these with `sudo mila config set <KEY>`.
 **Cafés.** Dates are booked at cafés and times that an owner adds on the staff site, under
 `/admin/venues`. Until a city has a café with free times, a mutual yes there has nothing to book.
 
-**The date pass (off).** Nothing mentions money until you switch it on. Set `RAZORPAY_KEY_ID`,
-`RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` with `sudo mila config set`. In the Razorpay
-dashboard add a webhook with that same secret for
+**The date pass (off).** Nothing mentions money until you switch it on. Setup asks for
+`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`; once you have the account
+you can also set each with `sudo mila config set`. In the Razorpay dashboard add a webhook with
+that same secret for
 `https://api.mila.example.in/functions/v1/razorpay-webhook` and the events `payment.authorized`,
 `payment.captured`, `payment.failed`, `order.paid`, `refund.created`, `refund.processed` and
 `refund.failed`. Then:
@@ -199,8 +201,9 @@ db "update public.app_config set value = 'true' where key = 'chat_ai_screening'"
 ```
 
 **Sign in.** With SMTP set, open `https://mila.example.in/login` and enter the owner's email
-address. Add colleagues with `sudo mila staff add person@example.com reviewer` (roles: owner,
-reviewer, safety, support, analyst). `mila staff link <email>` prints a one-time link for handing
+address. Add colleagues on the staff site under `/admin/staff` (the invitation is sent through
+Resend), or with `sudo mila staff add person@example.com reviewer` (roles: owner, reviewer,
+safety, support, analyst). Whoever is on call for safety works from `/admin/safety`. `mila staff link <email>` prints a one-time link for handing
 over in person; it says so if the release's website can't accept such links yet. On a real install
 staff also need a second factor: nothing on the staff site works until the person has added an
 authenticator app at `https://mila.example.in/admin/mfa` and typed its code.
