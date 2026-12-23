@@ -1,0 +1,6 @@
+{
+  "MILA_ENV": "prod",
+  "SUPABASE_URL": "https://YOUR-PROD-REF.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "",
+  "SENTRY_DSN": ""
+}

@@ -1,0 +1,6 @@
+{
+  "MILA_ENV": "staging",
+  "SUPABASE_URL": "https://YOUR-STAGING-REF.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "",
+  "SENTRY_DSN": ""
+}

@@ -20,9 +20,12 @@
     "web:dev": "npm run dev --workspace apps/web",
     "web:lint": "npm run lint --workspace apps/web",
     "web:typecheck": "npm run typecheck --workspace apps/web",
-    "web:build": "npm run build --workspace apps/web"
+    "web:build": "npm run build --workspace apps/web",
+    "e2e:phone": "node scripts/e2e/phone_sign_in.mjs",
+    "e2e:web": "node scripts/e2e/web_sign_in.mjs"
   },
   "devDependencies": {
-    "supabase": "2.122.1"
+    "supabase": "2.122.1",
+    "playwright": "1.63.0"
   }
 }

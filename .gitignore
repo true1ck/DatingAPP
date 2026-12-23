@@ -39,3 +39,7 @@ GoogleService-Info.plist
 .idea/
 .vscode/
 .DS_Store
+
+# generated
+apps/web/next-env.d.ts
+apps/mobile/lib/l10n/app_localizations*.dart

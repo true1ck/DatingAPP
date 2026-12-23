@@ -1,0 +1,9 @@
+{
+  "@@locale": "en",
+  "appTitle": "Mila",
+  "@appTitle": { "description": "Placeholder product name" },
+  "placeholderMessage": "Screens arrive with the new design.",
+  "@placeholderMessage": { "description": "Shown by the app shell until the screens are built" },
+  "notConfiguredMessage": "No Supabase project configured. Start with a file from config/.",
+  "@notConfiguredMessage": { "description": "Developer-facing message when build settings are missing" }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@mila/db-types",
+  "version": "0.0.0",
+  "private": true,
+  "types": "./src/database.types.ts",
+  "exports": {
+    ".": "./src/database.types.ts"
+  }
+}
