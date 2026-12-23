@@ -31,6 +31,7 @@ def write_weekly(
     kind: str,
     week_start: date,
     notes: Sequence[tuple[str, str]],
+    test: bool = False,
 ) -> str:
     """`notes` holds (note_for_a, note_for_b) for each of proposal.pairs."""
     city = pool.city_code
@@ -45,7 +46,7 @@ def write_weekly(
             )
             if existing:
                 raise AlreadyRun(existing[0]["id"])
-        conn.execute("select public.cancel_stale_intros(%s, %s)", (city, week_start))
+        conn.execute("select public.cancel_stale_intros(%s, %s, %s)", (city, week_start, test))
         run_id: str = rows(
             conn,
             """
@@ -58,7 +59,8 @@ def write_weekly(
                 city,
                 kind,
                 week_start,
-                Jsonb(params.to_json()),
+                # Marked, so that the drop watch looks past it.
+                Jsonb(params.to_json() | ({"test": True} if test else {})),
                 len(pool.members),
                 proposal.considered,
                 len(proposal.pairs),
@@ -169,9 +171,11 @@ def write_event(
     return run_id
 
 
-def write_failure(conn: Connection, city: str, kind: str, params: Params, error: str) -> None:
+def write_failure(
+    conn: Connection, city: str, kind: str, params: Params, error: str, test: bool = False
+) -> None:
     conn.execute(
         "insert into public.match_runs (city_code, kind, params, status, finished_at, error) "
         "values (%s, %s, %s, 'failed', now(), %s)",
-        (city, kind, Jsonb(params.to_json()), error[:500]),
+        (city, kind, Jsonb(params.to_json() | ({"test": True} if test else {})), error[:500]),
     )

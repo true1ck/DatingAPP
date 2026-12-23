@@ -171,7 +171,8 @@ def _same_gender(conn: Connection, city: str) -> bool:
     return bool(found and found[0]["enabled"])
 
 
-def load_weekly_pool(conn: Connection, city: str, week_start: date) -> Pool:
+def load_weekly_pool(conn: Connection, city: str, week_start: date, test: bool = False) -> Pool:
+    """One world per run: real members, or with `test` only test members."""
     city_row = rows(conn, "select require_pair_review from public.cities where code = %s", (city,))
     if not city_row:
         raise ValueError(f"unknown city {city!r}")
@@ -180,8 +181,8 @@ def load_weekly_pool(conn: Connection, city: str, week_start: date) -> Pool:
         for r in rows(
             conn,
             "select id::text as id from public.profiles "
-            "where city_code = %s and public.in_matching_pool(id)",
-            (city,),
+            "where city_code = %s and is_test = %s and public.in_matching_pool(id)",
+            (city, test),
         )
     ]
     members = load_members(conn, ids)
@@ -253,7 +254,7 @@ def load_event_pool(conn: Connection, event_id: str) -> tuple[Pool, list[tuple[s
         for r in rows(
             conn,
             "select id::text as id from public.profiles "
-            "where id = any (%s::uuid[]) and public.member_is_safe(id)",
+            "where id = any (%s::uuid[]) and not is_test and public.member_is_safe(id)",
             (sorted({x for pick in picks for x in pick}),),
         )
     ]

@@ -13,7 +13,7 @@ from mila_engine import api
 from mila_engine.config import Params, Settings
 from mila_engine.events import event_note, event_pairs
 from mila_engine.model import Member, Pool
-from mila_engine.run import next_drop_date
+from mila_engine.run import main, next_drop_date, run_weekly
 
 IST = ZoneInfo("Asia/Kolkata")
 
@@ -91,9 +91,25 @@ def test_a_run_is_accepted_then_carried_out(monkeypatch: pytest.MonkeyPatch) -> 
         yield url
 
     monkeypatch.setattr(api, "connect", connect)
-    monkeypatch.setattr(api, "run_weekly", lambda *a: calls.append(a[2:]))
+    monkeypatch.setattr(api, "run_weekly", lambda *a, **k: calls.append((*a[2:], k["test"])))
     headers = {"x-engine-secret": "s3cret"}
     assert client().post("/runs", json=BODY, headers=headers).status_code == 202
-    assert calls == [("blr", "weekly")]
-    for bad in ({**BODY, "kind": "event"}, {**BODY, "kind": "hourly"}, {"kind": "weekly"}):
+    manual = {**BODY, "kind": "manual", "test": True}
+    assert client().post("/runs", json=manual, headers=headers).status_code == 202
+    assert calls == [("blr", "weekly", False), ("blr", "manual", True)]
+    for bad in (
+        {**BODY, "kind": "event"},
+        {**BODY, "kind": "hourly"},
+        {"kind": "weekly"},
+        {**BODY, "test": True},
+        {**manual, "test": "yes"},
+    ):
         assert client().post("/runs", json=bad, headers=headers).status_code == 422
+
+
+@pytest.mark.parametrize("kind", ["weekly", "event"])
+def test_only_a_manual_run_can_be_a_test_run(kind: str) -> None:
+    with pytest.raises(ValueError, match="manual"):
+        run_weekly(None, Settings("postgresql://unused"), "blr", kind, test=True)  # type: ignore[arg-type]
+    with pytest.raises(SystemExit):
+        main(["--city", "blr", "--test"])

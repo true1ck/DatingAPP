@@ -68,6 +68,23 @@ Deno.test("checks what it passes on", () => {
   }
 });
 
+Deno.test("a test run is passed on for manual runs only", () => {
+  const manual = { kind: "manual", city_code: "blr" };
+  assertEquals(engineRequest({ ...manual, test: true }).body, { ...manual, test: true } as const);
+  assertEquals(engineRequest({ ...manual, test: false }).body, manual);
+  for (
+    const bad of [
+      { kind: "weekly", city_code: "blr", test: true },
+      { kind: "event", city_code: "blr", event_id: id, test: true },
+      { kind: "notes", intro_ids: [id], test: true },
+      { ...manual, test: "yes" },
+      { ...manual, test: 1 },
+    ]
+  ) {
+    assertThrows(() => engineRequest(bad), AppError);
+  }
+});
+
 Deno.test("says when the city is unknown or the engine is missing or down", async () => {
   const unknown = request({ kind: "weekly", city_code: "zzz" });
   assertEquals(await code(handleTrigger(unknown, fake().deps)), "invalid_request");

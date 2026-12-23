@@ -1,10 +1,13 @@
-// A matching week end to end with 200 made-up members: run, rules, review, send,
-// close, the next week, and an event. Goes through the engine-trigger function
-// and the real engine. Run with the local stack up: npm run e2e:matching
+// A matching week end to end with 200 made-up members: a test run, then the run,
+// rules, review, send, close, the next week from the schedule, an event and an
+// alert. Goes through the engine-trigger function and the real engine, which
+// connects as its own database role. Run with the local stack up:
+// npm run e2e:matching
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { checkAlerts } from "./alerts.mjs";
 import { check, client, finish, functionEnv, psql, sleep, stackEnv } from "./lib.mjs";
 
 const env = stackEnv();
@@ -13,15 +16,28 @@ const call = client(env);
 const engineDir = fileURLToPath(new URL("../../services/engine", import.meta.url));
 const venv = `${engineDir}/.venv/bin/python`;
 const python = process.env.ENGINE_PYTHON ?? (existsSync(venv) ? venv : "python3");
+// The engine gets the role the migration made for it, not the owner's.
+const enginePassword = randomUUID();
+const engineUrl = Object.assign(new URL(env.DB_URL), {
+  username: "mila_engine",
+  password: enginePassword,
+}).href;
 const engineEnv = {
   ...process.env,
-  DATABASE_URL: env.DB_URL,
+  DATABASE_URL: engineUrl,
   ENGINE_SECRET: secrets.ENGINE_SECRET,
   // Notes come from the template, so the checks don't depend on a model.
   ANTHROPIC_API_KEY: "",
 };
 const run = (...args) =>
   execFileSync(python, args, { cwd: engineDir, env: engineEnv, encoding: "utf8" });
+// Seeding creates accounts, which the engine's role cannot.
+const seed = (...args) =>
+  execFileSync(python, args, {
+    cwd: engineDir,
+    env: { ...engineEnv, DATABASE_URL: env.DB_URL },
+    encoding: "utf8",
+  });
 const engine = (...args) => JSON.parse(run("-m", "mila_engine.run", ...args).trim());
 
 async function waitFor(what, read) {
@@ -72,6 +88,7 @@ const cleanUp = () =>
         delete from public.partners where name = 'E2E Runners';
         delete from public.introductions where a_id in (${fakeMembers});
         delete from public.match_runs where city_code = 'blr';
+        delete from public.ops_alerts where kind like 'drop%';
         delete from vault.secrets where name in ('project_url', 'cron_secret');
         update public.app_config set value = 'false' where key = 'count_ignored_intros';
         delete from auth.users where ltrim(phone, '+') like '9100%' or email = '${email}';
@@ -81,7 +98,8 @@ const cleanUp = () =>
 let server;
 try {
   cleanUp();
-  run("scripts/fake_city.py", "--city", "blr", "--size", "200");
+  seed("scripts/fake_city.py", "--city", "blr", "--size", "200");
+  psql(`alter role mila_engine password '${enginePassword}'`);
 
   server = spawn(
     python,
@@ -105,6 +123,25 @@ try {
   const refused = await trigger({ kind: "weekly", city_code: "blr" });
   check("only a reviewer can start a run", refused.status === 403, refused.body);
   psql(`insert into public.staff_roles (user_id, role) values ('${created.body.id}', 'reviewer')`);
+
+  // Seeded numbers start +91 00, so these are all test members: a run by hand
+  // can pair them among themselves, and the real run never sees them.
+  const trial = await trigger({ kind: "manual", city_code: "blr", test: true });
+  check("a test run is accepted", trial.status === 202, trial.body);
+  const trialRun = await waitFor("the test run", () =>
+    psql(`select id from public.match_runs where city_code = 'blr' and kind = 'manual'
+          and status = 'proposed' and params ->> 'test' = 'true'`));
+  const strangers = Number(psql(`select count(*) from public.match_run_pool q
+    join public.profiles p on p.id = q.user_id where q.run_id = '${trialRun}' and not p.is_test`));
+  const tried = Number(psql(
+    `select count(*) from public.introductions where run_id = '${trialRun}'`));
+  check("and pairs test members only", tried >= 80 && strangers === 0, { tried, strangers });
+  const real = engine("--city", "blr", "--kind", "manual");
+  check("a real run has no test members in it", real.pool === 0 && real.proposed === 0, real);
+  psql(`delete from public.introductions where run_id in ('${trialRun}', '${real.run_id}');
+        delete from public.match_runs where id in ('${trialRun}', '${real.run_id}');
+        -- From here on they stand in for real members.
+        update public.profiles set is_test = false where id in (${fakeMembers});`);
 
   const started = await trigger({ kind: "weekly", city_code: "blr" });
   check("the run is accepted", started.status === 202, started.body);
@@ -181,14 +218,25 @@ try {
   check("unanswered introductions close and are counted",
     after[0] === "0" && Number(after[1]) === sent.members - 1 && after[2] === "true", after);
 
-  // The next week
+  // The next week, started by the schedule as on a Wednesday night.
+  const week = psql(`select week_start from public.match_runs where id = '${first}'`);
+  const wednesday = `(date '${week}' - 1 + time '23:00') at time zone 'Asia/Kolkata'`;
   psql(`update public.match_runs set week_start = week_start - 7 where id = '${first}';
         update public.profiles set last_intro_at = now() - interval '7 days'
-        where last_intro_at is not null;`);
-  const next = engine("--city", "blr");
+        where last_intro_at is not null;
+        select vault.create_secret('http://supabase_kong_mila:8000', 'project_url');
+        select vault.create_secret('${secrets.CRON_SECRET}', 'cron_secret');`);
+  const kicked = psql(`select public.start_weekly_runs(${wednesday})`);
+  check("the schedule starts the weekly run", kicked === "1", kicked);
+  const next = JSON.parse(await waitFor("the scheduled run", () =>
+    psql(`select json_build_object('run_id', id, 'proposed', pairs_proposed)
+          from public.match_runs where city_code = 'blr' and kind = 'weekly'
+            and status = 'proposed' and id <> '${first}'`)));
   check("the next week runs", next.proposed > 40, next);
   check("and obeys the same rules", brokenPairs(next.run_id) === 0 && overCap(next.run_id) === 0,
     { broken: brokenPairs(next.run_id), over: overCap(next.run_id) });
+  const again = psql(`select public.start_weekly_runs(${wednesday})`);
+  check("and the schedule does not start it twice", again === "0", again);
   const repeated = Number(psql(`select count(*) from public.introductions x
     join public.introductions y on (x.a_id, x.b_id) = (y.a_id, y.b_id)
     where x.run_id = '${first}' and x.status <> 'cancelled' and y.run_id = '${next.run_id}'`));
@@ -223,8 +271,6 @@ try {
         select e.id, v.picker::uuid, v.picked::uuid from public.events e,
           (values ('${one}', '${two}'), ('${two}', '${one}')) v(picker, picked)
         where e.title = 'E2E Sunday Run';
-        select vault.create_secret('http://supabase_kong_mila:8000', 'project_url');
-        select vault.create_secret('${secrets.CRON_SECRET}', 'cron_secret');
         select public.start_event_runs();`);
   const matched = await waitFor("the event match", () =>
     psql(`select source || '|' || status || '|' || note_for_a from public.introductions
@@ -232,8 +278,11 @@ try {
         and b_id = greatest('${one}'::uuid, '${two}'::uuid)`));
   check("mutual picks are introduced without review",
     matched === "event|sent|You both picked each other at E2E Sunday Run.", matched);
+
+  await checkAlerts({ call, staffToken: token });
 } finally {
   server?.kill();
   cleanUp();
+  psql("alter role mila_engine password null");
 }
 finish();

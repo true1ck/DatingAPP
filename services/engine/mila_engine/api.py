@@ -24,11 +24,15 @@ class RunRequest(pydantic.BaseModel):
     city_code: str = pydantic.Field(min_length=2, max_length=8)
     kind: Literal["weekly", "event", "manual"]
     event_id: UUID | None = None
+    # A run over test members only.
+    test: pydantic.StrictBool = False
 
     @pydantic.model_validator(mode="after")
-    def event_needs_an_id(self) -> RunRequest:
+    def fields_match_the_kind(self) -> RunRequest:
         if (self.kind == "event") != (self.event_id is not None):
             raise ValueError("event_id goes with kind 'event' only")
+        if self.test and self.kind != "manual":
+            raise ValueError("test goes with kind 'manual' only")
         return self
 
 
@@ -53,7 +57,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 if request.event_id:
                     result = run_event(conn, config, str(request.event_id))
                 else:
-                    result = run_weekly(conn, config, request.city_code, request.kind)
+                    result = run_weekly(
+                        conn, config, request.city_code, request.kind, test=request.test
+                    )
             log.info("run finished: %s", result)
         except Exception as error:
             log.error("run failed for %s: %s", request.city_code, type(error).__name__)

@@ -1,6 +1,7 @@
 """Runs the engine: python -m mila_engine.run --city blr --kind weekly
 
-The Render cron job uses --all-open on Wednesdays at 23:00 IST.
+The weekly run is started by the database (start_weekly_runs) through the HTTP
+API; this command line is for running by hand. --test matches test members only.
 """
 
 from __future__ import annotations
@@ -66,7 +67,10 @@ def run_weekly(
     kind: str = "weekly",
     rng: random.Random | None = None,
     now: datetime | None = None,
+    test: bool = False,
 ) -> dict[str, Any]:
+    if test and kind != "manual":
+        raise ValueError("only a manual run can be a test run")
     params = load_params(conn)
     week_start = next_drop_date(now or datetime.now(IST))
     # Held for the whole run: two at once would each count the week as empty.
@@ -74,17 +78,17 @@ def run_weekly(
     if not rows(conn, "select pg_try_advisory_lock(hashtext(%s)) as got", (lock,))[0]["got"]:
         return {"busy": True}
     try:
-        pool = load_weekly_pool(conn, city, week_start)
+        pool = load_weekly_pool(conn, city, week_start, test)
         proposal = propose(pool, params, rng or random.Random(f"{city}-{week_start}"))
         writer = note_writer(settings, params)
         texts = writer.write_all(_jobs(proposal, {m.id: m for m in pool.members}), pool.questions)
         notes = list(zip(texts[::2], texts[1::2], strict=True))
-        run_id = write_weekly(conn, pool, proposal, params, kind, week_start, notes)
+        run_id = write_weekly(conn, pool, proposal, params, kind, week_start, notes, test)
     except AlreadyRun as existing:
         return {"run_id": existing.run_id, "already_run": True}
     except Exception as error:
         # The type only: database errors can quote rows.
-        write_failure(conn, city, kind, params, type(error).__name__)
+        write_failure(conn, city, kind, params, type(error).__name__, test)
         raise
     finally:
         conn.execute("select pg_advisory_unlock(hashtext(%s))", (lock,))
@@ -162,7 +166,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     where.add_argument("--all-open", action="store_true", help="every city with weekly matching")
     where.add_argument("--event-id")
     parser.add_argument("--kind", choices=("weekly", "manual"), default="weekly")
+    parser.add_argument("--test", action="store_true", help="test members only (--kind manual)")
     args = parser.parse_args(argv)
+    if args.test and (args.kind != "manual" or args.event_id):
+        parser.error("--test goes with --kind manual")
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     settings = Settings.from_env()
@@ -173,7 +180,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 0
         for city in open_cities(conn) if args.all_open else [args.city]:
             try:
-                print(json.dumps({"city": city, **run_weekly(conn, settings, city, args.kind)}))
+                result = run_weekly(conn, settings, city, args.kind, test=args.test)
+                print(json.dumps({"city": city, **result}))
             except Exception as error:
                 # One city's failure must not stop the others.
                 log.error("run failed for %s: %s", city, type(error).__name__)

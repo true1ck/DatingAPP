@@ -22,12 +22,22 @@ function invalid(): never {
 
 export interface EngineRequest {
   path: "/runs" | "/notes";
-  body: { city_code?: string; kind?: string; event_id?: string; intro_ids?: string[] };
+  body: {
+    city_code?: string;
+    kind?: string;
+    event_id?: string;
+    intro_ids?: string[];
+    test?: true;
+  };
 }
 
 /** The engine path and body for a request. */
 export function engineRequest(input: Record<string, unknown>): EngineRequest {
-  const { kind, city_code, event_id, intro_ids } = input;
+  const { kind, city_code, event_id, intro_ids, test } = input;
+  // A run over test members only, started by hand.
+  if (test !== undefined && test !== false && !(test === true && kind === "manual")) {
+    return invalid();
+  }
   if (kind === "notes") {
     const valid = Array.isArray(intro_ids) && intro_ids.length > 0 && intro_ids.length <= 100 &&
       intro_ids.every((id) => typeof id === "string" && UUID.test(id));
@@ -39,7 +49,7 @@ export function engineRequest(input: Record<string, unknown>): EngineRequest {
     if (typeof event_id !== "string" || !UUID.test(event_id)) return invalid();
     return { path: "/runs", body: { city_code, kind, event_id } };
   }
-  return { path: "/runs", body: { city_code, kind } };
+  return { path: "/runs", body: test ? { city_code, kind, test } : { city_code, kind } };
 }
 
 export async function handleTrigger(req: Request, deps: TriggerDeps): Promise<Response> {

@@ -1,6 +1,6 @@
 // POST /functions/v1/engine-trigger
-//   {kind: "weekly"|"manual"|"event"|"notes", city_code?, event_id?, intro_ids?}
-// Called by pg_cron after an event, and by the admin review tool.
+//   {kind: "weekly"|"manual"|"event"|"notes", city_code?, event_id?, intro_ids?, test?}
+// Called by pg_cron (weekly and after an event) and by the admin review tool.
 import { safeEqual } from "../_shared/crypto.ts";
 import { fromPostgres, requireUser, serviceClient } from "../_shared/db.ts";
 import { AppError, endpoint } from "../_shared/http.ts";
