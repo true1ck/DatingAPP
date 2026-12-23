@@ -65,8 +65,11 @@ async function look(page, name) {
 
 const MINE = `(select id from auth.users where phone in (${PHONES.map((p) => `'${p}'`).join(",")}))`;
 
-/** Removes what this check made; cafés go after the dates that used their times. */
-function clean() {
+/**
+ * Removes the members, cafés and runs this check made, and leaves the staff
+ * signed in; cafés go after the dates that used their times.
+ */
+function reset() {
   psql(`set storage.allow_delete_query = 'true';
         delete from public.moderation_queue where user_id in ${MINE};
         delete from public.introductions where a_id in ${MINE} or b_id in ${MINE};
@@ -76,7 +79,12 @@ function clean() {
         delete from public.venue_slots where venue_id in (
           select id from public.venues where name like 'E2E %');
         delete from public.venues where name like 'E2E %';
-        delete from public.ops_alerts where dedupe_key in ('slots_low:pnq', 'slots_none:pnq');`);
+        delete from public.ops_alerts where dedupe_key in ('slots_low:pnq', 'slots_none:pnq');
+        delete from auth.users where phone in (${PHONES.map((p) => `'${p}'`).join(",")});`);
+}
+
+function clean() {
+  reset();
   cleanUp(PHONES);
 }
 
@@ -292,7 +300,7 @@ async function twoPairs() {
 }
 
 async function handPick(page) {
-  clean();
+  reset();
   const people = await twoPairs();
   await page.goto(`${web}/admin/matches?city=pnq`);
   await page.getByRole("link", { name: "Introduce by hand" }).click();
@@ -338,11 +346,43 @@ async function handPick(page) {
   await alert.waitFor();
   const why = await alert.innerText();
   check("a pair that breaks a rule says which", /aren't looking to meet each other/.test(why), why);
+  check(
+    "looking members up by name isn't offered to a reviewer",
+    (await page.getByLabel("Find any member by first name").count()) === 0,
+    page.url(),
+  );
+  return people;
+}
+
+/** An owner can pick anyone by first name, whether or not a run has listed them. */
+async function byName(page, people) {
+  await page.goto(`${web}/admin/matches/introduce?city=pnq`);
+  const search = () => page.getByLabel("Find any member by first name");
+  const results = page.getByRole("list", { name: "Found by name" });
+  await search().fill("Chit");
+  await page.getByRole("button", { name: "Find" }).click();
+  await page.waitForURL(/q=Chit/);
+  await results.getByRole("link", { name: /^Chitra/ }).click();
+  await page.waitForURL(/a=/);
+  await search().fill("Bhar");
+  await page.getByRole("button", { name: "Find" }).click();
+  await page.waitForURL(/q=Bhar/);
+  await look(page, "introduce-search");
+  await results.getByRole("link", { name: /^Bharat/ }).click();
+  await page.waitForURL(/b=/);
+  await page.getByLabel("Note Chitra will see").fill("You both cycle to work.");
+  await page.getByLabel("Note Bharat will see").fill("You both cycle to work.");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Send introduction" }).click();
+  await page.waitForURL(/notice=introduced/);
+  const [a, b] = [people.Chitra, people.Bharat].sort();
+  const intro = psql(`select source || ',' || status from public.introductions where a_id = '${a}' and b_id = '${b}'`);
+  check("an owner introduces two members found by name", intro === "manual,sent", intro);
 }
 
 /** A booked date's chat with two held messages and one the model flagged. */
 async function heldMessages() {
-  clean();
+  reset();
   const people = [];
   for (const [phone, name, gender] of [
     [PHONES[0], "Farah", "woman"],
@@ -481,8 +521,6 @@ try {
   const venueId = await cafes(owner.page);
   await cancel(owner.page, venueId);
   await withoutScripts(await owner.context.cookies(), venueId);
-  check("venue pages: nothing blocked by the script policy", owner.blocked.length === 0, owner.blocked);
-  await owner.context.close();
 
   const reviewer = await visitor();
   await signInWithLink(reviewer.page, "matcher@e2e.test");
@@ -490,10 +528,12 @@ try {
   check("cafés are the owner's", new URL(reviewer.page.url()).searchParams.has("denied"), reviewer.page.url());
   // A run's scores list only members a run could still pair.
   psql("update public.cities set weekly_matching_open = true where code = 'pnq'");
-  await handPick(reviewer.page);
+  await byName(owner.page, await handPick(reviewer.page));
   await moderation(reviewer.page);
   await testRun(reviewer.page);
+  check("owner pages: nothing blocked by the script policy", owner.blocked.length === 0, owner.blocked);
   check("review pages: nothing blocked by the script policy", reviewer.blocked.length === 0, reviewer.blocked);
+  await owner.context.close();
   await reviewer.context.close();
 } finally {
   await browser.close();
