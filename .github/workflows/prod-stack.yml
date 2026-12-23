@@ -30,7 +30,8 @@ concurrency:
 jobs:
   stack:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    # About half an hour on four cores with warm caches; a runner starts cold.
+    timeout-minutes: 90
     env:
       SUPABASE_TELEMETRY_DISABLED: "1"
       NEXT_TELEMETRY_DISABLED: "1"
