@@ -531,14 +531,14 @@ isOneToOne: false
                   ]
                 },"event_rsvps": {
                   Row: {
-                    "checked_in_at": string | null,"created_at": string,"event_id": string,"status": string,"ticket_code": string,"user_id": string
+                    "checked_in_at": string | null,"created_at": string,"event_id": string,"guest_ref": string,"status": string,"ticket_code": string,"user_id": string,"waitlisted_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "checked_in_at"?: string | null,"created_at"?: string,"event_id": string,"status"?: string,"ticket_code"?: string,"user_id": string
+                    "checked_in_at"?: string | null,"created_at"?: string,"event_id": string,"guest_ref"?: string,"status"?: string,"ticket_code"?: string,"user_id": string,"waitlisted_at"?: string | null
                   }
                   Update: {
-                    "checked_in_at"?: string | null,"created_at"?: string,"event_id"?: string,"status"?: string,"ticket_code"?: string,"user_id"?: string
+                    "checked_in_at"?: string | null,"created_at"?: string,"event_id"?: string,"guest_ref"?: string,"status"?: string,"ticket_code"?: string,"user_id"?: string,"waitlisted_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -563,14 +563,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "age_max": number | null,"age_min": number | null,"approved_at": string | null,"capacity": number,"city_code": string,"created_at": string,"description": string | null,"ends_at": string,"id": string,"is_test": boolean,"partner_id": string,"picks_close_at": string,"price_paise": number,"starts_at": string,"target_women_share": number | null,"title": string,"venue_id": string | null
+                    "age_max": number | null,"age_min": number | null,"approved_at": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"capacity": number,"city_code": string,"created_at": string,"description": string | null,"ends_at": string,"id": string,"image_path": string | null,"is_test": boolean,"partner_id": string,"picks_close_at": string,"price_paise": number,"review_note": string | null,"starts_at": string,"submitted_at": string | null,"target_women_share": number | null,"title": string,"venue_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"capacity": number,"city_code": string,"created_at"?: string,"description"?: string | null,"ends_at": string,"id"?: string,"is_test"?: boolean,"partner_id": string,"picks_close_at": string,"price_paise"?: number,"starts_at": string,"target_women_share"?: number | null,"title": string,"venue_id"?: string | null
+                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity": number,"city_code": string,"created_at"?: string,"description"?: string | null,"ends_at": string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id": string,"picks_close_at": string,"price_paise"?: number,"review_note"?: string | null,"starts_at": string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title": string,"venue_id"?: string | null
                   }
                   Update: {
-                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"capacity"?: number,"city_code"?: string,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"id"?: string,"is_test"?: boolean,"partner_id"?: string,"picks_close_at"?: string,"price_paise"?: number,"starts_at"?: string,"target_women_share"?: number | null,"title"?: string,"venue_id"?: string | null
+                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity"?: number,"city_code"?: string,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id"?: string,"picks_close_at"?: string,"price_paise"?: number,"review_note"?: string | null,"starts_at"?: string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title"?: string,"venue_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1191,14 +1191,14 @@ isOneToOne: false
                   ]
                 },"partners": {
                   Row: {
-                    "city_code": string,"contact_email": string,"created_at": string,"id": string,"is_active": boolean,"kind": Database["public"]['Enums']["partner_kind"],"name": string,"share_bps": number,"share_months": number,"vetted_at": string | null
+                    "city_code": string,"contact_email": string,"created_at": string,"id": string,"is_active": boolean,"kind": Database["public"]['Enums']["partner_kind"],"name": string,"share_bps": number,"share_months": number,"vetted_at": string | null,"vetting": Json | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "city_code": string,"contact_email": string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"kind": Database["public"]['Enums']["partner_kind"],"name": string,"share_bps"?: number,"share_months"?: number,"vetted_at"?: string | null
+                    "city_code": string,"contact_email": string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"kind": Database["public"]['Enums']["partner_kind"],"name": string,"share_bps"?: number,"share_months"?: number,"vetted_at"?: string | null,"vetting"?: Json | null
                   }
                   Update: {
-                    "city_code"?: string,"contact_email"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"kind"?: Database["public"]['Enums']["partner_kind"],"name"?: string,"share_bps"?: number,"share_months"?: number,"vetted_at"?: string | null
+                    "city_code"?: string,"contact_email"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"kind"?: Database["public"]['Enums']["partner_kind"],"name"?: string,"share_bps"?: number,"share_months"?: number,"vetted_at"?: string | null,"vetting"?: Json | null
                   }
                   Relationships: [
                     {
@@ -1209,16 +1209,30 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
-                },"payments": {
+                },"payment_events": {
                   Row: {
-                    "amount_paise": number,"created_at": string,"date_id": string | null,"event_id": string | null,"id": string,"idempotency_key": string,"invoice_number": string | null,"purpose": string,"raw": Json | null,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"status": Database["public"]['Enums']["payment_status"],"updated_at": string,"user_id": string | null
+                    "applied_at": string | null,"error": string | null,"payload": NonNullable<Json>,"provider_event_id": string,"received_at": string,"type": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_paise": number,"created_at"?: string,"date_id"?: string | null,"event_id"?: string | null,"id"?: string,"idempotency_key": string,"invoice_number"?: string | null,"purpose": string,"raw"?: Json | null,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"updated_at"?: string,"user_id"?: string | null
+                    "applied_at"?: string | null,"error"?: string | null,"payload": NonNullable<Json>,"provider_event_id": string,"received_at"?: string,"type": string
                   }
                   Update: {
-                    "amount_paise"?: number,"created_at"?: string,"date_id"?: string | null,"event_id"?: string | null,"id"?: string,"idempotency_key"?: string,"invoice_number"?: string | null,"purpose"?: string,"raw"?: Json | null,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"updated_at"?: string,"user_id"?: string | null
+                    "applied_at"?: string | null,"error"?: string | null,"payload"?: NonNullable<Json>,"provider_event_id"?: string,"received_at"?: string,"type"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"payments": {
+                  Row: {
+                    "amount_paise": number,"checked_at": string | null,"created_at": string,"date_id": string | null,"event_id": string | null,"id": string,"idempotency_key": string,"invoice_number": string | null,"order_created_at": string | null,"pay_by": string | null,"problem": string | null,"purpose": string,"raw": Json | null,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"slot_id": string | null,"status": Database["public"]['Enums']["payment_status"],"updated_at": string,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_paise": number,"checked_at"?: string | null,"created_at"?: string,"date_id"?: string | null,"event_id"?: string | null,"id"?: string,"idempotency_key": string,"invoice_number"?: string | null,"order_created_at"?: string | null,"pay_by"?: string | null,"problem"?: string | null,"purpose": string,"raw"?: Json | null,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"updated_at"?: string,"user_id"?: string | null
+                  }
+                  Update: {
+                    "amount_paise"?: number,"checked_at"?: string | null,"created_at"?: string,"date_id"?: string | null,"event_id"?: string | null,"id"?: string,"idempotency_key"?: string,"invoice_number"?: string | null,"order_created_at"?: string | null,"pay_by"?: string | null,"problem"?: string | null,"purpose"?: string,"raw"?: Json | null,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1232,6 +1246,12 @@ isOneToOne: false
       columns: ["event_id"]
 isOneToOne: false
       referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "payments_slot_id_fkey"
+      columns: ["slot_id"]
+isOneToOne: false
+      referencedRelation: "venue_slots"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "payments_user_id_fkey"
@@ -1411,16 +1431,30 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"refunds": {
+                },"receipt_counters": {
                   Row: {
-                    "amount_paise": number,"created_at": string,"id": string,"payment_id": string,"razorpay_refund_id": string | null,"reason": string,"status": string
+                    "fy": string,"last": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_paise": number,"created_at"?: string,"id"?: string,"payment_id": string,"razorpay_refund_id"?: string | null,"reason": string,"status"?: string
+                    "fy": string,"last": number
                   }
                   Update: {
-                    "amount_paise"?: number,"created_at"?: string,"id"?: string,"payment_id"?: string,"razorpay_refund_id"?: string | null,"reason"?: string,"status"?: string
+                    "fy"?: string,"last"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"refunds": {
+                  Row: {
+                    "amount_paise": number,"attempts": number,"checked_at": string | null,"claimed_at": string | null,"created_at": string,"created_by": string | null,"id": string,"last_error": string | null,"next_attempt_at": string | null,"note": string | null,"payment_id": string,"processed_at": string | null,"razorpay_refund_id": string | null,"reason": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount_paise": number,"attempts"?: number,"checked_at"?: string | null,"claimed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_error"?: string | null,"next_attempt_at"?: string | null,"note"?: string | null,"payment_id": string,"processed_at"?: string | null,"razorpay_refund_id"?: string | null,"reason": string,"status"?: string
+                  }
+                  Update: {
+                    "amount_paise"?: number,"attempts"?: number,"checked_at"?: string | null,"claimed_at"?: string | null,"created_at"?: string,"created_by"?: string | null,"id"?: string,"last_error"?: string | null,"next_attempt_at"?: string | null,"note"?: string | null,"payment_id"?: string,"processed_at"?: string | null,"razorpay_refund_id"?: string | null,"reason"?: string,"status"?: string
                   }
                   Relationships: [
                     {
@@ -1667,6 +1701,9 @@ isOneToOne: false
 "account_by_email":
 { Args: { "p_email": string }; Returns: Json
                            },
+"add_share":
+{ Args: { "p_payment_id": string }; Returns: undefined
+                           },
 "admin_ack_alert":
 { Args: { "alert_id": string }; Returns: undefined
                            },
@@ -1684,6 +1721,12 @@ isOneToOne: false
                            },
 "admin_create_intro":
 { Args: { "a_id": string,"b_id": string,"note_for_a": string,"note_for_b": string }; Returns: Json
+                           },
+"admin_event_decide":
+{ Args: { "decision": string,"event_id": string,"note"?: string }; Returns: Json
+                           },
+"admin_events_queue":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "admin_home":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1708,6 +1751,33 @@ isOneToOne: false
                            },
 "admin_pair_action":
 { Args: { "action": string,"intro_id": string,"keep_id"?: string,"note_for_a"?: string,"note_for_b"?: string,"swap_with"?: string }; Returns: Json
+                           },
+"admin_partner_json":
+{ Args: { "p_partner_id": string }; Returns: Json
+                           },
+"admin_partner_save":
+{ Args: { "partner": Json }; Returns: Json
+                           },
+"admin_partner_user_remove":
+{ Args: { "user_id": string }; Returns: undefined
+                           },
+"admin_partner_users":
+{ Args: { "partner_id": string }; Returns: Json
+                           },
+"admin_partner_vet":
+{ Args: { "checklist": Json,"partner_id": string }; Returns: Json
+                           },
+"admin_partners":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_payment_json":
+{ Args: { "p_payment_id": string }; Returns: Json
+                           },
+"admin_payments":
+{ Args: { "status"?: string }; Returns: Json
+                           },
+"admin_refund":
+{ Args: { "amount_paise": number,"note": string,"payment_id": string }; Returns: Json
                            },
 "admin_report":
 { Args: { "report_id": string }; Returns: Json
@@ -1781,8 +1851,17 @@ isOneToOne: false
 "api_error":
 { Args: { "p_code": string,"p_detail": string,"p_status": number }; Returns: Json
                            },
+"apply_capture":
+{ Args: { "p_pay": Json }; Returns: string
+                           },
 "apply_no_show":
 { Args: { "p_claimant": string,"p_date_id": string }; Returns: undefined
+                           },
+"apply_payment_event":
+{ Args: { "p_event": Json }; Returns: string
+                           },
+"apply_refund":
+{ Args: { "p_refund": Json }; Returns: string
                            },
 "apply_verification_result":
 { Args: { "p_dob"?: string,"p_doc_last4"?: string,"p_face_score"?: number,"p_failure_reason"?: string,"p_gender"?: string,"p_legal_name"?: string,"p_liveness": boolean,"p_name_match"?: boolean,"p_passed": boolean,"p_provider_ref": string }; Returns: Json
@@ -1811,6 +1890,9 @@ isOneToOne: false
 "book_date":
 { Args: { "date_id": string,"slot_id": string }; Returns: Json
                            },
+"book_paid_date":
+{ Args: { "p_payment_id": string }; Returns: string
+                           },
 "caller_is_open":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -1828,6 +1910,9 @@ isOneToOne: false
                            },
 "cancel_date":
 { Args: { "date_id": string,"expected_refund"?: string,"reason"?: string }; Returns: Json
+                           },
+"cancel_event":
+{ Args: { "p_event_id": string,"p_reason": string }; Returns: undefined
                            },
 "cancel_stale_intros":
 { Args: { "p_city": string,"p_test"?: boolean,"p_week_start": string }; Returns: number
@@ -1889,7 +1974,16 @@ isOneToOne: false
 "claim_emails":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
+"claim_payment_checks":
+{ Args: { "p_limit"?: number,"p_now"?: string }; Returns: Json
+                           },
 "claim_push":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
+"claim_refund_checks":
+{ Args: { "p_limit"?: number,"p_now"?: string }; Returns: Json
+                           },
+"claim_refunds":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
 "claim_verification_checks":
@@ -1964,6 +2058,24 @@ isOneToOne: false
 "erase_old_evidence":
 { Args: { "p_now"?: string }; Returns: number
                            },
+"event_clock":
+{ Args: { "p_now"?: string }; Returns: Json
+                           },
+"event_field":
+{ Args: { "bad": (string)[],"p_form": Json,"p_key": string,"p_stored": string,"p_type": string }; Returns: Record<string, unknown>
+                           },
+"event_for_member":
+{ Args: { "p_event": Omit<Database["public"]['Tables']["events"]['Row'], Database["public"]['Tables']["events"]['ComputedFields']>,"p_user_id": string }; Returns: boolean
+                           },
+"event_has_room":
+{ Args: { "p_event": Omit<Database["public"]['Tables']["events"]['Row'], Database["public"]['Tables']["events"]['ComputedFields']>,"p_gender": Database["public"]['Enums']["gender"],"p_now"?: string }; Returns: boolean
+                           },
+"event_json":
+{ Args: { "p_event_id": string,"p_viewer": string }; Returns: Json
+                           },
+"event_peers":
+{ Args: { "p_event_id"?: string,"p_one": string,"p_two": string }; Returns: boolean
+                           },
 "excluded_shares":
 { Args: { "p_user_id": string }; Returns: Json
                            },
@@ -1975,6 +2087,9 @@ isOneToOne: false
                            },
 "flag":
 { Args: { "p_city"?: string,"p_key": string }; Returns: boolean
+                           },
+"format_rupees":
+{ Args: { "p_paise": number }; Returns: string
                            },
 "format_when":
 { Args: { "p_at": string }; Returns: string
@@ -1990,6 +2105,12 @@ isOneToOne: false
                            },
 "get_dates":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_event":
+{ Args: { "event_id": string }; Returns: Json
+                           },
+"get_event_people":
+{ Args: { "event_id": string }; Returns: Json
                            },
 "get_messages":
 { Args: { "before"?: string,"conversation_id": string,"page_size"?: number }; Returns: Json
@@ -2020,6 +2141,9 @@ isOneToOne: false
                            },
 "grant_access":
 { Args: { "p_by": string,"p_kind": string,"p_partner_id": string,"p_role": Database["public"]['Enums']["staff_role"],"p_user_id": string }; Returns: string
+                           },
+"guest_initial":
+{ Args: { "p_user_id": string }; Returns: string
                            },
 "hand_pick_problem":
 { Args: { "p_one": string,"p_two": string }; Returns: string
@@ -2081,6 +2205,9 @@ isOneToOne: false
 "is_test_phone":
 { Args: { "p_phone": string }; Returns: boolean
                            },
+"ist_month":
+{ Args: { "p_at": string }; Returns: string
+                           },
 "join_waitlist":
 { Args: { "city_code": string,"gender": Database["public"]['Enums']["gender"] }; Returns: Json
                            },
@@ -2091,6 +2218,9 @@ isOneToOne: false
 { Args: { "p": Json }; Returns: number
                            },
 "list_blocks":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"list_events":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "lock_my_date":
@@ -2127,6 +2257,34 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"lock_payment":
+{ Args: { "p_payment_id": string }; Returns: {
+              "amount_paise": number,
+"checked_at": string | null,
+"created_at": string,
+"date_id": string | null,
+"event_id": string | null,
+"id": string,
+"idempotency_key": string,
+"invoice_number": string | null,
+"order_created_at": string | null,
+"pay_by": string | null,
+"problem": string | null,
+"purpose": string,
+"raw": Json | null,
+"razorpay_order_id": string | null,
+"razorpay_payment_id": string | null,
+"slot_id": string | null,
+"status": Database["public"]['Enums']["payment_status"],
+"updated_at": string,
+"user_id": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "payments"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "mark_drop_seen":
 { Args: { "run_id": string }; Returns: undefined
                            },
@@ -2146,6 +2304,9 @@ isOneToOne: false
                            },
 "meets_preference":
 { Args: { "p_attribute": string,"p_other": Omit<Database["public"]['Tables']["profiles"]['Row'], Database["public"]['Tables']["profiles"]['ComputedFields']>,"p_travel_minutes": number,"p_value": Json }; Returns: boolean
+                           },
+"member_can_attend":
+{ Args: { "p_user_id": string }; Returns: boolean
                            },
 "member_can_meet":
 { Args: { "p_user_id": string }; Returns: boolean
@@ -2182,6 +2343,9 @@ isOneToOne: false
 "next_drop_at":
 { Args: { "p_now"?: string }; Returns: string
                            },
+"next_receipt_number":
+{ Args: { "p_now"?: string }; Returns: string
+                           },
 "normalize_code":
 { Args: { "p_code": string }; Returns: string
                            },
@@ -2214,6 +2378,51 @@ isOneToOne: false
 "pair_is_excluded":
 { Args: { "p_one": string,"p_two": string }; Returns: boolean
                            },
+"partner_check_in":
+{ Args: { "event_id": string,"ticket_code": string }; Returns: Json
+                           },
+"partner_code_create":
+{ Args: { "code"?: string,"event_id"?: string,"max_uses"?: number }; Returns: Json
+                           },
+"partner_code_json":
+{ Args: { "p_code": string }; Returns: Json
+                           },
+"partner_codes_list":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"partner_dashboard":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"partner_event_cancel":
+{ Args: { "event_id": string,"reason": string }; Returns: undefined
+                           },
+"partner_event_json":
+{ Args: { "p_event_id": string }; Returns: Json
+                           },
+"partner_event_save":
+{ Args: { "event": Json,"submit"?: boolean }; Returns: Json
+                           },
+"partner_events_list":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"partner_figures":
+{ Args: { "p_partner_id": string,"p_since": string }; Returns: Json
+                           },
+"partner_guest_list":
+{ Args: { "event_id": string }; Returns: Json
+                           },
+"partner_is_held":
+{ Args: { "p_partner_id": string }; Returns: boolean
+                           },
+"partner_is_hidden":
+{ Args: { "p_partner_id": string }; Returns: boolean
+                           },
+"partner_is_live":
+{ Args: { "p_partner_id": string }; Returns: boolean
+                           },
+"partner_ledger_list":
+{ Args: { "month"?: string }; Returns: Json
+                           },
 "payments_on":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -2231,8 +2440,14 @@ isOneToOne: false
 "pick_slots":
 { Args: { "p_exclude"?: (string)[],"p_intro_id": string }; Returns: (string)[]
                            },
+"picks_open":
+{ Args: { "p_event": Omit<Database["public"]['Tables']["events"]['Row'], Database["public"]['Tables']["events"]['ComputedFields']>,"p_now"?: string }; Returns: boolean
+                           },
 "preference_is_valid":
 { Args: { "p_attribute": string,"p_value": Json }; Returns: boolean
+                           },
+"promote_waitlist":
+{ Args: { "p_event_id": string,"p_now"?: string }; Returns: number
                            },
 "public_file_url":
 { Args: { "p_bucket": string,"p_path": string }; Returns: string
@@ -2263,6 +2478,15 @@ isOneToOne: false
                            },
 "record_chat_screen":
 { Args: { "p_message_id": string,"p_verdict": string }; Returns: undefined
+                           },
+"record_payment_event":
+{ Args: { "p_event": Json,"p_event_id": string }; Returns: string
+                           },
+"record_payment_order":
+{ Args: { "p_order_id": string,"p_payment_id": string }; Returns: string
+                           },
+"record_refund_failure":
+{ Args: { "p_error": string,"p_final"?: boolean,"p_refund_id": string }; Returns: undefined
                            },
 "record_sends":
 { Args: { "p_results": Json }; Returns: undefined
@@ -2306,6 +2530,9 @@ isOneToOne: false
 "report_deadline":
 { Args: { "p_from": string,"p_priority": Database["public"]['Enums']["report_priority"] }; Returns: string
                            },
+"report_payment_keys":
+{ Args: { "p_present": boolean }; Returns: undefined
+                           },
 "report_user":
 { Args: { "also_block"?: boolean,"category": string,"context_id": string,"context_type": string,"details"?: string,"reported_id": string }; Returns: Json
                            },
@@ -2315,6 +2542,37 @@ isOneToOne: false
 "request_new_times":
 { Args: { "date_id": string }; Returns: Json
                            },
+"require_attendee":
+{ Args: { "p_event_id": string,"p_user_id": string }; Returns: {
+              "age_max": number | null,
+"age_min": number | null,
+"approved_at": string | null,
+"cancel_reason": string | null,
+"cancelled_at": string | null,
+"capacity": number,
+"city_code": string,
+"created_at": string,
+"description": string | null,
+"ends_at": string,
+"id": string,
+"image_path": string | null,
+"is_test": boolean,
+"partner_id": string,
+"picks_close_at": string,
+"price_paise": number,
+"review_note": string | null,
+"starts_at": string,
+"submitted_at": string | null,
+"target_women_share": number | null,
+"title": string,
+"venue_id": string | null
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "events"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "require_consented_member":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -2322,6 +2580,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "require_member":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"require_partner":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
 "require_staff":
@@ -2336,11 +2597,17 @@ isOneToOne: false
 "respond_to_intro":
 { Args: { "intro_id": string,"kind": string,"note"?: string,"pass_reason"?: string,"target_id"?: string,"target_type"?: string }; Returns: Json
                            },
+"reverse_share":
+{ Args: { "p_refund_id": string }; Returns: undefined
+                           },
 "review_mini_profile":
 { Args: { "p_user_id": string }; Returns: Json
                            },
 "revoke_share_link":
 { Args: { "date_id": string }; Returns: undefined
+                           },
+"rsvp_event":
+{ Args: { "event_id": string,"going": boolean }; Returns: Json
                            },
 "run_checkins":
 { Args: { "p_now"?: string }; Returns: number
@@ -2389,6 +2656,9 @@ isOneToOne: false
 "send_message":
 { Args: { "body": string,"conversation_id": string,"id": string }; Returns: Json
                            },
+"send_receipt":
+{ Args: { "p_payment_id": string }; Returns: undefined
+                           },
 "set_pause":
 { Args: { "paused": boolean }; Returns: Json
                            },
@@ -2399,7 +2669,7 @@ isOneToOne: false
 { Args: { "p_intro_id": string,"p_slot_id": string }; Returns: boolean
                            },
 "slot_json":
-{ Args: { "p_available": boolean,"p_slot_id": string,"p_viewer": string }; Returns: Json
+{ Args: { "p_available": boolean,"p_other"?: string,"p_slot_id": string,"p_viewer": string }; Returns: Json
                            },
 "slot_return":
 { Args: { "p_slot_id": string }; Returns: undefined
@@ -2413,6 +2683,9 @@ isOneToOne: false
 "sms_result":
 { Args: { "p_id": string,"p_ok": boolean }; Returns: undefined
                            },
+"start_date_payment":
+{ Args: { "p_date_id": string,"p_user_id": string }; Returns: Json
+                           },
 "start_event_runs":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -2424,6 +2697,9 @@ isOneToOne: false
                            },
 "start_weekly_runs":
 { Args: { "p_now"?: string }; Returns: number
+                           },
+"submit_event_picks":
+{ Args: { "event_id": string,"picked_ids": (string)[] }; Returns: Json
                            },
 "submit_feedback":
 { Args: { "comment"?: string,"date_id": string,"felt_safe"?: boolean,"matched_profile"?: string,"meet_again"?: string,"other_showed_up": boolean }; Returns: Json
@@ -2463,6 +2739,9 @@ isOneToOne: false
                            },
 "verification_step":
 { Args: { "p_ref": string,"p_selfie"?: boolean,"p_state"?: Json,"p_step"?: string }; Returns: undefined
+                           },
+"vetting_complete":
+{ Args: { "p_vetting": Json }; Returns: boolean
                            },
 "waitlist_band":
 { Args: { "p_entry": Omit<Database["public"]['Tables']["waitlist"]['Row'], Database["public"]['Tables']["waitlist"]['ComputedFields']> }; Returns: string

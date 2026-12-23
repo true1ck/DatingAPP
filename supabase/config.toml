@@ -489,3 +489,19 @@ import_map = "./functions/deno.json"
 [functions.admin-invite-user]
 verify_jwt = false
 import_map = "./functions/deno.json"
+
+[functions.payments-create-order]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.razorpay-webhook]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.payments-reconcile]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.refunds-send]
+verify_jwt = false
+import_map = "./functions/deno.json"

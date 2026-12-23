@@ -76,6 +76,7 @@ class _PassSheetState extends ConsumerState<PassSheet> {
           contextId: intro.introId,
           userId: intro.other.id,
         ),
+        extra: intro.other.firstName,
       ),
     );
   }

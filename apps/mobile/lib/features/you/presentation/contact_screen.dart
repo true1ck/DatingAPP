@@ -1,0 +1,141 @@
+/// A message to Mila. The answer to it is a reference, not a promise.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mila/app/links.dart';
+import 'package:mila/core/config.dart';
+import 'package:mila/core/errors.dart';
+import 'package:mila/data/providers.dart';
+import 'package:mila/features/you/presentation/you_page.dart';
+import 'package:mila/l10n/app_localizations.dart';
+import 'package:mila/ui/mila_ui.dart';
+
+const _min = 10;
+const _max = 2000;
+
+class ContactScreen extends ConsumerStatefulWidget {
+  const new({super.key});
+
+  @override
+  ConsumerState<ContactScreen> createState() => _ContactScreenState();
+}
+
+class _ContactScreenState extends ConsumerState<ContactScreen> {
+  final _message = TextEditingController();
+  SupportTopic? _topic;
+  bool _sending = false;
+  AppError? _error;
+  String? _reference;
+
+  @override
+  void dispose() {
+    _message.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send(SupportTopic topic) async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final repository = ref.read(accountRepositoryProvider);
+    final result = await Result.guard(
+      () => repository.contactSupport(topic, _message.text.trim()),
+    );
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      switch (result) {
+        case Ok(:final value):
+          _reference = value;
+        case Failed(:final error):
+          _error = error;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final reference = _reference;
+    if (reference != null) {
+      return YouPage(
+        title: l10n.youSentTitle,
+        backTo: Paths.help,
+        footer: MilaButton(
+          label: l10n.youDone,
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go(Paths.help),
+        ),
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Note(l10n.youSentReference(reference)),
+          ),
+        ],
+      );
+    }
+
+    final topic = _topic;
+    final length = _message.text.trim().characters.length;
+    final email = ref.watch(configProvider).value?.supportEmail ?? '';
+    return YouPage(
+      title: l10n.youContactTitle,
+      backTo: Paths.help,
+      // A message that did not go says so beside the button, with the other
+      // way to reach someone.
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_error case final error?) ...[
+            Problem(error),
+            if (email.isNotEmpty) Note(l10n.youWriteTo(email)),
+            const SizedBox(height: 12),
+          ],
+          MilaButton(
+            label: l10n.youSendMessage,
+            loading: _sending,
+            onPressed: topic != null && length >= _min && length <= _max
+                ? () => unawaited(_send(topic))
+                : null,
+          ),
+        ],
+      ),
+      children: [
+        if (topic == SupportTopic.safety) ...[
+          const EmergencyRow(),
+          const SizedBox(height: 16),
+        ],
+        for (final value in SupportTopic.values)
+          RadioRow(
+            title: switch (value) {
+              SupportTopic.help => l10n.youTopicHelp,
+              SupportTopic.payment => l10n.youTopicPayment,
+              SupportTopic.safety => l10n.youTopicSafety,
+              SupportTopic.grievance => l10n.youTopicGrievance,
+              SupportTopic.privacy => l10n.youTopicPrivacy,
+            },
+            selected: value == topic,
+            onTap: _sending ? null : () => setState(() => _topic = value),
+          ),
+        const SizedBox(height: 20),
+        MilaField(
+          controller: _message,
+          label: l10n.youMessage,
+          helperText: l10n.youMessageHint(_min),
+          maxLength: _max,
+          counterLabel: l10n.youMessageCounter,
+          minLines: 4,
+          maxLines: null,
+          enabled: !_sending,
+          onChanged: (_) => setState(() {}),
+        ),
+      ],
+    );
+  }
+}

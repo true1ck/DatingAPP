@@ -1,0 +1,521 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mila/core/errors.dart';
+import 'package:mila/core/platform/platform.dart';
+import 'package:mila/data/providers.dart';
+
+import '../../support/app.dart';
+import '../../support/devices.dart';
+import '../../support/json.dart';
+import '../../support/surfaces.dart';
+
+Future<void> _open(
+  WidgetTester tester,
+  TestApp app,
+  String path, {
+  Device? on,
+}) async {
+  await app.pump(tester, on: on);
+  app.router.go(path);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _show(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester tester, Finder finder) async {
+  await _show(tester, finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+bool _enabled(WidgetTester tester, String label) => tester
+    .widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text(label),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+    )
+    .enabled;
+
+NotificationItem _item({
+  String id = 'n1',
+  String kind = 'date_booked',
+  String title = 'Your date is booked',
+  String? route = '/dates/$dateId',
+  bool read = false,
+}) => NotificationItem.fromJson({
+  'id': id,
+  'kind': kind,
+  'title': title,
+  'body': 'Saturday at five.',
+  'route': route,
+  'at': '2026-12-22T10:00:00+00:00',
+  'read': read,
+});
+
+MyReport _report() => MyReport.fromJson(const {
+  'id': 'abcdef12-0000-4000-8000-000000000000',
+  'context_type': 'intro',
+  'category': 'scam',
+  'details': null,
+  'status': 'in_review',
+  'created_at': '2026-12-20T10:00:00+00:00',
+});
+
+ConsentRecord _consent(String purpose, {required bool granted}) =>
+    ConsentRecord.fromJson({
+      'purpose': purpose,
+      'granted': granted,
+      'notice_version': 'v2',
+      'at': '2026-12-01T10:00:00+00:00',
+    });
+
+PaymentRecord _payment() => PaymentRecord.fromJson(
+  const {
+    'id': 'payment-1',
+    'date_id': dateId,
+    'event_id': null,
+    'purpose': 'date_pass',
+    'amount_paise': 39900,
+    'status': 'refunded',
+    'invoice_number': 'M-0001',
+    'created_at': '2026-12-20T10:00:00+00:00',
+    'updated_at': '2026-12-20T10:00:00+00:00',
+  },
+  refunds: [
+    RefundRecord.fromJson(const {
+      'id': 'refund-1',
+      'payment_id': 'payment-1',
+      'amount_paise': 39900,
+      'reason': 'cancelled',
+      'status': 'processed',
+      'created_at': '2026-12-21T10:00:00+00:00',
+    }),
+  ],
+);
+
+void main() {
+  group('the You tab', () {
+    testWidgets('shows who you are and the way to everything', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you');
+
+      expect(find.text('Asha, 30'), findsOneWidget);
+      expect(find.text('Verified · Pune'), findsOneWidget);
+      expect(
+        find.textContaining('more photos, job, education'),
+        findsOneWidget,
+      );
+      for (final row in [
+        'Edit profile',
+        'See your profile as others do',
+        'What matters to you',
+        'Your interview answers',
+        'Invites',
+        'Updates',
+        'Notifications',
+        'Privacy',
+        'Help and safety',
+        'Sign out',
+        'Version 1.0.0',
+      ]) {
+        expect(find.text(row), findsWidgets, reason: row);
+      }
+      // The pass is off and nothing was ever paid.
+      expect(find.text('Receipts'), findsNothing);
+    });
+
+    testWidgets('receipts show once something was paid', (tester) async {
+      final app = TestApp.member();
+      app.payments.records = [_payment()];
+      await _open(tester, app, '/you');
+
+      await _tap(tester, find.text('Receipts'));
+      expect(find.text('₹399 for a date'), findsOneWidget);
+      expect(find.textContaining('Invoice M-0001'), findsOneWidget);
+      expect(find.textContaining('Refund of ₹399 on'), findsOneWidget);
+    });
+
+    testWidgets('pausing stops new introductions', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you');
+      app.onboarding.current = Onboarding.fromJson(
+        onboardingJson('paused', '/intros'),
+      );
+
+      await _tap(tester, find.text('Matching'));
+
+      expect(app.account.calls, contains('setPause true'));
+      expect(
+        find.text("Paused. You won't get new introductions."),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a pause that did not happen says why', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you');
+      app.account.failWith = const NetworkError();
+
+      await _tap(tester, find.text('Matching'));
+
+      expect(find.textContaining('No connection'), findsOneWidget);
+      expect(find.text('On. You can get new introductions.'), findsOneWidget);
+    });
+
+    testWidgets('signing out asks first', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you');
+
+      await _tap(tester, find.text('Sign out'));
+      expect(find.text('Sign out?'), findsOneWidget);
+      await _tap(tester, find.text('Sign out').last);
+
+      expect(app.location, '/welcome');
+    });
+  });
+
+  group('updates', () {
+    testWidgets('empty', (tester) async {
+      await _open(tester, TestApp.member(), '/you/updates');
+      expect(find.text('Nothing yet.'), findsOneWidget);
+    });
+
+    testWidgets('new ones are marked read and lead where they say', (
+      tester,
+    ) async {
+      final app = TestApp.member();
+      app.account.items = [_item()];
+      await _open(tester, app, '/you/updates');
+
+      expect(find.textContaining('New · '), findsOneWidget);
+      expect(app.account.calls, contains('markNotificationsRead all'));
+      await _tap(tester, find.text('Your date is booked'));
+      expect(app.location, '/dates/$dateId');
+    });
+
+    testWidgets('older ones can be shown', (tester) async {
+      final app = TestApp.member();
+      app.account.items = [
+        for (var i = 0; i < 30; i++) _item(id: 'n$i', title: 'Note $i'),
+      ];
+      await _open(tester, app, '/you/updates');
+      app.account.items = [_item(id: 'old', title: 'The oldest', read: true)];
+
+      await _tap(tester, find.text('Show older'));
+
+      await _show(tester, find.text('The oldest'));
+      expect(find.text('Show older'), findsNothing);
+    });
+
+    testWidgets('a failed load can be tried again', (tester) async {
+      final app = TestApp.member();
+      await app.pump(tester);
+      app.account.failWith = const ServerError(retryable: false);
+      app.router.go('/you/updates');
+      await tester.pumpAndSettle();
+
+      app.account
+        ..failWith = null
+        ..items = [_item()];
+      await _tap(tester, find.text('Try again'));
+      expect(find.text('Your date is booked'), findsOneWidget);
+    });
+  });
+
+  group('notification settings', () {
+    testWidgets('saves a choice, and puts it back if it fails', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you/notifications');
+      expect(find.text('Notifications are on.'), findsOneWidget);
+      expect(find.text('Safety check-ins are always on.'), findsOneWidget);
+
+      await _tap(tester, find.text('Reminders'));
+      expect(app.account.settings.reminders, isFalse);
+
+      app.account.failWith = const NetworkError();
+      await _tap(tester, find.text('Events'));
+      expect(find.textContaining('No connection'), findsOneWidget);
+      expect(app.account.settings.events, isTrue);
+    });
+
+    testWidgets('asks for permission when not yet asked', (tester) async {
+      final app = TestApp.member()..push.status = PushPermission.notAsked;
+      await _open(tester, app, '/you/notifications');
+
+      app.push.status = PushPermission.granted;
+      await _tap(tester, find.text('Turn on notifications'));
+      expect(find.text('Notifications are on.'), findsOneWidget);
+    });
+  });
+
+  group('invites', () {
+    testWidgets('makes one and shares the link', (tester) async {
+      final app = TestApp.member();
+      app.account.inviteList = [
+        InviteRecord.fromJson(const {
+          'code': 'USED01',
+          'redeemed_at': '2026-12-10T00:00:00+00:00',
+          'expires_at': '2026-12-15T00:00:00+00:00',
+          'created_at': '2026-12-01T00:00:00+00:00',
+        }),
+      ];
+      await _open(tester, app, '/you/invites');
+      expect(find.text('3 invites left.'), findsOneWidget);
+      expect(find.textContaining('Used on'), findsOneWidget);
+
+      await _tap(tester, find.text('Invite someone'));
+
+      expect(app.account.calls, contains('createInvite'));
+      expect(app.sharer.shared.single, contains('https://site.test/i/INVITE1'));
+    });
+
+    testWidgets('none left', (tester) async {
+      final app = TestApp.member();
+      app.profile.profile = OwnProfile.fromJson({
+        ...profileJson(),
+        'invites_left': 0,
+      });
+      await _open(tester, app, '/you/invites');
+
+      expect(find.text('No invites left.'), findsOneWidget);
+      expect(find.text("You haven't invited anyone."), findsOneWidget);
+      expect(_enabled(tester, 'Invite someone'), isFalse);
+    });
+  });
+
+  group('privacy', () {
+    testWidgets('private photos and optional consents', (tester) async {
+      final app = TestApp.member();
+      app.consent.records = [_consent('marketing', granted: true)];
+      await _open(tester, app, '/you/privacy');
+
+      await _tap(tester, find.text('Keep my photos private'));
+      expect(app.profile.calls, isNotEmpty);
+      expect(app.account.calls, contains('setPrivatePhotos true'));
+
+      await _tap(tester, find.text('News and offers'));
+      expect(app.consent.calls, contains('setConsent marketing false'));
+      await _tap(tester, find.text('Usage data'));
+      expect(app.consent.calls, contains('setConsent analytics true'));
+    });
+
+    testWidgets('names who to complain to', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you/privacy');
+
+      await _tap(tester, find.text('Officer'));
+      expect(app.hosted.opened.single.toString(), 'mailto:officer@site.test');
+    });
+
+    testWidgets('a copy of my data is asked for', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you/privacy');
+
+      app.account.export = ExportStatus.fromJson(const {
+        'request_id': 'export-1',
+        'status': 'pending',
+      });
+      await _tap(tester, find.text('Request my data'));
+
+      expect(app.account.calls, contains('requestExport'));
+      expect(
+        find.text('Your copy is being prepared. It will appear here.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a ready copy is downloaded', (tester) async {
+      final app = TestApp.member();
+      app.account.export = ExportStatus.fromJson(const {
+        'request_id': 'export-1',
+        'status': 'done',
+        'expires_at': '2026-12-30T10:00:00+00:00',
+      });
+      await _open(tester, app, '/you/privacy');
+
+      await _tap(tester, find.text('Download'));
+
+      expect(app.account.calls, contains('exportDownloadUrl export-1'));
+      expect(app.hosted.opened.single.toString(), 'https://site.test/export');
+    });
+  });
+
+  group('blocked people', () {
+    testWidgets('unblocks after asking', (tester) async {
+      final app = TestApp.member();
+      app.safety.blocked = [
+        BlockedMember.fromJson(const {
+          'id': otherId,
+          'first_name': 'Ravi',
+          'blocked_at': '2026-12-20T10:00:00+00:00',
+        }),
+      ];
+      await _open(tester, app, '/you/privacy/blocked');
+
+      await _tap(tester, find.text('Unblock'));
+      expect(find.text('Unblock Ravi?'), findsOneWidget);
+      app.safety.blocked = [];
+      await _tap(tester, find.text('Unblock').last);
+
+      expect(app.safety.calls, contains('unblock $otherId'));
+      expect(find.text("You haven't blocked anyone."), findsOneWidget);
+    });
+  });
+
+  group('deleting the account', () {
+    testWidgets('needs the word, then says when it is erased', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you/privacy/delete');
+      expect(_enabled(tester, 'Delete my account'), isFalse);
+
+      await tester.enterText(find.byType(EditableText), 'DELETE');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Delete my account').last);
+
+      expect(app.account.calls, contains('deleteAccount false'));
+      expect(find.text('Your account is closed.'), findsOneWidget);
+      expect(find.textContaining('erased on 22 January'), findsOneWidget);
+
+      await _tap(tester, find.text('Done'));
+      expect(app.location, '/welcome');
+    });
+
+    testWidgets('asks once more when a date is near', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you/privacy/delete');
+      await tester.enterText(find.byType(EditableText), 'DELETE');
+      await tester.pumpAndSettle();
+      app.account.failWith = const RuleError('active_date_soon');
+      await _tap(tester, find.text('Delete my account').last);
+
+      expect(
+        find.text('You have a date soon. Deleting now cancels it.'),
+        findsOneWidget,
+      );
+      app.account.failWith = null;
+      await _tap(tester, find.text('Delete and cancel my date'));
+      expect(app.account.calls, contains('deleteAccount true'));
+    });
+  });
+
+  group('help', () {
+    testWidgets('numbers come first and work offline', (tester) async {
+      final app = TestApp.member();
+      app.safety.reports = [_report()];
+      await _open(tester, app, '/you/help');
+      app.network.add(false);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Call 112'));
+      expect(app.dialler.called, ['112']);
+      expect(find.textContaining('team'), findsNothing);
+      await _show(tester, find.text('Being reviewed · R-ABCDEF12'));
+    });
+
+    testWidgets('contact support gives a reference', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you/help/contact');
+      expect(_enabled(tester, 'Send message'), isFalse);
+
+      await _tap(tester, find.text('Safety'));
+      expect(find.text('Call 112'), findsOneWidget);
+      await _show(tester, find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), 'Something happened.');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Send message'));
+
+      expect(app.account.calls, contains('contactSupport safety'));
+      expect(find.text('Your reference is S-0001.'), findsOneWidget);
+    });
+
+    testWidgets('a message that did not go offers email', (tester) async {
+      final app = TestApp.member();
+      // On the smallest screen: the reason is beside the button.
+      await _open(tester, app, '/you/help/contact', on: Devices.small);
+      await _tap(tester, find.text('A complaint'));
+      await _show(tester, find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), 'Something happened.');
+      await tester.pumpAndSettle();
+      app.account.failWith = const ServerError(
+        retryable: false,
+        code: 'server_outdated',
+      );
+      await _tap(tester, find.text('Send message'));
+
+      expect(
+        find.text('You can also write to help@site.test.').hitTestable(),
+        findsOneWidget,
+      );
+      expect(app.location, '/you/help/contact');
+    });
+  });
+
+  group('fits every window', () {
+    for (final device in [
+      Devices.small,
+      Devices.phone,
+      Devices.foldFlat,
+      Devices.landscape,
+    ]) {
+      for (final scale in [1.0, 2.0]) {
+        testWidgets('$device at $scale', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearAllTestValues);
+          final semantics = tester.ensureSemantics();
+          final app = TestApp.member();
+          app.payments.records = [_payment()];
+          app.safety.reports = [_report()];
+          app.account
+            ..items = [_item()]
+            ..inviteList = [
+              InviteRecord.fromJson(const {
+                'code': 'OPEN01',
+                'redeemed_at': null,
+                'expires_at': '2027-01-15T00:00:00+00:00',
+                'created_at': '2026-12-01T00:00:00+00:00',
+              }),
+            ]
+            ..export = ExportStatus.fromJson(const {
+              'request_id': 'export-1',
+              'status': 'done',
+              'expires_at': '2026-12-30T10:00:00+00:00',
+            });
+          app.safety.blocked = [
+            BlockedMember.fromJson(const {
+              'id': otherId,
+              'first_name': 'Ravi',
+              'blocked_at': '2026-12-20T10:00:00+00:00',
+            }),
+          ];
+          await app.pump(tester, on: device);
+          for (final path in [
+            '/you',
+            '/you/updates',
+            '/you/notifications',
+            '/you/invites',
+            '/you/receipts',
+            '/you/privacy',
+            '/you/privacy/blocked',
+            '/you/privacy/delete',
+            '/you/help',
+            '/you/help/contact',
+          ]) {
+            app.router.go(path);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: path);
+            expectNoBareText(tester);
+            await expectLater(
+              tester,
+              meetsGuideline(labeledTapTargetGuideline),
+            );
+          }
+          semantics.dispose();
+        });
+      }
+    }
+  });
+}

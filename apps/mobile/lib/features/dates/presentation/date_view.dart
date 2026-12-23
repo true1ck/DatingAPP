@@ -177,6 +177,7 @@ class DateView extends ConsumerWidget {
                       contextId: id,
                       userId: other.id,
                     ),
+                    extra: name,
                   ),
                 ),
               ),

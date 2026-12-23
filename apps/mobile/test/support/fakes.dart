@@ -426,6 +426,11 @@ final class FakeChatRepository extends Faked implements ChatRepository {
 final class FakeSafetyRepository extends Faked implements SafetyRepository {
   List<BlockedMember> blocked = [];
   List<MyReport> reports = [];
+  DateTime? shared;
+
+  @override
+  Future<DateTime?> sharedUntil(String dateId) =>
+      answer('sharedUntil $dateId', () => shared);
 
   @override
   Future<CheckinResult> checkin(String dateId, CheckinAnswer answer_) => answer(
@@ -441,17 +446,19 @@ final class FakeSafetyRepository extends Faked implements SafetyRepository {
   );
 
   @override
-  Future<ShareLink> createShareLink(String dateId) => answer(
-    'createShareLink $dateId',
-    () => ShareLink.fromJson(const {
-      'url': 'https://site.test/s/token',
-      'expires_at': '2026-12-28T12:00:00+00:00',
-    }),
-  );
+  Future<ShareLink> createShareLink(String dateId) =>
+      answer('createShareLink $dateId', () {
+        final link = ShareLink.fromJson(const {
+          'url': 'https://site.test/s/token',
+          'expires_at': '2026-12-28T12:00:00+00:00',
+        });
+        shared = link.expiresAt;
+        return link;
+      });
 
   @override
   Future<void> revokeShareLink(String dateId) =>
-      done('revokeShareLink $dateId');
+      answer('revokeShareLink $dateId', () => shared = null);
 
   @override
   Future<FeedbackResult> submitFeedback(String dateId, DateFeedback feedback) =>

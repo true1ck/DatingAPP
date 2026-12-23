@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mila/ui/adaptive/photo_layout.dart';
 import 'package:mila/ui/components/button.dart';
 import 'package:mila/ui/components/full_bleed_photo.dart';
+import 'package:mila/ui/components/icons.dart';
 import 'package:mila/ui/components/verified_tick.dart';
 import 'package:mila/ui/theme.dart';
 import 'package:mila/ui/tokens/context.dart';
@@ -69,8 +70,10 @@ class IntroStory extends StatefulWidget {
     this.index = 0,
     this.onIndexChanged,
     this.onPass,
+    this.moreLabel,
+    this.onMore,
     super.key,
-  });
+  }) : assert(onMore == null || moreLabel != null, 'The button needs a label');
 
   final List<IntroCard> intros;
 
@@ -80,6 +83,10 @@ class IntroStory extends StatefulWidget {
   final String passLabel;
   final ValueChanged<int>? onPass;
   final ValueChanged<int> onSeeProfile;
+
+  /// Report or block this person; null shows no button.
+  final ValueChanged<int>? onMore;
+  final String? moreLabel;
 
   @override
   State<IntroStory> createState() => _IntroStoryState();
@@ -203,6 +210,15 @@ class _IntroStoryState extends State<IntroStory> {
                     ],
                   ),
                 ),
+                if (widget.onMore case final more?)
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: IconButton(
+                      onPressed: () => more(index),
+                      tooltip: widget.moreLabel,
+                      icon: MilaIcon(MilaIcons.more, size: 26, color: white),
+                    ),
+                  ),
               ],
             ),
           );

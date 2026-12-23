@@ -3,70 +3,69 @@ library;
 
 import 'package:go_router/go_router.dart';
 import 'package:mila/app/links.dart';
-import 'package:mila/core/placeholder.dart';
+import 'package:mila/features/you/presentation/blocked_screen.dart';
+import 'package:mila/features/you/presentation/contact_screen.dart';
+import 'package:mila/features/you/presentation/delete_screen.dart';
+import 'package:mila/features/you/presentation/help_screen.dart';
+import 'package:mila/features/you/presentation/invites_screen.dart';
+import 'package:mila/features/you/presentation/notification_settings_screen.dart';
+import 'package:mila/features/you/presentation/privacy_screen.dart';
+import 'package:mila/features/you/presentation/receipts_screen.dart';
+import 'package:mila/features/you/presentation/updates_screen.dart';
+import 'package:mila/features/you/presentation/you_screen.dart';
 
 /// The fourth tab. [children] are other features' routes under `/you`.
 List<RouteBase> youRoutes({required List<RouteBase> children}) => [
   GoRoute(
     path: '/you',
-    builder: (context, state) =>
-        PlaceholderScreen(title: (l10n) => l10n.youTitle),
+    builder: (context, state) => const YouScreen(),
     routes: [
       GoRoute(
         path: 'invites',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) =>
-            PlaceholderScreen(title: (l10n) => l10n.youInvitesTitle),
+        builder: (context, state) => const InvitesScreen(),
       ),
       GoRoute(
         path: 'updates',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) =>
-            PlaceholderScreen(title: (l10n) => l10n.youUpdatesTitle),
+        builder: (context, state) => const UpdatesScreen(),
       ),
       GoRoute(
         path: 'notifications',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) =>
-            PlaceholderScreen(title: (l10n) => l10n.youNotificationsTitle),
+        builder: (context, state) => const NotificationSettingsScreen(),
       ),
       GoRoute(
         path: 'receipts',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) =>
-            PlaceholderScreen(title: (l10n) => l10n.youReceiptsTitle),
+        builder: (context, state) => const ReceiptsScreen(),
       ),
       GoRoute(
         path: 'privacy',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) =>
-            PlaceholderScreen(title: (l10n) => l10n.youPrivacyTitle),
+        builder: (context, state) => const PrivacyScreen(),
         routes: [
           GoRoute(
             path: 'blocked',
             parentNavigatorKey: rootNavigatorKey,
-            builder: (context, state) =>
-                PlaceholderScreen(title: (l10n) => l10n.youBlockedTitle),
+            builder: (context, state) => const BlockedPeopleScreen(),
           ),
           GoRoute(
             path: 'delete',
             parentNavigatorKey: rootNavigatorKey,
-            builder: (context, state) =>
-                PlaceholderScreen(title: (l10n) => l10n.youDeleteTitle),
+            builder: (context, state) => const DeleteAccountScreen(),
           ),
         ],
       ),
       GoRoute(
         path: 'help',
         parentNavigatorKey: rootNavigatorKey,
-        builder: (context, state) =>
-            PlaceholderScreen(title: (l10n) => l10n.youHelpTitle),
+        builder: (context, state) => const HelpScreen(),
         routes: [
           GoRoute(
             path: 'contact',
             parentNavigatorKey: rootNavigatorKey,
-            builder: (context, state) =>
-                PlaceholderScreen(title: (l10n) => l10n.youContactTitle),
+            builder: (context, state) => const ContactScreen(),
           ),
         ],
       ),

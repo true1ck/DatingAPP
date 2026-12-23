@@ -47,20 +47,28 @@ final class Rpc {
       client.auth.currentUser?.id ?? (throw const SignedOutError());
 
   /// A database function. `void` functions answer with null.
+  ///
+  /// Pass [optional] for one that only a single screen needs: a server without
+  /// it then fails that screen, not the whole app.
   Future<T> call<T>(
     String name, {
     required T Function(Object? data) parse,
     Map<String, Object?>? params,
     Duration timeout = _readTimeout,
+    bool optional = false,
   }) => run(
     name,
     () async => parse(await client.rpc<Object?>(name, params: params)),
     timeout: timeout,
+    optional: optional,
   );
 
   /// A database function whose answer is not needed.
-  Future<void> command(String name, [Map<String, Object?>? params]) =>
-      call<void>(name, params: params, parse: (_) {});
+  Future<void> command(
+    String name, [
+    Map<String, Object?>? params,
+    bool optional = false,
+  ]) => call<void>(name, params: params, parse: (_) {}, optional: optional);
 
   /// An Edge Function. With [file], [fields] go with it as multipart form data;
   /// otherwise [body] is sent as JSON.
@@ -88,6 +96,7 @@ final class Rpc {
     String name,
     Future<T> Function() operation, {
     Duration timeout = _readTimeout,
+    bool optional = false,
   }) async {
     try {
       T value;
@@ -103,7 +112,7 @@ final class Rpc {
       final mapped = mapError(error);
       onReachable?.call(reachable: mapped is! NetworkError);
       logError('$name failed', mapped.code);
-      _errors.add(mapped);
+      if (!optional || mapped.code != 'server_outdated') _errors.add(mapped);
       Error.throwWithStackTrace(mapped, stack);
     }
   }

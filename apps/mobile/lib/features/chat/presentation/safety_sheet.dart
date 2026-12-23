@@ -51,6 +51,7 @@ Future<void> showChatSafety(
                       contextId: conversationId,
                       userId: otherId,
                     ),
+                    extra: otherName,
                   ),
                 ),
               ),
