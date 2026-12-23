@@ -79,6 +79,20 @@ class _StoriesViewState extends ConsumerState<StoriesView> {
           builder: (context) => PassSheet(introId: intros[index].introId),
         ),
       ),
+      moreLabel: l10n.introsMore,
+      onMore: (index) {
+        final intro = intros[index];
+        unawaited(
+          context.push(
+            Paths.report(
+              context: ContextType.intro,
+              contextId: intro.introId,
+              userId: intro.other.id,
+            ),
+            extra: intro.other.firstName,
+          ),
+        );
+      },
       onSeeProfile: (index) {
         final intro = intros[index];
         context.go(
