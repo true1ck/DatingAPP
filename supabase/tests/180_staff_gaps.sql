@@ -626,5 +626,24 @@ select set_config('t.seen', public.check_code('GAPEVENT') ->> 'event_id', true);
 select tests.as_postgres();
 select is(current_setting('t.seen'), pg_temp.t('run')::text, 'the right one');
 
+---------------------------------------------------------------------------
+-- A restored backup doesn't bring an erased member back
+---------------------------------------------------------------------------
+select pg_temp.member('gone', '+919800001807', 'woman');
+select set_config('t.hash',
+  encode(sha256(convert_to(pg_temp.t('gone')::text, 'utf8')), 'hex'), true);
+select pg_temp.denied('owner', $$ select public.replay_erasures('[]') $$,
+  'only the server replays');
+select is(public.replay_erasures(jsonb_build_array(
+    jsonb_build_object('user_id_hash', current_setting('t.hash'),
+      'erased_at', now() - interval '1 day'),
+    jsonb_build_object('user_id_hash', 'junk'))), 1, 'one of them had come back');
+select is((select onboarding_state::text || ':' || (erase_after <= now())
+           from public.profiles where id = pg_temp.t('gone')), 'deleted:true',
+  'closed and due at once');
+select pg_temp.refused('gone', 'select public.restore_my_account()', 'too_late',
+  'and it can''t be taken back');
+select ok(public.claim_erasures() ? pg_temp.t('gone')::text, 'the next run erases them');
+
 select * from finish();
 rollback;
