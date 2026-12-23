@@ -8,6 +8,7 @@ import { chromium } from "playwright";
 import {
   check,
   cleanUp,
+  createPhoneUser,
   createStaff,
   createUser,
   finish,
@@ -22,6 +23,9 @@ import {
 } from "./lib.mjs";
 
 const PHONES = ["919800000046", "919800000047", "919800000048", "919800000049"];
+// Numbers that take the fixed code 123456 (supabase/config.toml): no text is sent.
+const LEAVER = "919999900001";
+const UNKNOWN = "919999900002";
 const SOME_ID = "00000000-0000-4000-8000-000000000001";
 const shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -83,6 +87,9 @@ async function publicPages() {
     ["home", "/"],
     ["privacy", "/privacy"],
     ["terms", "/terms"],
+    ["refunds", "/refunds"],
+    ["community-rules", "/community-rules"],
+    ["delete-account", "/delete-account"],
     ["safety", "/safety"],
     ["child-safety", "/child-safety"],
     ["contact", "/contact"],
@@ -167,7 +174,13 @@ async function publicPages() {
   const robots = await (await page.request.get(`${web}/robots.txt`)).text();
   check("robots keeps the tools out of search", /Disallow: \/admin/.test(robots), robots);
   const sitemap = await (await page.request.get(`${web}/sitemap.xml`)).text();
-  check("the sitemap lists the public pages", /\/privacy<\/loc>/.test(sitemap), sitemap);
+  check(
+    "the sitemap lists the public pages",
+    ["privacy", "terms", "refunds", "community-rules", "delete-account"].every((page) =>
+      sitemap.includes(`/${page}</loc>`),
+    ),
+    sitemap,
+  );
   for (const file of ["assetlinks.json", "apple-app-site-association"]) {
     const response = await page.request.get(`${web}/.well-known/${file}`, { maxRedirects: 0 });
     const body = await response.text();
@@ -191,6 +204,64 @@ async function publicPages() {
   await context.close();
 }
 
+/** Deleting an account without the app, as the app stores ask. */
+async function deleteAccount() {
+  const id = await createPhoneUser(LEAVER);
+  psql(`update public.profiles set first_name = 'Lata', gender = 'woman', city_code = 'blr',
+          birth_date = date '1996-01-01', onboarding_state = 'active' where id = '${id}'`);
+  const { context, page, blocked } = await visitor();
+  await page.goto(`${web}/delete-account`);
+  await page.waitForLoadState("networkidle");
+  const number = page.getByLabel(/Mobile number you signed up with/);
+  const send = page.getByRole("button", { name: "Send me a code" });
+  const alert = page.getByRole("main").getByRole("alert");
+  const step = (name) => page.getByRole("heading", { level: 2, name });
+  await number.fill("12345");
+  await send.click();
+  await alert.waitFor();
+  check("a number that isn't one is refused", /10 digit/.test(await alert.innerText()), await alert.innerText());
+
+  // A number with no account is not told apart.
+  await number.fill(UNKNOWN.slice(2));
+  await send.click();
+  await step("Enter the code").waitFor();
+  check("a number with no account reads the same", (await alert.innerText()) === "", await alert.innerText());
+  await page.getByRole("button", { name: "Use another number" }).click();
+
+  await number.fill(`${LEAVER.slice(2, 7)} ${LEAVER.slice(7)}`);
+  await send.click();
+  await step("Enter the code").waitFor();
+  const code = page.getByLabel("Code from the text message");
+  await code.fill("000000");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await alert.filter({ hasText: /wrong/ }).waitFor();
+  await code.fill("123456");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await step("Delete your account").waitFor();
+  await accessible(page, "delete-account-confirm");
+  await fits(page, "delete-account-confirm");
+
+  const word = page.getByLabel("Type DELETE to confirm");
+  const state = () => psql(`select onboarding_state from public.profiles where id = '${id}'`);
+  await word.fill("delete");
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await alert.filter({ hasText: /capitals/ }).waitFor();
+  check("the word has to be typed as asked", state() === "active", state());
+  await word.fill("DELETE");
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await step("Your account is closed").waitFor();
+  check("the account is closed and waits to be erased", state() === "deleted", state());
+  const stored = await page.evaluate(() => localStorage.length + sessionStorage.length);
+  check(
+    "nothing of the sign-in is kept in the browser",
+    stored === 0 && (await context.cookies()).length === 0,
+    { stored, cookies: await context.cookies() },
+  );
+  // The wrong code above is meant to be refused by the API.
+  check("account deletion: nothing blocked by the script policy", blocked.length === 0, blocked);
+  await context.close();
+}
+
 const menuLinks = (page) =>
   page.getByRole("navigation", { name: "Sections" }).getByRole("link").allInnerTexts();
 
@@ -202,8 +273,8 @@ async function owner() {
   check(
     "with every section",
     menu.join() ===
-      "Overview,Safety,Identity checks,Members,Payments,Match review,Profile review," +
-        "Edits and flags,Events,Venues,Partners,Staff",
+      "Overview,Safety,Identity checks,Support,Members,Payments,Match review,Profile review," +
+        "Edits and flags,Events,Venues,Partners,Numbers,Data requests,Settings,Staff",
     menu,
   );
   const cookies = await context.cookies();
@@ -306,12 +377,12 @@ async function support() {
   await signInWithLink(page, "support@e2e.test");
   const menu = await menuLinks(page);
   check(
-    "support staff see the overview, members and payments",
-    menu.join() === "Overview,Members,Payments",
+    "support staff see the inbox, members, payments, numbers and data requests",
+    menu.join() === "Overview,Support,Members,Payments,Numbers,Data requests",
     menu,
   );
   await look(page, "admin-overview-support");
-  for (const path of ["/admin/review", "/admin/edits", "/admin/matches", "/admin/matches/introduce", "/admin/venues", "/admin/venues/new", "/admin/safety", "/admin/safety/bans", "/admin/staff", "/admin/verification"]) {
+  for (const path of ["/admin/review", "/admin/edits", "/admin/matches", "/admin/matches/introduce", "/admin/venues", "/admin/venues/new", "/admin/safety", "/admin/safety/bans", "/admin/staff", "/admin/verification", "/admin/events", "/admin/config"]) {
     await page.goto(`${web}${path}`);
     const url = new URL(page.url());
     check(`and are turned away from ${path}`, url.pathname === "/admin" && url.searchParams.has("denied"), url.href);
@@ -328,7 +399,7 @@ async function partner() {
   await signInWithLink(page, "cafe@e2e.test");
   check("a partner lands on /partner", new URL(page.url()).pathname === "/partner", page.url());
   await look(page, "partner-overview");
-  for (const path of ["/admin", "/admin/review", "/admin/edits", "/admin/matches", "/admin/venues", "/admin/mfa", "/admin/safety", "/admin/members", "/admin/staff", "/admin/verification", "/admin/payments"]) {
+  for (const path of ["/admin", "/admin/review", "/admin/edits", "/admin/matches", "/admin/venues", "/admin/mfa", "/admin/safety", "/admin/members", "/admin/staff", "/admin/verification", "/admin/payments", "/admin/support", "/admin/numbers", "/admin/data-requests", "/admin/config"]) {
     await page.goto(`${web}${path}`);
     const at = new URL(page.url()).pathname;
     check(`a partner can't open ${path}`, at === "/no-access", at);
@@ -393,7 +464,7 @@ async function secondFactor() {
 const wasOpen = psql("select is_open from public.cities where code = 'blr'");
 
 try {
-  cleanUp(PHONES);
+  cleanUp([...PHONES, LEAVER, UNKNOWN]);
   psql("update public.cities set is_open = true where code = 'blr'");
   psql(`insert into public.ops_alerts (kind, severity, dedupe_key, text)
         values ('e2e', 'warn', 'e2e-web-1', 'A check alert from the browser tests.')`);
@@ -433,6 +504,7 @@ try {
         select 'note', id, user_id, 'note_check' from r;`);
 
   await publicPages();
+  await deleteAccount();
   await owner();
   await support();
   await partner();
@@ -440,7 +512,7 @@ try {
   await secondFactor();
 } finally {
   await browser.close();
-  cleanUp(PHONES);
+  cleanUp([...PHONES, LEAVER, UNKNOWN]);
   psql(`update public.cities set is_open = ${wasOpen === "t"} where code = 'blr'`);
 }
 finish();

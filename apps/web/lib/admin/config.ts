@@ -214,8 +214,24 @@ export function specFor(key: string): Spec {
   return Object.hasOwn(specs, key) ? specs[key]! : { kind: "json" };
 }
 
+const capitals: Readonly<Record<string, string>> = {
+  ai: "AI",
+  api: "API",
+  gst: "GST",
+  gstin: "GSTIN",
+  ip: "IP",
+  sms: "SMS",
+  url: "URL",
+};
+
 export function settingName(key: string): string {
-  const name = words(key).replace(/\bpaise\b/, "").replace(/\bbps\b/, "(basis points)").trim();
+  const name = words(key)
+    .replace(/\bpaise\b/, "")
+    .replace(/\bbps\b/, "(basis points)")
+    .trim()
+    .split(" ")
+    .map((word) => capitals[word] ?? word)
+    .join(" ");
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 

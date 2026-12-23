@@ -125,10 +125,22 @@ async function pass(page, who, staffId) {
   check(
     "the page says what never to do",
     text.includes("Never photograph") && text.includes("Never write down an Aadhaar") &&
-      text.includes("can't record a missed call"),
+      text.includes("Record the missed call below"),
     text,
   );
   await look(page, "verification-call");
+
+  await page.locator("summary", { hasText: "Nobody answered" }).click();
+  await page.getByLabel("Note for your colleagues (optional)").fill("Try after six.");
+  await page.getByRole("button", { name: "Record the missed call" }).click();
+  await page.waitForURL(/done=missed/);
+  const after = await page.getByRole("main").innerText();
+  check(
+    "an unanswered call is noted, and costs them nothing",
+    /Not answered 1 time, last/.test(after) && after.includes("Try after six.") &&
+      row(who, "status") === "pending",
+    [after, row(who, "status")],
+  );
 
   await page.getByLabel("Date of birth on the ID").fill("1996-03-04");
   await page.getByLabel("Kind of ID").selectOption("aadhaar");
