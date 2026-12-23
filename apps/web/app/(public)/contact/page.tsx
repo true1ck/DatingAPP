@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { textLink } from "@/components/button";
 import { legalValues } from "@/lib/legal-values";
 import { getPublicConfig } from "@/lib/rpc/public";
@@ -49,6 +50,17 @@ export default async function ContactPage() {
           email={config?.grievance_officer.email || legalValues.GRIEVANCE_OFFICER_EMAIL}
         />
       </dl>
+      <p>
+        Members can also write from the app, under You, then Help. We aim to acknowledge a complaint
+        within 24 hours and resolve it within 15 days.
+      </p>
+      <p>
+        To delete your account without the app, use{" "}
+        <Link href="/delete-account" className={textLink}>
+          delete your account
+        </Link>
+        .
+      </p>
     </div>
   );
 }

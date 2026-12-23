@@ -48,8 +48,8 @@ introduce you to, for as long as your account needs it.
 
 ## Payments
 
-Dates booked through Mila are free at present. If we introduce a paid date pass, the price and the
-refund rules will be shown before you pay and added to these terms.
+Dates booked through Mila are free at present. If we introduce a paid date pass, its price will be
+shown before you pay, and our [refund rules](/refunds) apply.
 
 ## Pausing, ending and removal
 
