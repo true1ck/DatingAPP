@@ -17,6 +17,7 @@ import 'package:mila/core/notifications.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/features/chat/application/outbox.dart';
 import 'package:mila/l10n/app_localizations.dart';
 
 class AppLifecycle extends ConsumerStatefulWidget {
@@ -83,6 +84,7 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
       if (_isMember(next) &&
           (!_isMember(previous) || previous?.userId != next.userId)) {
         unawaited(ref.read(badgesProvider.notifier).refresh());
+        unawaited(ref.read(chatOutboxProvider.notifier).resume());
       }
     });
   }
@@ -119,6 +121,7 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
     await _refreshSession();
     if (!mounted) return;
     if (_isMember(ref.read(sessionProvider))) {
+      unawaited(ref.read(chatOutboxProvider.notifier).resume());
       await ref.read(badgesProvider.notifier).refresh();
     }
   }
