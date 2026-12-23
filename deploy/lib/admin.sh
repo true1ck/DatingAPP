@@ -125,13 +125,19 @@ cmd_test_login() {
   esac
 }
 
+# Accounts on +9100 numbers, which no person holds, and whatever else the
+# database marks as a test member.
 test_member_ids() {
-  # Where the database marks test members, only those; the number range otherwise.
+  local query="select id from auth.users where ltrim(phone, '+') like '9100%'"
   if has_column profiles is_test; then
-    sql_value "select id from public.profiles where is_test"
-  else
-    sql_value "select id from auth.users where ltrim(phone, '+') like '9100%'"
+    query+=" union select id from public.profiles where is_test"
   fi
+  sql_value "$query"
+}
+
+unmarked_test_members() {
+  sql_value "select count(*) from public.profiles p join auth.users u on u.id = p.id
+    where ltrim(u.phone, '+') like '9100%' and not p.is_test"
 }
 
 cmd_seed_test() {
@@ -171,6 +177,9 @@ cmd_seed_test() {
     say "  +$phone  code $code"
     [ ${#codes[@]} -lt 3 ] || break
   done <<<"$(tr '}' '\n' <<<"$made")"
+  if has_column profiles is_test && [ "$(unmarked_test_members)" != 0 ]; then
+    die "the database did not mark them as test members: run mila purge-test now"
+  fi
   set_test_codes "$(IFS=,; echo "${codes[*]}")" "$days"
   say "The numbers above sign in with those codes for $days days. Remove everything: mila purge-test"
 }
