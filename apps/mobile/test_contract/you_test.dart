@@ -5,9 +5,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/domain/account.dart';
-import 'package:mila/domain/consent.dart';
 import 'package:mila/domain/onboarding.dart';
-import 'package:mila/features/consent/data/supabase_consent_repository.dart';
 import 'package:mila/features/you/data/supabase_account_repository.dart';
 import 'package:supabase/supabase.dart';
 
@@ -101,18 +99,6 @@ void main() {
           .eq('id', asha.id)
           .single();
       expect(row['private_photos'], isTrue);
-    });
-
-    test('consents are read and changed', () async {
-      final consents = SupabaseConsentRepository(asha.rpc);
-      final records = await _built(consents.consents);
-      if (records == null) return;
-      await consents.setConsent(ConsentPurpose.research, granted: true);
-      final after = await consents.consents();
-      expect(
-        after.where((c) => c.purpose == ConsentPurpose.research).first.granted,
-        isTrue,
-      );
     });
 
     test('support gives a reference', () async {

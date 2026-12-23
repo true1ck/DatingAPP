@@ -7,10 +7,9 @@
 //       --dart-define=SUPABASE_URL=<API_URL> --dart-define=SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY>
 //   node scripts/e2e/app/safety_and_you.mjs
 //
-// The calls of the data and support package (consents, export, deletion,
-// support) are first made against the real server. Where it lacks them, their
-// screens are then driven with stand-in answers shaped as in docs/api.md, and
-// reported as such.
+// Export, deletion and support belong to the data and support package. Where
+// the server lacks them, their screens are driven with stand-in answers shaped
+// as in docs/api.md, and reported as such.
 //
 // SHOTS=<folder> keeps screenshots. WEB_DIR points at another build.
 import { mkdirSync } from "node:fs";
@@ -238,18 +237,20 @@ try {
   check("a notification setting is saved", true);
   await shot(page, "17-notifications");
 
-  // ---- What the server may not have yet --------------------------------------
-  const has = (name) => psql(`select to_regprocedure('${name}') is not null`) === "t";
-  const built = has("public.get_consents()");
-  await at("/you/privacy", "Keep my photos private");
+  // ---- Privacy ---------------------------------------------------------------
+  await at("/you/privacy", "News and offers");
   await toggle(page, /Keep my photos private/);
   await until("private photos", () => psql(`select private_photos from public.profiles where id = '${asha.id}'`) === "t");
   check("private photos is saved", true);
-  await sleep(2000);
-  check("a missing consent function does not close the app", page.url().endsWith("/you/privacy"), page.url());
-  await shot(page, built ? "18-privacy" : "18-privacy-server-lacks-consents");
+  await toggle(page, /Usage data/);
+  await until("the consent", () => psql(`select granted from public.consents
+    where user_id = '${asha.id}' and purpose = 'analytics' order by created_at desc, id desc limit 1`) === "t");
+  check("a consent is given", true);
+  await shot(page, "18-privacy");
 
-  if (!built) {
+  // ---- What the server may not have yet --------------------------------------
+  const has = (name) => psql(`select to_regprocedure('${name}') is not null`) === "t";
+  if (!has("public.contact_support(text,text)")) {
     const sent = {};
     let exportState = null;
     let deletes = 0;
@@ -274,11 +275,6 @@ try {
         return answer(route);
       });
     };
-    const consents = [{ purpose: "marketing", granted: false, notice_version: "v2", at: new Date().toISOString() }];
-    await stand("/rest/v1/rpc/get_consents", (route) => json(route, consents));
-    await stand("/rest/v1/rpc/set_consent", (route) => route.fulfill({
-      status: 204, headers: { "access-control-allow-origin": "*" },
-    }));
     await stand("/rest/v1/rpc/get_export", (route) => json(route, exportState));
     await stand("/functions/v1/export-my-data", (route) => {
       exportState = { request_id: "7d0f8f4e-0000-4000-8000-000000000001", status: "done",
@@ -295,19 +291,14 @@ try {
     });
 
     await at("/you/privacy", "News and offers");
-    await toggle(page, /Usage data/);
-    await until("set_consent", () => (sent["/rest/v1/rpc/set_consent"] ?? []).length === 1);
-    await shot(page, "19-stub-consents");
     await page.mouse.wheel(0, 2000);
     await press(page, "Request my data");
     await see(page, /Your copy is ready/);
     await shot(page, "20-stub-export-ready");
     await press(page, "Download", { exact: true });
     await until("the download page", () => page.url().endsWith("/__blank"));
-    check("stand-in: consent, export and download follow the contract",
-      JSON.stringify(sent["/rest/v1/rpc/set_consent"][0]) === '{"purpose":"analytics","granted":true}'
-        && sent["/functions/v1/export-download"][0].request_id === exportState.request_id,
-      sent);
+    check("stand-in: export and download follow the contract",
+      sent["/functions/v1/export-download"][0].request_id === exportState.request_id, sent);
 
     await at("/you/help/contact", "Send message");
     await said(page, "Help with the app").click();
