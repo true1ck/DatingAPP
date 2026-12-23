@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -631,6 +632,25 @@ void main() {
       );
       expect(find.bySemanticsLabel(RegExp('Unread')), findsOneWidget);
       semantics.dispose();
+    });
+  });
+
+  group('headings', () {
+    testWidgets('large text does not break a word', (tester) async {
+      await pumpUi(
+        tester,
+        _page(const MilaHeading(title: 'Notifications')),
+        device: oldAndroid,
+        textScale: 2,
+      );
+      final lines = tester
+          .renderObject<RenderParagraph>(find.text('Notifications'))
+          .getBoxesForSelection(
+            const TextSelection(baseOffset: 0, extentOffset: 13),
+          )
+          .map((box) => box.top)
+          .toSet();
+      expect(lines, hasLength(1));
     });
   });
 

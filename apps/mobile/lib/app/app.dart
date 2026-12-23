@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/lifecycle.dart';
 import 'package:mila/app/router.dart';
+import 'package:mila/core/config.dart';
 import 'package:mila/core/connectivity.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/components/banner.dart';
@@ -43,10 +44,12 @@ class OfflineBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final online = ref.watch(connectivityProvider);
+    // The first-start screen says it itself: nothing was loaded to be showing.
+    final quiet = online || ref.watch(appGateProvider) == AppGate.offline;
     // Always two children, so the screens keep their state when it changes.
     return Column(
       children: [
-        if (online)
+        if (quiet)
           const SizedBox.shrink()
         else
           Material(
@@ -61,7 +64,7 @@ class OfflineBanner extends ConsumerWidget {
         Expanded(
           child: MediaQuery.removePadding(
             context: context,
-            removeTop: !online,
+            removeTop: !quiet,
             child: child,
           ),
         ),

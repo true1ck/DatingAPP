@@ -201,6 +201,13 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     await tester.pumpAndSettle();
     expect(app.location, '/offline');
+    // The line about showing what was last loaded would contradict the screen.
+    app.network.add(false);
+    await tester.pump();
+    expect(
+      find.text("You're offline. Showing what we last loaded."),
+      findsNothing,
+    );
 
     app.config.failWith = null;
     await tester.tap(find.text('Try again'));
