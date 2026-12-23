@@ -4,16 +4,24 @@ import { adminMenu, hasRole, reviewerRoles, type StaffRole } from "./roles.ts";
 
 const menu = (...roles: StaffRole[]) => adminMenu(roles).map((s) => s.href);
 
-test("owners and reviewers see the review pages; cafés are the owner's", () => {
-  const review = ["/admin", "/admin/matches", "/admin/review", "/admin/edits"];
-  assert.deepEqual(menu("owner"), [...review, "/admin/venues"]);
-  assert.deepEqual(menu("reviewer"), review);
+const review = ["/admin/matches", "/admin/review", "/admin/edits"];
+
+test("an owner sees everything, safety first", () => {
+  assert.deepEqual(menu("owner"), [
+    "/admin",
+    "/admin/safety",
+    "/admin/members",
+    ...review,
+    "/admin/venues",
+    "/admin/staff",
+  ]);
 });
 
 test("other staff see only what they may open", () => {
-  for (const role of ["safety", "support", "analyst"] as const) {
-    assert.deepEqual(menu(role), ["/admin"], role);
-  }
+  assert.deepEqual(menu("reviewer"), ["/admin", ...review]);
+  assert.deepEqual(menu("safety"), ["/admin", "/admin/safety", "/admin/members"]);
+  assert.deepEqual(menu("support"), ["/admin", "/admin/members"]);
+  assert.deepEqual(menu("analyst"), ["/admin"]);
 });
 
 test("two roles add up, and no role opens nothing", () => {

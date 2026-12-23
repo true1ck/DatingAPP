@@ -3,10 +3,9 @@
 // run. Run with the local stack and the web app up: npm run e2e:web
 // SHOTS=<folder> also saves screenshots at 360, 768 and 1280 wide.
 // The test run needs the engine (ENGINE_PYTHON, or services/engine/.venv).
-import AxeBuilder from "@axe-core/playwright";
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { functionEnv } from "../lib.mjs";
@@ -16,6 +15,7 @@ import {
   createStaff,
   env,
   finish,
+  look,
   member,
   psql,
   signInWithLink,
@@ -26,9 +26,6 @@ import {
 
 const PHONES = ["919800000051", "919800000052", "919800000053", "919800000054"];
 const CAFE = "E2E Chai Room";
-const shots = process.env.SHOTS;
-if (shots) mkdirSync(shots, { recursive: true });
-
 const browser = await chromium.launch();
 
 async function visitor(options = {}) {
@@ -36,31 +33,6 @@ async function visitor(options = {}) {
   const page = await context.newPage();
   const blocked = options.javaScriptEnabled === false ? [] : await watchPolicy(page);
   return { context, page, blocked };
-}
-
-/** Accessibility, one heading, no sideways scroll on a phone, and screenshots. */
-async function look(page, name) {
-  await page.waitForLoadState("networkidle");
-  const headings = await page.getByRole("heading", { level: 1 }).count();
-  check(`${name}: one main heading`, headings === 1, headings);
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-    .analyze();
-  check(
-    `${name}: no accessibility violations`,
-    violations.length === 0,
-    violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 4).join(", ")}`),
-  );
-  const size = page.viewportSize();
-  for (const [width, height] of [[360, 780], [768, 1024], [1280, 900]]) {
-    await page.setViewportSize({ width, height });
-    const extra = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    check(`${name}: fits a ${width}px screen`, extra <= 0, extra);
-    if (shots) await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: true });
-  }
-  await page.setViewportSize(size);
 }
 
 const MINE = `(select id from auth.users where phone in (${PHONES.map((p) => `'${p}'`).join(",")}))`;
