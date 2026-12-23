@@ -2,5 +2,282 @@
   "introsTitle": "Intros",
   "introsProfileTitle": "Profile",
   "introsYesTitle": "Say yes",
-  "introsPassTitle": "Pass"
+  "introsPassTitle": "Pass",
+  "introsLoading": "Loading your introductions",
+  "introsProfileLoading": "Loading the profile",
+  "introsCouldNotRefresh": "Couldn't refresh",
+  "introsBack": "Back",
+  "introsSuspendedTitle": "Your introductions are on hold",
+  "introsSuspendedMessage": "We're looking into something. We'll be in touch.",
+  "introsContactSupport": "Contact support",
+  "introsRevealTitle": "{count, plural, =1{Someone, chosen for you.} =2{Two people, chosen for you.} other{{count} people, chosen for you.}}",
+  "@introsRevealTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "introsRevealSubtitle": "Chosen for what you said matters.",
+  "introsMeetOne": "Meet {name}",
+  "@introsMeetOne": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsMeetThem": "Meet them",
+  "introsWhen": "{day}, {time}",
+  "@introsWhen": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "introsAnswerBy": "Answer by {when}",
+  "@introsAnswerBy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "introsCounter": "Introduction {index} of {count}",
+  "@introsCounter": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "introsPhotoOf": "Photo of {name}",
+  "@introsPhotoOf": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsSeeProfile": "See {name}'s profile",
+  "@introsSeeProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsPickTime": "Pick a time",
+  "introsPass": "Pass",
+  "introsStatusWaiting": "You said yes. We'll tell you if it's mutual.",
+  "introsStatusMutual": "It's mutual.",
+  "introsStatusClosed": "This introduction has closed.",
+  "introsStatusExpired": "The time to answer has passed.",
+  "introsStatusPassed": "You passed.",
+  "introsPausedTitle": "You're paused.",
+  "introsPausedMessage": "You won't be introduced to anyone new until you resume.",
+  "introsResume": "Resume introductions",
+  "introsYourCity": "your city",
+  "introsNotOpenTitle": "We're still gathering people in {city}.",
+  "@introsNotOpenTitle": {
+    "placeholders": {
+      "city": {
+        "type": "String"
+      }
+    }
+  },
+  "introsNotOpenMessage": "We'll let you know when introductions start.",
+  "introsNoMatchTitle": "No strong match this week.",
+  "introsNoMatchMessage": "We would rather send nobody than a poor fit.",
+  "introsReviewMusts": "Look at your musts",
+  "introsFirstKicker": "Your first introductions",
+  "introsFirstMessage": "We choose with care, once a week.",
+  "introsNextKicker": "Next introductions",
+  "introsNextDate": "{weekday}, {time}.",
+  "@introsNextDate": {
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "introsInDays": "{days, plural, =0{Later today.} =1{Tomorrow.} other{In {days} days.}}",
+  "@introsInDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "introsWillNotify": "We'll send a notification.",
+  "introsCheckBack": "Check back then.",
+  "introsRecent": "Last week",
+  "introsPastPassed": "{name} · you passed",
+  "@introsPastPassed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsPastClosed": "{name} · closed",
+  "@introsPastClosed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsPastExpired": "{name} · time ran out",
+  "@introsPastExpired": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsMeanwhile": "While you wait",
+  "introsMeanwhileEvents": "Events",
+  "introsMeanwhileEventsNote": "Meet verified people in person",
+  "introsMeanwhileProfile": "Your profile",
+  "introsMeanwhileProfileNote": "Change a photo or an answer",
+  "introsWhyYouTwo": "Why you two",
+  "introsYesToThis": "Yes to this",
+  "introsYesTo": "Yes to {name}",
+  "@introsYesTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsTheyLikedPrompt": "{name} said yes to your answer about “{question}”.",
+  "@introsTheyLikedPrompt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "question": {
+        "type": "String"
+      }
+    }
+  },
+  "introsTheyLikedPhoto": "{name} said yes to one of your photos.",
+  "@introsTheyLikedPhoto": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsTheyLikedProfile": "{name} said yes to your profile.",
+  "@introsTheyLikedProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsTheirNote": "“{note}”",
+  "@introsTheirNote": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "introsPhotoLocked": "Shows when {name} says yes",
+  "@introsPhotoLocked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsReport": "Report or block {name}",
+  "@introsReport": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsMore": "Report or block",
+  "introsNotAvailableTitle": "This introduction isn't here any more.",
+  "introsBackToIntros": "Back to introductions",
+  "introsYesSheetTitle": "Say yes to {name}",
+  "@introsYesSheetTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsYesProfile": "{name}'s profile",
+  "@introsYesProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsYesPhoto": "{name}'s photo",
+  "@introsYesPhoto": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsNoteLabel": "Add a note (optional)",
+  "introsNoteHint": "Say what caught your eye",
+  "introsNoteHelper": "{name} reads it with your yes.",
+  "@introsNoteHelper": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsNoteCounter": "{count} of {max} characters",
+  "@introsNoteCounter": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "introsSendYes": "Send yes",
+  "introsNotYet": "Not yet",
+  "introsOfflineAnswer": "You're offline. You can answer when you're connected.",
+  "introsPassSheetTitle": "Pass on {name}?",
+  "@introsPassSheetTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsPassSheetSubtitle": "Only we see why. It helps us choose better.",
+  "introsReasonAttraction": "Not drawn to them",
+  "introsReasonDistance": "Too far",
+  "introsReasonValues": "Different values or plans",
+  "introsReasonTiming": "Not the right time",
+  "introsReasonOther": "Something else",
+  "introsReasonPreferNot": "I'd rather not say",
+  "introsFeltOff": "Something felt off",
+  "introsConfirmPass": "Pass"
 }

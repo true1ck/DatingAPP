@@ -311,7 +311,7 @@ void main() {
     await app.pump(tester);
     app.router.go(Paths.introYes(introId));
     await tester.pumpAndSettle();
-    expect(find.text('Say yes'), findsOneWidget);
+    expect(find.text('Say yes to Ravi'), findsOneWidget);
 
     app.router.pop();
     await tester.pumpAndSettle();
