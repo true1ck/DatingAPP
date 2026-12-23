@@ -1,0 +1,151 @@
+/** Shapes of the partner and event RPCs (docs/api.md, sections 10 and 11). */
+
+export type EventStatus = "draft" | "waiting_approval" | "live" | "past" | "cancelled";
+
+export type PartnerEvent = {
+  event_id: string;
+  title: string;
+  description: string | null;
+  image_path: string | null;
+  starts_at: string;
+  ends_at: string;
+  venue_id: string | null;
+  venue_name: string | null;
+  capacity: number;
+  age_min: number | null;
+  age_max: number | null;
+  target_women_share: number | null;
+  price_paise: number;
+  status: EventStatus;
+  review_note: string | null;
+  counts: {
+    going: number;
+    waitlisted: number;
+    checked_in: number;
+    /** Null below five going. */
+    women: number | null;
+    men: number | null;
+    nonbinary: number | null;
+  };
+  /** Null until picks close; `mutual` is null when fewer than five checked in. */
+  picks: { made: number; mutual: number | null } | null;
+};
+
+export type Guest = {
+  /** Means nothing anywhere else. */
+  guest_ref: string;
+  first_name: string;
+  initial: string | null;
+  verified: boolean;
+  status: "going" | "waitlisted";
+  checked_in_at: string | null;
+};
+
+export type CheckedIn = {
+  first_name: string;
+  initial: string | null;
+  checked_in_at: string;
+  already: boolean;
+};
+
+export type Figures = {
+  members_brought: number;
+  verified: number;
+  passes: number;
+  share_paise: number;
+};
+
+export type PartnerKind = "event_host" | "run_club" | "matchmaker" | "cafe" | "community";
+
+export type Dashboard = {
+  partner: {
+    id: string;
+    name: string;
+    kind: PartnerKind;
+    city_code: string;
+    share_bps: number;
+    share_months: number;
+  };
+  month: Figures;
+  all_time: Figures;
+  /** `url` is null until the site's address is set. */
+  referral: { code: string; url: string | null } | null;
+  upcoming: PartnerEvent[];
+};
+
+export type PartnerCode = {
+  code: string;
+  event_id: string | null;
+  uses: number;
+  max_uses: number | null;
+  is_active: boolean;
+  url: string | null;
+};
+
+export type LedgerLine = {
+  id: string;
+  at: string;
+  kind: "share" | "reversal";
+  amount_paise: number;
+};
+
+export type Ledger = {
+  /** `month` is its first day, "2026-12-01". */
+  months: { month: string; total_paise: number }[];
+  lines: LedgerLine[];
+};
+
+export type Vetting = {
+  video_call: boolean;
+  two_references: boolean;
+  venue_permission: boolean;
+  code_of_conduct: boolean;
+  note: string | null;
+  by: string;
+  at: string;
+};
+
+export type AdminPartner = {
+  id: string;
+  name: string;
+  kind: PartnerKind;
+  city_code: string;
+  contact_email: string;
+  share_bps: number;
+  share_months: number;
+  is_active: boolean;
+  vetted_at: string | null;
+  vetting: Vetting | null;
+  live: boolean;
+  /** Hidden from members by an open report from one of their events. */
+  held: boolean;
+  created_at: string;
+  users: number;
+  events: number;
+};
+
+export type PartnerUser = {
+  user_id: string;
+  email: string;
+  added_at: string;
+  last_sign_in_at: string | null;
+};
+
+export type WaitingEvent = {
+  event_id: string;
+  title: string;
+  description: string | null;
+  image_url: string | null;
+  partner: { id: string; name: string; kind: PartnerKind; live: boolean; vetted: boolean };
+  city_code: string;
+  venue: { id: string; name: string; area: string; address: string } | null;
+  starts_at: string;
+  ends_at: string;
+  capacity: number;
+  age_min: number | null;
+  age_max: number | null;
+  target_women_share: number | null;
+  price_paise: number;
+  is_test: boolean;
+  submitted_at: string;
+};
