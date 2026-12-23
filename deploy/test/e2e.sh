@@ -81,7 +81,10 @@ for script in "$@"; do
     # changes; the functions call that one meanwhile. engine.mjs tests ours.
     env MILA_CI_ENGINE_URL=http://hostgw:8100 "$repo/deploy/mila" up >/dev/null
   fi
-  (cd "$repo" && PATH="$MILA_SHIM_DIR:$PATH" node "scripts/e2e/$script.mjs") || failed=1
+  served=()
+  # The app's checks run against the client this install serves.
+  case $script in app/*) served=(--import "$test_dir/app-served.mjs") ;; esac
+  (cd "$repo" && PATH="$MILA_SHIM_DIR:$PATH" node "${served[@]}" "scripts/e2e/$script.mjs") || failed=1
   if [ "$script" = matching ]; then mila up >/dev/null; fi
 done
 exit $failed
