@@ -12,11 +12,12 @@ import {
   type ReviewProfile,
 } from "@/lib/admin/review";
 import type { RunSummary } from "@/lib/admin/matches";
+import { paymentsPath } from "@/lib/admin/payments";
 import { OVERDUE_HOURS } from "@/lib/admin/verification";
 import { requireStaff } from "@/lib/auth";
 import { errorText, rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime, waitingFor, words } from "@/lib/format";
-import { hasRole, ownerOnly, reviewerRoles, safetyRoles } from "@/lib/roles";
+import { hasRole, moneyRoles, ownerOnly, reviewerRoles, safetyRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { acknowledgeAlert } from "./actions";
 
@@ -70,7 +71,11 @@ function alertLink(
   alert: { kind: string; context: unknown },
   roles: Parameters<typeof hasRole>[0],
 ): { href: string; label: string } | null {
-  const context = (alert.context ?? {}) as { report_id?: unknown; checkin_id?: unknown };
+  const context = (alert.context ?? {}) as {
+    report_id?: unknown;
+    checkin_id?: unknown;
+    payment_id?: unknown;
+  };
   if (hasRole(roles, safetyRoles)) {
     if (typeof context.checkin_id === "string") {
       return { href: `/admin/safety/checkin/${context.checkin_id}`, label: "Open incident" };
@@ -78,6 +83,11 @@ function alertLink(
     if (typeof context.report_id === "string") {
       return { href: `/admin/safety/${context.report_id}`, label: "Open report" };
     }
+  }
+  if (typeof context.payment_id === "string" && hasRole(roles, moneyRoles)) {
+    // A refund still being retried is not yet in the list of problems.
+    const view = alert.kind === "refund_retrying" || alert.kind === "refund_mismatch" ? "all" : "problem";
+    return { href: paymentsPath(view), label: "Open payments" };
   }
   return alert.kind.startsWith("slots_") && hasRole(roles, ownerOnly)
     ? { href: "/admin/venues", label: "Add times" }
