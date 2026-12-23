@@ -158,7 +158,10 @@ done
 [ "$(db "$open_alerts")" = 0 ]
 
 step "Database tests on the production database image"
+# They assume a fresh database, without what setup tells it about this host.
+# (`mila migrate` puts both back.)
 db "delete from vault.secrets where name in ('project_url', 'cron_secret')" >/dev/null
+db "update public.app_config set value = 'null' where key = 'api_url'" >/dev/null
 (cd "$repo" && SEND_SMS_HOOK_SECRET=$(value SEND_SMS_HOOK_SECRET) npx supabase test db \
   --db-url "postgresql://postgres:$(value POSTGRES_PASSWORD)@127.0.0.1:55422/postgres?sslmode=disable")
 mila migrate
