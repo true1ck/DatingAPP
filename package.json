@@ -25,7 +25,8 @@
     "e2e:web": "node scripts/e2e/web_sign_in.mjs",
     "e2e:onboarding": "node scripts/e2e/onboarding.mjs",
     "e2e:matching": "node scripts/e2e/matching.mjs",
-    "e2e:intros": "node scripts/e2e/intros.mjs"
+    "e2e:intros": "node scripts/e2e/intros.mjs",
+    "e2e:date": "node scripts/e2e/date.mjs"
   },
   "devDependencies": {
     "supabase": "2.122.1",
