@@ -135,6 +135,30 @@ void main() {
       expect(money, findsNothing);
     });
 
+    testWidgets('says when there is no time to offer', (tester) async {
+      final t = app(date: choosing);
+      t.dates.dateOptions = options(choosing, []);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(
+        find.textContaining('no café time for the two of you'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('ends with "booked" when opened from the mutual yes', (
+      tester,
+    ) async {
+      final t = app(date: bookedJson());
+      t.dates.list = dateList(upcoming: [bookedJson()]);
+      await t.pump(tester);
+      await open(tester, t, '/dates/book/$introId');
+      expect(find.text("You're booked."), findsOneWidget);
+      expect(find.text('You can message Ravi now.'), findsOneWidget);
+      await tap(tester, 'Open chat');
+      expect(t.location, '/dates/$dateId/chat');
+    });
+
     testWidgets('asks for other times', (tester) async {
       final t = app(date: choosing);
       t.dates.dateOptions = options(choosing);

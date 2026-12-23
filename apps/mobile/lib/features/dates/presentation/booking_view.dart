@@ -114,6 +114,8 @@ class BookingView extends ConsumerWidget {
                   )
                 : SkeletonRows(semanticLabel: l10n.datesLoading, count: 2),
           );
+        } else if (slots.isEmpty) {
+          body.add(note(l10n.datesNoSlotsMessage));
         } else {
           body
             ..add(const SizedBox(height: 8))
