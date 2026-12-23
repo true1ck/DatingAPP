@@ -1,0 +1,418 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { Badge } from "@/components/badge";
+import { button, textLink } from "@/components/button";
+import { ErrorNotice, Notice } from "@/components/notice";
+import { PageHead } from "@/components/page-head";
+import { PrivatePhoto } from "@/components/private-photo";
+import { CancelDateForm, ReasonForm, RefundForm } from "@/components/staff-forms";
+import { SubmitButton } from "@/components/submit-button";
+import { signedPhotoUrls } from "@/lib/admin/photos";
+import {
+  categoryWords,
+  dueWords,
+  isOpen,
+  mapsUrl,
+  priorityWords,
+  reportActions,
+  reportReference,
+  safetyError,
+  safetyNotice,
+  statusWords,
+  telUrl,
+  type CheckinRow,
+  type Feedback,
+  type ReportDetail,
+} from "@/lib/admin/safety";
+import { requireStaff } from "@/lib/auth";
+import { isUuid } from "@/lib/codes";
+import { rpcCode } from "@/lib/errors";
+import { formatDateTime, waitingFor, words } from "@/lib/format";
+import { hasRole, moneyRoles, safetyRoles } from "@/lib/roles";
+import { createClient } from "@/lib/supabase/server";
+import { claimReport, reportAction } from "../actions";
+
+export const metadata: Metadata = { title: "Report" };
+
+const name = (person: { first_name: string | null } | null) => person?.first_name ?? "Unnamed";
+
+function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="space-y-3">
+      <h2 id={id} className="border-b border-ink pb-1 font-serif text-[28px] leading-tight">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Who({
+  title,
+  person,
+  children,
+}: {
+  title: string;
+  person: { id: string; first_name: string | null } | null;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="min-w-0 space-y-1">
+      <h3 className="text-xs font-medium text-ink2">{title}</h3>
+      {person ? (
+        <>
+          <p className="font-serif text-[24px] leading-tight">{name(person)}</p>
+          {children}
+          <p>
+            <Link href={`/admin/members/${person.id}`} className={`${textLink} inline-flex min-h-11 items-center text-sm side:min-h-9`}>
+              {name(person)}&apos;s member page
+            </Link>
+          </p>
+        </>
+      ) : (
+        <p className="text-sm">{title === "Raised by" ? "Raised automatically." : "That account is gone."}</p>
+      )}
+    </div>
+  );
+}
+
+/** Both sides of a date, for deciding who turned up. */
+function WhoTurnedUp({
+  report,
+  feedback,
+  checkins,
+}: {
+  report: ReportDetail;
+  feedback: Feedback[];
+  checkins: CheckinRow[];
+}) {
+  const people = [report.reporter, report.reported].filter((p) => p !== null);
+  return (
+    <div className="grid gap-4 wide:grid-cols-2">
+      {people.map((person) => {
+        const said = feedback.find((f) => f.user_id === person.id);
+        const checkin = checkins.find((c) => c.user_id === person.id);
+        return (
+          <div key={person.id} className="space-y-1 text-sm">
+            <h3 className="font-serif text-[22px] leading-tight">{name(person)}</h3>
+            <p>
+              {checkin?.answer
+                ? `Checked in "${words(checkin.answer)}" on ${formatDateTime(checkin.answered_at!)}.`
+                : "Did not check in."}
+            </p>
+            {said ? (
+              <>
+                <p>
+                  Said the other person {said.showed_up ? "turned up" : "did not turn up"} (
+                  {formatDateTime(said.created_at)}).
+                </p>
+                {said.comment ? <p className="break-words whitespace-pre-wrap">“{said.comment}”</p> : null}
+              </>
+            ) : (
+              <p>Gave no feedback.</p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export default async function ReportPage({ params, searchParams }: PageProps<"/admin/safety/[id]">) {
+  const viewer = await requireStaff(safetyRoles);
+  const { id } = await params;
+  if (!isUuid(id)) notFound();
+  const { done, error: code } = await searchParams;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_report", { report_id: id });
+  if (error) {
+    return (
+      <div className="space-y-4">
+        <ErrorNotice>{safetyError(rpcCode(error))}</ErrorNotice>
+        <Link href="/admin/safety" className={textLink}>
+          Back to the safety queue
+        </Link>
+      </div>
+    );
+  }
+  const report = data as unknown as ReportDetail;
+  const { reporter, reported, date } = report;
+  const open = isOpen(report);
+  const dispute = report.category === "no_show";
+  const photos = report.evidence.profile.photos ?? [];
+  const urls = await signedPhotoUrls(photos);
+
+  let feedback: Feedback[] = [];
+  let checkins: CheckinRow[] = [];
+  if (dispute && date) {
+    const [said, seen] = await Promise.all([
+      supabase
+        .from("feedback")
+        .select("user_id, showed_up, meet_again, matched_profile, felt_safe, comment, created_at")
+        .eq("date_id", date.date_id),
+      supabase
+        .from("date_checkins")
+        .select("id, date_id, user_id, due_at, answered_at, answer")
+        .eq("date_id", date.date_id),
+    ]);
+    if (said.error) throw new Error(`feedback failed: ${said.error.code}`);
+    if (seen.error) throw new Error(`date_checkins failed: ${seen.error.code}`);
+    feedback = said.data;
+    checkins = seen.data;
+  }
+
+  const speaker = (senderId: string) =>
+    senderId === reporter?.id ? name(reporter) : senderId === reported?.id ? name(reported) : "Someone";
+  const notice = safetyNotice(done);
+  const problem = safetyError(code);
+  const profile = report.evidence.profile;
+  const about = [profile.age, profile.gender, profile.city_code?.toUpperCase()].filter(Boolean);
+  const work = [profile.job_title, profile.company, profile.education].filter(Boolean);
+
+  return (
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <Link href="/admin/safety" className={`${textLink} text-sm`}>
+          Safety queue
+        </Link>
+        <PageHead context={`Report ${reportReference(report.id)}`} title={categoryWords(report.category)} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={report.priority === "p0" ? "urgent" : report.priority === "p1" ? "warn" : "quiet"}>
+            {priorityWords(report.priority)}
+          </Badge>
+          <Badge tone="strong">{statusWords(report.status)}</Badge>
+          {open && report.overdue ? <Badge tone="urgent">Past its time</Badge> : null}
+          <span className="text-xs text-ink2">
+            Opened {waitingFor(report.opened_at)} ago
+            {open ? ` · ${dueWords(report.respond_by)}` : ""}
+            {report.status === "in_review"
+              ? report.assigned_to === viewer.userId
+                ? " · you're on it"
+                : " · another staff member is on it"
+              : ""}
+          </span>
+        </div>
+        <p className="text-xs text-ink2">Opening a report is recorded.</p>
+      </div>
+
+      {notice ? <Notice>{notice}</Notice> : null}
+      {problem ? <ErrorNotice>{problem}</ErrorNotice> : null}
+
+      {open && report.priority === "p0" ? (
+        <p className="border-y border-t-danger border-b-hairline py-3 text-sm font-medium text-danger">
+          Urgent. Call the person who raised this. Never contact the other person first. If someone
+          is in danger, call 112.
+        </p>
+      ) : null}
+
+      {open ? (
+        <div className="flex flex-wrap gap-2">
+          {reporter?.phone_e164 ? (
+            <a href={telUrl(reporter.phone_e164)} className={button.primary}>
+              Call {name(reporter)} {reporter.phone_e164}
+            </a>
+          ) : null}
+          {report.status === "open" ? (
+            <form action={claimReport}>
+              <input type="hidden" name="report_id" value={report.id} />
+              <SubmitButton className={button.quiet}>I&apos;m on it</SubmitButton>
+            </form>
+          ) : null}
+          <a href="#decide" className={button.quiet}>
+            Go to the decision
+          </a>
+        </div>
+      ) : null}
+
+      <Section id="said" title="What they said">
+        <p className="max-w-prose break-words whitespace-pre-wrap">
+          {report.details ?? "No description was written."}
+        </p>
+      </Section>
+
+      <Section id="people" title="People">
+        <div className="grid gap-4 wide:grid-cols-2">
+          <Who title="Raised by" person={reporter}>
+            {reporter?.phone_e164 ? <p className="text-sm">{reporter.phone_e164}</p> : null}
+          </Who>
+          <Who title="About" person={reported}>
+            <p className="text-sm">
+              {reported?.open_reports} open report{reported?.open_reports === 1 ? "" : "s"} about them
+            </p>
+          </Who>
+        </div>
+      </Section>
+
+      {date ? (
+        <Section id="date" title="The date">
+          <p>
+            {date.venue_name}, {date.venue_address} · {formatDateTime(date.starts_at)}
+          </p>
+          <p className="text-sm">
+            {date.share_link_active
+              ? "The person who raised this is sharing the date with someone they trust."
+              : "Not being shared with a trusted contact."}{" "}
+            <a href={mapsUrl(date.venue_name, date.venue_address)} target="_blank" rel="noreferrer noopener" className={textLink}>
+              Map
+            </a>
+          </p>
+        </Section>
+      ) : null}
+
+      {report.other_dates.length > 0 && reported ? (
+        <Section id="upcoming" title={`${name(reported)}'s other dates to come`}>
+          <p className="max-w-prose text-sm">
+            These are with other people and are still on. Decide whether each should go ahead.
+          </p>
+          <ul>
+            {report.other_dates.map((other) => (
+              <li key={other.date_id} className="border-b border-hairline py-2 [&>details]:border-b-0">
+                <p className="text-sm">
+                  {formatDateTime(other.starts_at)} · {other.venue_name} · with{" "}
+                  <Link href={`/admin/members/${other.with.id}`} className={textLink}>
+                    {name(other.with)}
+                  </Link>{" "}
+                  · {words(other.status)}
+                </p>
+                <CancelDateForm dateId={other.date_id} fields={{ report_id: report.id }} />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
+      {dispute ? (
+        <Section id="turned-up" title="Who turned up">
+          <p className="max-w-prose text-sm">
+            They disagree about who came, so no penalty or refund has been applied on its own.
+          </p>
+          <WhoTurnedUp report={report} feedback={feedback} checkins={checkins} />
+          {report.claimant_payment ? (
+            <div className="max-w-xl">
+              <p className="text-sm">
+                {name(reporter)}&apos;s date pass payment: {words(report.claimant_payment.status)}.
+              </p>
+              {report.claimant_payment.refundable_paise > 0 && hasRole(viewer.roles, moneyRoles) ? (
+                <RefundForm
+                  paymentId={report.claimant_payment.payment_id}
+                  paid={report.claimant_payment.amount_paise}
+                  refundablePaise={report.claimant_payment.refundable_paise}
+                  fields={{ report_id: report.id }}
+                />
+              ) : report.claimant_payment.refundable_paise > 0 ? (
+                <p className="text-sm">An owner or a support person can refund it from this page.</p>
+              ) : (
+                <p className="text-sm">Nothing is left to refund.</p>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm">No date pass was paid, so there is nothing to refund.</p>
+          )}
+        </Section>
+      ) : null}
+
+      {report.evidence.messages.length > 0 ? (
+        <Section id="messages" title="Messages kept with this report">
+          <p className="text-xs text-ink2">A copy from when it was reported, oldest first.</p>
+          <ol className="max-w-prose space-y-3 border-l border-hairline pl-3">
+            {report.evidence.messages.map((message) => (
+              <li key={message.id}>
+                <p className="text-xs text-ink2">
+                  {speaker(message.sender_id)} · {formatDateTime(message.created_at)}
+                  {message.held ? " · held, never delivered" : ""}
+                  {message.deleted_at ? " · deleted afterwards" : ""}
+                </p>
+                <p className="break-words whitespace-pre-wrap">{message.body}</p>
+              </li>
+            ))}
+          </ol>
+        </Section>
+      ) : null}
+
+      {profile.first_name ? (
+        <Section id="profile" title={`${profile.first_name}'s profile when reported`}>
+          <p className="text-sm">
+            {[...about, ...work].join(" · ")}
+          </p>
+          {urls.size > 0 ? (
+            <div className="grid max-w-2xl grid-cols-2 gap-3 wide:grid-cols-4">
+              {photos.map((path, i) =>
+                urls.get(path) ? (
+                  <PrivatePhoto key={path} src={urls.get(path)} alt={`Photo ${i + 1} of ${profile.first_name}`} />
+                ) : null,
+              )}
+            </div>
+          ) : null}
+          {photos.length > urls.size ? (
+            <p className="text-xs text-ink2">
+              {photos.length - urls.size} photo{photos.length - urls.size === 1 ? " is" : "s are"} no
+              longer stored.
+            </p>
+          ) : null}
+          <dl className="max-w-prose space-y-2">
+            {(profile.prompts ?? []).map((prompt) => (
+              <div key={prompt.question}>
+                <dt className="text-xs text-ink2">{prompt.question}</dt>
+                <dd className="break-words">{prompt.answer}</dd>
+              </div>
+            ))}
+          </dl>
+        </Section>
+      ) : null}
+
+      {report.history.length > 0 ? (
+        <Section id="history" title="Other reports about them">
+          <ul>
+            {report.history.map((other) => (
+              <li key={other.id} className="border-b border-hairline py-2 text-sm">
+                <Link href={`/admin/safety/${other.id}`} className={textLink}>
+                  {categoryWords(other.category)}, {formatDateTime(other.created_at)}
+                </Link>{" "}
+                · {statusWords(other.status)}
+                {other.resolution ? <span className="block text-ink2">{other.resolution}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
+      <div id="decide" className="scroll-mt-4">
+        <Section id="decide-title" title="Decision">
+          {open ? (
+            <>
+              <p className="max-w-prose text-sm">
+                Each choice closes the report. While a P0 or P1 report is open, the member is usually
+                kept out of new introductions and bookings; closing it ends that.
+                {report.claimant_payment ? " Refund first if money should go back." : ""}
+              </p>
+              <div className="max-w-xl">
+                {reportActions
+                  .filter((a) => a.action === "dismiss" || reported)
+                  .map((a) => (
+                    <ReasonForm
+                      key={a.action}
+                      id={`${a.action}-note`}
+                      summary={a.heading}
+                      effect={a.effect}
+                      label="Note for the record"
+                      confirm={a.confirm}
+                      danger={a.action === "suspend" || a.action === "ban"}
+                      fields={{ report_id: report.id, action: a.action }}
+                      action={reportAction}
+                    />
+                  ))}
+              </div>
+            </>
+          ) : (
+            <p>
+              {statusWords(report.status)}.
+              {report.resolution ? <span className="block text-ink2">{report.resolution}</span> : null}
+            </p>
+          )}
+        </Section>
+      </div>
+    </div>
+  );
+}

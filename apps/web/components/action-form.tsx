@@ -22,13 +22,19 @@ type Props = {
   action: (state: FormState, data: FormData) => Promise<FormState>;
   children: ReactNode;
   className?: string;
+  /**
+   * Folds the form behind this line, so that a serious action takes a second,
+   * deliberate press. It stays open while there is an error to read.
+   */
+  summary?: string;
+  danger?: boolean;
 };
 
 /**
  * A form that keeps what was typed when it is turned down. The answer shows
  * above it. Without scripts it posts as any form does.
  */
-export function ActionForm({ action, children, className }: Props) {
+export function ActionForm({ action, children, className, summary, danger }: Props) {
   const [state, send, pending] = useActionState(action, {});
   const form = useRef<HTMLFormElement>(null);
   const alert = useRef<HTMLDivElement>(null);
@@ -50,7 +56,7 @@ export function ActionForm({ action, children, className }: Props) {
     startTransition(() => send(data));
   };
 
-  return (
+  const body = (
     <form
       ref={form}
       action={send}
@@ -79,5 +85,16 @@ export function ActionForm({ action, children, className }: Props) {
         {children}
       </fieldset>
     </form>
+  );
+  if (!summary) return body;
+  return (
+    <details open={state.error ? true : undefined} className="border-b border-hairline">
+      <summary
+        className={`flex min-h-11 cursor-pointer items-center text-sm font-medium side:min-h-9 ${danger ? "text-danger" : ""}`}
+      >
+        {summary}
+      </summary>
+      <div className="max-w-xl pt-1 pb-4">{body}</div>
+    </details>
   );
 }

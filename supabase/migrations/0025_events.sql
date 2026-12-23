@@ -1461,11 +1461,14 @@ begin
   end if;
 
   if public.is_staff(array['owner', 'safety']::public.staff_role[]) then
-    select coalesce(array_agg(v.created_at), '{}'),
-           count(*) filter (where v.created_at < now() - interval '48 hours')
+    select coalesce(array_agg(coalesce(v.selfie_at, v.created_at)), '{}'),
+           count(*) filter (
+             where coalesce(v.selfie_at, v.created_at) < now() - interval '48 hours')
     into v_times, v_late
     from public.verifications v
-    where v.provider = 'manual' and v.status = 'pending' and v.user_id <> v_staff;
+    join public.profiles p on p.id = v.user_id
+      and p.onboarding_state not in ('banned', 'deleted')
+    where v.status = 'pending' and v.step = 'call' and v.user_id <> v_staff;
     v_queues := v_queues || public.queue_summary('verification', v_times, v_late);
 
     select coalesce(array_agg(x.at), '{}'), count(*) filter (where x.respond_by < now())
