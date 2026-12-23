@@ -317,6 +317,8 @@ select is(
   jsonb_build_object('verification_id', pg_temp.t('v'), 'user_id', pg_temp.t('m'),
     'first_name', null, 'phone_e164', '+919403000001', 'provider', 'manual', 'step', 'call',
     'selfie_path', pg_temp.t('m')::text || '/' || pg_temp.t('v')::text || '.jpg',
+    'missed_calls', 0, 'last_call_at', null, 'call_note', null,
+    'call_window', '10:00-20:00',
     'attempts', 1, 'failure_reason', null),
   'safety staff see who to call, and the selfie');
 select ok(

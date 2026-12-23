@@ -1,4 +1,4 @@
-// POST /functions/v1/admin-invite-user {email, kind, role?, partner_id?}
+// POST /functions/v1/admin-invite-user {email, kind, role?, partner_id?, resend?}
 // Owners only, with their second factor when it is required.
 import { fromPostgres, requireStaff, serviceClient } from "../_shared/db.ts";
 import { endpoint, json, readJson } from "../_shared/http.ts";
@@ -45,6 +45,7 @@ Deno.serve(endpoint(async (req) => {
         if (error) throw fromPostgres(error);
         return typeof data?.value === "string" ? data.value : "";
       },
+      noteResend: (userId) => rpc("note_sign_in_link", { p_user_id: userId, p_by: owner }),
       mail: apiKey && from
         ? (to, subject, text) =>
           sendViaResend({ apiKey, from, baseUrl: resendBaseUrl() }, { to: [to], subject, text })

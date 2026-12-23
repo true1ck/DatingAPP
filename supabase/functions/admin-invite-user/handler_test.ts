@@ -23,6 +23,10 @@ function fake(account: Account | null = null, over: Partial<InviteDeps> = {}) {
     },
     token: () => Promise.resolve("abc123"),
     siteUrl: () => Promise.resolve("https://mila.example/"),
+    noteResend: (userId) => {
+      calls.push(["resend", userId]);
+      return Promise.resolve();
+    },
     mail: (_to, _subject, text) => {
       mails.push(text);
       return Promise.resolve();
@@ -82,4 +86,32 @@ Deno.test("a link is sent again only to someone who never signed in", async () =
   assertEquals(await invite(staff, never.deps), { invited: true });
   const used = fake({ id: "s", has_phone: false, signed_in: true }, already);
   assertEquals(await code(invite(staff, used.deps)), "already_member");
+});
+
+Deno.test("an address on one partner's pages is not given a link for another's", async () => {
+  const theirs = {
+    id: "p",
+    has_phone: false,
+    signed_in: false,
+    partner_id: "33333333-3333-4333-8333-333333333333",
+  };
+  const body = { email: "cafe@work.example", kind: "partner", partner_id: PARTNER };
+  const t = fake(theirs, { token: () => Promise.reject(new Error("no link may be made")) });
+  assertEquals(await code(invite({ ...body, resend: true }, t.deps)), "other_partner");
+  assertEquals(t.calls, []);
+  assertEquals(t.mails, []);
+});
+
+Deno.test("a partner's user who has signed in gets a new link when asked for", async () => {
+  const theirs = { id: "p", has_phone: false, signed_in: true, partner_id: PARTNER };
+  const body = { email: "cafe@work.example", kind: "partner", partner_id: PARTNER };
+  const already = { grant: () => Promise.resolve("already" as const) };
+  assertEquals(await code(invite(body, fake(theirs, already).deps)), "already_member");
+  const t = fake(theirs, already);
+  assertEquals(await invite({ ...body, resend: true }, t.deps), { invited: true });
+  assertEquals(t.calls.at(-1), ["resend", "p"]);
+  assertEquals(t.mails[0].startsWith("Here is a new link"), true);
+  // Staff links are not resent this way.
+  const colleague = fake({ id: "s", has_phone: false, signed_in: true }, already);
+  assertEquals(await code(invite({ ...staff, resend: true }, colleague.deps)), "already_member");
 });

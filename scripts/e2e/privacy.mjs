@@ -245,7 +245,8 @@ try {
   psql("delete from public.support_requests where user_id is null");
   for (const user of staff) psql(`delete from auth.users where id = '${user.id}'`);
   if (venue) {
-    psql(`update public.venues set is_active = false where id = '${venue}'`);
+    psql(`delete from public.venue_slots where venue_id = '${venue}';
+          delete from public.venues where id = '${venue}';`);
   }
   psql("delete from vault.secrets where name in ('project_url', 'cron_secret')");
 }
