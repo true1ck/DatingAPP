@@ -1,0 +1,124 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mila/core/errors.dart';
+import 'package:mila/core/labels.dart';
+import 'package:mila/data/providers.dart';
+import 'package:mila/features/basics/application/basics.dart';
+import 'package:mila/features/basics/presentation/basics_frame.dart';
+import 'package:mila/l10n/app_localizations.dart';
+import 'package:mila/ui/mila_ui.dart';
+
+const _maxName = 30;
+
+/// First name and gender.
+class NameStep extends ConsumerStatefulWidget {
+  const new({required this.profile, required this.editing, super.key});
+
+  final OwnProfile profile;
+  final bool editing;
+
+  @override
+  ConsumerState<NameStep> createState() => _NameStepState();
+}
+
+class _NameStepState extends ConsumerState<NameStep> {
+  late final _name = TextEditingController(text: widget.profile.firstName);
+  late Gender? _gender = widget.profile.gender;
+  bool _busy = false;
+  Object? _error;
+
+  /// The server keeps both once set: gender at once, the name after approval.
+  bool get _genderSet => widget.profile.gender != null;
+  bool get _nameSet => widget.profile.onboardingState.isMember;
+
+  String get _trimmed => _name.text.trim();
+  bool get _ready =>
+      _trimmed.isNotEmpty &&
+      _trimmed.characters.length <= _maxName &&
+      _gender != null;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final gender = _gender;
+    if (!_ready || gender == null || _busy) return;
+    final l10n = AppLocalizations.of(context);
+    if (!_genderSet) {
+      final sure = await confirmForever(
+        context,
+        title: l10n.basicsConfirmGender(genderLabel(gender, l10n)),
+        body: l10n.basicsConfirmGenderBody,
+      );
+      if (!sure || !mounted) return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final changes = ProfileChanges();
+    if (!_nameSet) changes.firstName(_trimmed);
+    if (!_genderSet) changes.gender(gender);
+    try {
+      await saveBasics(ref, changes);
+      if (mounted) leaveStep(context, step: 1, editing: widget.editing);
+    } on AppError catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.colors;
+    final type = context.type;
+    return BasicsFrame(
+      step: 1,
+      editing: widget.editing,
+      title: l10n.basicsNameTitle,
+      primaryLabel: widget.editing ? l10n.basicsSave : l10n.basicsNext,
+      onPrimary: _ready ? () => unawaited(_save()) : null,
+      busy: _busy,
+      error: _error,
+      children: [
+        MilaField(
+          controller: _name,
+          label: l10n.basicsFirstName,
+          enabled: !_nameSet,
+          maxLength: _maxName,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.givenName],
+          helperText: _nameSet ? l10n.basicsNameLocked : l10n.basicsNameHelp,
+          errorText: _trimmed.characters.length > _maxName
+              ? l10n.basicsNameTooLong
+              : null,
+          onChanged: (_) => setState(() => _error = null),
+        ),
+        const SizedBox(height: 24),
+        Text(l10n.basicsGender, style: type.label.copyWith(color: colors.ink2)),
+        for (final gender in Gender.values)
+          RadioRow(
+            title: genderLabel(gender, l10n),
+            selected: _gender == gender,
+            onTap: _genderSet ? null : () => setState(() => _gender = gender),
+          ),
+        if (_genderSet)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              l10n.basicsGenderLocked,
+              style: type.small.copyWith(color: colors.ink2),
+            ),
+          ),
+      ],
+    );
+  }
+}

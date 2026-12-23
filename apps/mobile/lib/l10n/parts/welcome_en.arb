@@ -1,3 +1,14 @@
 {
-  "welcomeTitle": "Welcome"
+  "welcomePromise": "One person a week, worth meeting.",
+  "welcomeCitiesOpen": "Verified people in {cities}.",
+  "@welcomeCitiesOpen": {"placeholders": {"cities": {"type": "String"}}},
+  "welcomeCitiesSoon": "Opening soon in {cities}.",
+  "@welcomeCitiesSoon": {"placeholders": {"cities": {"type": "String"}}},
+  "welcomeListAnd": "{items} and {last}",
+  "@welcomeListAnd": {"placeholders": {"items": {"type": "String"}, "last": {"type": "String"}}},
+  "welcomeHaveInvite": "I have an invite",
+  "welcomeJoinWaitlist": "Join the waitlist",
+  "welcomeHaveAccount": "I already have an account",
+  "welcomePrivacy": "Privacy notice",
+  "welcomeTerms": "Terms"
 }

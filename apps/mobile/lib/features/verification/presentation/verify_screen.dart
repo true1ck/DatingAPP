@@ -1,0 +1,391 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mila/app/links.dart';
+import 'package:mila/core/config.dart';
+import 'package:mila/core/errors.dart';
+import 'package:mila/core/platform/platform.dart';
+import 'package:mila/core/session.dart';
+import 'package:mila/domain/verification.dart';
+import 'package:mila/features/verification/application/verification.dart';
+import 'package:mila/features/verification/presentation/verification_text.dart';
+import 'package:mila/l10n/app_localizations.dart';
+import 'package:mila/ui/mila_ui.dart';
+
+/// How often the result is asked for while it is being worked out, and for how
+/// long before saying we will send word instead.
+const pollEvery = Duration(seconds: 3);
+const pollFor = Duration(seconds: 60);
+
+/// Where the identity check stands and what to do next.
+class VerifyScreen extends ConsumerStatefulWidget {
+  const new({super.key});
+
+  @override
+  ConsumerState<VerifyScreen> createState() => _VerifyScreenState();
+}
+
+class _VerifyScreenState extends ConsumerState<VerifyScreen> {
+  late final AppLifecycleListener _lifecycle;
+  Timer? _poll;
+  int _polls = 0;
+  bool _foreground = true;
+  bool _busy = false;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _foreground = true;
+        _polls = 0;
+        unawaited(_reload());
+      },
+      onPause: () {
+        _foreground = false;
+        _stopPolling();
+      },
+    );
+    ref.listenManual(verificationProvider, (_, next) {
+      final waiting = next.value?.step == VerificationStep.checking;
+      waiting ? _startPolling() : _stopPolling();
+    }, fireImmediately: true);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  bool get _gaveUp => _polls >= pollFor.inSeconds ~/ pollEvery.inSeconds;
+
+  void _startPolling() {
+    if (_poll != null || !_foreground || _gaveUp) return;
+    _poll = Timer.periodic(pollEvery, (_) {
+      _polls++;
+      if (_gaveUp) _stopPolling();
+      unawaited(_reload());
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _stopPolling() {
+    _poll?.cancel();
+    _poll = null;
+  }
+
+  /// Reads the status, and onboarding, which is what moves on once passed.
+  Future<void> _reload() async {
+    if (!mounted) return;
+    ref.invalidate(verificationProvider);
+    try {
+      await ref.read(sessionProvider.notifier).refresh();
+      if (mounted) await ref.read(verificationProvider.future);
+    } on AppError {
+      // The screen shows the failure of the status read.
+    }
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _busy = true);
+    await _reload();
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _continue() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await goToNextStep(context, ref);
+    } on AppError catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// For the checks that need no photo here: DigiLocker and the test provider.
+  Future<void> _startHosted() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final session = await ref
+          .read(verificationAttemptProvider.notifier)
+          .ensure();
+      final url = Uri.tryParse(session.digilockerUrl ?? '');
+      if (url != null && url.hasScheme) {
+        await ref.read(hostedPageProvider).open(url);
+      }
+      _polls = 0;
+      await _reload();
+    } on AppError catch (error) {
+      if (mounted) setState(() => _error = error);
+      // The server may know better than this screen where things stand.
+      await _reload();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final status = ref.watch(verificationProvider);
+    final state = status.value;
+    final config = ref.watch(configProvider).value;
+
+    return MilaScaffold(
+      onRefresh: _reload,
+      trailing: MilaButton(
+        label: l10n.verificationSignOut,
+        variant: MilaButtonVariant.text,
+        expand: false,
+        onPressed: () =>
+            unawaited(ref.read(sessionProvider.notifier).signOut()),
+      ),
+      footer: state == null ? null : _footer(context, state, config),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (state == null)
+            if (status.hasError)
+              ErrorBlock(
+                message: verificationErrorText(status.error!, l10n),
+                retryLabel: l10n.coreRetry,
+                onRetry: () => ref.invalidate(verificationProvider),
+              )
+            else
+              SkeletonRows(semanticLabel: l10n.verificationLoading)
+          else ...[
+            if (status.hasError) MilaNotice(message: l10n.verificationStale),
+            ..._body(context, state, config),
+          ],
+        ],
+      ),
+    );
+  }
+
+  VerificationProvider _provider(
+    VerificationState state,
+    PublicConfig? config,
+  ) =>
+      state.provider ??
+      config?.verificationMode ??
+      VerificationProvider.unknown;
+
+  List<Widget> _body(
+    BuildContext context,
+    VerificationState state,
+    PublicConfig? config,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.colors;
+    final type = context.type;
+    final provider = _provider(state, config);
+    final step = state.step;
+
+    final window = callWindow(context, state.callWindow);
+    final (title, explanation) = switch (step) {
+      VerificationStep.call => (
+        l10n.verificationCallTitle,
+        window == null
+            ? l10n.verificationCallBodyAnyTime
+            : l10n.verificationCallBody(window.$1, window.$2),
+      ),
+      VerificationStep.checking => (
+        l10n.verificationCheckingTitle,
+        _gaveUp ? l10n.verificationCheckingSlow : l10n.verificationCheckingBody,
+      ),
+      VerificationStep.digilocker => (
+        l10n.verificationDigilockerTitle,
+        l10n.verificationDigilockerBody,
+      ),
+      VerificationStep.done => (
+        l10n.verificationDoneTitle,
+        l10n.verificationDoneBody,
+      ),
+      VerificationStep.unknown => (
+        l10n.verificationTitle,
+        l10n.verificationUnknownStep,
+      ),
+      _ => (l10n.verificationTitle, l10n.verificationIntro),
+    };
+
+    final selfieDone = switch (step) {
+      VerificationStep.digilocker ||
+      VerificationStep.call ||
+      VerificationStep.checking ||
+      VerificationStep.done => true,
+      _ => false,
+    };
+    final checkStatus = switch (step) {
+      VerificationStep.done => (l10n.verificationDone, StatusTone.done),
+      VerificationStep.digilocker => (l10n.verificationNext, StatusTone.active),
+      VerificationStep.call => (l10n.verificationWaiting, StatusTone.active),
+      VerificationStep.checking => (
+        l10n.verificationCheckingStatus,
+        StatusTone.active,
+      ),
+      _ => (l10n.verificationLater, StatusTone.pending),
+    };
+
+    final failure = state.failureReason;
+    final failed =
+        state.status == VerificationStatus.failed ||
+        state.status == VerificationStatus.expired;
+    final outOfTries =
+        state.attemptsLeft == 0 && step == VerificationStep.start;
+    final error = _error;
+
+    return [
+      MilaHeading(title: title, subtitle: explanation),
+      const SizedBox(height: 24),
+      if (failed || outOfTries || error != null) ...[
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            [
+              if (error != null)
+                verificationErrorText(error, l10n)
+              else ...[
+                if (failed)
+                  failureText(failure ?? VerificationFailure.other, l10n),
+                if (outOfTries)
+                  l10n.verificationNoTries
+                else if (failed)
+                  l10n.verificationTriesLeft(state.attemptsLeft),
+              ],
+            ].join(' '),
+            style: type.bodyStrong.copyWith(color: colors.danger),
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+      StatusRow(
+        number: 1,
+        label: l10n.verificationRowPhone,
+        status: l10n.verificationDone,
+        tone: StatusTone.done,
+      ),
+      if (provider == VerificationProvider.sandbox)
+        StatusRow(
+          number: 2,
+          label: l10n.verificationRowIdentity,
+          status: checkStatus.$1,
+          tone: step == VerificationStep.start
+              ? StatusTone.active
+              : checkStatus.$2,
+        )
+      else ...[
+        StatusRow(
+          number: 2,
+          label: l10n.verificationRowSelfie,
+          status: selfieDone ? l10n.verificationDone : l10n.verificationNext,
+          tone: selfieDone ? StatusTone.done : StatusTone.active,
+        ),
+        StatusRow(
+          number: 3,
+          label: provider == VerificationProvider.cashfree
+              ? l10n.verificationRowDigilocker
+              : l10n.verificationRowCall,
+          status: checkStatus.$1,
+          tone: checkStatus.$2,
+        ),
+      ],
+      const SizedBox(height: 12),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: MilaButton(
+          label: l10n.verificationWhy,
+          variant: MilaButtonVariant.text,
+          expand: false,
+          onPressed: () => unawaited(_why(context)),
+        ),
+      ),
+      if (config != null && config.supportEmail.isNotEmpty)
+        Text(
+          l10n.verificationHelp(config.supportEmail),
+          style: type.small.copyWith(color: colors.ink2),
+        ),
+    ];
+  }
+
+  Future<void> _why(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return showMilaSheet<void>(
+      context,
+      closeLabel: l10n.coreClose,
+      builder: (context) => MilaSheet(
+        title: l10n.verificationWhy,
+        child: Text(
+          l10n.verificationWhyBody,
+          style: context.type.body.copyWith(color: context.colors.ink2),
+        ),
+      ),
+    );
+  }
+
+  Widget? _footer(
+    BuildContext context,
+    VerificationState state,
+    PublicConfig? config,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final provider = _provider(state, config);
+    final spent =
+        state.attemptsLeft == 0 && state.step == VerificationStep.start;
+    final again =
+        state.status == VerificationStatus.failed ||
+        state.status == VerificationStatus.expired;
+    final usesSelfie = provider != VerificationProvider.sandbox;
+
+    return switch (state.step) {
+      VerificationStep.start || VerificationStep.selfie => MilaButton(
+        label: !usesSelfie
+            ? l10n.verificationStart
+            : again
+            ? l10n.verificationTryAgain
+            : l10n.verificationTakeSelfie,
+        loading: _busy,
+        onPressed: spent
+            ? null
+            : usesSelfie
+            ? () {
+                setState(() => _error = null);
+                // A failed attempt's ref is spent.
+                if (again) {
+                  ref.read(verificationAttemptProvider.notifier).discard();
+                }
+                context.go(Paths.selfie);
+              }
+            : () => unawaited(_startHosted()),
+      ),
+      VerificationStep.digilocker => MilaButton(
+        label: l10n.verificationOpenDigilocker,
+        loading: _busy,
+        onPressed: () => unawaited(_startHosted()),
+      ),
+      VerificationStep.call || VerificationStep.checking => MilaButton(
+        label: l10n.verificationCheckStatus,
+        variant: MilaButtonVariant.outline,
+        loading: _busy,
+        onPressed: () => unawaited(_refresh()),
+      ),
+      VerificationStep.done => MilaButton(
+        label: l10n.verificationContinue,
+        loading: _busy,
+        onPressed: () => unawaited(_continue()),
+      ),
+      VerificationStep.unknown => null,
+    };
+  }
+}

@@ -2,12 +2,8 @@
 library;
 
 import 'package:go_router/go_router.dart';
-import 'package:mila/core/placeholder.dart';
+import 'package:mila/features/welcome/presentation/welcome_screen.dart';
 
 List<RouteBase> welcomeRoutes() => [
-  GoRoute(
-    path: '/welcome',
-    builder: (context, state) =>
-        PlaceholderScreen(title: (l10n) => l10n.welcomeTitle),
-  ),
+  GoRoute(path: '/welcome', builder: (context, state) => const WelcomeScreen()),
 ];

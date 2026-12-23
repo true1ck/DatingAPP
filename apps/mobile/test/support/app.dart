@@ -89,7 +89,11 @@ final class TestApp {
     linkHost: 'site.test',
   );
 
+  /// Overrides for providers a feature defines itself.
+  final extra = <Override>[];
+
   List<Override> get overrides => [
+    ...extra,
     configRepositoryProvider.overrideWithValue(config),
     authRepositoryProvider.overrideWithValue(auth),
     joinRepositoryProvider.overrideWithValue(join),
