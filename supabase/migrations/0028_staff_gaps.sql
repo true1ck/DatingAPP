@@ -1173,3 +1173,38 @@ begin
       where e.partner_id = v_partner and e.cancelled_at is null and e.ends_at > now()),
       '[]'::jsonb));
 end $$;
+
+---------------------------------------------------------------------------
+-- After a restore
+---------------------------------------------------------------------------
+-- `mila restore` reads public.erasures (user_id_hash, erased_at) from the
+-- database it is about to replace and hands the rows back afterwards, so nobody
+-- erased since the backup returns with it. The nightly erasure does the rest.
+create function public.replay_erasures(p_erasures jsonb) returns int
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_row record;
+  v_count int := 0;
+begin
+  insert into public.erasures (user_id_hash, erased_at)
+  select x.user_id_hash, coalesce(x.erased_at, now())
+  from jsonb_to_recordset(coalesce(p_erasures, '[]'::jsonb))
+    as x(user_id_hash text, erased_at timestamptz)
+  where x.user_id_hash ~ '^[0-9a-f]{64}$'
+  on conflict (user_id_hash) do nothing;
+
+  for v_row in
+    select p.id from public.profiles p
+    where exists (select 1 from public.erasures e
+                  where e.user_id_hash
+                        = encode(sha256(convert_to(p.id::text, 'utf8')), 'hex'))
+      and not public.is_staff_account(p.id)
+  loop
+    perform public.schedule_erasure(v_row.id, now());
+    -- Marked as already under way: the member can't take this one back.
+    update public.profiles p set erasing_at = 'epoch' where p.id = v_row.id;
+    v_count := v_count + 1;
+  end loop;
+  return v_count;
+end $$;
+grant execute on function public.replay_erasures(jsonb) to service_role;

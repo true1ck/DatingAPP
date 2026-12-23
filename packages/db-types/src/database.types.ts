@@ -3164,6 +3164,9 @@ isOneToOne: false
 "reorder_photos":
 { Args: { "photo_ids": (string)[] }; Returns: undefined
                            },
+"replay_erasures":
+{ Args: { "p_erasures": Json }; Returns: number
+                           },
 "report_context_ok":
 { Args: { "p_id": string,"p_one": string,"p_two": string,"p_type": string }; Returns: boolean
                            },
