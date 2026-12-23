@@ -33,8 +33,14 @@ export default function config(phase: string): NextConfig {
         return value ? [[name, value]] : [];
       }),
     ),
-    // Form posts are only taken from the site itself.
-    experimental: site ? { serverActions: { allowedOrigins: [new URL(site).host] } } : {},
+    experimental: {
+      serverActions: {
+        // Café pictures come in through a form: up to 8 MB, and the proxy stops at 10.
+        bodySizeLimit: "9mb",
+        // Form posts are only taken from the site itself.
+        ...(site ? { allowedOrigins: [new URL(site).host] } : {}),
+      },
+    },
     async headers() {
       return [
         {

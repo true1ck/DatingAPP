@@ -3,7 +3,7 @@
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { BULK_APPROVE_SCORE } from "@/lib/admin/matches";
+import { BULK_APPROVE_SCORE, runRequest } from "@/lib/admin/matches";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { reviewerRoles } from "@/lib/roles";
@@ -75,10 +75,10 @@ async function triggerEngine(body: Record<string, unknown>): Promise<string | nu
 
 export async function startRun(formData: FormData) {
   await requireStaff(reviewerRoles);
-  const failed = await triggerEngine({
-    kind: text(formData, "kind"),
-    city_code: text(formData, "city"),
-  });
+  const failed = await triggerEngine(runRequest(text(formData, "kind"), text(formData, "city")));
+  // The new run is the newest one, so don't stay on the one that was open.
+  formData.delete("run");
+  formData.delete("page");
   back(formData, failed ? { error: failed } : { notice: "started" });
 }
 

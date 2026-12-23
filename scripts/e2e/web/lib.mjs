@@ -84,7 +84,7 @@ export const TINY_JPEG = Buffer.from(
   "base64",
 );
 
-async function member(phone, columns) {
+export async function member(phone, columns) {
   const id = randomUUID();
   psql(`insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)
         values ('${id}', '00000000-0000-0000-0000-000000000000', 'authenticated',
@@ -146,7 +146,7 @@ export async function proposedPair([phoneA, phoneB]) {
 }
 
 // Only these checks' own accounts: other suites leave theirs in the same stack.
-const EMAILS = ["staff", "nobody", "host", "owner", "support", "second", "cafe", "both"]
+const EMAILS = ["staff", "nobody", "host", "owner", "support", "second", "cafe", "both", "ops", "matcher"]
   .map((name) => `'${name}@e2e.test'`)
   .join(",");
 
