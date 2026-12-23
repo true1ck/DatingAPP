@@ -215,39 +215,44 @@ class _Code extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final colors = context.colors;
     final type = context.type;
-    final height = MediaQuery.sizeOf(context).height;
-    return Column(
+    final window = MilaWindow.of(context);
+    final height = window.size.height;
+    // On its side, a phone has no room to stack the two.
+    final beside = window.short && window.size.width >= 560;
+
+    final square = LayoutBuilder(
+      builder: (context, constraints) {
+        // As large as there is room for, and never too small to scan.
+        final side = beside
+            ? math.max(180, math.min(height * 0.5, 260))
+            : math.max(
+                200,
+                math.min(math.min(constraints.maxWidth, height * 0.45), 340),
+              );
+        return Semantics(
+          label: l10n.eventsTicketQr,
+          image: true,
+          excludeSemantics: true,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: MilaPalette.photo.ink,
+              border: Border.all(color: colors.hairline),
+              borderRadius: MilaBorders.button,
+            ),
+            child: QrImageView(
+              data: code,
+              size: side.toDouble(),
+              padding: const EdgeInsets.all(20),
+              backgroundColor: MilaPalette.photo.ink,
+              errorCorrectionLevel: QrErrorCorrectLevel.M,
+            ),
+          ),
+        );
+      },
+    );
+    final typed = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            // As large as there is room for, and never too small to scan.
-            final side = math.max(
-              200,
-              math.min(math.min(constraints.maxWidth, height * 0.45), 340),
-            );
-            return Semantics(
-              label: l10n.eventsTicketQr,
-              image: true,
-              excludeSemantics: true,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: MilaPalette.photo.ink,
-                  border: Border.all(color: colors.hairline),
-                  borderRadius: MilaBorders.button,
-                ),
-                child: QrImageView(
-                  data: code,
-                  size: side.toDouble(),
-                  padding: const EdgeInsets.all(20),
-                  backgroundColor: MilaPalette.photo.ink,
-                  errorCorrectionLevel: QrErrorCorrectLevel.M,
-                ),
-              ),
-            );
-          },
-        ),
-        const SizedBox(height: 14),
         Text(
           l10n.eventsTicketCode,
           style: type.label.copyWith(color: colors.ink2),
@@ -265,6 +270,20 @@ class _Code extends StatelessWidget {
           ),
         ),
       ],
+    );
+
+    if (beside) {
+      return Row(
+        children: [
+          square,
+          const SizedBox(width: 20),
+          Expanded(child: typed),
+        ],
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [square, const SizedBox(height: 14), typed],
     );
   }
 }
