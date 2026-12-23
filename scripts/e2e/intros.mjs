@@ -265,10 +265,11 @@ try {
   psql(`update public.private_details set email = 'asha-${Date.now()}@example.test'
         where user_id = '${asha.id}';
         select public.enqueue_notification('${asha.id}', 'date_booked',
-          '{"date_id":"${mutual.date_id}"}', 'email', now(), true);`);
+          '{"date_id":"${mutual.date_id}","name":"Ravi","time":"Saturday at 7 pm"}',
+          'email', now(), true);`);
   await callSender("email-send");
   const mail = await until(async () =>
-    (await received("email")).find((m) => m.subject === "Your date is booked"), 20);
+    (await received("email")).find((m) => m.subject === "You're meeting Ravi"), 20);
   check("email goes through the email provider", mail?.to?.[0]?.startsWith("asha-"), mail);
 
   const refused = await call("/functions/v1/push-send");
