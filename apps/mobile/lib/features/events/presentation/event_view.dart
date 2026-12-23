@@ -13,6 +13,7 @@ import 'package:mila/core/clock.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/connectivity.dart';
 import 'package:mila/core/error_text.dart';
+import 'package:mila/core/errors.dart';
 import 'package:mila/core/formats.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/domain/event.dart';
@@ -101,7 +102,7 @@ class _EventViewState extends ConsumerState<EventView> {
     final rsvp = ref.watch(rsvpProvider(event.eventId));
     final number = ref.watch(configProvider).value?.emergencyNumber ?? '112';
     final phase = phaseOf(event, now);
-    final ahead = phase == EventPhase.ahead;
+    final ahead = !event.cancelled && phase == EventPhase.ahead;
     final otherAges = outsideAges(
       event,
       ref.watch(myBirthDateProvider).value,
@@ -116,11 +117,13 @@ class _EventViewState extends ConsumerState<EventView> {
       _ when isWaitlisted(event) => l10n.eventsOnWaitlist,
       _ => null,
     };
-    final when = switch (phase) {
-      EventPhase.ahead => null,
-      EventPhase.started => l10n.eventsStarted,
-      EventPhase.over => l10n.eventsOver,
-    };
+    final when = event.cancelled
+        ? null
+        : switch (phase) {
+            EventPhase.ahead => null,
+            EventPhase.started => l10n.eventsStarted,
+            EventPhase.over => l10n.eventsOver,
+          };
     final change = switch (rsvp.change) {
       RsvpChange.going => l10n.eventsNowGoing,
       RsvpChange.waitlisted => l10n.eventsNowWaitlisted,
@@ -161,7 +164,10 @@ class _EventViewState extends ConsumerState<EventView> {
             ),
           ),
           // What a tap just did says it better than the standing line.
-          if (change != null) ...[
+          if (event.cancelled) ...[
+            const SizedBox(height: 10),
+            SayLine(l10n.eventsCancelled, danger: true),
+          ] else if (change != null) ...[
             const SizedBox(height: 10),
             SayLine(change, strong: true),
           ] else if (standing != null) ...[
@@ -213,20 +219,22 @@ class _EventViewState extends ConsumerState<EventView> {
             const SizedBox(height: 20),
             Text(description, style: type.body.copyWith(color: colors.ink)),
           ],
-          const SizedBox(height: 24),
-          Semantics(
-            header: true,
-            child: Text(
-              l10n.eventsAfterTitle,
-              style: type.label.copyWith(color: colors.ink2),
+          if (!event.cancelled) ...[
+            const SizedBox(height: 24),
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.eventsAfterTitle,
+                style: type.label.copyWith(color: colors.ink2),
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            l10n.eventsHowPicks,
-            style: type.aside.copyWith(color: colors.ink),
-          ),
-          if (isGoing(event) || checkedIn(event)) ...[
+            const SizedBox(height: 6),
+            Text(
+              l10n.eventsHowPicks,
+              style: type.aside.copyWith(color: colors.ink),
+            ),
+          ],
+          if (!event.cancelled && (isGoing(event) || checkedIn(event))) ...[
             const SizedBox(height: 20),
             MilaRowGroup(
               children: [
@@ -255,6 +263,15 @@ class _EventViewState extends ConsumerState<EventView> {
       ),
     );
   }
+
+  /// From `rsvp_event`, `not_found` means cancelled or closed to new names,
+  /// and the server's sentence says which.
+  String _problemText(AppError problem, AppLocalizations l10n) =>
+      switch (problem) {
+        RuleError(code: 'not_found', :final message) when message.isNotEmpty =>
+          message,
+        _ => errorText(problem, l10n),
+      };
 
   Future<void> _giveUp(String eventId) async {
     final sure = await confirmGiveUp(context);
@@ -300,6 +317,8 @@ class _EventViewState extends ConsumerState<EventView> {
             : l10n.eventsPickPeople,
         onPressed: () => context.go(Paths.picks(id)),
       );
+    } else if (event.cancelled) {
+      // Nothing left to do.
     } else if (checkedIn(event) && picksHaveClosed(event, now)) {
       note = l10n.eventsPicksClosedNote;
       action = MilaButton(
@@ -330,14 +349,14 @@ class _EventViewState extends ConsumerState<EventView> {
       }
     }
 
-    final problem = rsvp.problem;
+    final problem = event.cancelled ? null : rsvp.problem;
     if (action == null && problem == null) return null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (problem != null) ...[
-          SayLine(errorText(problem, l10n), danger: true),
+          SayLine(_problemText(problem, l10n), danger: true),
           const SizedBox(height: 10),
         ] else if (needsNetwork && !online) ...[
           SayLine(l10n.eventsNeedConnection),

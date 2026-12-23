@@ -244,5 +244,9 @@
         "type": "String"
       }
     }
-  }
+  },
+  "eventsCancelled": "This event was cancelled.",
+  "eventsRowCancelled": "Cancelled",
+  "eventsCancelledTitle": "This event was cancelled",
+  "eventsCancelledMessage": "There's nothing you need to do."
 }

@@ -46,6 +46,7 @@ String? placeLine(Event event) {
 
 /// What a row says about the member's place, or else about the places left.
 String statusLine(Event event, DateTime now, AppLocalizations l10n) {
+  if (event.cancelled) return l10n.eventsRowCancelled;
   if (isGoing(event)) return l10n.eventsYoureGoing;
   if (isWaitlisted(event)) return l10n.eventsOnWaitlist;
   return switch (phaseOf(event, now)) {

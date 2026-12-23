@@ -354,6 +354,54 @@ void main() {
     });
   });
 
+  group('a cancelled event', () {
+    Json cancelled() =>
+        _event(rsvp: 'going', more: {'cancelled': true, 'spots_left': 0});
+
+    testWidgets('says so and offers nothing', (tester) async {
+      final t = _app(one: cancelled(), upcoming: []);
+      await _open(tester, t, _detail);
+      expect(find.text('This event was cancelled.'), findsOneWidget);
+      for (final text in [
+        'Show ticket',
+        'Give up my place',
+        'Reserve a place',
+        'Join the waitlist',
+        'After the event',
+      ]) {
+        expect(find.text(text), findsNothing, reason: text);
+      }
+      expect(find.textContaining('waitlist'), findsNothing);
+    });
+
+    testWidgets('has no ticket and no picks', (tester) async {
+      final t = _app(one: cancelled(), upcoming: []);
+      await _open(tester, t, _ticket);
+      expect(find.text('This event was cancelled'), findsOneWidget);
+      expect(find.byType(QrImageView), findsNothing);
+
+      t.router.go(_picks);
+      await tester.pumpAndSettle();
+      expect(find.text('This event was cancelled'), findsOneWidget);
+    });
+
+    testWidgets('shows why a place is refused', (tester) async {
+      final t = _app();
+      // The event itself still reads; only the reservation is turned down.
+      t.extra.add(
+        eventProvider(eventId)
+            .overrideWith((ref) async => Event.fromJson(_event())),
+      );
+      await _open(tester, t, _detail);
+      t.events.failWith = const RuleError(
+        'not_found',
+        message: "That event isn't taking new names.",
+      );
+      await _tap(tester, find.text('Reserve a place'));
+      expect(find.text("That event isn't taking new names."), findsOneWidget);
+    });
+  });
+
   group('the ticket', () {
     testWidgets('shows the code as a square and in type', (tester) async {
       final t = _app(one: _event(rsvp: 'going'));

@@ -134,6 +134,15 @@ class _PicksScreenState extends ConsumerState<PicksScreen> {
       onBack: onBack,
     );
 
+    if (event.cancelled) {
+      return _Stop(
+        title: l10n.eventsCancelledTitle,
+        message: l10n.eventsCancelledMessage,
+        actionLabel: l10n.eventsAbout,
+        onAction: () => context.go(Paths.event(id)),
+        onBack: onBack,
+      );
+    }
     if (!checkedIn(event)) return notThere();
     if (!(event.picks?.open ?? false)) {
       if (picksHaveClosed(event, ref.watch(clockProvider)())) return closed();

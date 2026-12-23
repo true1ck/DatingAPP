@@ -115,22 +115,29 @@ class _Ticket extends ConsumerWidget {
           )
         : null;
 
-    if (code == null || (over && !checkedIn(event))) {
+    final none = switch (null) {
+      _ when event.cancelled => (
+        l10n.eventsCancelledTitle,
+        l10n.eventsCancelledMessage,
+      ),
+      _ when code == null => (
+        l10n.eventsNoTicketTitle,
+        l10n.eventsNoTicketMessage,
+      ),
+      _ when over && !checkedIn(event) => (l10n.eventsOver, null),
+      _ => null,
+    };
+    if (none != null) {
+      final (title, message) = none;
       return MilaScaffold(
         onBack: onBack,
         backLabel: l10n.eventsBack,
-        body: code == null
-            ? EmptyBlock(
-                title: l10n.eventsNoTicketTitle,
-                message: l10n.eventsNoTicketMessage,
-                actionLabel: l10n.eventsAbout,
-                onAction: () => context.go(Paths.event(id)),
-              )
-            : EmptyBlock(
-                title: l10n.eventsOver,
-                actionLabel: l10n.eventsAbout,
-                onAction: () => context.go(Paths.event(id)),
-              ),
+        body: EmptyBlock(
+          title: title,
+          message: message,
+          actionLabel: l10n.eventsAbout,
+          onAction: () => context.go(Paths.event(id)),
+        ),
       );
     }
 
@@ -166,7 +173,7 @@ class _Ticket extends ConsumerWidget {
             SayLine(l10n.eventsCheckedIn, strong: true),
           ],
           const SizedBox(height: 20),
-          _Code(code),
+          _Code(code!),
           const SizedBox(height: 16),
           Text(
             l10n.eventsTicketOffline,

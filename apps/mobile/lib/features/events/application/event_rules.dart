@@ -20,12 +20,13 @@ EventPhase phaseOf(Event event, DateTime now) {
 }
 
 bool hasTicket(Event event) =>
-    event.myRsvp?.status == RsvpStatus.going &&
-    (event.myRsvp?.ticketCode?.isNotEmpty ?? false);
+    isGoing(event) && (event.myRsvp?.ticketCode?.isNotEmpty ?? false);
 
-bool isGoing(Event event) => event.myRsvp?.status == RsvpStatus.going;
+bool isGoing(Event event) =>
+    !event.cancelled && event.myRsvp?.status == RsvpStatus.going;
 
-bool isWaitlisted(Event event) => event.myRsvp?.status == RsvpStatus.waitlisted;
+bool isWaitlisted(Event event) =>
+    !event.cancelled && event.myRsvp?.status == RsvpStatus.waitlisted;
 
 bool checkedIn(Event event) => event.myRsvp?.checkedIn ?? false;
 
