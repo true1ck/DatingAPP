@@ -1,0 +1,194 @@
+// What the app's browser checks share: the built web app on a local port, test
+// members with a session already in the browser, and ways to find things on a
+// Flutter screen. Local stack only.
+import { execFileSync } from "node:child_process";
+import { randomBytes, randomInt } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { client, sleep, stackEnv } from "../lib.mjs";
+
+export const env = stackEnv();
+export const call = client(env);
+
+const root = fileURLToPath(new URL("../../../", import.meta.url));
+const project = readFileSync(join(root, "supabase/config.toml"), "utf8").match(/^project_id = "(.+)"/m)[1];
+
+export function psql(sql) {
+  return execFileSync(
+    "docker",
+    ["exec", "-i", `supabase_db_${project}`, "psql", "-U", "postgres", "-At", "-v", "ON_ERROR_STOP=1"],
+    { input: sql, encoding: "utf8" },
+  ).trim();
+}
+
+const quote = (text) => `'${String(text).replaceAll("'", "''")}'`;
+
+const TYPES = {
+  ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json",
+  ".wasm": "application/wasm", ".png": "image/png", ".jpg": "image/jpeg", ".ttf": "font/ttf", ".otf": "font/otf",
+};
+
+/** The release web build, with every unknown path answered by index.html. */
+export async function serveApp(dir = process.env.WEB_DIR ?? join(root, "apps/mobile/build/web")) {
+  if (!existsSync(join(dir, "main.dart.js"))) throw new Error(`No web build in ${dir}. See the header of this script.`);
+  const server = createServer((request, response) => {
+    const path = normalize(decodeURIComponent(new URL(request.url, "http://x").pathname));
+    if (path === "/__blank") {
+      response.writeHead(200, { "content-type": "text/html" });
+      return response.end("<!doctype html><title>blank</title>");
+    }
+    let file = join(dir, path);
+    if (!file.startsWith(dir) || !existsSync(file) || statSync(file).isDirectory()) file = join(dir, "index.html");
+    response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" });
+    response.end(readFileSync(file));
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  return { url: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
+}
+
+const secretHeaders = () => ({ apikey: env.SECRET_KEY, authorization: `Bearer ${env.SECRET_KEY}` });
+
+async function createUser(user) {
+  const made = await call("/auth/v1/admin/users", { body: user, headers: secretHeaders() });
+  if (made.status !== 200) throw new Error(`could not create a user: ${JSON.stringify(made.body)}`);
+  return made.body.id;
+}
+
+async function passwordSignIn(credentials) {
+  const session = await call("/auth/v1/token?grant_type=password", { body: credentials });
+  if (session.status !== 200) throw new Error(`could not sign in: ${JSON.stringify(session.body)}`);
+  return session.body;
+}
+
+/** A member whose phone, basics and consent are done, in [state]. */
+export async function createMember({ name, gender, state }) {
+  const phone = `9100${String(randomInt(1e8)).padStart(8, "0")}`;
+  const password = `Pw-${randomBytes(12).toString("hex")}`;
+  const id = await createUser({ phone, password, phone_confirm: true });
+  psql(`update public.cities set is_open = true, weekly_matching_open = true where code = 'blr';
+        update public.profiles set first_name = ${quote(name)}, gender = ${quote(gender)},
+          interested_in = array[${quote(gender === "woman" ? "man" : "woman")}]::public.gender[],
+          birth_date = '1996-02-03', city_code = 'blr', intent = 'serious', height_cm = 170,
+          languages = array['English','Kannada'], onboarding_state = ${quote(state)},
+          area_id = (select id from public.areas where city_code = 'blr' order by name limit 1)
+        where id = ${quote(id)};
+        insert into public.consents (user_id, purpose, notice_version, granted)
+        values (${quote(id)}, 'core_service', public.cfg('consent_notice_version') #>> '{}', true);`);
+  return { id, name, session: await passwordSignIn({ phone, password }) };
+}
+
+export async function createReviewer() {
+  const email = `reviewer-${randomBytes(6).toString("hex")}@e2e.test`;
+  const password = `Pw-${randomBytes(12).toString("hex")}`;
+  const id = await createUser({ email, password, email_confirm: true });
+  psql(`insert into public.staff_roles (user_id, role) values (${quote(id)}, 'reviewer')`);
+  const session = await passwordSignIn({ email, password });
+  return { id, session };
+}
+
+export async function rpc(user, name, args = {}) {
+  const answer = await call(`/rest/v1/rpc/${name}`, { token: user.session.access_token, body: args });
+  if (answer.status >= 300) throw new Error(`${name}: ${JSON.stringify(answer.body)}`);
+  return answer.body;
+}
+
+/** A made-up picture, drawn in the browser. `hue` tells them apart. */
+export async function picture(page, hue, { width = 1080, height = 1350 } = {}) {
+  const data = await page.evaluate(
+    ({ hue, width, height }) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const paint = canvas.getContext("2d");
+      const sky = paint.createLinearGradient(0, 0, 0, height);
+      sky.addColorStop(0, `hsl(${hue} 45% 72%)`);
+      sky.addColorStop(1, `hsl(${(hue + 40) % 360} 40% 38%)`);
+      paint.fillStyle = sky;
+      paint.fillRect(0, 0, width, height);
+      const circle = (x, y, r, colour) => {
+        paint.fillStyle = colour;
+        paint.beginPath();
+        paint.arc(x, y, r, 0, Math.PI * 2);
+        paint.fill();
+      };
+      circle(width / 2, height * 0.42, width * 0.2, `hsl(${(hue + 190) % 360} 35% 62%)`);
+      circle(width / 2, height * 0.95, width * 0.36, `hsl(${(hue + 190) % 360} 35% 45%)`);
+      return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+    },
+    { hue, width, height },
+  );
+  return Buffer.from(data, "base64");
+}
+
+/**
+ * The app in a fresh browser, signed in as [member]. The session is written the
+ * way the app's secure storage keeps it in a browser (AES-GCM, the key beside
+ * it), because the sign-in screens are not what these checks are about.
+ */
+export async function openApp(browser, app, member, path = "/", options = {}) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    colorScheme: "light",
+    ...options,
+  });
+  const page = await context.newPage();
+  page.problems = [];
+  page.on("pageerror", (error) => page.problems.push(String(error)));
+  page.on("response", (response) => {
+    if (response.status() >= 400) page.problems.push(`${response.status()} ${response.url()}`);
+  });
+  page.on("console", (message) => {
+    if (message.type() === "error") page.problems.push(message.text());
+  });
+  await page.goto(`${app.url}/__blank`);
+  await page.evaluate(async (session) => {
+    const base64 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+    const raw = crypto.getRandomValues(new Uint8Array(32));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt"]);
+    const sealed = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(session));
+    localStorage.setItem("FlutterSecureStorage", base64(raw));
+    localStorage.setItem("FlutterSecureStorage.mila.session", `${base64(iv)}.${base64(sealed)}`);
+  }, JSON.stringify(member.session));
+  await page.goto(`${app.url}${path}`);
+  await page.locator("flt-semantics").first().waitFor({ state: "attached", timeout: 30_000 });
+  return page;
+}
+
+/** Anything on the screen that reads as [text], by its words or its label. */
+export function said(page, text) {
+  return page.locator("flt-semantics-host").getByText(text).or(page.getByLabel(text)).first();
+}
+
+export async function see(page, text, timeout = 20_000) {
+  await said(page, text).waitFor({ state: "attached", timeout });
+}
+
+export async function press(page, name, options = {}) {
+  const button = page.getByRole("button", { name, exact: options.exact ?? false }).first();
+  await button.waitFor({ state: "attached", timeout: options.timeout ?? 20_000 });
+  await button.click();
+}
+
+/** The labels on screen, for a failure report. */
+export async function screenText(page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll("flt-semantics-host flt-semantics, flt-semantics-host input, flt-semantics-host textarea")]
+      .map((node) => {
+        const own = [...node.childNodes]
+          .filter((child) => child.nodeName !== "FLT-SEMANTICS" && child.nodeName !== "FLT-SEMANTICS-CONTAINER")
+          .map((child) => child.textContent)
+          .join("");
+        const label = node.getAttribute("aria-label") ?? own;
+        const role = node.getAttribute("role") ?? node.nodeName.toLowerCase();
+        return label.trim() ? `${role}: ${label.trim()}` : "";
+      })
+      .filter(Boolean)
+      .join("\n"),
+  );
+}
+
+export { sleep };

@@ -64,6 +64,7 @@ jobs:
       - run: npm run e2e:intros
       - run: npm run e2e:date
       - run: npm run e2e:chat
+      - run: npm run e2e:safety
       - run: npm run web:build
         env:
           # The legal drafts still have blanks for the owner; only CI and local builds may skip that.
