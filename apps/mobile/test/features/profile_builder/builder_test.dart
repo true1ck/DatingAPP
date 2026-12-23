@@ -10,6 +10,7 @@ import 'package:mila/ui/components/button.dart';
 import '../../support/app.dart';
 import '../../support/devices.dart';
 import '../../support/json.dart';
+import '../../support/surfaces.dart';
 
 OwnPhoto _photo(
   String id,
@@ -436,16 +437,20 @@ void main() {
 
           app.router.go('/onboarding/profile/prompt/2');
           await tester.pumpAndSettle();
+          expectNoBareText(tester);
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
           app.router.go('/onboarding/preview');
           await tester.pumpAndSettle();
+          expectNoBareText(tester);
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
           app.router.go('/onboarding/profile');
           await tester.pumpAndSettle();
+          expectNoBareText(tester);
           await _choosePhoto(tester);
           await _cropReady(tester);
+          expectNoBareText(tester);
           expect(find.text('Use photo'), findsOneWidget);
           expect(tester.takeException(), isNull);
           semantics.dispose();

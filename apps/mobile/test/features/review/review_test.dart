@@ -7,6 +7,7 @@ import 'package:mila/ui/components/status_row.dart';
 import '../../support/app.dart';
 import '../../support/devices.dart';
 import '../../support/json.dart';
+import '../../support/surfaces.dart';
 
 Onboarding _at(String state, String route) =>
     Onboarding.fromJson(onboardingJson(state, route));
@@ -229,6 +230,7 @@ void main() {
             app.push.status = PushPermission.notAsked;
             app.profile.photoList = [_photo('a', 0, 'rejected', 'Too dark.')];
             await app.pump(tester, on: device);
+            expectNoBareText(tester);
             await expectLater(
               tester,
               meetsGuideline(androidTapTargetGuideline),

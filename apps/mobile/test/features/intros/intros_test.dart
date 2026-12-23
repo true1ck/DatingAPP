@@ -8,6 +8,7 @@ import 'package:mila/domain/json.dart';
 import '../../support/app.dart';
 import '../../support/devices.dart';
 import '../../support/json.dart';
+import '../../support/surfaces.dart';
 
 Json _week({
   List<Object>? intros,
@@ -376,19 +377,23 @@ void main() {
 
           await tester.tap(find.text('Meet Ravi'));
           await tester.pumpAndSettle();
+          expectNoBareText(tester);
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
           app.router.go('/intros/$introId');
           await tester.pumpAndSettle();
+          expectNoBareText(tester);
           expect(find.text('Yes to Ravi'), findsOneWidget);
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
           app.router.go('/intros/$introId/yes');
           await tester.pumpAndSettle();
+          expectNoBareText(tester);
           expect(tester.takeException(), isNull);
 
           app.router.go('/intros/$introId/pass');
           await tester.pumpAndSettle();
+          expectNoBareText(tester);
           expect(tester.takeException(), isNull);
 
           for (final week in [
@@ -401,6 +406,7 @@ void main() {
             app.router.go('/intros');
             app.intros.changed.add(null);
             await tester.pumpAndSettle();
+            expectNoBareText(tester);
           }
           semantics.dispose();
         });
