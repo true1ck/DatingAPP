@@ -1,0 +1,83 @@
+"use client";
+
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+
+/** What a form's action answers when it couldn't do what was asked. */
+export type FormState = {
+  error?: string;
+  /** One line per thing to put right. */
+  problems?: string[];
+  /** Names of the inputs to mark as wrong. */
+  fields?: string[];
+};
+
+type Props = {
+  action: (state: FormState, data: FormData) => Promise<FormState>;
+  children: ReactNode;
+  className?: string;
+};
+
+/**
+ * A form that keeps what was typed when it is turned down. The answer shows
+ * above it. Without scripts it posts as any form does.
+ */
+export function ActionForm({ action, children, className }: Props) {
+  const [state, send, pending] = useActionState(action, {});
+  const form = useRef<HTMLFormElement>(null);
+  const alert = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    for (const input of form.current?.querySelectorAll("[aria-invalid]") ?? []) {
+      input.removeAttribute("aria-invalid");
+    }
+    for (const name of state.fields ?? []) {
+      form.current?.querySelector(`[name="${name}"]`)?.setAttribute("aria-invalid", "true");
+    }
+    if (state.error) alert.current?.focus();
+  }, [state]);
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    // Sent this way, React doesn't empty the form afterwards.
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    startTransition(() => send(data));
+  };
+
+  return (
+    <form
+      ref={form}
+      action={send}
+      onSubmit={submit}
+      aria-busy={pending || undefined}
+      className={className}
+    >
+      {state.error ? (
+        <div
+          ref={alert}
+          tabIndex={-1}
+          role="alert"
+          className="mb-4 border-y border-t-danger border-b-hairline py-3 text-sm text-danger"
+        >
+          <p>{state.error}</p>
+          {state.problems?.length ? (
+            <ul className="mt-1 list-disc pl-5">
+              {state.problems.map((problem) => (
+                <li key={problem}>{problem}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+      <fieldset disabled={pending} className="min-w-0 space-y-4">
+        {children}
+      </fieldset>
+    </form>
+  );
+}
