@@ -11,7 +11,8 @@ import { PHOTO_MAX_BYTES, pictureType } from "@/lib/admin/venues";
 import { requirePartner } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
-import { eventFromForm, eventProblems, partnerEventError } from "@/lib/partner/events";
+import { findEvent } from "@/lib/partner/data";
+import { eventFromForm, eventProblems, partnerEventError, savedAs } from "@/lib/partner/events";
 import type { PartnerEvent } from "@/lib/rpc/partners";
 import { createClient } from "@/lib/supabase/server";
 
@@ -69,7 +70,7 @@ export async function saveEvent(_: FormState, data: FormData): Promise<FormState
     submit: picture ? false : submit,
   });
   if (first.error) return refused(first.error);
-  const saved = first.data as unknown as PartnerEvent;
+  let saved = first.data as unknown as PartnerEvent;
   revalidatePath("/partner", "layout");
 
   if (picture) {
@@ -87,8 +88,9 @@ export async function saveEvent(_: FormState, data: FormData): Promise<FormState
       console.error("event picture failed", { message: stored.error.message });
       redirect(`/partner/events/${saved.event_id}/edit?error=photo_failed`);
     }
+    saved = (stored as { data: unknown }).data as PartnerEvent;
   }
-  redirect(`/partner/events/${saved.event_id}?done=${submit ? "submitted" : "draft"}`);
+  redirect(`/partner/events/${saved.event_id}?done=${savedAs(saved, submit)}`);
 }
 
 /** Sends a stored draft as it is. */
@@ -97,13 +99,43 @@ export async function sendEvent(_: FormState, data: FormData): Promise<FormState
   const id = field(data, "event_id");
   if (!isUuid(id)) return { error: partnerEventError("not_found")! };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("partner_event_save", {
+  const { data: saved, error } = await supabase.rpc("partner_event_save", {
     event: { event_id: id },
     submit: true,
   });
   if (error) return refused(error);
   revalidatePath("/partner", "layout");
-  redirect(`/partner/events/${id}?done=submitted`);
+  redirect(`/partner/events/${id}?done=${savedAs(saved as unknown as PartnerEvent, true)}`);
+}
+
+/** Gives up a change to a live event: saving what members see now drops it. */
+export async function dropChange(_: FormState, data: FormData): Promise<FormState> {
+  await requirePartner();
+  const id = field(data, "event_id");
+  const live = isUuid(id) ? await findEvent(id) : undefined;
+  if (!live) return { error: partnerEventError("not_found")! };
+  if (live.status !== "live") return { error: partnerEventError("not_editable")! };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("partner_event_save", {
+    event: {
+      event_id: live.event_id,
+      title: live.title,
+      description: live.description,
+      venue_id: live.venue_id,
+      starts_at: live.starts_at,
+      ends_at: live.ends_at,
+      capacity: live.capacity,
+      age_min: live.age_min,
+      age_max: live.age_max,
+      target_women_share: live.target_women_share,
+      price_paise: live.price_paise,
+      image_path: live.image_path,
+    },
+    submit: false,
+  });
+  if (error) return refused(error);
+  revalidatePath("/partner", "layout");
+  redirect(`/partner/events/${id}?done=dropped`);
 }
 
 export async function cancelEvent(_: FormState, data: FormData): Promise<FormState> {

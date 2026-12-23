@@ -3,7 +3,7 @@ import { ActionForm } from "@/components/action-form";
 import { button, input } from "@/components/button";
 import { PhotoField } from "@/components/photo-field";
 import { SubmitButton } from "@/components/submit-button";
-import { formValues, latestDay, today } from "@/lib/partner/events";
+import { draftOf, formValues, latestDay, today } from "@/lib/partner/events";
 import type { PartnerEvent } from "@/lib/rpc/partners";
 
 const label = "mb-1 block text-xs font-medium text-ink2";
@@ -21,11 +21,13 @@ export function EventForm({
   photo?: string | null;
 }) {
   const values = formValues(event);
+  const shown = event ? draftOf(event) : undefined;
   const waiting = event?.status === "waiting_approval";
+  const live = event?.status === "live";
   return (
     // A saved event shows what the database now holds, not what was typed.
     <ActionForm
-      key={JSON.stringify([values, event?.image_path, event?.status])}
+      key={JSON.stringify([values, shown?.image_path, event?.status, event?.change?.status])}
       action={saveEvent}
       className="max-w-xl"
     >
@@ -195,7 +197,7 @@ export function EventForm({
       {photo ? (
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element -- a public picture, shown as it is stored */}
-          <img src={photo} alt={`Picture of ${event?.title}`} className="max-h-48 rounded-thumb bg-soft object-cover" />
+          <img src={photo} alt={`Picture of ${shown?.title}`} className="max-h-48 rounded-thumb bg-soft object-cover" />
           <label className="flex min-h-11 items-center gap-3 text-sm side:min-h-9">
             <input type="checkbox" name="remove_photo" className="size-5 shrink-0 accent-ink" />
             Remove this picture
@@ -208,6 +210,15 @@ export function EventForm({
         help="Members see it with the event."
       />
 
+      {live ? (
+        <p className="text-sm">
+          This event is live. More places open at once. Any other change waits for our approval, and
+          members see the event as it was until then.
+          {event.change?.status === "waiting_approval"
+            ? " Saving without sending takes your waiting change back."
+            : ""}
+        </p>
+      ) : null}
       {waiting ? (
         <p className="text-sm">
           This event is waiting for approval. Saving it as a draft takes it back; sending it again
@@ -217,10 +228,10 @@ export function EventForm({
       <div className="flex flex-wrap gap-2">
         {/* First, so that pressing Enter in a field never sends it. */}
         <SubmitButton name="intent" value="draft" className={button.quiet}>
-          Save draft
+          {live ? "Save without sending" : "Save draft"}
         </SubmitButton>
         <SubmitButton name="intent" value="submit" className={button.primary}>
-          Send for approval
+          {live ? "Save and send for approval" : "Send for approval"}
         </SubmitButton>
       </div>
     </ActionForm>

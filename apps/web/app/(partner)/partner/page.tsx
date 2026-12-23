@@ -7,6 +7,7 @@ import { EventList } from "@/components/event-list";
 import { Figures } from "@/components/figures";
 import { Empty } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
+import { Standing } from "@/components/standing";
 import { SubmitButton } from "@/components/submit-button";
 import { sharePercent } from "@/lib/admin/partners";
 import { requirePartner } from "@/lib/auth";
@@ -63,6 +64,7 @@ export default async function PartnerHome() {
           </Link>
         }
       />
+      <Standing />
 
       <section aria-labelledby="link" className="space-y-3">
         <h2 id="link" className={heading}>

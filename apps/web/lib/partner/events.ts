@@ -3,6 +3,7 @@
  * `partner_event_save` (0025_events.sql), which checks them again.
  */
 import { errorText, type ErrorTable } from "../errors.ts";
+import { ageWords, balanceWords, eventWhen, priceWords } from "../events.ts";
 import { formatTime } from "../format.ts";
 import type { Guest, PartnerEvent } from "../rpc/partners.ts";
 
@@ -44,8 +45,14 @@ export type FormValues = {
   price: string;
 };
 
+/** The event as the host is writing it: a live one with its unapproved change applied. */
+export function draftOf(event: PartnerEvent): PartnerEvent {
+  return event.change ? { ...event, ...event.change, status: event.status } : event;
+}
+
 /** What the inputs start with: a new event, or the stored one in Indian time. */
-export function formValues(event?: PartnerEvent): FormValues {
+export function formValues(stored?: PartnerEvent): FormValues {
+  const event = stored ? draftOf(stored) : undefined;
   if (!event) {
     return {
       title: "",
@@ -95,7 +102,7 @@ const FIELD_HELP: Readonly<Record<string, string>> = {
   starts_at: `Date and start: in the future, at most ${MAX_DAYS_AHEAD} days from now.`,
   ends_at: "End: after the start, within 24 hours.",
   venue_id: "Café: pick one from the list.",
-  capacity: "Places: 2 to 1000.",
+  capacity: "Places: 2 to 1000, and not fewer than are already going.",
   age_min: "Youngest age: 18 to 99, or empty.",
   age_max: "Oldest age: 18 to 99 and not under the youngest, or empty.",
   target_women_share: "Share for women: 0 to 100 percent, or empty for no rule.",
@@ -204,15 +211,21 @@ export function eventFromForm(
 // The list
 // ---------------------------------------------------------------------------
 
-/** Still a draft, with staff's note saying what to change. */
-export function needsChanges(event: Pick<PartnerEvent, "status" | "review_note">): boolean {
-  return event.status === "draft" && Boolean(event.review_note);
+/** Staff asked for changes: to a draft, or to the change to a live event. */
+export function needsChanges(
+  event: Pick<PartnerEvent, "status" | "review_note" | "change">,
+): boolean {
+  return (
+    Boolean(event.review_note) && (event.status === "draft" || event.change?.status === "draft")
+  );
 }
 
 export type State = { label: string; tone: "urgent" | "warn" | "quiet" | "strong" };
 
 export function eventState(event: Pick<PartnerEvent, "status" | "review_note">): State {
-  if (needsChanges(event)) return { label: "Needs changes", tone: "urgent" };
+  if (event.status === "draft" && event.review_note) {
+    return { label: "Needs changes", tone: "urgent" };
+  }
   switch (event.status) {
     case "draft":
       return { label: "Draft", tone: "quiet" };
@@ -227,8 +240,49 @@ export function eventState(event: Pick<PartnerEvent, "status" | "review_note">):
   }
 }
 
-/** Editable until it is approved (or cancelled). */
-export function isEditable(event: Pick<PartnerEvent, "status">): boolean {
+/** Where a change to a live event has got to, or null when there is none. */
+export function changeState(event: Pick<PartnerEvent, "change" | "review_note">): State | null {
+  if (!event.change) return null;
+  if (event.change.status === "waiting_approval") {
+    return { label: "Change waiting for approval", tone: "warn" };
+  }
+  return event.review_note
+    ? { label: "Change needs work", tone: "urgent" }
+    : { label: "Change not sent", tone: "quiet" };
+}
+
+/** What a change to a live event would alter, as it would read. */
+export function changedTerms(event: PartnerEvent): [string, string][] {
+  if (!event.change) return [];
+  const next = draftOf(event);
+  const rows: [string, (e: PartnerEvent) => string][] = [
+    ["Title", (e) => e.title],
+    ["Description", (e) => e.description ?? "None"],
+    ["When", (e) => eventWhen(e.starts_at, e.ends_at)],
+    ["Where", (e) => e.venue_name ?? "No café"],
+    ["Places", (e) => String(e.capacity)],
+    ["Ages", (e) => ageWords(e.age_min, e.age_max)],
+    ["Kept for women", (e) => balanceWords(e.target_women_share)],
+    ["Price", (e) => priceWords(e.price_paise)],
+  ];
+  const changed = rows
+    .filter(([, read]) => read(next) !== read(event))
+    .map(([label, read]): [string, string] => [label, read(next)]);
+  if (next.image_path !== event.image_path) {
+    changed.push(["Picture", next.image_path ? "A new picture" : "No picture"]);
+  }
+  return changed;
+}
+
+/**
+ * Editable until it is cancelled. A live event stays editable until it starts;
+ * what changes then waits for approval.
+ */
+export function isEditable(
+  event: Pick<PartnerEvent, "status" | "starts_at">,
+  now: Date = new Date(),
+): boolean {
+  if (event.status === "live") return new Date(event.starts_at) > now;
   return event.status === "draft" || event.status === "waiting_approval";
 }
 
@@ -258,7 +312,11 @@ export function groupEvents(events: PartnerEvent[]): EventGroup[] {
       title: "Waiting for approval",
       events: soonest(by((e) => e.status === "waiting_approval")),
     },
-    { key: "live", title: "Live", events: soonest(by((e) => e.status === "live")) },
+    {
+      key: "live",
+      title: "Live",
+      events: soonest(by((e) => e.status === "live" && !needsChanges(e))),
+    },
     // Newest first, as the database sends them.
     { key: "past", title: "Past", events: by((e) => e.status === "past") },
     { key: "cancelled", title: "Cancelled", events: by((e) => e.status === "cancelled") },
@@ -330,9 +388,20 @@ const notices: Record<string, string> = {
   draft: "Saved as a draft. Members can't see it until you send it and we approve it.",
   submitted: "Sent for approval. We look at it before members see it.",
   cancelled: "Event cancelled. Guests have been told and its codes have stopped working.",
+  applied: "Saved. Nothing is waiting for approval: members see the event as shown here.",
+  change_saved: "Change saved but not sent. Members see the event as it was.",
+  change_sent: "Change sent for approval. Members see the event as it was until we approve it.",
+  dropped: "Change dropped. The event stays as members see it now.",
   code: "Invite link made.",
 };
 
 export function partnerEventNotice(code: unknown): string | null {
   return typeof code === "string" && Object.hasOwn(notices, code) ? notices[code]! : null;
+}
+
+/** What became of a save: a live event's change waits, or nothing needed to. */
+export function savedAs(event: Pick<PartnerEvent, "status" | "change">, submit: boolean): string {
+  if (event.status !== "live") return submit ? "submitted" : "draft";
+  if (!event.change) return "applied";
+  return event.change.status === "waiting_approval" ? "change_sent" : "change_saved";
 }
