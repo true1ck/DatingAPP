@@ -1,0 +1,186 @@
+/// Implementations that are the same on phones and in the browser.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:mila/core/platform/interfaces.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+/// Keychain or Keystore on phones. In a browser the same package keeps an
+/// encrypted value in local storage, which is weaker.
+final class PluginSecureStore implements SecureStore {
+  const new();
+
+  static const _storage = FlutterSecureStorage(
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.first_unlock_this_device,
+    ),
+  );
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+}
+
+/// The system's photo picker or camera (a file input in the browser).
+final class SystemPhotoPicker implements PhotoPicker {
+  const new();
+
+  @override
+  Future<Uint8List?> pick(PhotoSource source) async {
+    final file = await ImagePicker().pickImage(
+      source: switch (source) {
+        PhotoSource.camera => ImageSource.camera,
+        PhotoSource.library => ImageSource.gallery,
+      },
+      requestFullMetadata: false,
+    );
+    return await file?.readAsBytes();
+  }
+}
+
+/// The share sheet; a browser without one copies the text instead.
+final class SystemSharer implements Sharer {
+  const new();
+
+  @override
+  Future<ShareOutcome> text(String text, {String? subject}) async {
+    try {
+      final result = await SharePlus.instance.share(
+        ShareParams(text: text, subject: subject),
+      );
+      if (result.status != ShareResultStatus.unavailable) {
+        return result.status == ShareResultStatus.success
+            ? ShareOutcome.shared
+            : ShareOutcome.dismissed;
+      }
+    } on Exception {
+      // No share sheet: fall through to the clipboard.
+    }
+    await Clipboard.setData(ClipboardData(text: text));
+    return ShareOutcome.copied;
+  }
+
+  @override
+  Future<ShareOutcome> file(
+    Uint8List bytes, {
+    required String name,
+    required String mimeType,
+  }) async {
+    final result = await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile.fromData(bytes, mimeType: mimeType)],
+        fileNameOverrides: [name],
+      ),
+    );
+    return result.status == ShareResultStatus.success
+        ? ShareOutcome.shared
+        : ShareOutcome.dismissed;
+  }
+}
+
+final class UrlHostedPage implements HostedPage {
+  const new();
+
+  @override
+  Future<bool> open(Uri uri) => launchUrl(
+    uri,
+    mode: kIsWeb ? LaunchMode.platformDefault : LaunchMode.inAppBrowserView,
+    // In a browser stay in this tab; the page returns to the app itself.
+    webOnlyWindowName: '_self',
+  );
+}
+
+final class UrlDialler implements Dialler {
+  const new();
+
+  @override
+  Future<bool> call(String number) async {
+    try {
+      return await launchUrl(Uri(scheme: 'tel', path: number));
+    } on PlatformException {
+      return false;
+    }
+  }
+}
+
+final class UrlMaps implements Maps {
+  const new();
+
+  @override
+  Future<bool> open({required String query, double? lat, double? lng}) async {
+    final place = lat != null && lng != null ? '$lat,$lng' : query;
+    final uri = defaultTargetPlatform == TargetPlatform.iOS
+        ? Uri.https('maps.apple.com', '/', {'q': query, 'll': ?_ll(lat, lng)})
+        : Uri.https('www.google.com', '/maps/search/', {
+            'api': '1',
+            'query': place,
+          });
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  static String? _ll(double? lat, double? lng) =>
+      lat != null && lng != null ? '$lat,$lng' : null;
+}
+
+final class PluginHaptics implements Haptics {
+  const new();
+
+  @override
+  void select() => unawaited(HapticFeedback.selectionClick());
+
+  @override
+  void success() => unawaited(HapticFeedback.mediumImpact());
+
+  @override
+  void warning() => unawaited(HapticFeedback.heavyImpact());
+}
+
+/// For browsers, builds without Firebase, and tests of code that only needs
+/// push to be absent.
+final class NoPush implements PushService {
+  const new(this.platform);
+
+  @override
+  final String platform;
+
+  @override
+  bool get available => false;
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<PushPermission> permission() async => PushPermission.unavailable;
+
+  @override
+  Future<PushPermission> requestPermission() async =>
+      PushPermission.unavailable;
+
+  @override
+  Future<String?> token() async => null;
+
+  @override
+  Stream<String> get tokenRefreshes => const Stream.empty();
+
+  @override
+  Stream<PushMessage> get received => const Stream.empty();
+
+  @override
+  Stream<PushMessage> get opened => const Stream.empty();
+}

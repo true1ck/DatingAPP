@@ -1,24 +1,45 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/app.dart';
-import 'package:mila/app/router.dart';
+import 'package:mila/core/config.dart';
 import 'package:mila/core/env.dart';
 import 'package:mila/core/logger.dart';
+import 'package:mila/core/platform/platform.dart';
+import 'package:mila/core/platform/shared.dart';
+import 'package:mila/core/retry.dart';
+import 'package:mila/core/supabase.dart';
+import 'package:mila/ui/licenses.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> bootstrap(Env env) async {
   Future<void> run() async {
     WidgetsFlutterBinding.ensureInitialized();
-    if (env.hasSupabase) {
-      await Supabase.initialize(
-        url: env.supabaseUrl,
-        publishableKey: env.supabaseKey,
-      );
+    registerMilaLicenses();
+    // Real paths in the browser, under the base href.
+    usePathUrlStrategy();
+    // Screen readers in a browser need the semantics tree turned on.
+    if (kIsWeb) SemanticsBinding.instance.ensureSemantics();
+    if (!env.hasSupabase) {
+      runApp(const UnconfiguredApp());
+      return;
     }
+    configurePlatform();
+    const store = PluginSecureStore();
+    await initSupabase(env, store);
+    final package = await PackageInfo.fromPlatform();
     runApp(
       ProviderScope(
-        child: MilaApp(router: createRouter(configured: env.hasSupabase)),
+        retry: providerRetry,
+        overrides: [
+          envProvider.overrideWithValue(env),
+          appVersionProvider.overrideWithValue(package.version),
+          secureStoreProvider.overrideWithValue(store),
+        ],
+        child: const MilaApp(),
       ),
     );
   }

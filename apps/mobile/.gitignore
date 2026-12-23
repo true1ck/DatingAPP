@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Merged from lib/l10n/parts by tool/gen.sh
+/lib/l10n/app_en.arb

@@ -1,0 +1,47 @@
+{
+  "systemLoading": "Getting things ready",
+  "systemStillTrying": "Still trying.",
+  "systemSignOut": "Sign out",
+  "systemOfflineTitle": "No connection",
+  "systemOfflineBody": "Mila needs the internet to start for the first time.",
+  "systemMaintenanceTitle": "Back soon",
+  "systemMaintenanceBody": "We're doing some work. This screen checks again by itself.",
+  "systemUpdateTitle": "Update Mila",
+  "systemUpdateBody": "This version can no longer work properly.",
+  "systemUpdateButton": "Get the new version",
+  "systemReload": "Reload",
+  "systemBlockedTitle": "This account is closed",
+  "systemBlockedBody": "If you think this is a mistake, write to us and we'll look again.",
+  "systemWriteToUs": "Write to us",
+  "systemMessageLabel": "What should we know?",
+  "systemMessageTooShort": "Write at least 10 characters.",
+  "systemSend": "Send",
+  "systemSent": "Sent. Your reference is {reference}.",
+  "@systemSent": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "systemRestoreTitle": "Your account is set to be erased",
+  "systemRestoreBody": "It will be erased on {date}. You can still bring it back.",
+  "@systemRestoreBody": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "systemRestoreBodySoon": "You can still bring it back.",
+  "systemRestoreButton": "Bring it back",
+  "systemRestoreLeave": "Leave it and sign out",
+  "systemLegalPrivacy": "Privacy notice",
+  "systemLegalTerms": "Terms",
+  "systemLegalCommunity": "Community rules",
+  "systemLegalRefunds": "Refund rules",
+  "systemLegalLicences": "Licences",
+  "systemLegalOnWeb": "The full text is on our website.",
+  "systemLegalOpen": "Read it on the web",
+  "systemLegalShowLicences": "Show open source licences"
+}
