@@ -332,28 +332,42 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
               onPressed: () => _report(date),
             ),
           ),
+        ],
+      ),
+      // Why it did not go stays beside the button, not at the end of the form.
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           if (error != null)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                errorText(error, l10n),
-                style: type.body.copyWith(color: colors.danger),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  errorText(error, l10n),
+                  style: type.body.copyWith(color: colors.danger),
+                ),
               ),
             )
           else if (!online)
-            Text(
-              l10n.feedbackOffline,
-              style: type.body.copyWith(color: colors.ink2),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                l10n.feedbackOffline,
+                style: type.body.copyWith(color: colors.ink2),
+              ),
             ),
+          MilaButton(
+            label: l10n.feedbackSend,
+            loading: _sending,
+            onPressed:
+                _complete &&
+                    _comment.text.trim().characters.length <= _commentMax
+                ? () => unawaited(_send(date))
+                : null,
+          ),
         ],
-      ),
-      footer: MilaButton(
-        label: l10n.feedbackSend,
-        loading: _sending,
-        onPressed:
-            _complete && _comment.text.trim().characters.length <= _commentMax
-            ? () => unawaited(_send(date))
-            : null,
       ),
     );
   }

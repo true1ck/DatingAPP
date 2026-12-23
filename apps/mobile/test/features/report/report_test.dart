@@ -149,6 +149,26 @@ void main() {
     expect(find.text('We have your report.'), findsOneWidget);
   });
 
+  for (final device in [Devices.small, Devices.phone]) {
+    testWidgets('the block and a refusal stay in view at $device', (
+      tester,
+    ) async {
+      final app = TestApp.member();
+      await _open(tester, app, type: ContextType.date, on: device);
+      // In view as the sheet opens: nobody blocks without seeing it.
+      expect(find.text('Also block Ravi').hitTestable(), findsOneWidget);
+
+      await _tap(tester, find.text('Something else'));
+      app.safety.failWith = const NetworkError();
+      await _tap(tester, find.text('Send report'));
+
+      expect(
+        find.textContaining('No connection').hitTestable(),
+        findsOneWidget,
+      );
+    });
+  }
+
   testWidgets('blocking without a report asks first', (tester) async {
     final app = TestApp.member();
     await _open(tester, app);

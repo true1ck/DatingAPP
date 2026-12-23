@@ -248,15 +248,36 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
 
     return MilaSheet(
       title: l10n.reportHeading(who),
-      primaryAction: MilaButton(
-        label: l10n.reportSend,
-        variant: MilaButtonVariant.destructive,
-        loading: _busy,
-        onPressed:
-            category == null ||
-                _details.text.trim().characters.length > _detailsMax
-            ? null
-            : () => unawaited(_report(type, category)),
+      // The block that goes with a report, and why one did not go, stay beside
+      // the button: the list of reasons is longer than most screens.
+      primaryAction: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (error != null)
+            _Say(errorText(error, l10n), danger: true, live: true)
+          else if (!online)
+            _Say(l10n.reportOffline, quiet: true),
+          CheckRow(
+            title: l10n.reportAlsoBlock(who),
+            subtitle: effect,
+            checked: _alsoBlock,
+            onChanged: _busy
+                ? null
+                : (value) => setState(() => _alsoBlock = value),
+          ),
+          const SizedBox(height: 8),
+          MilaButton(
+            label: l10n.reportSend,
+            variant: MilaButtonVariant.destructive,
+            loading: _busy,
+            onPressed:
+                category == null ||
+                    _details.text.trim().characters.length > _detailsMax
+                ? null
+                : () => unawaited(_report(type, category)),
+          ),
+        ],
       ),
       secondaryAction: MilaButton(
         label: l10n.reportBlockOnly,
@@ -294,25 +315,6 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
             enabled: !_busy,
             onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: 8),
-          CheckRow(
-            title: l10n.reportAlsoBlock(who),
-            checked: _alsoBlock,
-            onChanged: _busy
-                ? null
-                : (value) => setState(() => _alsoBlock = value),
-          ),
-          Text(effect, style: context.type.small.copyWith(color: colors.ink2)),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: _Say(errorText(error, l10n), danger: true, live: true),
-            )
-          else if (!online)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: _Say(l10n.reportOffline, quiet: true),
-            ),
         ],
       ),
     );

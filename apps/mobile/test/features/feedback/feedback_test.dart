@@ -130,7 +130,7 @@ void main() {
     app.safety.failWith = const NetworkError();
     await _tap(tester, find.text('Send'));
 
-    expect(find.textContaining('No connection'), findsOneWidget);
+    expect(find.textContaining('No connection').hitTestable(), findsOneWidget);
     expect(_enabled(tester, 'Send'), isTrue);
   });
 

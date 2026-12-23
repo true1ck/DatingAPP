@@ -86,12 +86,25 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
     return YouPage(
       title: l10n.youContactTitle,
       backTo: Paths.help,
-      footer: MilaButton(
-        label: l10n.youSendMessage,
-        loading: _sending,
-        onPressed: topic != null && length >= _min && length <= _max
-            ? () => unawaited(_send(topic))
-            : null,
+      // A message that did not go says so beside the button, with the other
+      // way to reach someone.
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (_error case final error?) ...[
+            Problem(error),
+            if (email.isNotEmpty) Note(l10n.youWriteTo(email)),
+            const SizedBox(height: 12),
+          ],
+          MilaButton(
+            label: l10n.youSendMessage,
+            loading: _sending,
+            onPressed: topic != null && length >= _min && length <= _max
+                ? () => unawaited(_send(topic))
+                : null,
+          ),
+        ],
       ),
       children: [
         if (topic == SupportTopic.safety) ...[
@@ -122,10 +135,6 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
           enabled: !_sending,
           onChanged: (_) => setState(() {}),
         ),
-        if (_error case final error?) ...[
-          Problem(error),
-          if (email.isNotEmpty) Note(l10n.youWriteTo(email)),
-        ],
       ],
     );
   }

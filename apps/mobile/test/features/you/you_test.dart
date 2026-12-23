@@ -434,7 +434,8 @@ void main() {
 
     testWidgets('a message that did not go offers email', (tester) async {
       final app = TestApp.member();
-      await _open(tester, app, '/you/help/contact');
+      // On the smallest screen: the reason is beside the button.
+      await _open(tester, app, '/you/help/contact', on: Devices.small);
       await _tap(tester, find.text('A complaint'));
       await _show(tester, find.byType(EditableText));
       await tester.enterText(find.byType(EditableText), 'Something happened.');
@@ -446,7 +447,7 @@ void main() {
       await _tap(tester, find.text('Send message'));
 
       expect(
-        find.text('You can also write to help@site.test.'),
+        find.text('You can also write to help@site.test.').hitTestable(),
         findsOneWidget,
       );
       expect(app.location, '/you/help/contact');

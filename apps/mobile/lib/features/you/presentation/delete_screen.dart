@@ -101,13 +101,24 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     return YouPage(
       title: l10n.youDeleteTitle,
       backTo: Paths.privacy,
-      footer: MilaButton(
-        label: _dateSoon ? l10n.youDeleteAndCancel : l10n.youDeleteAction,
-        variant: MilaButtonVariant.destructive,
-        loading: _busy,
-        onPressed: _typed.text.trim() == _word
-            ? () => unawaited(_delete())
-            : null,
+      footer: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // A date about to be lost has its own words above and on the button.
+          if (error != null && !_dateSoon) ...[
+            Problem(error),
+            const SizedBox(height: 12),
+          ],
+          MilaButton(
+            label: _dateSoon ? l10n.youDeleteAndCancel : l10n.youDeleteAction,
+            variant: MilaButtonVariant.destructive,
+            loading: _busy,
+            onPressed: _typed.text.trim() == _word
+                ? () => unawaited(_delete())
+                : null,
+          ),
+        ],
       ),
       children: [
         Note(l10n.youDeleteHidden),
@@ -131,8 +142,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
               ),
             ),
           ),
-        ] else if (error != null)
-          Problem(error),
+        ],
       ],
     );
   }
