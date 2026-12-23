@@ -23,7 +23,7 @@
     "web:typecheck": "npm run typecheck --workspace apps/web",
     "web:build": "npm run build --workspace apps/web",
     "e2e:phone": "node scripts/e2e/phone_sign_in.mjs",
-    "e2e:web": "node scripts/e2e/web_sign_in.mjs && node scripts/e2e/web/pages.mjs && node scripts/e2e/web/ops.mjs && node scripts/e2e/web/safety.mjs",
+    "e2e:web": "node scripts/e2e/web_sign_in.mjs && node scripts/e2e/web/pages.mjs && node scripts/e2e/web/ops.mjs && node scripts/e2e/web/safety.mjs && node scripts/e2e/web/partner.mjs",
     "e2e:onboarding": "node scripts/e2e/onboarding.mjs",
     "e2e:matching": "node scripts/e2e/matching.mjs",
     "e2e:intros": "node scripts/e2e/intros.mjs",
