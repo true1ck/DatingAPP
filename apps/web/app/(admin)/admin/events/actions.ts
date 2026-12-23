@@ -10,13 +10,14 @@ import { eventError } from "@/lib/admin/events";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
-import { reviewerRoles } from "@/lib/roles";
+import { eventRoles, reviewerRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 
 async function decide(
   data: FormData,
   decision: "approve" | "request_changes",
 ): Promise<FormState> {
+  const change = data.get("change") === "yes";
   await requireStaff(reviewerRoles);
   const id = String(data.get("event_id") ?? "");
   if (!isUuid(id)) return { error: eventError("not_pending")! };
@@ -33,7 +34,10 @@ async function decide(
   });
   if (error) return { error: eventError(rpcCode(error))! };
   revalidatePath("/admin/events");
-  redirect(`/admin/events?done=${decision === "approve" ? "approved" : "returned"}`);
+  const done = change
+    ? decision === "approve" ? "change_approved" : "change_refused"
+    : decision === "approve" ? "approved" : "returned";
+  redirect(`/admin/events?done=${done}`);
 }
 
 export async function approveEvent(_: FormState, data: FormData): Promise<FormState> {
@@ -42,4 +46,25 @@ export async function approveEvent(_: FormState, data: FormData): Promise<FormSt
 
 export async function returnEvent(_: FormState, data: FormData): Promise<FormState> {
   return decide(data, "request_changes");
+}
+
+/** Also used from a safety report about the event. */
+export async function cancelEvent(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(eventRoles);
+  const id = String(data.get("event_id") ?? "");
+  if (!isUuid(id)) return { error: eventError("not_editable")! };
+  const reason = String(data.get("reason") ?? "").trim();
+  if (reason.length < 3 || reason.length > 300) {
+    return { error: eventError("reason_required")!, fields: ["reason"] };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_event_cancel", { event_id: id, reason });
+  if (error) return { error: eventError(rpcCode(error))! };
+  revalidatePath("/admin/events");
+  const report = String(data.get("report_id") ?? "");
+  if (isUuid(report)) {
+    revalidatePath(`/admin/safety/${report}`);
+    redirect(`/admin/safety/${report}?done=event_cancelled`);
+  }
+  redirect("/admin/events?done=cancelled");
 }

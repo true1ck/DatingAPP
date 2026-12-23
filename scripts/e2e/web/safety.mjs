@@ -246,13 +246,11 @@ async function incidents(page, { ids }) {
     text,
   );
   await look(page, "safety-incident");
-  const acked = () =>
-    psql(`select count(*) from public.ops_alerts a, public.date_checkins c
-          where c.user_id = '${ids.Ravi}' and a.context ->> 'checkin_id' = c.id::text
-            and a.acked_at is not null`);
   await page.getByRole("button", { name: /stop the alerts/ }).click();
-  await page.waitForURL(/done=acknowledged/);
-  check("picking it up stops the repeat alerts", acked() === "1", acked());
+  await page.waitForURL(/done=taken/);
+  const claimed = psql(`select count(*) from public.date_checkins
+                        where user_id = '${ids.Ravi}' and claimed_by is not null`);
+  check("picking it up claims it and stops the repeat alerts", claimed === "1", claimed);
 
   await page.getByLabel("Safe: I reached them and they're fine").check();
   await page.getByLabel("Note for the record").fill("Spoke on the phone. Ravi is at home.");

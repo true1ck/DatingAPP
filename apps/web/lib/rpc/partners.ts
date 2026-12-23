@@ -148,4 +148,24 @@ export type WaitingEvent = {
   price_paise: number;
   is_test: boolean;
   submitted_at: string;
+  /** A change to an event members already see; the values are the proposed ones. */
+  change_of_live: boolean;
+  /** Which of them differ from the live event. */
+  changed: string[] | null;
+};
+
+/** An approved event that isn't over yet (`admin_events`). */
+export type LiveEvent = {
+  event_id: string;
+  title: string;
+  city_code: string;
+  host: { id: string; name: string };
+  venue_name: string;
+  starts_at: string;
+  ends_at: string;
+  capacity: number;
+  going: number;
+  waitlisted: number;
+  change_waiting: boolean;
+  is_test: boolean;
 };

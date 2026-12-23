@@ -30,7 +30,7 @@ import { safetyRoles } from "@/lib/roles";
 import { getPublicConfig } from "@/lib/rpc/public";
 import { getSafetyQueue } from "@/lib/rpc/safety";
 import { createClient } from "@/lib/supabase/server";
-import { acknowledgeIncident, resolveCheckin } from "../../actions";
+import { claimIncident, resolveCheckin } from "../../actions";
 
 export const metadata: Metadata = { title: "Incident" };
 
@@ -55,29 +55,23 @@ export default async function IncidentPage({
   params,
   searchParams,
 }: PageProps<"/admin/safety/checkin/[id]">) {
-  await requireStaff(safetyRoles);
+  const viewer = await requireStaff(safetyRoles);
   const { id } = await params;
   if (!isUuid(id)) notFound();
   const { done, error: code } = await searchParams;
 
   const supabase = await createClient();
-  const [{ items, error }, row, alerts, config] = await Promise.all([
+  const [{ items, error }, row, config] = await Promise.all([
     getSafetyQueue(),
     supabase
       .from("date_checkins")
       .select("id, date_id, user_id, due_at, answered_at, answer")
       .eq("id", id)
       .maybeSingle(),
-    supabase
-      .from("ops_alerts")
-      .select("id, acked_at")
-      .is("resolved_at", null)
-      .eq("context->>checkin_id", id),
     getPublicConfig(),
   ]);
   if (error) return <ErrorNotice>{safetyError(rpcCode(error))}</ErrorNotice>;
   if (row.error) throw new Error(`date_checkins failed: ${row.error.code}`);
-  if (alerts.error) throw new Error(`ops_alerts failed: ${alerts.error.code}`);
 
   const item = items.find((i) => i.item === "checkin" && i.id === id);
   if (!item) {
@@ -113,7 +107,7 @@ export default async function IncidentPage({
 
   const open = isOpen(item);
   const emergency = config?.emergency_number || "112";
-  const waiting = alerts.data.find((a) => !a.acked_at);
+  const mine = item.assigned_to === viewer.userId;
   const notice = safetyNotice(done);
   const problem = safetyError(code);
 
@@ -129,6 +123,9 @@ export default async function IncidentPage({
           <Badge tone={item.priority === "p0" ? "urgent" : "warn"}>{priorityWords(item.priority)}</Badge>
           {open && item.overdue ? <Badge tone="urgent">Past its time</Badge> : null}
           {!open ? <Badge>Answered late</Badge> : null}
+          {item.assigned_to ? (
+            <Badge tone="strong">{mine ? "You're on it" : "Someone is on it"}</Badge>
+          ) : null}
           <span className="text-xs text-ink2">
             Opened {waitingFor(item.opened_at)} ago{open ? ` · ${dueWords(item.respond_by)}` : ""}
           </span>
@@ -152,14 +149,21 @@ export default async function IncidentPage({
         <a href={telUrl(emergency)} className={button.danger}>
           Call {emergency}
         </a>
-        {waiting ? (
-          <form action={acknowledgeIncident}>
+        {mine ? null : (
+          <form action={claimIncident}>
             <input type="hidden" name="checkin_id" value={item.id} />
-            <input type="hidden" name="alert_id" value={waiting.id} />
-            <SubmitButton className={button.quiet}>I&apos;m on it: stop the alerts</SubmitButton>
+            {item.assigned_to ? <input type="hidden" name="take_over" value="yes" /> : null}
+            <SubmitButton className={button.quiet}>
+              {item.assigned_to ? "Take it over" : "I'm on it: stop the alerts"}
+            </SubmitButton>
           </form>
-        ) : null}
+        )}
       </div>
+      {item.assigned_to && !mine ? (
+        <p className="text-sm">
+          A colleague has taken this on. Take it over only if they can&apos;t be reached.
+        </p>
+      ) : null}
 
       <section aria-labelledby="happened" className="space-y-2">
         <h2 id="happened" className={heading}>
