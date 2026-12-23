@@ -2,8 +2,10 @@
 library;
 
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/photo_urls.dart';
 import 'package:mila/core/supabase.dart';
@@ -11,6 +13,7 @@ import 'package:mila/domain/event.dart';
 import 'package:mila/domain/safety.dart';
 import 'package:mila/features/events/data/supabase_events_repository.dart';
 import 'package:mila/features/report/data/supabase_safety_repository.dart';
+import 'package:supabase/supabase.dart' show FileOptions;
 
 import 'date_day_support.dart';
 import 'intros_support.dart';
@@ -80,6 +83,29 @@ void main() {
         .update({'checked_in_at': DateTime.now().toUtc().toIso8601String()})
         .eq('event_id', id)
         .eq('user_id', of.id);
+
+    /// An approved photo, so there is something to sign.
+    Future<void> addPhoto(Member of) async {
+      final path = '${of.id}/checked/${Random().nextInt(1 << 30)}.jpg';
+      await service.storage
+          .from('photos')
+          .uploadBinary(
+            path,
+            Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xD9]),
+            fileOptions: const FileOptions(contentType: 'image/jpeg'),
+          );
+      await service.from('photos').insert({
+        'user_id': of.id,
+        'storage_path': path,
+        'position': 0,
+        'moderation': 'approved',
+        'width': 1080,
+        'height': 1350,
+      });
+    }
+
+    PhotoUrls urls(Member of) =>
+        PhotoUrls(SupabasePhotoSigner(of.rpc), DateTime.now);
 
     SupabaseEventsRepository repository(Member of) =>
         SupabaseEventsRepository(of.rpc, scratchCache());
@@ -209,6 +235,12 @@ void main() {
       await expectLater(events.people(id), _refused('picks_closed'));
       await checkIn(id, ravi);
       await checkIn(id, kiran);
+      await addPhoto(ravi);
+      await addPhoto(kiran);
+      await service
+          .from('profiles')
+          .update({'private_photos': true})
+          .eq('id', kiran.id);
 
       // Over an hour ago: picks are open.
       await move(id, const Duration(hours: -4));
@@ -220,6 +252,14 @@ void main() {
       var people = await events.people(id);
       expect([for (final p in people) p.person.firstName], ['Kiran', 'Ravi']);
       expect(people.every((p) => !p.picked), isTrue);
+
+      // With no introduction between them, having both been there is what lets
+      // one see the other's photo. Private photos stay locked.
+      expect(people.first.person.photo?.locked, isTrue);
+      final path = people.last.person.photo!.path!;
+      final link = await urls(asha).large(path);
+      expect((await http.get(Uri.parse(link!))).statusCode, 200);
+      expect(await urls(dev).large(path), isNull);
 
       await expectLater(
         events.submitPicks(id, [dev.id]),
