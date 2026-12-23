@@ -1,8 +1,9 @@
 # Flows through a real local stack: sign-in and the SMS hook, onboarding up to an
 # approved profile, a matching week with the real engine, dates, payments against
 # the Razorpay stand-in, a partner's event through to introductions, chat, safety,
-# data copies, deletion and erasure, identity checks and sign-in limits, and the web app's sign-in, role guards and
-# review pages.
+# data copies, deletion and erasure, settings, partner invitations and live event
+# changes, identity checks and sign-in limits, and the web app's sign-in, role
+# guards and review pages.
 name: e2e
 
 on:
@@ -71,6 +72,7 @@ jobs:
       - run: npm run e2e:chat
       - run: npm run e2e:safety
       - run: npm run e2e:privacy
+      - run: npm run e2e:ops
       - run: npm run e2e:verification
       - run: npm run web:build
         env:
