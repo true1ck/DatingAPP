@@ -21,7 +21,7 @@ final class _Server {
 
   Future<http.Response> handle(http.Request request) async {
     if (!online) throw http.ClientException('no network', request.url);
-    final Object? body = switch (request.url.pathSegments.last) {
+    final Object body = switch (request.url.pathSegments.last) {
       'list_events' => {
         'upcoming': [
           {...eventJson(), 'my_rsvp': null},

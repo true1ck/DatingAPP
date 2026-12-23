@@ -59,11 +59,15 @@ TestApp _app({Json? one, List<Json>? upcoming, List<Json> past = const []}) {
   return app;
 }
 
-EventPerson _person(String id, String name, {bool picked = false, Json? more}) =>
-    EventPerson.fromJson({
-      'person': {...personJson(id: id, name: name), ...?more},
-      'picked': picked,
-    });
+EventPerson _person(
+  String id,
+  String name, {
+  bool picked = false,
+  Json? more,
+}) => EventPerson.fromJson({
+  'person': {...personJson(id: id, name: name), ...?more},
+  'picked': picked,
+});
 
 Future<void> _open(
   WidgetTester tester,
@@ -131,10 +135,7 @@ void main() {
       expect(find.text('Board games'), findsNothing);
 
       await _tap(tester, find.text('Going'));
-      expect(
-        find.text("You haven't reserved a place yet."),
-        findsOneWidget,
-      );
+      expect(find.text("You haven't reserved a place yet."), findsOneWidget);
       await _tap(tester, find.text('Show all events'));
       expect(find.text('Board games'), findsOneWidget);
     });
@@ -429,7 +430,9 @@ void main() {
 
       expect(t.events.calls, contains('submitPicks $eventId'));
       expect(
-        find.text('1 pick sent. You can change them until Mon, 4 Jan, 9:00 PM.'),
+        find.text(
+          '1 pick sent. You can change them until Mon, 4 Jan, 9:00 PM.',
+        ),
         findsOneWidget,
       );
       expect(_enabled(tester, 'Sent'), isFalse);
@@ -600,7 +603,10 @@ void main() {
             await _open(tester, t, path, on: device);
             expect(tester.takeException(), isNull);
             expectNoBareText(tester);
-            await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+            await expectLater(
+              tester,
+              meetsGuideline(labeledTapTargetGuideline),
+            );
             await expectLater(
               tester,
               meetsGuideline(androidTapTargetGuideline),
