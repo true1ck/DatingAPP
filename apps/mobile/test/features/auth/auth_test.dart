@@ -1,0 +1,156 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mila/core/errors.dart';
+import 'package:mila/features/auth/application/sent_code.dart';
+import 'package:mila/ui/mila_ui.dart';
+
+import '../../support/app.dart';
+import '../onboarding_support.dart';
+
+const _number = '9876543210';
+
+Future<TestApp> _atPhone(WidgetTester tester) async {
+  final app = TestApp()..config.config = configWith();
+  await app.pump(tester);
+  await goTo(tester, app, '/auth/phone');
+  return app;
+}
+
+Future<TestApp> _atCode(WidgetTester tester) async {
+  final app = await _atPhone(tester);
+  await tester.enterText(find.byType(TextField), _number);
+  await tester.pumpAndSettle();
+  await tapOn(tester, find.text('Send code'));
+  return app;
+}
+
+bool _enabled(WidgetTester tester, String label) =>
+    tester
+        .widget<MilaButton>(find.widgetWithText(MilaButton, label))
+        .onPressed !=
+    null;
+
+void main() {
+  test('takes real numbers and reviewers numbers, nothing else', () {
+    expect(isMobileNumber('9876543210'), isTrue);
+    expect(isMobileNumber('6000000000'), isTrue);
+    expect(isMobileNumber('0012345678'), isTrue);
+    expect(isMobileNumber('5876543210'), isFalse);
+    expect(isMobileNumber('0123456789'), isFalse);
+    expect(isMobileNumber('987654321'), isFalse);
+  });
+
+  group('the number', () {
+    testWidgets('needs ten digits before a code can be asked for', (
+      tester,
+    ) async {
+      final app = await _atPhone(tester);
+      expect(_enabled(tester, 'Send code'), isFalse);
+      await tester.enterText(find.byType(TextField), '12345 67890');
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.text('Send code'));
+      expect(find.text('Enter a 10-digit mobile number.'), findsOneWidget);
+      expect(app.auth.calls, isEmpty);
+    });
+
+    testWidgets('a reviewer number starting 00 is accepted', (tester) async {
+      final app = await _atPhone(tester);
+      await tester.enterText(find.byType(TextField), '0012345678');
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.text('Send code'));
+      expect(app.auth.calls, ['requestCode +910012345678']);
+      expect(app.location, '/auth/otp');
+    });
+
+    testWidgets('a code that could not be sent says why', (tester) async {
+      final app = await _atPhone(tester);
+      app.auth.failWith = const NetworkError();
+      await tester.enterText(find.byType(TextField), _number);
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.text('Send code'));
+      expect(app.location, '/auth/phone');
+      expect(find.textContaining('connection'), findsOneWidget);
+    });
+  });
+
+  group('the code', () {
+    testWidgets('six digits sign in', (tester) async {
+      final app = await _atCode(tester);
+      expect(find.text('We sent it to +91 98765 43210.'), findsOneWidget);
+      app.onboarding.current = onboardingAt('phone_verified', '/consent');
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.pumpAndSettle();
+      expect(app.auth.calls, contains('verifyCode +91$_number 123456'));
+      expect(app.location, '/consent');
+    });
+
+    testWidgets('an SMS the phone reads fills the code in', (tester) async {
+      final app = TestApp()
+        ..config.config = configWith()
+        ..smsCode.code = '654321';
+      app.onboarding.current = onboardingAt('phone_verified', '/consent');
+      await app.pump(tester);
+      await goTo(tester, app, '/auth/phone');
+      await tester.enterText(find.byType(TextField), _number);
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.text('Send code'));
+      expect(app.auth.calls, contains('verifyCode +91$_number 654321'));
+    });
+
+    testWidgets('a wrong code is cleared and explained', (tester) async {
+      final app = await _atCode(tester);
+      app.auth.failWith = const RuleError('otp_expired');
+      await tester.enterText(find.byType(TextField), '000000');
+      await tester.pumpAndSettle();
+      expect(app.location, '/auth/otp');
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+      expect(app.haptics.felt, contains('warning'));
+
+      app.auth.failWith = const RuleError('rate_limited');
+      await tester.enterText(find.byType(TextField), '000000');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Too many wrong codes. Wait 15 minutes, then try again.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a new one can be asked for after half a minute', (
+      tester,
+    ) async {
+      final app = await _atCode(tester);
+      expect(find.text('You can ask for a new code in 30 s'), findsOneWidget);
+      app.now = app.now.add(const Duration(seconds: 31));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.text('Send a new code'));
+      expect(
+        app.auth.calls.where((call) => call.startsWith('requestCode')),
+        hasLength(2),
+      );
+      expect(find.textContaining('You can ask for a new code'), findsOneWidget);
+    });
+
+    testWidgets('the number can be changed', (tester) async {
+      final app = await _atCode(tester);
+      await tapOn(tester, find.text('Change number'));
+      expect(app.location, '/auth/phone');
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        '98765 43210',
+      );
+    });
+
+    testWidgets('opened without a number, asks for it', (tester) async {
+      final app = TestApp();
+      await app.pump(tester);
+      await goTo(tester, app, '/auth/otp');
+      expect(app.location, '/auth/phone');
+    });
+  });
+
+  fitsEverywhere('the number', TestApp.new, path: '/auth/phone');
+}

@@ -132,6 +132,9 @@ final class FakeVerificationRepository extends Faked
   VerificationStep selfieStep = VerificationStep.call;
   VerificationState state = VerificationState.fromJson(verificationJson());
 
+  /// Thrown by the next selfie uploads, one each.
+  final selfieErrors = <AppError>[];
+
   @override
   Future<VerificationSession> start({required String idempotencyKey}) =>
       answer('start', () => need(session, 'session'));
@@ -141,7 +144,10 @@ final class FakeVerificationRepository extends Faked
     required String ref,
     required Uint8List jpeg,
     required String idempotencyKey,
-  }) => answer('submitSelfie $ref', () => selfieStep);
+  }) => answer('submitSelfie $ref', () {
+    if (selfieErrors.isNotEmpty) throw selfieErrors.removeAt(0);
+    return selfieStep;
+  });
 
   @override
   Future<VerificationState> status() => answer('status', () => state);
@@ -157,6 +163,9 @@ final class FakeOnboardingRepository extends Faked
   PreferenceImpact impact = PreferenceImpact.fromJson(const {'pool_size': 40});
   OnboardingState nextState = OnboardingState.interviewDone;
   final updates = <ProfileChanges>[];
+
+  /// Lets a test carry an accepted change into the profile it serves.
+  void Function(ProfileChanges changes)? onUpdate;
 
   @override
   Future<Onboarding> onboarding() => answer('onboarding', () => current);
@@ -201,6 +210,7 @@ final class FakeOnboardingRepository extends Faked
   Future<void> updateProfile(ProfileChanges changes) async {
     await done('updateProfile');
     updates.add(changes);
+    onUpdate?.call(changes);
   }
 }
 
