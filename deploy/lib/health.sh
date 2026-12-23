@@ -207,18 +207,17 @@ doctor_vendors() {
   vendor "contact information" "members must see it before launch" SUPPORT_EMAIL PRIVACY_EMAIL GRIEVANCE_EMAIL
 }
 
-cmd_doctor() {
-  local rls last failed_jobs free send_alert=
-  if [ "${1:-}" = --alert ]; then send_alert=1; fi
-  DOCTOR_FAILED=0
+# What a release can get wrong. `mila update` goes back if one of these fails.
+check_release() {
+  local rls
 
   check "every service is running and healthy" "see: mila status, mila logs" services_healthy
   check "nothing but the proxy is reachable from outside" "remove the published port" only_expected_ports
-  check "functions run as production, with no stand-ins" "remove MILA_EXTRA_COMPOSE and run mila up" production_functions
+  # A test install has stand-ins on purpose; only the full report says so.
+  if [ -z "${1:-}" ] || [ -z "$(cfg MILA_EXTRA_COMPOSE)" ]; then
+    check "functions run as production, with no stand-ins" "remove MILA_EXTRA_COMPOSE and run mila up" production_functions
+  fi
   check "the proxy refuses everything it should" "see deploy/caddy/Caddyfile" closed_paths_answer_404
-  check "the settings file is private" "chmod 600 $MILA_ENV_FILE" \
-    test "$(stat -c %a "$MILA_ENV_FILE")" = 600
-
   if [ -n "$(container_of db)" ]; then
     compare_migrations
     check "database migrations are up to date" "run: mila migrate" \
@@ -229,6 +228,26 @@ cmd_doctor() {
     check "the edge functions can use the tables" "service_role has no grant on: $rls" test -z "$rls"
     check "the database can call the functions" "run: mila migrate" \
       test "$(sql_value "select count(*) from vault.secrets where name in ('project_url', 'cron_secret')")" = 2
+  else
+    fail "the database is not running"
+  fi
+}
+
+cmd_doctor() {
+  local last failed_jobs free send_alert=
+  DOCTOR_FAILED=0
+  if [ "${1:-}" = --release ]; then
+    check_release release
+    [ "$DOCTOR_FAILED" = 0 ]
+    return
+  fi
+  if [ "${1:-}" = --alert ]; then send_alert=1; fi
+
+  check_release
+  check "the settings file is private" "chmod 600 $MILA_ENV_FILE" \
+    test "$(stat -c %a "$MILA_ENV_FILE")" = 600
+
+  if [ -n "$(container_of db)" ]; then
     failed_jobs=$(sql_value "select count(*) from cron.job_run_details
       where status = 'failed' and start_time > now() - interval '24 hours'")
     last=$(sql_value "select coalesce(round(extract(epoch from now() - max(start_time)))::int, -1)
@@ -246,8 +265,6 @@ cmd_doctor() {
     if [ "$(sql_value "select count(*) from pg_roles where rolname = 'mila_engine'")" = 0 ]; then
       note "no mila_engine role: matching runs can't reach the database"
     fi
-  else
-    fail "the database is not running"
   fi
 
   check "fixed sign-in codes are for +9100 test numbers only" "run: mila test-login off" \

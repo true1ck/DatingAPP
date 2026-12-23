@@ -77,16 +77,20 @@ cmd_update_apply() {
     compose up -d --no-deps --wait --wait-timeout 300 "$service"
   done
   compose up -d --wait --wait-timeout 300 --remove-orphans
-  cmd_doctor
+  # Only what a release can break: a full disk must not undo a good update.
+  cmd_doctor --release
 }
 
 cmd_update() {
-  local ref=${1:-} old_commit old_version
+  local ref=${1:-} old_commit old_version old_branch
   [ "$(id -u)" = 0 ] || die "run with sudo"
   [ -z "$(git_repo status --porcelain --untracked-files=no)" ] ||
     die "$MILA_REPO has local changes; commit or remove them first"
   old_commit=$(git_repo rev-parse HEAD)
+  old_branch=$(git_repo symbolic-ref -q --short HEAD || true)
   old_version=$MILA_VERSION
+  [ -n "$ref" ] || [ -n "$old_branch" ] ||
+    die "this install is on a fixed release: say which one to go to (mila update <tag>)"
 
   step "Backup"
   cmd_backup --dump
@@ -95,6 +99,7 @@ cmd_update() {
   if [ -n "$ref" ]; then
     git_repo fetch --quiet --tags origin || warn "could not fetch; using what is here"
     git_repo checkout --quiet "$ref"
+    if git_repo rev-parse -q --verify '@{upstream}' >/dev/null 2>&1; then git_repo pull --ff-only --quiet; fi
   else
     git_repo pull --ff-only --quiet
   fi
@@ -106,12 +111,14 @@ cmd_update() {
   if "$MILA_DEPLOY/mila" update-apply; then
     rm -f "$MILA_DATA/state/updating"
     set_maintenance false
-    say "Update finished."
+    say "Update finished. Check with: mila doctor"
     return 0
   fi
 
   warn "the update failed; going back to $old_version"
-  git_repo checkout --quiet "$old_commit"
+  git_repo checkout --quiet "${old_branch:-$old_commit}"
+  # A pull moved the branch forward; the tree was clean, so this only undoes that.
+  if [ -n "$old_branch" ]; then git_repo reset --quiet --hard "$old_commit"; fi
   echo "$old_version" >"$MILA_DATA/state/version"
   export_derived
   start_stack
