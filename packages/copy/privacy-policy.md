@@ -1,0 +1,112 @@
+<!--
+DRAFT for legal review. Text in square brackets is filled from settings when the site is built;
+see apps/web/.env.example. Have an Indian technology lawyer approve this before launch, and check
+that every practice described here is one the service really follows.
+-->
+
+# Privacy policy
+
+Version 1, draft of 23 December 2026.
+
+Mila is run by [legal entity name], [registered address] ("we"). This policy says what we do with
+your personal data. It goes with the short notice you agree to when you join (version 1), which is
+[at the end of this page](#notice).
+
+## Who can use Mila
+
+Only people aged 21 or over. We check this with your ID and remove accounts that don't meet it.
+
+## What we collect
+
+- **Account:** your mobile number, and an email address if you give one.
+- **Profile:** first name, gender, who you want to meet, date of birth, city and area, and what you
+  choose to add, such as work, education, height, languages, religion, diet, smoking, drinking and
+  whether you have or want children.
+- **Photos and answers:** your photos, prompts, interview answers and preferences.
+- **Identity check:** a live selfie, the result of the check, your date of birth, the kind of ID and
+  its last four characters. We never keep your full Aadhaar, licence or passport number, or a
+  picture of the document.
+- **Using the service:** introductions and your answers, dates, messages, events, payments (amount
+  and status, never your card or UPI details), check-ins, feedback and reports.
+- **Technical:** the app version, a token to send you notifications, your internet address and
+  service logs.
+
+We don't read your contacts and we don't track your location.
+
+## Why we use it
+
+We need it to check who you are, choose introductions, arrange dates, take payment where there is
+one, keep members safe and meet our legal duties. You agree to this to use Mila.
+
+We ask separately before using your data for analytics, marketing messages or research to improve
+matching. Saying no changes nothing about your introductions.
+
+## Who can see it
+
+- **Members** see your profile only if we introduce you, or you meet through an event: first name,
+  age, area, photos, prompts and the basics you added. Never your number, surname or date of birth.
+- **Event hosts** see the first name and initial of their guests, whether they are verified and
+  whether they have checked in. Never a phone number.
+- **Our staff** see what their job needs. Their actions are recorded.
+- **A friend you send your date link to** sees your first name, the café, the time and whether you
+  have checked in.
+- **Authorities**, when the law requires it or someone is in serious danger.
+
+We don't sell your data and there are no advertisements.
+
+## Who processes it for us
+
+- Hosting: [hosting provider and location]
+- SMS codes and messages: MSG91
+- Identity checks: [identity check provider]
+- Photo checks: [photo check provider]
+- Payments, if you make any: Razorpay
+- Notifications: Google (Firebase) and Apple
+- Error reports, when switched on: Sentry
+
+Some processing can happen outside India. When these features are switched on, your written answers
+are sent to OpenAI to compare them, and interview answers and prompts to Anthropic to write the
+note that comes with an introduction. Notifications pass through Google's and Apple's services.
+
+## How long we keep it
+
+- Your account and profile: until you delete it. Deleting hides it at once; it is erased after 30
+  days.
+- An account unused for 12 months is erased, after 48 hours' notice.
+- Chat messages: a chat closes after the date. It can then be read for 30 days, and the messages are
+  deleted.
+- Payment, refund and invoice records: as long as tax and accounting law requires, usually eight
+  years.
+- Security and activity logs: at least one year.
+- If someone under 21 is refused, we keep a scrambled form of the number for 90 days so the refusal
+  holds. We don't keep the number itself for this.
+- Backups are encrypted and expire within about 30 days.
+
+## Your choices and rights
+
+In the app, under You and then Privacy, you can download your data, change your consent and delete
+your account. You can correct your profile in the app. You may also name someone to use these rights
+for you if you die or can't act. Withdrawing consent for the service deletes your account.
+
+## Security
+
+Data travels encrypted. Access is limited by role, and staff actions are recorded. No system is
+perfectly safe: if there is a breach that affects you, we will tell you and the Data Protection
+Board of India.
+
+## This website
+
+The public pages set no cookies. Partners and staff get one cookie when they sign in, used only to
+keep them signed in. There are no analytics or advertising cookies.
+
+## Changes
+
+We show the version and date here. If we want to use your data for something new, we ask first.
+
+## Questions and complaints
+
+Grievance officer: [grievance officer name], [grievance officer email]. Privacy questions:
+[privacy email]. Post: [legal entity name], [registered address].
+
+We aim to acknowledge a complaint within 24 hours and resolve it within 15 days. If we don't
+resolve it, you can go to the Data Protection Board of India.
