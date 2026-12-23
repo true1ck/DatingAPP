@@ -293,6 +293,15 @@ void main() {
     expect(app.location, '/dates/$dateId');
   });
 
+  testWidgets('a link that started the app is not lost', (tester) async {
+    tester.platformDispatcher.defaultRouteNameTestValue = '/intros/$introId';
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+    // The settings and the member's state both arrive before the next frame.
+    final app = TestApp.member();
+    await app.pump(tester);
+    expect(app.location, '/intros/$introId');
+  });
+
   testWidgets('a legal page opened by address can be left', (tester) async {
     final app = TestApp();
     await app.pump(tester);
@@ -311,7 +320,7 @@ void main() {
     await app.pump(tester);
     app.router.go(Paths.introYes(introId));
     await tester.pumpAndSettle();
-    expect(find.text('Say yes'), findsOneWidget);
+    expect(find.text('Say yes to Ravi'), findsOneWidget);
 
     app.router.pop();
     await tester.pumpAndSettle();

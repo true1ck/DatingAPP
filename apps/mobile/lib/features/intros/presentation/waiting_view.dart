@@ -1,0 +1,235 @@
+/// The Intros tab when there is nobody to answer: paused, before matching
+/// starts, between drops, or on hold.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mila/app/links.dart';
+import 'package:mila/core/clock.dart';
+import 'package:mila/core/error_text.dart';
+import 'package:mila/core/errors.dart';
+import 'package:mila/core/platform/platform.dart';
+import 'package:mila/data/providers.dart';
+import 'package:mila/features/intros/application/week.dart';
+import 'package:mila/features/intros/presentation/words.dart';
+import 'package:mila/l10n/app_localizations.dart';
+import 'package:mila/ui/mila_ui.dart';
+
+class SuspendedView extends ConsumerWidget {
+  const new({this.stale, super.key});
+
+  final String? stale;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return MilaScaffold(
+      notice: stale,
+      onRefresh: () => ref.read(weekProvider.notifier).refresh(),
+      body: Padding(
+        padding: const EdgeInsets.only(top: 40),
+        child: MilaHeading(
+          title: l10n.introsSuspendedTitle,
+          subtitle: l10n.introsSuspendedMessage,
+        ),
+      ),
+      footer: MilaButton(
+        label: l10n.introsContactSupport,
+        variant: MilaButtonVariant.outline,
+        onPressed: () => context.go(Paths.contact),
+      ),
+    );
+  }
+}
+
+class WaitingView extends ConsumerStatefulWidget {
+  const new({required this.week, this.stale, super.key});
+
+  final WeekIntros week;
+  final String? stale;
+
+  @override
+  ConsumerState<WaitingView> createState() => _WaitingViewState();
+}
+
+class _WaitingViewState extends ConsumerState<WaitingView> {
+  bool _resuming = false;
+  AppError? _resumeError;
+
+  Future<void> _resume() async {
+    setState(() {
+      _resuming = true;
+      _resumeError = null;
+    });
+    final result = await ref.read(weekProvider.notifier).resume();
+    if (!mounted) return;
+    setState(() {
+      _resuming = false;
+      _resumeError = switch (result) {
+        Failed(:final error) => error,
+        Ok() => null,
+      };
+    });
+  }
+
+  Widget _head(BuildContext context, AppLocalizations l10n) {
+    final week = widget.week;
+    if (week.paused) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MilaHeading(
+            title: l10n.introsPausedTitle,
+            subtitle: l10n.introsPausedMessage,
+            large: true,
+          ),
+          if (_resumeError case final error?)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  errorText(error, l10n),
+                  style: context.type.body.copyWith(
+                    color: context.colors.danger,
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 20),
+          MilaButton(
+            label: l10n.introsResume,
+            loading: _resuming,
+            onPressed: () => unawaited(_resume()),
+          ),
+        ],
+      );
+    }
+    if (!week.matchingOpen) {
+      final city = ref.watch(cityNameProvider).value;
+      return MilaHeading(
+        title: l10n.introsNotOpenTitle(city ?? l10n.introsYourCity),
+        subtitle: l10n.introsNotOpenMessage,
+        large: true,
+      );
+    }
+    final next = week.nextDropAt;
+    final notify = ref.watch(pushProvider).available
+        ? l10n.introsWillNotify
+        : l10n.introsCheckBack;
+    final soon = next == null
+        ? null
+        : l10n.introsInDays(daysUntil(next, ref.watch(clockProvider)()));
+    final date = next == null ? null : nextDropDate(next, l10n);
+
+    if (week.lastDrop?.outcome == DropOutcome.noStrongMatch) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MilaHeading(
+            title: l10n.introsNoMatchTitle,
+            subtitle: l10n.introsNoMatchMessage,
+            large: true,
+          ),
+          if (date != null) ...[
+            const SizedBox(height: 28),
+            MilaHeading(
+              kicker: l10n.introsNextKicker,
+              title: date,
+              subtitle: '${soon!} $notify',
+            ),
+          ],
+          const SizedBox(height: 12),
+          MilaButton(
+            label: l10n.introsReviewMusts,
+            variant: MilaButtonVariant.outline,
+            expand: false,
+            onPressed: () => context.go(Paths.myPreferences),
+          ),
+        ],
+      );
+    }
+    final first = week.lastDrop == null;
+    return MilaHeading(
+      kicker: first ? l10n.introsFirstKicker : l10n.introsNextKicker,
+      title: date ?? l10n.introsFirstKicker,
+      subtitle: [?soon, if (first) l10n.introsFirstMessage, notify].join(' '),
+      large: true,
+    );
+  }
+
+  Widget _past(AppLocalizations l10n, Intro intro) {
+    final name = intro.other.firstName;
+    final passed = intro.myResponse?.kind == ResponseKind.pass;
+    final expired = intro.status == IntroStatus.expired;
+    final reason = intro.myResponse?.passReason;
+    return MilaRow(
+      key: ValueKey(intro.introId),
+      leading: MilaThumb(
+        image: pictureOf(ref, intro.other.photo),
+        initial: name,
+        muted: true,
+      ),
+      title: passed
+          ? l10n.introsPastPassed(name)
+          : expired
+          ? l10n.introsPastExpired(name)
+          : l10n.introsPastClosed(name),
+      subtitle: passed
+          ? (reason == null ? null : passReasonLabel(reason, l10n))
+          : expired
+          ? l10n.introsStatusExpired
+          : l10n.introsStatusClosed,
+      onTap: () => context.go(Paths.intro(intro.introId)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.colors;
+    final type = context.type;
+    final past = [
+      for (final intro in widget.week.intros)
+        if (!intro.isLive) intro,
+    ];
+
+    Widget label(String text) => Padding(
+      padding: const EdgeInsets.only(top: 36, bottom: 6),
+      child: Semantics(
+        header: true,
+        child: Text(text, style: type.label.copyWith(color: colors.ink2)),
+      ),
+    );
+
+    return MilaScaffold(
+      notice: widget.stale,
+      onRefresh: () => ref.read(weekProvider.notifier).refresh(),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 40),
+          _head(context, l10n),
+          if (past.isNotEmpty) ...[
+            label(l10n.introsRecent),
+            for (final intro in past) _past(l10n, intro),
+          ],
+          label(l10n.introsMeanwhile),
+          MilaRow(
+            title: l10n.introsMeanwhileEvents,
+            subtitle: l10n.introsMeanwhileEventsNote,
+            onTap: () => context.go(Paths.events),
+          ),
+          MilaRow(
+            title: l10n.introsMeanwhileProfile,
+            subtitle: l10n.introsMeanwhileProfileNote,
+            onTap: () => context.go(Paths.edit),
+          ),
+        ],
+      ),
+    );
+  }
+}

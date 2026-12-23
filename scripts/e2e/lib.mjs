@@ -92,7 +92,13 @@ export async function signInByPhone(call) {
     body: { type: "sms", phone, token: await smsCode(phone) },
   });
   if (!verified.body?.access_token) throw new Error(JSON.stringify(verified.body));
-  return { phone, digits, token: verified.body.access_token, id: verified.body.user.id };
+  return {
+    phone,
+    digits,
+    token: verified.body.access_token,
+    refreshToken: verified.body.refresh_token,
+    id: verified.body.user.id,
+  };
 }
 
 /** Values from supabase/functions/.env, which local functions run with. */

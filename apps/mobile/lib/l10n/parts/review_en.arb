@@ -1,3 +1,43 @@
 {
-  "reviewTitle": "In review"
+  "reviewTitle": "In review",
+  "reviewLoading": "Loading your review",
+  "reviewThanks": "Thank you, {name}.",
+  "@reviewThanks": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewThanksNoName": "Thank you.",
+  "reviewWaitingMessage": "We read every profile before anyone sees it. We'll tell you as soon as yours is ready.",
+  "reviewStepVerify": "Verification",
+  "reviewStepInterview": "Interview",
+  "reviewStepProfile": "Profile",
+  "reviewStepReview": "Our review",
+  "reviewDone": "Done",
+  "reviewPending": "In review",
+  "reviewNotifyMessage": "We'll tell you when you're approved and when introductions arrive.",
+  "reviewAllowNotifications": "Allow notifications",
+  "reviewNotificationsOn": "Notifications are on. We'll tell you.",
+  "reviewNotificationsOff": "Notifications are off. You can turn them on in your phone's settings.",
+  "reviewNoPush": "Check back here to see where your review stands.",
+  "reviewCheckAgain": "Check again",
+  "reviewStillWaiting": "Still in review.",
+  "reviewSeeProfile": "See your profile",
+  "reviewSignOut": "Sign out",
+  "reviewChangeTitle": "One thing to change.",
+  "reviewNoteLabel": "From our reviewer",
+  "reviewNoteMissing": "Something on your profile needs a change.",
+  "reviewMarked": "Marked for you",
+  "reviewPhotoN": "Photo {n}",
+  "@reviewPhotoN": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewNotAccepted": "Not accepted",
+  "reviewEdit": "Edit and send again"
 }
