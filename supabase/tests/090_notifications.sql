@@ -36,7 +36,7 @@ select is(
     'payment_refunded', 'date_reminder', 'checkin_due', 'checkin_followup', 'feedback_due',
     'new_message', 'event_reminder', 'event_spot', 'event_cancelled', 'picks_open',
     'paused_for_inactivity', 'report_update', 'staff_message', 'account_erase_notice',
-    'export_ready']) as k
+    'export_ready', 'booking_expired']) as k
    where not exists (select 1 from public.notification_templates t
                      where t.kind = k and t.channel = 'push')),
   'none', 'every kind has a template');
