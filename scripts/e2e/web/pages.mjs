@@ -214,7 +214,8 @@ async function deleteAccount() {
   await page.waitForLoadState("networkidle");
   const number = page.getByLabel(/Mobile number you signed up with/);
   const send = page.getByRole("button", { name: "Send me a code" });
-  const alert = page.getByRole("main").getByRole("alert");
+  // Empty, it takes no room; it is still the one place a problem is said.
+  const alert = page.locator("#delete-problem");
   const step = (name) => page.getByRole("heading", { level: 2, name });
   await number.fill("12345");
   await send.click();
