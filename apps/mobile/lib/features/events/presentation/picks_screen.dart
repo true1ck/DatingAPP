@@ -221,7 +221,7 @@ class _PicksScreenState extends ConsumerState<PicksScreen> {
     }
     final String? line;
     if (!changed && sent.isNotEmpty) {
-      line = l10n.eventsPicksSent(sent.length, until);
+      line = l10n.eventsPicksSent(sent.length);
     } else if (!changed && _sent != null) {
       line = l10n.eventsCleared;
     } else {

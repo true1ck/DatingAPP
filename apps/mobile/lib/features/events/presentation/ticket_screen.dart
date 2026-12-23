@@ -142,6 +142,35 @@ class _Ticket extends ConsumerWidget {
     }
 
     final place = placeLine(event);
+    final window = MilaWindow.of(context);
+    // With little room the code comes first: it is what the door needs.
+    final codeFirst =
+        window.small ||
+        window.short ||
+        MediaQuery.textScalerOf(context).scale(10) > 14;
+    final what = [
+      Semantics(
+        header: true,
+        child: Text(event.title, style: type.title.copyWith(color: colors.ink)),
+      ),
+      const SizedBox(height: 6),
+      Text(
+        whenLine(event.startsAt, l10n),
+        style: type.body.copyWith(color: colors.ink),
+      ),
+      if (place != null)
+        Text(place, style: type.body.copyWith(color: colors.ink2)),
+    ];
+    final ticket = [
+      _Code(code!),
+      const SizedBox(height: 16),
+      Text(
+        l10n.eventsTicketOffline,
+        textAlign: TextAlign.center,
+        style: type.small.copyWith(color: colors.ink2),
+      ),
+    ];
+
     return MilaScaffold(
       onBack: onBack,
       backLabel: l10n.eventsBack,
@@ -154,32 +183,20 @@ class _Ticket extends ConsumerWidget {
             style: type.label.copyWith(color: colors.ink2),
           ),
           const SizedBox(height: 4),
-          Semantics(
-            header: true,
-            child: Text(
-              event.title,
-              style: type.headline.copyWith(color: colors.ink),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            whenLine(event.startsAt, l10n),
-            style: type.body.copyWith(color: colors.ink),
-          ),
-          if (place != null)
-            Text(place, style: type.body.copyWith(color: colors.ink2)),
           if (checkedIn(event)) ...[
-            const SizedBox(height: 12),
             SayLine(l10n.eventsCheckedIn, strong: true),
+            const SizedBox(height: 8),
           ],
-          const SizedBox(height: 20),
-          _Code(code!),
-          const SizedBox(height: 16),
-          Text(
-            l10n.eventsTicketOffline,
-            textAlign: TextAlign.center,
-            style: type.small.copyWith(color: colors.ink2),
-          ),
+          if (codeFirst) ...[
+            const SizedBox(height: 8),
+            ...ticket,
+            const SizedBox(height: 24),
+            ...what,
+          ] else ...[
+            ...what,
+            const SizedBox(height: 20),
+            ...ticket,
+          ],
         ],
       ),
     );

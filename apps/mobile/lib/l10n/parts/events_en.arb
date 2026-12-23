@@ -137,14 +137,11 @@
       }
     }
   },
-  "eventsPicksSent": "{count, plural, one{1 pick sent.} other{{count} picks sent.}} You can change them until {when}.",
+  "eventsPicksSent": "{count, plural, one{1 pick sent.} other{{count} picks sent.}} You can still change them.",
   "@eventsPicksSent": {
     "placeholders": {
       "count": {
         "type": "int"
-      },
-      "when": {
-        "type": "String"
       }
     }
   },

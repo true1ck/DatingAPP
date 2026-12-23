@@ -151,7 +151,11 @@ class _EventViewState extends ConsumerState<EventView> {
       picture: PlacePhoto(
         name: pictureName(event),
         image: eventImage(event),
-        height: window.short || window.small ? 170 : 260,
+        height: window.short
+            ? 130
+            : window.small
+            ? 170
+            : 260,
         radius: 0,
         retryLabel: l10n.coreRetry,
       ),

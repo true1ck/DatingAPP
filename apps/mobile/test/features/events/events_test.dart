@@ -496,9 +496,7 @@ void main() {
 
       expect(t.events.calls, contains('submitPicks $eventId'));
       expect(
-        find.text(
-          '1 pick sent. You can change them until Mon, 4 Jan, 9:00 PM.',
-        ),
+        find.text('1 pick sent. You can still change them.'),
         findsOneWidget,
       );
       expect(_enabled(tester, 'Sent'), isFalse);
