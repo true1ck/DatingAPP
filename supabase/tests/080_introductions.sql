@@ -481,6 +481,40 @@ select public.settle_run(current_setting('t.old')::uuid);
 select is((select ignored_weeks::int from public.profiles
   where id = current_setting('t.meera')::uuid), 0, 'a held counterpart is not the member''s fault');
 
+-- Nor when one of the pair blocked the other, or the other account is gone.
+create function pg_temp.lapsed(p_one uuid, p_two uuid, p_weeks_ago int) returns uuid
+language plpgsql as $$
+declare v_run uuid;
+begin
+  insert into public.match_runs (city_code, kind, week_start, params, status)
+  values ('blr', 'weekly', (now() at time zone 'Asia/Kolkata')::date - 7 * p_weeks_ago, '{}', 'sent')
+  returning id into v_run;
+  insert into public.introductions (run_id, city_code, a_id, b_id, status, sent_at, expires_at)
+  values (v_run, 'blr', least(p_one, p_two), greatest(p_one, p_two), 'expired',
+    now() - interval '3 days', now() - interval '1 day');
+  return v_run;
+end $$;
+create function pg_temp.ignored(p_user text) returns int language sql as $$
+  select ignored_weeks::int from public.profiles where id = current_setting(p_user)::uuid;
+$$;
+select set_config('t.uma', pg_temp.member('+919800000011', 'Uma', 'woman')::text, true);
+select set_config('t.vik', pg_temp.member('+919800000012', 'Vik', 'man')::text, true);
+select set_config('t.wes', pg_temp.member('+919800000013', 'Wes', 'man')::text, true);
+select set_config('t.yan', pg_temp.member('+919800000014', 'Yan', 'man')::text, true);
+insert into public.blocks (blocker_id, blocked_id)
+values (current_setting('t.vik')::uuid, current_setting('t.uma')::uuid);
+select public.settle_run(pg_temp.lapsed(current_setting('t.uma')::uuid,
+  current_setting('t.vik')::uuid, 3));
+select is(pg_temp.ignored('t.uma') + pg_temp.ignored('t.vik'), 0,
+  'a blocked pair counts against neither');
+update public.profiles set onboarding_state = 'banned' where id = current_setting('t.wes')::uuid;
+select public.settle_run(pg_temp.lapsed(current_setting('t.uma')::uuid,
+  current_setting('t.wes')::uuid, 4));
+select is(pg_temp.ignored('t.uma'), 0, 'a banned counterpart is not the member''s fault');
+select public.settle_run(pg_temp.lapsed(current_setting('t.uma')::uuid,
+  current_setting('t.yan')::uuid, 5));
+select is(pg_temp.ignored('t.uma'), 1, 'one that could have been answered does count');
+
 ---------------------------------------------------------------------------
 -- Function access
 ---------------------------------------------------------------------------

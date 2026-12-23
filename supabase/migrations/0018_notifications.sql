@@ -499,3 +499,66 @@ select cron.schedule('notify-email', '* * * * *', $$
   where exists (select 1 from public.notifications
                 where sent_at is null and channel = 'email' and scheduled_for <= now())
 $$);
+
+---------------------------------------------------------------------------
+-- Ignoring, corrected (0017): a blocked pair, or one with a banned, deleted or
+-- reported member, could not be answered either, so it counts against nobody.
+---------------------------------------------------------------------------
+create or replace function public.settle_run(p_run_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_limit int := (public.cfg('pause_after_ignored_weeks') #>> '{}')::int;
+  v_run public.match_runs;
+  v_runs uuid[];
+  v_member record;
+  v_ignored int;
+begin
+  -- A week is judged once, across the weekly run and any re-run of it.
+  select * into v_run from public.match_runs r where r.id = p_run_id;
+  select array_agg(r.id) into v_runs from public.match_runs r
+  where r.city_code = v_run.city_code and r.week_start = v_run.week_start
+    and r.kind in ('weekly', 'manual') and r.status = 'sent' and r.settled_at is null;
+  if v_runs is null then
+    return;
+  end if;
+  if not coalesce((public.cfg('count_ignored_intros') #>> '{}')::boolean, false) then
+    update public.match_runs set settled_at = now() where id = any (v_runs);
+    return;
+  end if;
+
+  for v_member in
+    select m.id,
+      bool_or(exists (
+        select 1 from public.intro_responses r
+        where r.intro_id = i.id and r.user_id = m.id)) as answered,
+      coalesce(bool_or((i.status = 'expired'
+          or (i.status = 'closed' and i.closed_at >= i.sent_at + interval '24 hours'))
+        and public.member_can_meet(i.a_id) and public.member_can_meet(i.b_id)
+        and not public.pair_is_blocked(i.a_id, i.b_id)), false) as had_chance
+    from public.introductions i,
+         lateral (values (i.a_id), (i.b_id)) as m(id)
+    where i.run_id = any (v_runs) and i.sent_at is not null
+    group by m.id
+  loop
+    if v_member.answered then
+      update public.profiles
+      set reliability = least(1.0, reliability + 0.05), ignored_weeks = 0
+      where id = v_member.id;
+    elsif v_member.had_chance then
+      update public.profiles
+      set reliability = greatest(0.5, reliability - 0.1), ignored_weeks = ignored_weeks + 1
+      where id = v_member.id
+      returning ignored_weeks into v_ignored;
+
+      if v_ignored >= v_limit then
+        update public.profiles set onboarding_state = 'paused', paused_at = now()
+        where id = v_member.id and onboarding_state in ('approved', 'active');
+        if found then
+          perform public.enqueue_notification(v_member.id, 'paused_for_inactivity',
+            '{}'::jsonb, 'push');
+        end if;
+      end if;
+    end if;
+  end loop;
+  update public.match_runs set settled_at = now() where id = any (v_runs);
+end $$;
