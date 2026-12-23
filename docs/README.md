@@ -4,4 +4,5 @@
   The code follows its section numbers and milestone names. A copy isn't committed here.
 - [adr/0001-security-model.md](adr/0001-security-model.md): how access control works, and where
   the schema differs from the plan.
+- [adr/0002-matching.md](adr/0002-matching.md): choices made in the matching engine and review.
 - [runbooks/environments.md](runbooks/environments.md): local setup and what a hosted project needs.

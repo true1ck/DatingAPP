@@ -5,7 +5,7 @@
 
 ## Local
 
-Needs Docker, Node 22, Deno 2 and Flutter 3.50.
+Needs Docker, Node 22, Deno 2, Python 3.12 and Flutter 3.50.
 
 ```sh
 npm ci
@@ -61,6 +61,31 @@ With `SMS_DRY_RUN=true` sign-in codes are printed in the function log
    ```
 
 6. Production must not use `VERIFICATION_PROVIDER=sandbox`. No real provider adapter exists yet.
+
+## The matching engine (Render)
+
+`render.yaml` describes a web service for runs started from the admin tool and a cron job for
+Wednesday 23:00 IST. Apply it as a Blueprint in Render, then set in the dashboard:
+
+| Variable | Value |
+| --- | --- |
+| `DATABASE_URL` | The project's **session pooler** connection string. It has full access: treat it like the service key |
+| `ENGINE_SECRET` | A new random value, at least 32 characters |
+| `ANTHROPIC_API_KEY` | For model-written notes |
+| `NOTE_MODEL` | The model ID that writes them (the plan calls for Claude Haiku). Without both, the template is used |
+
+Then give the functions the same secret and the service's address:
+
+```sh
+npx supabase secrets set ENGINE_URL=https://<service>.onrender.com ENGINE_SECRET=<value>
+```
+
+Event introductions and the Thursday jobs run from the database, so step 5 above must be done.
+Each city also needs `weekly_matching_open`:
+`update public.cities set weekly_matching_open = true where code = 'blr';`
+
+On a drop day, review at `/admin/matches` before 19:30 IST. Unreviewed pairs are held, and approved
+ones go out at 20:00. If the 20:00 job didn't run, use "Send approved now".
 
 ## People
 

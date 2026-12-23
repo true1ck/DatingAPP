@@ -1,0 +1,44 @@
+[project]
+name = "mila-engine"
+version = "0.1.0"
+description = "Weekly matching engine (plan section 11)"
+requires-python = ">=3.12"
+dependencies = [
+  "anthropic==2.25.0",
+  "fastapi==0.168.4",
+  "numpy==2.5.5",
+  "psycopg[binary]==3.3.10",
+  "pydantic==2.14.4",
+  "uvicorn==0.58.0",
+]
+
+[project.optional-dependencies]
+dev = ["httpx2==2.18.1", "mypy==2.5.0", "pytest==9.2.0", "ruff==0.17.8"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["mila_engine"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# It puts the package on the path before importing it.
+"scripts/*" = ["E402"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+files = ["mila_engine", "tests", "scripts"]
+mypy_path = "tests"

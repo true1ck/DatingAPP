@@ -39,12 +39,18 @@ const linkFromNewestMail = async () => {
   throw new Error("no sign-in mail arrived");
 };
 const APPLICANT = "919800000042";
+// The two members of the pair in the match review check.
+const PAIR = ["919800000043", "919800000044"];
 const cleanUp = () =>
   psql(`set storage.allow_delete_query = 'true';
         delete from storage.objects where bucket_id = 'photos' and name in (
           select ph.storage_path from public.photos ph
           join auth.users u on u.id = ph.user_id where u.phone = '${APPLICANT}');
-        delete from auth.users where phone = '${APPLICANT}' or email like '%@e2e.test';
+        delete from public.introductions where a_id in (
+          select id from auth.users where phone in ('${PAIR.join("','")}'));
+        delete from public.match_runs where params ->> 'e2e' = 'web';
+        delete from auth.users where phone in ('${APPLICANT}', '${PAIR.join("','")}')
+          or email like '%@e2e.test';
         delete from public.partners where contact_email = 'host@e2e.test';`);
 
 // A profile waiting for review, with three real photos in storage.
@@ -106,6 +112,54 @@ async function reviewAProfile(page, path) {
   check("still on the admin side", path() === "/admin/review", path());
 }
 
+// A run with one pair waiting, made directly: the engine has its own check.
+function proposedPair() {
+  const [a, b] = [randomUUID(), randomUUID()].sort();
+  for (const [id, phone, name, gender] of [
+    [a, PAIR[0], "Meera", "woman"],
+    [b, PAIR[1], "Karan", "man"],
+  ]) {
+    psql(`insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)
+          values ('${id}', '00000000-0000-0000-0000-000000000000', 'authenticated',
+                  'authenticated', '${phone}', now());
+          update public.profiles set first_name = '${name}', gender = '${gender}',
+            city_code = 'blr', birth_date = date '1996-01-01', onboarding_state = 'active'
+          where id = '${id}';`);
+  }
+  psql(`with run as (
+          insert into public.match_runs
+            (city_code, kind, week_start, params, status, pool_size, pairs_proposed)
+          values ('blr', 'weekly', (now() at time zone 'Asia/Kolkata')::date, '{"e2e":"web"}',
+                  'proposed', 2, 1)
+          returning id)
+        insert into public.introductions
+          (run_id, city_code, a_id, b_id, final_score, note_for_a, note_for_b)
+        select id, 'blr', '${a}', '${b}', 0.81, 'You both cook.', 'You both cook.' from run`);
+  return () => psql(`select status from public.introductions where a_id = '${a}'`);
+}
+
+async function reviewAMatch(page) {
+  const status = proposedPair();
+  await page.goto(`${web}/admin/matches`);
+  const card = page.getByRole("article").filter({ hasText: "Meera" });
+  check("the reviewer sees the proposed pair", (await card.count()) === 1, await card.count());
+
+  await card.getByLabel(/Note Meera/).fill("Call me on 98765 43210");
+  await card.getByRole("button", { name: "Save notes" }).click();
+  await page.waitForURL(/error=contains_contact_details/);
+  check("a note with a number is refused", status() === "proposed", status());
+
+  await card.getByRole("button", { name: "Approve", exact: true }).click();
+  await page.waitForURL((url) => !url.searchParams.has("error"));
+  await card.getByRole("heading", { name: /approved/ }).waitFor();
+  check("approving the pair approves it", status() === "approved", status());
+
+  await page.getByRole("button", { name: "Run this week's matching" }).click();
+  await page.waitForURL(/error=/);
+  const alert = await page.getByRole("main").getByRole("alert").innerText();
+  check("an engine that is down is said plainly", /engine didn't answer/.test(alert), alert);
+}
+
 const browser = await chromium.launch();
 try {
   cleanUp();
@@ -137,6 +191,7 @@ try {
   await page.goto(await linkFromNewestMail());
   check("the link signs staff in to /admin", path() === "/admin", path());
   await reviewAProfile(page, path);
+  await reviewAMatch(page);
   await page.goto(`${web}/partner`);
   check("staff without a partner cannot open /partner", path() === "/no-access", path());
 

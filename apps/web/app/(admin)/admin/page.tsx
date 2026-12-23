@@ -13,6 +13,9 @@ export default async function AdminHome() {
         <li>
           <Link href="/admin/edits">Edits and flags</Link>
         </li>
+        <li>
+          <Link href="/admin/matches">Match review</Link>
+        </li>
       </ul>
     </nav>
   );

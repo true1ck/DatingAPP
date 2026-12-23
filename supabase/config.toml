@@ -448,3 +448,7 @@ import_map = "./functions/deno.json"
 [functions.purge-files]
 verify_jwt = false
 import_map = "./functions/deno.json"
+
+[functions.engine-trigger]
+verify_jwt = false
+import_map = "./functions/deno.json"

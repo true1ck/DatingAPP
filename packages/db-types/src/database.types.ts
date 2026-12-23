@@ -1438,17 +1438,32 @@ isOneToOne: false
             "accept_consents":
 { Args: { "notice_version": string,"purposes": (string)[] }; Returns: undefined
                            },
+"admin_approve_all":
+{ Args: { "min_score"?: number,"run_id": string }; Returns: Json
+                           },
+"admin_match_run":
+{ Args: { "run_id": string }; Returns: Json
+                           },
 "admin_moderate":
 { Args: { "decision": string,"queue_id": string,"reason"?: string }; Returns: undefined
                            },
 "admin_moderation_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"admin_pair_action":
+{ Args: { "action": string,"intro_id": string,"keep_id"?: string,"note_for_a"?: string,"note_for_b"?: string,"swap_with"?: string }; Returns: Json
+                           },
 "admin_review_profile":
 { Args: { "decision": string,"reason"?: string,"user_id": string }; Returns: Json
                            },
 "admin_review_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_send_drop":
+{ Args: { "run_id": string }; Returns: Json
+                           },
+"admin_swap_candidates":
+{ Args: { "intro_id": string,"keep_id": string }; Returns: Json
                            },
 "admit_all_waitlists":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -1468,6 +1483,9 @@ isOneToOne: false
 "can_see_profile":
 { Args: { "target": string }; Returns: boolean
                            },
+"cancel_stale_intros":
+{ Args: { "p_city": string,"p_week_start": string }; Returns: number
+                           },
 "cfg":
 { Args: { "p_key": string }; Returns: Json
                            },
@@ -1476,6 +1494,9 @@ isOneToOne: false
                            },
 "check_main_photo":
 { Args: { "p_user_id": string }; Returns: undefined
+                           },
+"close_expired_intros":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "consume_rate_limit":
 { Args: { "p_bucket": string,"p_limit": number,"p_user_id": string,"p_window_seconds": number }; Returns: boolean
@@ -1507,8 +1528,20 @@ isOneToOne: false
 "has_core_consent":
 { Args: { "p_user_id": string }; Returns: boolean
                            },
+"has_upcoming_date":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
+"hold_unreviewed_pairs":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"in_matching_pool":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
+"intro_is_stale":
+{ Args: { "p_intro": Omit<Database["public"]['Tables']["introductions"]['Row'], Database["public"]['Tables']["introductions"]['ComputedFields']>,"p_week_start": string }; Returns: boolean
+                           },
 "invoke_edge_function":
-{ Args: { "p_name": string }; Returns: number
+{ Args: { "p_body"?: Json,"p_name": string }; Returns: number
                            },
 "is_admitted":
 { Args: { "p_user_id": string }; Returns: boolean
@@ -1531,8 +1564,19 @@ isOneToOne: false
 "mark_selfies_deleted":
 { Args: { "p_ids": (string)[] }; Returns: undefined
                            },
+"matching_excluded_pairs":
+{ Args: { "p_city": string,"p_week_start"?: string }; Returns: {
+              "a_id": string,"b_id": string
+            }[]
+                           },
 "meets_preference":
 { Args: { "p_attribute": string,"p_other": Omit<Database["public"]['Tables']["profiles"]['Row'], Database["public"]['Tables']["profiles"]['ComputedFields']>,"p_travel_minutes": number,"p_value": Json }; Returns: boolean
+                           },
+"member_is_safe":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
+"member_weekly_cap":
+{ Args: { "p_user_id": string }; Returns: number
                            },
 "normalize_code":
 { Args: { "p_code": string }; Returns: string
@@ -1542,6 +1586,9 @@ isOneToOne: false
                            },
 "orphan_photo_uploads":
 { Args: { "p_limit"?: number }; Returns: string[]
+                           },
+"pair_is_excluded":
+{ Args: { "p_one": string,"p_two": string }; Returns: boolean
                            },
 "pending_embeddings":
 { Args: { "p_limit"?: number }; Returns: {
@@ -1581,6 +1628,9 @@ isOneToOne: false
 "require_consented_member":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"require_match_reviewer":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "require_member":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -1589,6 +1639,12 @@ isOneToOne: false
                            },
 "require_state":
 { Args: { "p_allowed": (Database["public"]['Enums']["onboarding_state"])[] }; Returns: string
+                           },
+"review_mini_profile":
+{ Args: { "p_user_id": string }; Returns: Json
+                           },
+"run_load":
+{ Args: { "p_run_id": string,"p_user_id": string }; Returns: number
                            },
 "save_embedding":
 { Args: { "p_embedding": string,"p_question_id": string,"p_updated_at": string,"p_user_id": string }; Returns: boolean
@@ -1607,8 +1663,20 @@ isOneToOne: false
               "user_id": string,"verification_id": string
             }[]
                            },
+"send_drop":
+{ Args: { "p_run_id": string }; Returns: Json
+                           },
+"send_due_drops":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "set_pause":
 { Args: { "paused": boolean }; Returns: Json
+                           },
+"settle_run":
+{ Args: { "p_run_id": string }; Returns: undefined
+                           },
+"start_event_runs":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "start_verification":
 { Args: { "p_provider": string,"p_provider_ref": string,"p_user_id": string }; Returns: string
@@ -1618,6 +1686,9 @@ isOneToOne: false
                            },
 "submit_profile":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"week_load":
+{ Args: { "p_user_id": string,"p_week_start": string }; Returns: number
                            }
           }
           Enums: {

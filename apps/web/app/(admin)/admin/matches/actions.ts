@@ -1,0 +1,87 @@
+"use server";
+
+import { FunctionsHttpError } from "@supabase/supabase-js";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { BULK_APPROVE_SCORE } from "@/lib/admin/matches";
+import { requireStaff } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+
+// Every RPC and the engine-trigger function check the role again.
+
+function text(formData: FormData, name: string): string {
+  return String(formData.get(name) ?? "");
+}
+
+/** Back to the same city, run and page, with what happened. */
+function back(formData: FormData, result: Record<string, string> = {}): never {
+  const query = new URLSearchParams();
+  for (const name of ["city", "run", "page"]) {
+    const value = text(formData, name);
+    if (value) query.set(name, value);
+  }
+  for (const [name, value] of Object.entries(result)) query.set(name, value);
+  revalidatePath("/admin/matches");
+  redirect(`/admin/matches?${query}`);
+}
+
+export async function pairAction(formData: FormData) {
+  await requireStaff();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_pair_action", {
+    intro_id: text(formData, "intro_id"),
+    action: text(formData, "action"),
+    swap_with: text(formData, "swap_with") || undefined,
+    keep_id: text(formData, "keep_id") || undefined,
+    note_for_a: text(formData, "note_for_a") || undefined,
+    note_for_b: text(formData, "note_for_b") || undefined,
+  });
+  back(formData, error ? { error: error.message } : {});
+}
+
+export async function approveAll(formData: FormData) {
+  await requireStaff();
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_approve_all", {
+    run_id: text(formData, "run"),
+    min_score: BULK_APPROVE_SCORE,
+  });
+  if (error) back(formData, { error: error.message });
+  const { approved } = data as { approved: number };
+  back(formData, { notice: "approved", n: String(approved) });
+}
+
+export async function sendNow(formData: FormData) {
+  await requireStaff();
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_send_drop", { run_id: text(formData, "run") });
+  if (error) back(formData, { error: error.message });
+  const { members } = data as { members: number };
+  back(formData, { notice: "sent", n: String(members) });
+}
+
+async function triggerEngine(body: Record<string, unknown>): Promise<string | null> {
+  const supabase = await createClient();
+  const { error } = await supabase.functions.invoke("engine-trigger", { body });
+  if (!error) return null;
+  if (error instanceof FunctionsHttpError) {
+    const reply = await (error.context as Response).json().catch(() => null);
+    if (typeof reply?.error?.code === "string") return reply.error.code;
+  }
+  return "engine_unavailable";
+}
+
+export async function startRun(formData: FormData) {
+  await requireStaff();
+  const failed = await triggerEngine({
+    kind: text(formData, "kind"),
+    city_code: text(formData, "city"),
+  });
+  back(formData, failed ? { error: failed } : { notice: "started" });
+}
+
+export async function rewriteNotes(formData: FormData) {
+  await requireStaff();
+  const failed = await triggerEngine({ kind: "notes", intro_ids: [text(formData, "intro_id")] });
+  back(formData, failed ? { error: failed } : { notice: "rewritten" });
+}

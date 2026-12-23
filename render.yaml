@@ -1,0 +1,43 @@
+# Render Blueprint for the matching engine (plan section 11), in Singapore, the
+# region nearest Mumbai. Secrets are typed into the dashboard, never committed.
+# Nothing is created until someone applies this blueprint.
+services:
+  - type: web
+    name: mila-engine
+    runtime: docker
+    region: singapore
+    plan: starter
+    rootDir: services/engine
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ENGINE_SECRET
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: NOTE_MODEL
+        sync: false
+
+  # Wednesday 23:00 IST (17:30 UTC), a day ahead of the drop so staff can review.
+  - type: cron
+    name: mila-weekly-matching
+    runtime: docker
+    region: singapore
+    plan: starter
+    rootDir: services/engine
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    schedule: "30 17 * * 3"
+    dockerCommand: python -m mila_engine.run --all-open
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: NOTE_MODEL
+        sync: false

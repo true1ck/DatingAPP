@@ -1,5 +1,6 @@
 # Flows through a real local stack: sign-in and the SMS hook, onboarding up to an
-# approved profile, and the web app's sign-in, role guards and review page.
+# approved profile, a matching week with the real engine, and the web app's
+# sign-in, role guards and review pages.
 name: e2e
 
 on:
@@ -7,6 +8,7 @@ on:
     paths: &paths
       - "supabase/**"
       - "apps/web/**"
+      - "services/engine/**"
       - "scripts/e2e/**"
       - "package.json"
       - "package-lock.json"
@@ -35,6 +37,14 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/engine/requirements.lock
+      - run: |
+          pip install -r services/engine/requirements.lock
+          pip install --no-deps -e services/engine
       - run: npx playwright install --with-deps chromium
       - run: |
           cp supabase/.env.example supabase/.env
@@ -47,6 +57,7 @@ jobs:
           echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY" >> "$GITHUB_ENV"
       - run: npm run e2e:phone
       - run: npm run e2e:onboarding
+      - run: npm run e2e:matching
       - run: npm run web:build
       - name: Browser checks against the built web app
         run: |

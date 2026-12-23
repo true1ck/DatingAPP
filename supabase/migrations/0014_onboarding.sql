@@ -1068,7 +1068,8 @@ grant execute on function public.save_embedding(uuid, text, timestamptz, text) t
 
 -- Needs two Vault secrets, 'project_url' and 'cron_secret'. Without them the
 -- scheduled jobs do nothing (see docs/runbooks/environments.md).
-create function public.invoke_edge_function(p_name text) returns bigint
+create function public.invoke_edge_function(p_name text, p_body jsonb default '{}')
+returns bigint
 language plpgsql security definer set search_path = '' as $$
 declare
   v_url text;
@@ -1082,7 +1083,7 @@ begin
   return net.http_post(
     url := v_url || '/functions/v1/' || p_name,
     headers := jsonb_build_object('content-type', 'application/json', 'x-cron-secret', v_secret),
-    body := '{}'::jsonb,
+    body := p_body,
     timeout_milliseconds := 30000);
 end $$;
 
