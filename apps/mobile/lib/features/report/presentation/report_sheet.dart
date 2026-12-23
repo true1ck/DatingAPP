@@ -1,0 +1,420 @@
+/// Report or block, from anywhere a person appears. The emergency number comes
+/// first; the person is never told who reported them.
+library;
+
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mila/app/links.dart';
+import 'package:mila/core/analytics.dart';
+import 'package:mila/core/config.dart';
+import 'package:mila/core/connectivity.dart';
+import 'package:mila/core/error_text.dart';
+import 'package:mila/core/errors.dart';
+import 'package:mila/core/notifications.dart';
+import 'package:mila/core/platform/platform.dart';
+import 'package:mila/core/stale.dart';
+import 'package:mila/data/providers.dart';
+import 'package:mila/l10n/app_localizations.dart';
+import 'package:mila/ui/mila_ui.dart';
+
+const _detailsMax = 1000;
+
+/// These end contact between the two even without a block.
+const Set<ReportCategory> _severe = {
+  ReportCategory.fake,
+  ReportCategory.scam,
+  ReportCategory.harassment,
+  ReportCategory.safety,
+  ReportCategory.underage,
+};
+
+enum _Stage { form, confirmBlock, reported, blocked }
+
+class ReportSheet extends ConsumerStatefulWidget {
+  const new({
+    required this.type,
+    required this.contextId,
+    required this.userId,
+    this.name,
+    super.key,
+  });
+
+  /// Where the person was met. Null, or an empty id, if the address is broken.
+  final ContextType? type;
+  final String contextId;
+  final String userId;
+
+  /// Their first name, when the screen behind knows it.
+  final String? name;
+
+  @override
+  ConsumerState<ReportSheet> createState() => _ReportSheetState();
+}
+
+class _ReportSheetState extends ConsumerState<ReportSheet> {
+  final _details = TextEditingController();
+  _Stage _stage = _Stage.form;
+  ReportCategory? _category;
+  bool _alsoBlock = true;
+  bool _busy = false;
+  AppError? _error;
+  String? _reference;
+
+  /// The two are no longer in contact, so their screens are left behind.
+  bool _ended = false;
+
+  @override
+  void dispose() {
+    _details.dispose();
+    super.dispose();
+  }
+
+  Future<void> _report(ContextType type, ReportCategory category) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final details = _details.text.trim();
+    final result = await Result.guard(
+      () => ref
+          .read(safetyRepositoryProvider)
+          .report(
+            reportedId: widget.userId,
+            contextType: type,
+            contextId: widget.contextId,
+            category: category,
+            details: details.isEmpty ? null : details,
+            alsoBlock: _alsoBlock,
+          ),
+    );
+    if (!mounted) return;
+    switch (result) {
+      case Ok(:final value):
+        ref.read(analyticsProvider).track(AnalyticsEvent.reportFiled, {
+          'category': category.wire,
+          'context_type': type.wire,
+        });
+        final ended = _alsoBlock || _severe.contains(category);
+        if (ended) _changed();
+        setState(() {
+          _busy = false;
+          _ended = ended;
+          _reference = value.reference;
+          _stage = _Stage.reported;
+        });
+      case Failed(:final error):
+        setState(() {
+          _busy = false;
+          _error = error;
+        });
+    }
+  }
+
+  Future<void> _block() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final result = await Result.guard(
+      () => ref.read(safetyRepositoryProvider).block(widget.userId),
+    );
+    if (!mounted) return;
+    switch (result) {
+      case Ok():
+        _changed();
+        setState(() {
+          _busy = false;
+          _ended = true;
+          _stage = _Stage.blocked;
+        });
+      case Failed(:final error):
+        setState(() {
+          _busy = false;
+          _error = error;
+        });
+    }
+  }
+
+  /// Lists behind the sheet read again.
+  void _changed() {
+    ref.read(listsStaleProvider.notifier).mark();
+    unawaited(ref.read(badgesProvider.notifier).refresh());
+  }
+
+  void _close() {
+    final router = GoRouter.of(context);
+    final ended = _ended;
+    final type = widget.type;
+    context.pop();
+    if (!ended) return;
+    router.go(switch (type) {
+      ContextType.intro || ContextType.profile || null => Paths.intros,
+      ContextType.event => Paths.events,
+      ContextType.chat ||
+      ContextType.date ||
+      ContextType.feedback => Paths.dates,
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final type = widget.type;
+    if (type == null || widget.userId.isEmpty) {
+      return MilaSheet(
+        title: l10n.reportTitle,
+        primaryAction: MilaButton(label: l10n.coreClose, onPressed: _close),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const _Emergency(),
+            const SizedBox(height: 16),
+            Text(l10n.reportBroken),
+          ],
+        ),
+      );
+    }
+    final who = widget.name ?? l10n.reportThisPerson;
+    final done = _stage == _Stage.reported || _stage == _Stage.blocked;
+    return PopScope(
+      // Once sent, every way of closing goes the same way.
+      canPop: !done,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) _close();
+      },
+      child: switch (_stage) {
+        _Stage.form => _form(context, l10n, type, who),
+        _Stage.confirmBlock => _confirm(context, l10n, who),
+        _Stage.reported => MilaSheet(
+          title: l10n.reportSentTitle,
+          primaryAction: MilaButton(label: l10n.reportDone, onPressed: _close),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Emergency(),
+              const SizedBox(height: 16),
+              _Say(l10n.reportReference(_reference!), live: true),
+              const SizedBox(height: 8),
+              _Say(_ended ? l10n.reportSentEnded(who) : l10n.reportSentKept),
+              const SizedBox(height: 8),
+              _Say(l10n.reportSentFollow, quiet: true),
+            ],
+          ),
+        ),
+        _Stage.blocked => MilaSheet(
+          title: l10n.reportBlockedTitle(who),
+          primaryAction: MilaButton(label: l10n.reportDone, onPressed: _close),
+          child: _Say(l10n.reportBlockedMessage, live: true),
+        ),
+      },
+    );
+  }
+
+  Widget _form(
+    BuildContext context,
+    AppLocalizations l10n,
+    ContextType type,
+    String who,
+  ) {
+    final colors = context.colors;
+    final style = context.type.body;
+    final category = _category;
+    final online = ref.watch(connectivityProvider);
+    final age = ref.watch(configProvider).value?.minJoinAge ?? 21;
+    final error = _error;
+    final about = type == ContextType.date || type == ContextType.feedback;
+
+    String label(ReportCategory value) => switch (value) {
+      ReportCategory.fake => l10n.reportFake,
+      ReportCategory.scam => l10n.reportScam,
+      ReportCategory.harassment => l10n.reportHarassment,
+      ReportCategory.safety => l10n.reportSafety,
+      ReportCategory.underage => l10n.reportUnderage('$age'),
+      ReportCategory.inappropriate => l10n.reportInappropriate,
+      ReportCategory.noShow => l10n.reportNoShow,
+      ReportCategory.other => l10n.reportOther,
+    };
+
+    final effect = category != null && _severe.contains(category)
+        ? l10n.reportEffectSevere(who)
+        : _alsoBlock
+        ? l10n.reportEffectBlock(who)
+        : l10n.reportEffectNone;
+
+    return MilaSheet(
+      title: l10n.reportHeading(who),
+      primaryAction: MilaButton(
+        label: l10n.reportSend,
+        variant: MilaButtonVariant.destructive,
+        loading: _busy,
+        onPressed:
+            category == null ||
+                _details.text.trim().characters.length > _detailsMax
+            ? null
+            : () => unawaited(_report(type, category)),
+      ),
+      secondaryAction: MilaButton(
+        label: l10n.reportBlockOnly,
+        variant: MilaButtonVariant.text,
+        onPressed: _busy
+            ? null
+            : () => setState(() {
+                _stage = _Stage.confirmBlock;
+                _error = null;
+              }),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _Emergency(),
+          const SizedBox(height: 12),
+          Text(l10n.reportNotTold, style: style.copyWith(color: colors.ink2)),
+          const SizedBox(height: 8),
+          for (final value in ReportCategory.values)
+            if (about || value != ReportCategory.noShow)
+              RadioRow(
+                title: label(value),
+                selected: value == category,
+                onTap: _busy ? null : () => setState(() => _category = value),
+              ),
+          const SizedBox(height: 16),
+          MilaField(
+            controller: _details,
+            label: l10n.reportDetails,
+            maxLength: _detailsMax,
+            counterLabel: l10n.reportDetailsCounter,
+            minLines: 2,
+            maxLines: null,
+            enabled: !_busy,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 8),
+          CheckRow(
+            title: l10n.reportAlsoBlock(who),
+            checked: _alsoBlock,
+            onChanged: _busy
+                ? null
+                : (value) => setState(() => _alsoBlock = value),
+          ),
+          Text(effect, style: context.type.small.copyWith(color: colors.ink2)),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: _Say(errorText(error, l10n), danger: true, live: true),
+            )
+          else if (!online)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: _Say(l10n.reportOffline, quiet: true),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _confirm(BuildContext context, AppLocalizations l10n, String who) {
+    final error = _error;
+    return MilaSheet(
+      title: l10n.reportBlockTitle(who),
+      primaryAction: MilaButton(
+        label: l10n.reportBlock,
+        variant: MilaButtonVariant.destructive,
+        loading: _busy,
+        onPressed: () => unawaited(_block()),
+      ),
+      secondaryAction: MilaButton(
+        label: l10n.reportBack,
+        variant: MilaButtonVariant.text,
+        onPressed: _busy
+            ? null
+            : () => setState(() {
+                _stage = _Stage.form;
+                _error = null;
+              }),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Say(l10n.reportBlockMessage(who)),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: _Say(errorText(error, l10n), danger: true, live: true),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Say extends StatelessWidget {
+  const new(
+    this.text, {
+    this.live = false,
+    this.quiet = false,
+    this.danger = false,
+  });
+
+  final String text;
+  final bool live;
+  final bool quiet;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      liveRegion: live,
+      child: Text(
+        text,
+        style: context.type.body.copyWith(
+          color: danger
+              ? colors.danger
+              : quiet
+              ? colors.ink2
+              : colors.ink,
+        ),
+      ),
+    );
+  }
+}
+
+/// "In danger now?" and the call, which needs no connection.
+class _Emergency extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final colors = context.colors;
+    final number = ref.watch(configProvider).value?.emergencyNumber ?? '112';
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.soft,
+        borderRadius: MilaBorders.sheet,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+        child: MilaRow(
+          title: l10n.reportDanger(number),
+          divider: false,
+          trailing: MilaButton(
+            label: l10n.reportCall,
+            semanticLabel: l10n.reportCallNumber(number),
+            variant: MilaButtonVariant.outline,
+            expand: false,
+            height: 48,
+            onPressed: () => unawaited(ref.read(diallerProvider).call(number)),
+          ),
+        ),
+      ),
+    );
+  }
+}
