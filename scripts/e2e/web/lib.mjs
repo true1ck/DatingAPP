@@ -104,16 +104,19 @@ export async function submittedProfile(phone, name = "Browser") {
   psql(`insert into public.profile_prompts (user_id, prompt_id, answer, position)
         select '${id}', q.id, 'An answer for the reviewer to read.', q.n - 1
         from (select id, row_number() over (order by sort)::int as n from public.prompts limit 3) q;`);
-  for (let position = 0; position < 3; position++) {
-    const photo = `${id}/checked/${randomUUID()}.jpg`;
-    const stored = await admin(`/storage/v1/object/photos/${photo}`, TINY_JPEG, {
-      "content-type": "image/jpeg",
-    });
-    if (!stored.ok) throw new Error(`could not store a photo: ${await stored.text()}`);
-    psql(`insert into public.photos (user_id, storage_path, position)
-          values ('${id}', '${photo}', ${position})`);
-  }
+  for (let position = 0; position < 3; position++) await storePhoto(id, position);
   return id;
+}
+
+/** A real picture in storage, on a member's profile. */
+export async function storePhoto(id, position) {
+  const photo = `${id}/checked/${randomUUID()}.jpg`;
+  const stored = await admin(`/storage/v1/object/photos/${photo}`, TINY_JPEG, {
+    "content-type": "image/jpeg",
+  });
+  if (!stored.ok) throw new Error(`could not store a photo: ${await stored.text()}`);
+  psql(`insert into public.photos (user_id, storage_path, position)
+        values ('${id}', '${photo}', ${position})`);
 }
 
 /**

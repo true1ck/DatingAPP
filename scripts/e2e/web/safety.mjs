@@ -17,6 +17,7 @@ import {
   signInWithLink,
   sleep,
   stackConfig,
+  storePhoto,
   totp,
   watchPolicy,
   web,
@@ -110,6 +111,8 @@ async function world() {
           values ('${ids[name]}', 'core_service', public.cfg('consent_notice_version') #>> '{}', true)`);
   }
 
+  await storePhoto(ids.Kiran, 0);
+
   const tonight = bookedDate(venue, ids.Asha, ids.Ravi, 20);
 
   // A report from a chat, about someone with another date to come.
@@ -121,13 +124,16 @@ async function world() {
 
   // Two accounts of who turned up.
   const past = bookedDate(venue, ids.Nisha, ids.Arjun, 5 * 24 * 60);
-  moveSlot(past.slot, "- interval '49 hours'");
+  // Both speak while the date is still open, and only then is it two days old:
+  // the server's own clock runs every minute and would settle a lone claim.
+  moveSlot(past.slot, "- interval '4 hours'");
   psql(`insert into public.payments (user_id, date_id, purpose, amount_paise, status,
           idempotency_key, razorpay_order_id, razorpay_payment_id)
         values ('${ids.Nisha}', '${past.id}', 'date_pass', 39900, 'captured', '${randomUUID()}',
           'order_e2e_${randomUUID().slice(0, 12)}', 'pay_e2e_${randomUUID().slice(0, 12)}')`);
   as(ids.Nisha, `public.submit_feedback('${past.id}', false)`);
   as(ids.Arjun, `public.submit_feedback('${past.id}', true, 'no', 'yes', true, 'I waited by the door.')`);
+  moveSlot(past.slot, "- interval '49 hours'");
   psql("select public.finish_dates()");
 
   return { venue, ids, tonight, second, other, past };
@@ -183,6 +189,14 @@ function escalate({ ids, tonight }) {
         select public.run_checkins();`);
 }
 
+/** Whether a private photo really arrived (the script policy and storage allow it). */
+async function loads(page, alt) {
+  const image = page.getByAltText(alt);
+  await image.scrollIntoViewIfNeeded();
+  await page.waitForLoadState("networkidle");
+  return image.evaluate((img) => img.complete && img.naturalWidth > 0);
+}
+
 async function incidents(page, { ids }) {
   await page.goto(`${web}/admin`);
   check(
@@ -195,11 +209,14 @@ async function incidents(page, { ids }) {
   await page.goto(`${web}/admin/safety`);
   const items = page.getByRole("main").getByRole("article");
   const headings = await items.getByRole("heading").allInnerTexts();
+  // Other suites may have left items of their own: only these are compared.
+  const at = (heading) => headings.indexOf(heading);
   check(
     "incidents come before reports, urgent first",
-    headings.findIndex((h) => h.includes("Asked for help: Ravi")) === 0 &&
-      headings.some((h) => h === "Missed check-in: Asha") &&
-      headings.indexOf("Missed check-in: Asha") < headings.findIndex((h) => h.startsWith("Disputed")),
+    at("Asked for help: Ravi") >= 0 &&
+      at("Missed check-in: Asha") >= 0 &&
+      Math.max(at("Asked for help: Ravi"), at("Missed check-in: Asha")) <
+        at("Disputed no-show: Arjun"),
     headings,
   );
   check("the tab shows how many are open", /^\(\d+\) Safety/.test(await page.title()), await page.title());
@@ -209,10 +226,14 @@ async function incidents(page, { ids }) {
   await look(page, "safety-queue");
   await page.getByRole("link", { name: /^Incidents \(/ }).click();
   await page.waitForURL(/show=incidents/);
+  await page.waitForLoadState("networkidle");
+  const alone = await items.getByRole("heading").allInnerTexts();
   check(
     "incidents can be seen alone",
-    (await items.filter({ hasText: "Disputed" }).count()) === 0 && (await items.count()) === 2,
-    await items.count(),
+    alone.includes("Asked for help: Ravi") &&
+      alone.includes("Missed check-in: Asha") &&
+      (await items.getByRole("link", { name: "Open report" }).count()) === 0,
+    alone,
   );
 
   await help.getByRole("link", { name: "Open incident" }).click();
@@ -273,6 +294,7 @@ async function reportToBan(page, { ids, other }, report) {
       text.includes("Devi"),
     text,
   );
+  check("with their photo as it was", await loads(page, "Photo 1 of Kiran"), null);
   await look(page, "safety-report");
   await page.getByRole("button", { name: "I'm on it" }).click();
   await page.waitForURL(/done=claim/);
@@ -311,7 +333,11 @@ async function reportToBan(page, { ids, other }, report) {
 
 async function noShow(page, { ids }) {
   await page.goto(`${web}/admin/safety?show=no-shows`);
-  await page.getByRole("article").getByRole("link", { name: "Open report" }).click();
+  await page
+    .getByRole("article")
+    .filter({ hasText: "Disputed no-show: Arjun" })
+    .getByRole("link", { name: "Open report" })
+    .click();
   await page.waitForURL(/safety\/[0-9a-f-]{36}$/);
   const text = await page.getByRole("main").innerText();
   check(
@@ -356,6 +382,20 @@ async function noShow(page, { ids }) {
   await support.page.goto(address);
   check("nor can they open a report", /denied=1/.test(support.page.url()), support.page.url());
   await support.context.close();
+
+  const owner = await signedIn("owner@e2e.test");
+  await owner.page.goto(address);
+  await owner.page.getByText("Refund this payment").click();
+  const rest = owner.page.getByLabel("Amount in rupees");
+  check("the report offers what is left to refund", (await rest.inputValue()) === "299", await rest.inputValue());
+  await owner.page.getByLabel("Why").fill("Refunding the rest after the dispute.");
+  await owner.page.getByRole("button", { name: "Refund", exact: true }).click();
+  await owner.page.waitForURL(/safety\/[0-9a-f-]{36}\?done=refunded/);
+  const after = await owner.page.getByRole("main").innerText();
+  const total = psql(`select sum(r.amount_paise) from public.refunds r join public.payments p on p.id = r.payment_id
+                      where p.user_id = '${ids.Nisha}'`);
+  check("an owner refunds it from the report", total === "39900" && after.includes("Nothing is left to refund"), [total, after]);
+  await owner.context.close();
 
   await page.getByText("Dismiss this report").click();
   await page.locator("#dismiss-note").fill("Both were there; no penalty.");
