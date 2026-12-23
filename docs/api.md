@@ -1,0 +1,397 @@
+# API contract for the mobile app and the web
+
+Status tags: **[EXISTS]** shape copied from the SQL/TypeScript in the repository at `cf9d7dd`. **[CHANGE]** exists, and the work package named changes it. **[NEW WPn]** specified here, built in that work package. `WPn` is the work package that builds or changes the item. Build models from this file; if code and this file disagree once a package lands, that package must update this file.
+
+## 1. Conventions
+
+### 1.1 Types
+| Here | JSON | Dart |
+| --- | --- | --- |
+| `uuid` | string | `String` |
+| `ts` | string, ISO 8601 with offset (`2026-12-26T14:30:00+00:00`, optional fractional seconds) | `DateTime.parse(x)`; show in `Asia/Kolkata`, never the phone's zone |
+| `date` | `YYYY-MM-DD` | `String` |
+| `int` / `num` | number | `int` / `num` (never cast `num` with `as double`) |
+| `T?` | key present, value may be `null` | nullable |
+| paise | int | `int` |
+
+Every key listed is always present unless marked "absent". Clients must ignore unknown keys and map unknown enum strings to a fallback, so the server can add values without breaking old builds.
+
+### 1.2 Enums
+- `gender`: `woman | man | nonbinary`
+- `onboarding_state`: `new | phone_verified | id_verified | interview_done | profile_submitted | approved | rejected | active | paused | banned | deleted`
+- `verification_status`: `pending | passed | failed | expired`; `moderation_status`: `pending | approved | rejected`
+- `importance`: `must | nice | none`; `intent`: `serious | marriage_1_2y | marriage_open | not_sure`
+- `pass_reason`: `values | distance | attraction | timing | other | prefer_not`; `yes_target`: `profile | photo | prompt`
+- `date_status`: `pending_slot | pending_payment | booked | cancelled | completed | no_show`
+- `payment_status`: `created | authorized | captured | failed | refunded | partially_refunded`
+- `report_category`: `fake | harassment | scam | safety | underage | inappropriate | no_show | other`
+- `context_type`: `profile | intro | chat | date | event | feedback`
+- `staff_role`: `owner | reviewer | safety | support | analyst`
+
+### 1.3 Calling and errors
+**RPC**: `POST /rest/v1/rpc/<name>`, JSON object of named parameters, headers `apikey` and `Authorization: Bearer <access token>`. Functions returning `void` answer 204 with no body. A business error is HTTP 400:
+```json
+{"code": "P0001", "message": "slot_taken", "details": "That time was just taken. Pick the other slot.", "hint": null}
+```
+In supabase_flutter: `PostgrestException.message` is the stable code, `.details` the sentence that may be shown. Other outcomes: 401 (token missing/expired: refresh, then sign in), 403 with code `42501` (a protected column or no grant; `message` is `protected_field` from our guard), 404 `PGRST202` (function unknown: the app is newer than the server).
+
+**Edge Function**: `POST /functions/v1/<name>`, JSON body (send `{}` when there is no input), same headers. Errors use a different envelope:
+```json
+{"error": {"code": "rate_limited", "message": "Try again in a minute.", "fields": null, "retryable": true}}
+```
+Status: 400 `invalid_request` or business error, 401 `not_signed_in`, 403, 404, 405, 409, 429 `rate_limited`, 500 `server` (retryable), 502/503 provider trouble. Endpoints marked **Idem** read `Idempotency-Key: <uuid>`; keep the same key when retrying the same user action; replays return the stored response for 24 h.
+
+The client maps both to one `AppError(code, message, retryable)`. Never show an unknown error's text; show a general sentence.
+
+**Any member RPC can return**: `not_signed_in`, `account_closed` (banned or deleted). RPCs marked *consented* add `consent_required`. RPCs marked with states add `under_review` (when `profile_submitted`) and `wrong_step`; on those three call `get_onboarding` and follow `next_route`. These are not repeated below.
+
+### 1.4 Pictures
+The database returns **storage paths**, never URLs. The client calls Storage `createSignedUrls(paths, 3600)` on bucket `photos` with the member's own token, so storage policies decide again. Use transform `width: 720, quality: 75` for profile pictures and `width: 160` for thumbnails (a transform needs a signed URL per picture: `createSignedUrl(path, 3600, transform: …)`). Cache by path, not by URL (the path changes when a picture changes). A picture the caller may not see arrives as `{"locked": true, "path": null}`: draw a neutral tile with a lock. A blurred version of the picture is **not** supplied, because a blurred copy still leaks the face.
+
+## 2. Before sign-in
+
+### `get_public_config()` [NEW WP0] anon, authenticated
+```json
+{"maintenance": false, "maintenance_message": null,
+ "min_app_version": {"ios": "1.0.0", "android": "1.0.0"},
+ "store_url": {"ios": null, "android": null},
+ "min_join_age": 21, "consent_notice_version": "v2",
+ "drop_weekday": 4, "drop_time": "20:00", "intro_window_hours": 48, "note_max_chars": 140,
+ "date_pass": {"enabled": false, "price_paise": 39900},
+ "verification_mode": "manual",
+ "site_url": "https://example.com",
+ "support_email": "…", "privacy_contact": {"name": "…", "email": "…"},
+ "grievance_officer": {"name": "…", "email": "…"},
+ "emergency_number": "112", "safety_phone": null}
+```
+`verification_mode`: `manual | cashfree | sandbox`. Call at every cold start; cache the last answer. `min_app_version` above the build → blocking update screen. `maintenance` true → blocking screen.
+
+### `cities` table read [EXISTS] anon, authenticated
+`code text, name text, timezone text, is_open bool, weekly_matching_open bool`.
+
+### `check_code(code text)` [EXISTS, CHANGE WP0] anon, authenticated
+→ `{"kind": "invite"|"partner"|"event", "city_code": string?}`; WP0 adds `"event_id": uuid?`. Errors `code_invalid, code_used, code_expired, city_closed`. Checks only; redeeming happens after sign-in.
+
+### Phone sign-in (GoTrue) [EXISTS, CHANGE WP7]
+- `POST /auth/v1/otp {"phone": "+91XXXXXXXXXX"}` (`signInWithOtp`). Only `+91[6-9]` followed by nine digits. The code is 6 digits, valid **10 minutes** on our servers; resend allowed after 30 s; 5 per hour per number.
+- `POST /auth/v1/verify` (`verifyOTP(type: sms)`). WP7 puts a per-number lock in front of it at the same URL: after 5 wrong codes in 15 minutes the answer is HTTP 429 `{"code": 429, "error_code": "over_request_rate_limit", "msg": "Too many wrong codes. Try again in 15 minutes."}`. That is GoTrue's own error shape, so `AuthException.statusCode == '429'` works unchanged. Wrong or expired code: 403 `otp_expired`.
+- Send failures: `sms_failed` (provider down) or 429. Sign-in by email is refused for the app (`signup_disabled` style 4xx).
+- Session refresh is automatic. A 4xx on refresh means the session was revoked (ban, deletion): drop local data, go to `/welcome`.
+
+## 3. Onboarding
+
+### `get_onboarding()` [EXISTS, CHANGE WP9]
+→ `{"state": onboarding_state, "next_route": string, "missing": string[]}`. Routes: `/auth/phone, /blocked, /welcome, /consent, /join, /onboarding/verify, /onboarding/interview/{step}, /onboarding/written/{n}, /onboarding/preferences, /onboarding/profile, /onboarding/review, /intros`; steps and n start at 1 and follow the active questions sorted by `sort, id`, quick taps and written counted separately. `missing`: `consent | verification | invite_or_waitlist | interview | written_answers | preferences | profile`. **It works for every account state**; it is the router's only source.
+WP0 change: at `id_verified` with first name, gender, interested_in, city, area or intent empty, `next_route` is `/onboarding/basics` and `missing` is `["basics"]`.
+WP9 change: a deleted account inside its 30 days gets `next_route: "/restore"` and an extra key `"hard_delete_on": date` (otherwise absent).
+
+### Consent and entry [EXISTS]
+| Call | Returns | Errors |
+| --- | --- | --- |
+| `accept_consents(notice_version text, purposes text[])`; purposes `core_service, analytics, marketing, research` | void | `notice_outdated, invalid_purpose, core_service_required` |
+| `redeem_code(code text)` *consented* | `{"kind","city_code"}` or `{"already_member": true, "city_code": string?}` | as `check_code` |
+| `join_waitlist(city_code text, gender gender)` *consented* | `{"position_band": "soon"\|"weeks"\|"later", "admitted": bool}` | `gender_required, unknown_city, already_listed` |
+| `create_invite()` states approved/active/paused | `{"code": string, "expires_at": ts}`; link is `{site_url}/i/{code}` | `no_invites_left` |
+
+`already_listed` is not a failure to show: call `get_waitlist()`.
+
+### `get_waitlist()` [NEW WP0] signed in
+→ `null` or `{"city_code","gender","position_band","joined_at": ts,"admitted": bool}`. Needed so `/join` can show the honest place after a restart.
+
+### Verification
+**`verification-start`** Edge **Idem** [EXISTS, CHANGE WP7], body `{}` → `{"provider": string, "session_token": string, "sdk_config": object}`. Errors `already_verified, too_many_attempts` (3 a day), `consent_required, not_admitted, account_closed, verification_unavailable` (503). `sdk_config` after WP7:
+- `provider: "manual"` → `{"ref": uuid, "steps": ["selfie", "call"], "call_window": "10:00-20:00"}`
+- `provider: "cashfree"` → `{"ref": uuid, "steps": ["selfie", "digilocker"], "digilocker_url": string, "return_url": "{site_url}/verified"}`. Open the URL in a custom tab / SFSafariViewController; no native vendor SDK. The return page is an app link; coming back proves nothing, always read `get_verification`.
+- `provider: "sandbox"` → `{"sandbox": true, "ref": uuid}`. Exists only outside production; the app shows no control for it.
+
+**`verification-selfie`** Edge **Idem** [NEW WP7], multipart: `ref` (uuid), `selfie` (JPEG ≤ 5 MB, taken now with the front camera; the app must not offer the gallery) → `{"step": VerificationStep}`. Errors `not_found, invalid_image, no_face, too_large, already_done`.
+
+**`get_verification()`** RPC [NEW WP7]
+```json
+{"status": "none|pending|passed|failed|expired", "provider": "manual",
+ "step": "start|selfie|digilocker|call|checking|done",
+ "attempts_today": 1, "attempts_left": 2,
+ "failure_reason": null, "call_window": "10:00-20:00", "started_at": "ts?"}
+```
+`failure_reason`: `liveness | face_mismatch | document | name | underage | provider | other`. Poll every 3 s while in the foreground on `checking`, up to 60 s, then say you will notify. On `call`, tell the member that staff will phone them for a short video check and to keep their ID at hand.
+
+`verification-webhook` is for providers, never for clients.
+
+### Interview and preferences
+Reads [EXISTS]: `interview_questions(id text, kind 'single'|'multi'|'scale'|'written', question text, options [{"id","label"}]?, feature text, sort int, is_active bool)`; own `interview_answers(user_id, question_id, choice_ids string[]?, scale_value 1..5?, written string?, updated_at)`; own `preferences(user_id, attribute, importance, value object, updated_at)`; `areas(id uuid, city_code, name, centroid)` (select `id,city_code,name`; `centroid` is binary).
+
+| Call [EXISTS] | Returns | Errors |
+| --- | --- | --- |
+| `save_interview_answer(question_id text, choice_ids text[]?, scale_value int?, written text?)` states id_verified, interview_done, approved, rejected, active, paused | void | `invalid_choice, too_short` (<40), `too_long` (>400) |
+| `save_preferences(items jsonb)`; items `[{"attribute","importance","value"}]` | `{"pool_size": int, "excluded_share": {attribute: num?}}`, musts only, `null` when the pool is under 20 people; warn above 0.85. WP0 adds `"matching": int?`: people who meet all musts together, `null` under 20 | `invalid_preference` |
+| `submit_interview()` | `{"state"}` | `wrong_step`; `incomplete` with `hint` = **JSON string** of an array: `first_name, gender, interested_in, city_code, area_id, intent, preferences, question:<id>` |
+
+`value` by attribute: `age {"min":≥21,"max":≤99}`; `height {"min":≥120,"max":≤230}`; `travel_minutes {"max":5..180}`; `intent {"any_of": intent[]}`; `diet {"any_of": [veg|eggetarian|non_veg|vegan|jain]}`; `smoking`, `drinking {"any_of": [never|sometimes|often]}`; `children {"has_children": bool?, "any_of": [yes|no|open]?}` (absent when unset); `religion`, `languages {"any_of": string[1..20]}`, each ≤ 30 characters.
+
+### Own profile
+Read own `profiles` row [EXISTS]: `id, first_name, gender?, interested_in gender[], birth_date date?, city_code?, area_id?, intent?, job_title?, company?, education?, height_cm?, languages string[], religion?, diet?, smoking?, drinking?, has_children bool?, wants_children 'yes'|'no'|'open'?, onboarding_state, private_photos bool, paused_at ts?, invites_left int, review_note string?, created_at, updated_at`. Always name the columns; `select *` breaks in WP0, which removes `reliability, ignored_weeks, cooldown_until, is_reviewed, last_intro_at` from the member's grant (telling someone their hidden score invites gaming).
+Update by `PATCH` on: `first_name` (≤30), `gender` (once), `interested_in`, `city_code` (once), `area_id`, `intent`, `job_title` ≤60, `company` ≤60, `education` ≤80, `height_cm` 120–230, `languages`, `religion` ≤30, `diet`, `smoking`, `drinking`, `has_children`, `wants_children`, `private_photos`. Errors: `area_not_in_city` (P0001), `protected_field` (42501), 23514 for a length/range breach; from WP0 also `contains_contact_details`, `too_many_languages` (>10) and `name_locked` (first name cannot change after approval; ask support).
+`private_details` own row: read `user_id, phone_e164, email?, marketing_opt_in, updated_at`; update `email, marketing_opt_in`.
+
+### Photos and prompts [EXISTS]
+Read own `photos(id, user_id, storage_path, position 0..5, width?, height?, has_face?, matches_selfie?, moderation, created_at, rejection_reason?)`; `prompts(id text, question, category, is_active, sort)`; own `profile_prompts(id, user_id, prompt_id, answer, position 0..2, moderation, created_at, updated_at)`.
+
+Adding a photo: (1) make a uuid; (2) crop 4:5, convert to JPEG or WebP (HEIC is refused), ≤ 8 MB, longest side ≤ 2048; (3) Storage upload to `photos/{uid}/{photo_id}.jpg` with `upsert: false`; (4) `photo-upload-complete`.
+
+| Call | Returns | Errors |
+| --- | --- | --- |
+| `photo-upload-complete` Edge **Idem** `{"photo_id": uuid, "position": 0..5}` | `{"moderation": "approved"\|"pending"\|"rejected", "reason": null\|"no_face"\|"not_matching_selfie"\|"inappropriate"\|"too_large"\|"unsupported_format"}` | `invalid_request, not_found` 404, `rate_limited` 429 (30 a day), state errors |
+| `reorder_photos(photo_ids uuid[])` all ids, new order | void | `invalid_order, no_face, not_matching_selfie` |
+| `delete_photo(photo_id uuid)` | the storage path as a bare JSON string; then remove that object from Storage | `not_found, need_3_photos, no_face, not_matching_selfie` |
+| `save_prompt(position int 0..2, prompt_id text, answer text)` | void | `invalid_prompt, too_short` (<10), `too_long` (>200), `contains_contact_details, duplicate_prompt` |
+| `submit_profile()` | `{"state"}` | `need_3_photos, pending_moderation, no_face, not_matching_selfie, need_3_prompts` |
+
+A rejected upload is HTTP 200 with `moderation: "rejected"`, not an error.
+
+## 4. Introductions [NEW WP1]
+### Shared shapes
+```
+Photo      {"id": uuid?, "path": string?, "locked": bool, "width": int?, "height": int?}
+Person     {"id": uuid, "first_name": string, "age": int, "area": string?, "verified": bool,
+            "private_photos": bool, "photo": Photo?}
+PromptItem {"id": uuid, "question": string, "answer": string}
+YesHint    {"target_type": "profile"|"photo"|"prompt", "target_id": uuid?,
+            "prompt_question": string?, "note": string?}
+MyResponse {"kind": "yes"|"pass", "target_type": yes_target?, "target_id": uuid?,
+            "note": string?, "pass_reason": pass_reason?, "responded_at": ts}
+Intro      {"intro_id": uuid, "source": "weekly"|"event"|"manual",
+            "status": "open"|"waiting"|"mutual"|"closed"|"expired",
+            "sent_at": ts, "expires_at": ts, "other": Person, "note": string?,
+            "my_response": MyResponse?, "their_yes_hint": YesHint?, "date_id": uuid?}
+```
+`status` is from the caller's side: `open` = the caller can answer; `waiting` = caller said yes, other has not answered. `closed` = one of you passed, never says who. `their_yes_hint` only while `open`, when the other person said yes and flag `show_first_yes_to_other` is on; its `note` only once approved. `is_explore` is **not** returned: it is for matching and staff review only.
+
+### `get_week_intros()` states approved, active, paused
+```json
+{"intros": [Intro], "next_drop_at": "ts?", "matching_open": true,
+ "paused": false, "suspended": false,
+ "last_drop": {"at": "ts", "outcome": "introduced|no_strong_match|not_in_pool"},
+ "reveal": {"run_id": "uuid", "intro_ids": ["uuid"]}}
+```
+`intros`: everything sent in the last 7 days, newest first. `next_drop_at` null while `matching_open` is false (say that the city is still filling up, never give a date). `last_drop` null before the first. `reveal` null once `mark_drop_seen(run_id)` was called; drives the reveal screen once on every device. `suspended` true: say that introductions are paused while staff check something, and offer support.
+
+### `mark_drop_seen(run_id uuid)` → void. Repeatable.
+
+### `get_profile(user_id uuid)`
+```json
+{"person": Person, "photos": [Photo], "prompts": [PromptItem],
+ "basics": {"intent": "serious", "job_title": null, "company": null, "education": null,
+   "height_cm": 171, "languages": ["…"], "religion": null, "diet": null, "smoking": null,
+   "drinking": null, "wants_children": null},
+ "intro": Intro}
+```
+`intro` is the latest introduction between the two; `null` for the caller's own id (used for "preview as others see it", which then applies the same moderation filter). Error `not_visible`.
+
+### `respond_to_intro(intro_id uuid, kind text, target_type text=null, target_id uuid=null, note text=null, pass_reason text=null)`
+→ `{"status": "waiting"|"mutual"|"closed", "date_id": uuid?}`. `date_id` only on `mutual`. Errors `not_found, intro_closed` (expired, passed, withdrawn), `already_answered` (different answer than stored; repeating the same answer returns the same result), `note_too_long, contains_contact_details, invalid_target, pass_reason_required, invalid_response`. Paused members can still answer an introduction they already have.
+
+## 5. Dates [NEW WP3]
+### Shapes
+```
+Venue   {"id": uuid, "name": string, "address": string, "area": string,
+         "lat": num?, "lng": num?, "first_date_menu": string?,
+         "photo_url": string?}                      absolute public URL
+Slot    {"slot_id": uuid, "venue": Venue, "starts_at": ts, "duration_min": int,
+         "my_travel_minutes": int?, "available": bool}
+Payment {"payment_id": uuid?, "amount_paise": int, "currency": "INR",
+         "status": payment_status?, "receipt_number": string?,
+         "refund": {"amount_paise": int, "status": "pending"|"processed"|"failed"}?}
+CancelPolicy {"can_cancel": bool, "refund_if_i_cancel_now": "full"|"none"|"not_applicable",
+              "free_until": ts?}
+DateCard {"date_id": uuid, "intro_id": uuid, "other": Person, "status": date_status,
+  "step": "choose_slot"|"wait_for_other"|"confirm_slot"|"pay"|"wait_for_payment"|
+          "no_slots_yet"|"booked"|"today"|"feedback_due"|"completed"|"no_show"|"cancelled",
+  "slot": Slot?, "held_by_me": bool?, "held_until": ts?, "book_by": ts?,
+  "payer": "me"|"other"|"nobody"|"first_to_pick", "payment": Payment?,
+  "conversation_id": uuid?, "chat_open": bool, "unread": int,
+  "cancelled_by": "me"|"other"|"venue"|"mila"|"lapsed"|null,
+  "cancel_policy": CancelPolicy, "checkin": Checkin?,
+  "feedback_given": bool, "created_at": ts}
+Checkin {"due_at": ts, "answered_at": ts?, "answer": "all_good"|"left"|"need_help"|null}
+```
+**Drive every screen from `step`**; `status` is for display only. `payment` is only the caller's own.
+
+### Calls
+| RPC | Returns | Errors |
+| --- | --- | --- |
+| `get_dates()` | `{"upcoming": [DateCard], "past": [DateCard]}` (past: last 50) | |
+| `get_date(date_id uuid)` | `DateCard` | `not_found` |
+| `get_date_options(date_id uuid)` | `{"date": DateCard, "options": [Slot]}` (0 to 2) | `not_found, not_open` |
+| `book_date(date_id uuid, slot_id uuid)` | `{"date": DateCard, "needs_payment": bool}`; `needs_payment` true only if the caller must pay now | `not_found, not_open, not_offered, slot_taken, hold_expired, other_slot_held` |
+| `release_slot(date_id uuid)` holder lets go, or the other says "that time doesn't work" | `DateCard` | `not_open` |
+| `request_new_times(date_id uuid)` "neither time works", only while nobody holds a slot, twice per date | `{"date": DateCard, "options": [Slot]}` | `not_open, other_slot_held, no_more_offers` |
+| `cancel_date(date_id uuid, reason text=null ≤300, expected_refund text)` | `{"date": DateCard, "refund": "full"\|"none"\|"not_applicable"}` | `not_found, too_late` (already started), `refund_changed` (the six-hour line passed while reading: reload and ask again), `too_long` |
+
+Flow: `choose_slot` → first person books → they see `wait_for_other`, the other sees `confirm_slot` with `held_until` (up to 24 h) → the other calls `book_date` with the same slot → `booked`, or `pay` for the payer and `wait_for_payment` for the other (2 h) → `booked`. A lapse returns both to `choose_slot` with fresh times until `book_by` (72 h after the mutual yes), then `cancelled` with `cancelled_by: "lapsed"`. `no_slots_yet`: say that times are being arranged and a notification will follow.
+
+### Payment
+- **`payments-create-order`** Edge **Idem** [NEW WP4] `{"date_id": uuid}` → `{"payment_id": uuid, "order_id": string, "amount_paise": int, "currency": "INR", "key_id": string, "name": string, "description": string, "prefill": {"contact": string, "email": string?}, "pay_by": ts}`. Errors `nothing_to_pay, already_paid, not_payer` 403, `hold_expired, payments_unavailable` 503. Pass `order_id`, `key_id`, amount and prefill to `razorpay_flutter`.
+- After checkout returns, **success or failure proves nothing**: poll `get_date` every 2 s for 30 s until `step` leaves `pay`, then say that the payment is still being confirmed and a notification will follow. A repeated create while the first order is open returns the same order.
+- When `date_pass.enabled` is false, `payer` is always `nobody` and nothing about money may be shown.
+- Own history: table `payments(id, user_id, date_id?, event_id?, purpose, amount_paise, status, invoice_number?, created_at, updated_at)`, `refunds(id, payment_id, amount_paise, reason, status, created_at)` [EXISTS].
+
+## 6. Chat [NEW WP5]
+`Message {"id": uuid, "conversation_id": uuid, "sender_id": uuid, "body": string, "created_at": ts, "tip": "never_send_money"?}`
+| RPC | Returns | Errors |
+| --- | --- | --- |
+| `get_conversation(conversation_id uuid)` | `{"id", "date_id", "other": Person, "is_open": bool, "closes_at": ts?, "closed_at": ts?, "read_only_until": ts?}` | `not_found` |
+| `get_messages(conversation_id uuid, before ts=null, page_size int=50 ≤100)` | `Message[]` newest first | `not_found` |
+| `send_message(id uuid, conversation_id uuid, body text 1..1000)` | `Message`; same `id` again returns the stored one | `chat_closed, rate_limited` (30/min, 200/day), `invalid_message, not_found` |
+| `mark_read(conversation_id uuid)` | void; for the unread badge only, never shown to the other person | |
+
+Make the `id` on the phone and keep it in the outbox until the row returns. A held message looks exactly like a sent one to its sender: there is no "delivered" state (WP5 removes `delivered_at` from the member's grant, because `null` would reveal the hold). `tip` is set only for the recipient of a flagged message.
+
+### Realtime
+Channel per open conversation, Postgres changes on `public.messages` with `filter: conversation_id=eq.{id}`, events **INSERT and UPDATE** (a released message arrives as UPDATE). Payload row: `id, conversation_id, sender_id, body, created_at`; merge by `id`, sort by `created_at, id`. Also subscribe to `public.introductions` and `public.dates` [added WP3], unfiltered (RLS limits rows to the caller's), and treat any event as "refetch", never as data. On reconnect or app resume always refetch: Realtime does not replay. DELETE events are not used.
+
+## 7. Safety and feedback [NEW WP6]
+| RPC | Returns | Errors |
+| --- | --- | --- |
+| `checkin(date_id uuid, answer 'all_good'\|'left'\|'need_help')`; `left` = "I've left and I'm fine" | `{"checkin": Checkin, "emergency_number": "112"}`; `need_help` may follow any answer | `not_found, not_today` (allowed from 1 h before start to 12 h after) |
+| `create_share_link(date_id uuid)` | `{"url": string, "expires_at": ts}`; returns the live link if there is one | `not_found, not_open` |
+| `revoke_share_link(date_id uuid)` | void | |
+| `submit_feedback(date_id uuid, other_showed_up bool, meet_again 'yes'\|'not_sure'\|'no'?, matched_profile 'yes'\|'mostly'\|'no'?, felt_safe bool?, comment text? ≤500)` | `{"both_yes": bool?}`: `true` only if both said yes, `null` until both answered, never `false` | `not_found, too_early, too_late` (14 days), `already_submitted, too_long, incomplete` (the three answers are needed when `other_showed_up` is true) |
+| `report_user(reported_id uuid, context_type text, context_id uuid, category text, details text? ≤1000, also_block bool=true)` | `{"report_id": uuid, "reference": string}` | `rate_limited` (10/day), `not_visible, invalid_category, too_long` |
+| `block_user(blocked_id uuid)` | void; closes introduction and chat, cancels any date | `not_visible` |
+| `list_blocks()` | `[{"id", "first_name", "blocked_at"}]` | |
+| `unblock_user(blocked_id uuid)` | void; never brings anything back | |
+| `get_shared_date(token text)` **anon** (web page `/s/{token}` only) | `{"first_name", "venue_name", "venue_address", "starts_at", "duration_min", "checkin": "not_due"\|"waiting"\|"all_good"\|"left"\|"following_up", "expires_at"}` or `null` (expired, revoked, unknown: web answers 404) | |
+
+After blocking or reporting, drop the person from local caches. The report screen always shows 112 first.
+
+## 8. Events [NEW WP8]
+```
+Event {"event_id": uuid, "title": string, "description": string?, "image_url": string?,
+  "host": string, "venue": Venue?, "starts_at": ts, "ends_at": ts, "age_min": int?, "age_max": int?,
+  "price_paise": int, "capacity": int, "going": int, "spots_left": int,
+  "my_rsvp": {"status": "going"|"waitlisted"|"cancelled", "ticket_code": string?, "checked_in": bool}?,
+  "picks": {"open": bool, "closes_at": ts, "submitted": int}?}
+```
+Tickets are paid at the door in v1: `price_paise > 0` is shown with a note that the money is paid at the venue. `ticket_code` only when `going`; draw it as a QR of the bare code. `image_url` is an absolute public URL.
+| RPC | Returns | Errors |
+| --- | --- | --- |
+| `list_events()` states approved, active, paused | `{"upcoming": [Event], "past": [Event]}` (past: attended, 60 days) | |
+| `get_event(event_id uuid)` | `Event` | `not_found` |
+| `rsvp_event(event_id uuid, going bool)` | `Event`; full or balance reached → `waitlisted`, not an error | `not_eligible, age_out_of_range, too_late` |
+| `get_event_people(event_id uuid)` checked-in callers, while picks are open | `[{"person": Person, "picked": bool}]` | `not_attended, picks_closed` |
+| `submit_event_picks(event_id uuid, picked_ids uuid[])` replaces earlier picks | `{"saved": int}` | `not_attended, picks_closed, invalid_pick` |
+
+## 9. You: settings, notifications, privacy
+| Call | Returns | Errors |
+| --- | --- | --- |
+| `set_pause(paused bool)` [EXISTS, CHANGE WP0] | `{"state"}` | WP0: `suspended` |
+| `register_device(fcm_token text 20..4096, platform 'ios'\|'android', app_version text?)` [EXISTS] after sign-in and on token refresh | void | `invalid_device` |
+| `unregister_device(fcm_token text)` [NEW WP2] call **before** sign-out | void | |
+| `get_notifications(before ts=null, page_size int=30)` [NEW WP2] | `[{"id": uuid, "kind": string, "title": string, "body": string, "route": string?, "at": ts, "read": bool}]` | |
+| `mark_notifications_read(ids uuid[]=null)` null = all [NEW WP2] | `{"unread": int}` | |
+| `notification_settings` own row, `select`/`update` `reminders bool, events bool` [NEW WP2] | | |
+| `get_consents()` [NEW WP9] | `[{"purpose", "granted", "notice_version", "at"}]` | |
+| `set_consent(purpose text, granted bool)` [NEW WP9] analytics, marketing, research | void | `use_delete` for core_service |
+| `export-my-data` Edge [NEW WP9] `{}` | `{"request_id": uuid, "status": "pending"}` | `request_pending` 409, `rate_limited` (one per day) |
+| `get_export()` [NEW WP9] | `null` or `{"request_id","status":"pending"\|"processing"\|"done"\|"failed","requested_at","expires_at": ts?}` | |
+| `export-download` Edge [NEW WP9] `{"request_id"}` | `{"url": string}`, valid 10 min; open in the browser or share sheet. This is how it works without an email provider | `not_ready` 409, `not_found` |
+| `delete-my-account` Edge [NEW WP9] `{"confirm": "DELETE", "even_with_date": bool}` | `{"hard_delete_on": date}`; sessions end at once | `active_date_soon` 409: ask, then send `even_with_date: true` |
+| `restore_my_account()` [NEW WP9] deleted accounts only | `{"state"}` | `not_deleted` |
+| `contact_support(topic 'help'\|'payment'\|'safety'\|'grievance'\|'privacy', message text 10..2000)` [NEW WP9] | `{"reference": string}`; allowed for banned accounts too | `rate_limited, too_short, too_long` |
+
+### Push
+Data keys, all strings: `kind`, `route`, `notification_id`; `notification.title/body` is set by the server. Tapping opens `route`; validate it against the route table. Text never includes message bodies or the other person's note.
+
+| kind | route | Opt-out |
+| --- | --- | --- |
+| `verified`, `verification_failed`, `profile_approved`, `profile_changes`, `photo_rejected`, `prompt_rejected` | the matching onboarding or `/you/edit` route | no |
+| `waitlist_admitted` | `/onboarding/verify` | no |
+| `weekly_drop`, `event_match` | `/intros` | no |
+| `no_strong_match`, `musts_too_narrow` (in-app only) | `/intros`, `/onboarding/preferences` | no |
+| `intro_reminder` | `/intros/{introId}` | reminders |
+| `intro_mutual` | `/dates/book/{introId}` | no |
+| `slot_held`, `slot_released`, `booking_lapsed`, `slots_ready` | `/dates/book/{introId}` | no |
+| `date_booked`, `date_changed`, `date_cancelled`, `payment_refunded` | `/dates/{dateId}` | no |
+| `date_reminder` | `/dates/{dateId}` | reminders |
+| `checkin_due`, `checkin_followup` | `/dates/{dateId}/today` | never |
+| `feedback_due` | `/dates/{dateId}/feedback` | reminders |
+| `new_message` (collapsed per chat; not in the list) | `/dates/{dateId}/chat` | no |
+| `event_reminder`, `event_spot`, `event_cancelled`, `picks_open` | `/events/{eventId}`, `/events/{eventId}/picks` | events |
+| `paused_for_inactivity`, `report_update`, `staff_message`, `account_erase_notice`, `export_ready` | `/you…` | no |
+
+Screen `/dates/book/{introId}` needs the date: read it from `get_profile`/`get_week_intros` (`date_id`).
+
+## 10. Partner web (partner session; every call checks `current_partner_id()`) [NEW WP8]
+| RPC | Returns | Errors |
+| --- | --- | --- |
+| `partner_dashboard()` | `{"partner": {"id","name","kind","city_code","share_bps","share_months"}, "month": {"members_brought","verified","passes","share_paise"}, "all_time": {same}, "referral": {"code","url"}?, "upcoming": [PartnerEvent]}` | `not_allowed` |
+| `partner_events_list()` | `[PartnerEvent]` = `{"event_id","title","description","image_path","starts_at","ends_at","venue_id","venue_name","capacity","age_min","age_max","target_women_share","price_paise","status":"draft"\|"waiting_approval"\|"live"\|"past"\|"cancelled","review_note","counts":{"going","waitlisted","checked_in","women","men","nonbinary"},"picks":{"made","mutual"}}`; `picks` null until closed and `mutual` null when fewer than 5 attended (small numbers would name people) | |
+| `partner_event_save(event jsonb, submit bool)`; `event_id` null creates | `PartnerEvent` | `invalid_event` (`hint` = JSON array of fields), `not_editable, contains_contact_details` |
+| `partner_event_cancel(event_id, reason)` | void; guests are told | `not_editable` |
+| `partner_guest_list(event_id)` | `[{"guest_ref": string, "first_name", "initial", "verified": bool, "status", "checked_in_at": ts?}]`; no user ids, no gender per person | `not_found` |
+| `partner_check_in(event_id, ticket_code text)` | `{"first_name","initial","checked_in_at","already": bool}` | `ticket_invalid, wrong_event, not_open` (2 h before to end) |
+| `partner_codes_list()` / `partner_code_create(code text=null, event_id uuid=null, max_uses int=null)` | `[{"code","event_id","uses","max_uses","is_active","url"}]` / one | `code_taken, invalid_code` |
+| `partner_ledger_list(month date=null)` | `{"months":[{"month","total_paise"}],"lines":[{"id","at","kind":"share"\|"reversal","amount_paise"}]}` | |
+
+Event pictures go to Storage `event-assets/{event_id}/{uuid}.jpg` after the first save.
+
+## 11. Staff web
+Every call checks the role in brackets and returns `not_allowed` otherwise. From WP7, when `staff_mfa_required` is on, all of them (and staff table reads) also need an `aal2` session: without it `is_staff` is false and the web sends staff to `/admin/mfa` (GoTrue TOTP enrol/challenge/verify).
+
+### Existing [EXISTS]
+```
+Mini = {"id","first_name","gender","age","area","job_title","intent","photo_path"?,
+        "prompts":[{"question","answer"}]}
+```
+| RPC | Returns | Errors |
+| --- | --- | --- |
+| `admin_review_queue()` [owner, reviewer] | ≤50 × `{"user_id","first_name","age","gender","city_code","area","job_title","company","education","submitted_at","legal_initial","verification":{"status","liveness_passed","name_match","face_match_score"}?,"photos":[{"id","path","position","moderation","has_face","matches_selfie"}],"prompts":[{"id","question","answer","moderation"}],"flags":[string]}` | |
+| `admin_review_profile(user_id uuid, decision 'approve'\|'reject'\|'request_changes', reason text=null 5..500)` | `{"state"}` | `not_pending, need_3_photos, need_3_prompts, reason_required, invalid_decision` |
+| `admin_moderation_queue()` | ≤100 × `{"queue_id","item_type","item_id","user_id","reason","created_at","first_name","job_title","company","education","photo_path","prompt_answer"}`; WP1/WP5 add `note_text`, `message_context` | |
+| `admin_moderate(queue_id uuid, decision 'approve'\|'reject', reason text=null)` | void | `invalid_decision, not_pending, reason_required` |
+| `admin_match_run(run_id uuid)` [owner, reviewer] | `{"run":{"id","city_code","kind","week_start","status","pool_size","pairs_considered","pairs_proposed","params"},"pairs":[{"intro_id","status","final","is_explore","note_for_a","note_for_b","score_ab","score_ba","parts":{"ab","ba"}?,"a":Mini,"b":Mini}]}` | `not_found` |
+| `admin_swap_candidates(intro_id uuid, keep_id uuid)` | `[{"member":Mini,"final","score_ab","score_ba","parts","at_cap"}]` | `not_found` |
+| `admin_pair_action(intro_id uuid, action 'approve'\|'hold'\|'edit_note'\|'swap', swap_with uuid=null, note_for_a text=null, note_for_b text=null, keep_id uuid=null)` | `{"intro_id","status"}` | `not_found, already_sent, too_long` (220), `contains_contact_details, note_required, invalid_swap, at_cap, invalid_action` |
+| `admin_approve_all(run_id uuid, min_score num=0.75)` | `{"approved","skipped_no_note"}` | `not_found` |
+| `admin_send_drop(run_id uuid)` | `{"members","cancelled"}` | `stale_run, not_found` |
+| `engine-trigger` Edge `{"kind":"weekly"\|"manual"\|"event"\|"notes","city_code"?,"event_id"?,"intro_ids"?}` [owner, reviewer] | 202 `{"accepted": true}`; `notes`: `{"rewritten","model_notes"}` | `engine_not_configured` 503, `engine_unavailable` 502, `not_allowed` 403 |
+
+Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, reviewer, analyst); `introductions` (owner, reviewer); `moderation_queue`; `reports` granted columns; `audit_log`, `staff_roles` (owner).
+
+### New
+| RPC [roles] | Returns | Errors |
+| --- | --- | --- |
+| `admin_home()` [any] WP6 | `{"queues":[{"queue":"review"\|"moderation"\|"verification"\|"safety"\|"pairs"\|"events"\|"support"\|"data_requests","count","oldest_at","overdue"}],"alerts":[{"id","kind","severity","text","at"}]}`, only queues the role may open | |
+| `admin_ack_alert(alert_id uuid)` [any] WP0 | void | |
+| `admin_create_intro(a_id uuid, b_id uuid, note_for_a text, note_for_b text)` [owner, reviewer] WP1 hand-picked, sent at once | `{"intro_id","status"}` | `invalid_pair, note_required, too_long, contains_contact_details` |
+| `admin_runs(city_code text=null)` [owner, reviewer] WP0 | last 20 `{"id","city_code","kind","week_start","status","pool_size","pairs_proposed","approved","held","error","started_at"}` | |
+| `admin_verification_queue()` [owner, safety] WP7 | `[{"verification_id","user_id","first_name","phone_e164","provider","step","selfie_path","attempts","failure_reason","waiting_since"}]` | |
+| `admin_verify_member(verification_id uuid, decision 'pass'\|'fail', dob date=null, legal_name text=null, doc_kind text=null, doc_last4 text=null, face_matches bool=null, reason text=null)` [owner, safety] WP7 | `{"status","state"}`; `state: "removed"` when under age | `not_pending, dob_required, last4_only, reason_required` |
+| `admin_safety_queue()` [owner, safety] WP6 | `[{"item":"report"\|"checkin","id","priority","category","opened_at","respond_by","overdue","status","assigned_to","reporter":{"id","first_name","phone_e164"}?,"reported":{"id","first_name","open_reports"}?,"date":{"date_id","venue_name","venue_address","starts_at","share_link_active"}?,"details"}]` | |
+| `admin_report(report_id uuid)` [owner, safety] WP6 | item above plus `"evidence":{"messages":[…],"profile":{…}}`, `"history":[…]`; reading it is audited | `not_found` |
+| `admin_report_action(report_id uuid, action 'claim'\|'dismiss'\|'warn'\|'suspend'\|'ban', note text)` WP6 | `{"status"}` | `note_required, already_closed` |
+| `admin_checkin_resolve(checkin_id uuid, outcome 'safe'\|'unreachable'\|'police', note text)` WP6 | void | `note_required` |
+| `admin_member_search(q text ≥2)` [owner, support, safety] WP6 | ≤25 × `{"id","first_name","age","city_code","state","suspended","is_test"}`; matches id, first name, full phone number only; audited | `too_short` |
+| `admin_member(user_id uuid)` same roles WP6 | `{"profile":{…},"account":{"phone_e164","email","created_at","last_active_at","state","suspended_at","suspend_reason","reliability","cooldown_until","is_test"},"verification":{"status","provider","completed_at","doc_last4"}?,"intros":[…],"dates":[DateCard-like],"payments":[…],"reports_by":[…],"reports_about":[…],"audit":[…]}`; audited | `not_found` |
+| `admin_suspend(user_id, reason)` / `admin_unsuspend(user_id, note)` [owner, safety] WP0 | `{"suspended"}` | `reason_required` |
+| `admin_ban(user_id, reason)` / `admin_unban(user_id, note)` [owner, safety] WP6 | `{"state","dates_cancelled","refunds"}` | `reason_required` |
+| `admin_message_member(user_id, text ≤500)` WP6 | void (in-app plus push) | |
+| `admin_refund(payment_id uuid, amount_paise int, note text)` [owner, support] WP4 | `{"refund_id","status":"pending"}` | `too_much, not_captured, note_required` |
+| `admin_payments(status text=null)` [owner, support] WP4 | recent payments with refund and problem flag | |
+| `admin_venues()`, `admin_venue_save(venue jsonb)`, `admin_venue_slots(venue_id, from date)`, `admin_venue_slots_bulk(venue_id uuid, weekdays int[] 1..7, times text[] "HH:MM", from_date date, weeks int 1..8, capacity int, duration_min int=75)` → `{"created","skipped"}`, `admin_slot_cancel(slot_id, reason)` → `{"dates_moved"}` [owner] WP3 | | `invalid_venue, not_found` |
+| `admin_partners()`, `admin_partner_save(partner jsonb)`, `admin_partner_vet(partner_id, checklist jsonb)`, `admin_partner_users(partner_id)`, `admin_partner_user_remove(user_id)` [owner] WP8 | | `invalid_partner` |
+| `admin_events_queue()`, `admin_event_decide(event_id, decision 'approve'\|'request_changes', note)` [owner, reviewer] WP8 | | `note_required, not_pending` |
+| `admin-invite-user` Edge `{"email","kind":"partner","partner_id"}` or `{"email","kind":"staff","role"}` [owner] WP7 | `{"invited": true, "link": string?}`; `link` when no mail server is configured, to hand over personally | `invalid_email, already_member` |
+| `admin_staff()`, `admin_staff_revoke(user_id, role)` [owner] WP7 | | `last_owner` |
+| `admin_config()` → `{"config":[{"key","value","is_public","description","updated_at"}],"flags":[{"key","city_code","enabled","supported"}],"cities":[…],"history":[…]}`; `admin_config_set(key, value jsonb)`, `admin_flag_set(key, city_code, enabled)`, `admin_city_set(city_code, is_open, weekly_matching_open, require_pair_review, max_male_share)` [owner] WP10 | | `unknown_key, invalid_value, not_supported` |
+| `admin_metrics(city_code text=null, from_date date, to_date date)` [any] WP10 | `{"tiles":[{"key","value","numerator","denominator","target"}],"weeks":[{"week","sent","mutual","booked","completed","both_showed","meet_again"}],"partners":[…]}`; test members excluded | |
+| `admin_support_queue()`, `admin_support_reply(request_id, text, close bool)`, `admin_data_requests()` [owner, support] WP9 | | |
+
+## 12. Web pages without sign-in
+`/`, `/privacy`, `/terms`, `/safety`, `/contact` (grievance officer), `/delete-account` (Google Play requires a public way to ask: sign in by phone code on the page, then `delete-my-account`), `/verified`, `/i/{code}`, `/p/{code}`, `/e/{code}` (show the code and store buttons; call `check_code`), `/s/{token}`, `/.well-known/assetlinks.json`, `/.well-known/apple-app-site-association`, `/healthz`.
+`/s/{token}` sends `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `X-Robots-Tag: noindex`.
+
+## 13. Never callable by clients
+Service role, cron or internal only, blocked at the proxy as well: `push-send, payments-reconcile, refunds-send, email-send, ops-alert, member-access, embed-answers, purge-files, export-build, hard-delete, auth-send-sms`. `auth-verify` is reached only through the `/auth/v1/verify` rewrite. `healthz` (GET, no key) is open for the uptime monitor. Reachable by providers with a signature: `verification-webhook, razorpay-webhook`.
+
+Granted to signed-in users only because row policies call them, not for client use: `can_see_profile(target)`, `can_see_photos(target)`, `is_date_participant(p_date_id)`, `is_staff(roles)`, `current_partner_id()`. The web may call the last two for routing.
