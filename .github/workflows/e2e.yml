@@ -10,6 +10,7 @@ on:
       - "apps/web/**"
       - "services/engine/**"
       - "scripts/e2e/**"
+      - "tools/**"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/e2e.yml"
