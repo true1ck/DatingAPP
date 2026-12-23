@@ -19,8 +19,10 @@ services:
   # The vendors, as tools/fakes: the functions run their normal code against it.
   fakes:
     image: ${NODE_IMAGE}
-    command: ["node", "/fakes/server.mjs"]
-    volumes: ["${MILA_REPO}/tools/fakes:/fakes:ro"]
+    command: ["node", "/mila-test/fakes.mjs"]
+    volumes:
+      - ${MILA_REPO}/tools/fakes:/fakes:ro
+      - ${MILA_REPO}/deploy/test:/mila-test:ro
     ports: ["127.0.0.1:${FAKES_PORT:-58200}:8200"]
 
   functions:
