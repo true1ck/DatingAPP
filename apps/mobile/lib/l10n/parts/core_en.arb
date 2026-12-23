@@ -1,0 +1,42 @@
+{
+  "coreRetry": "Try again",
+  "coreOffline": "You're offline. Showing what we last loaded.",
+  "coreBeingBuilt": "This screen is being built.",
+  "coreErrorNetwork": "No connection. Check your internet and try again.",
+  "coreErrorServer": "Something went wrong on our side. Try again.",
+  "coreErrorGeneric": "That didn't work. Try again.",
+  "coreErrorSignedOut": "Please sign in again.",
+  "coreErrorRateLimited": "Too many tries. Wait a little and try again.",
+  "coreErrorWrongCode": "That code is wrong or has expired.",
+  "coreErrorSmsFailed": "We couldn't send the code. Try again.",
+  "coreErrorInvalidValue": "Check what you entered and try again.",
+  "coreErrorNotAllowed": "You can't do that right now.",
+  "coreErrorTooLarge": "That file is too large.",
+  "coreReminderDropTitle": "Your introductions are in",
+  "coreReminderDropBody": "Open Mila to read them.",
+  "coreReminderDayBeforeTitle": "Your date is tomorrow",
+  "coreReminderDayBeforeBody": "{venue} at {time}.",
+  "@coreReminderDayBeforeBody": {
+    "placeholders": {
+      "venue": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "coreReminderSoonTitle": "Your date is in two hours",
+  "coreReminderSoonBody": "At {venue}.",
+  "@coreReminderSoonBody": {
+    "placeholders": {
+      "venue": {
+        "type": "String"
+      }
+    }
+  },
+  "coreReminderCheckinTitle": "Safety check-in",
+  "coreReminderCheckinBody": "Is everything okay? Tap to tell us.",
+  "coreReminderFeedbackTitle": "How did it go?",
+  "coreReminderFeedbackBody": "A short, private answer helps us choose better."
+}

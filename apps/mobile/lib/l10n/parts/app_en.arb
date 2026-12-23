@@ -1,0 +1,9 @@
+{
+  "appTitle": "Mila",
+  "appTabIntros": "Intros",
+  "appTabDates": "Dates",
+  "appTabEvents": "Events",
+  "appTabYou": "You",
+  "appOpen": "Open",
+  "appNotConfigured": "No Supabase project configured. Start with a file from config/."
+}

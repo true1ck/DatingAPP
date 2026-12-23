@@ -1,9 +1,140 @@
 {
   "@@locale": "en",
   "appTitle": "Mila",
-  "@appTitle": { "description": "Placeholder product name" },
-  "placeholderMessage": "Screens arrive with the new design.",
-  "@placeholderMessage": { "description": "Shown by the app shell until the screens are built" },
-  "notConfiguredMessage": "No Supabase project configured. Start with a file from config/.",
-  "@notConfiguredMessage": { "description": "Developer-facing message when build settings are missing" }
+  "appTabIntros": "Intros",
+  "appTabDates": "Dates",
+  "appTabEvents": "Events",
+  "appTabYou": "You",
+  "appOpen": "Open",
+  "appNotConfigured": "No Supabase project configured. Start with a file from config/.",
+  "authPhoneTitle": "Your phone number",
+  "authCodeTitle": "Enter the code",
+  "basicsTitle": "About you",
+  "chatTitle": "Chat",
+  "consentTitle": "Your data",
+  "coreRetry": "Try again",
+  "coreOffline": "You're offline. Showing what we last loaded.",
+  "coreBeingBuilt": "This screen is being built.",
+  "coreErrorNetwork": "No connection. Check your internet and try again.",
+  "coreErrorServer": "Something went wrong on our side. Try again.",
+  "coreErrorGeneric": "That didn't work. Try again.",
+  "coreErrorSignedOut": "Please sign in again.",
+  "coreErrorRateLimited": "Too many tries. Wait a little and try again.",
+  "coreErrorWrongCode": "That code is wrong or has expired.",
+  "coreErrorSmsFailed": "We couldn't send the code. Try again.",
+  "coreErrorInvalidValue": "Check what you entered and try again.",
+  "coreErrorNotAllowed": "You can't do that right now.",
+  "coreErrorTooLarge": "That file is too large.",
+  "coreReminderDropTitle": "Your introductions are in",
+  "coreReminderDropBody": "Open Mila to read them.",
+  "coreReminderDayBeforeTitle": "Your date is tomorrow",
+  "coreReminderDayBeforeBody": "{venue} at {time}.",
+  "@coreReminderDayBeforeBody": {
+    "placeholders": {
+      "venue": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "coreReminderSoonTitle": "Your date is in two hours",
+  "coreReminderSoonBody": "At {venue}.",
+  "@coreReminderSoonBody": {
+    "placeholders": {
+      "venue": {
+        "type": "String"
+      }
+    }
+  },
+  "coreReminderCheckinTitle": "Safety check-in",
+  "coreReminderCheckinBody": "Is everything okay? Tap to tell us.",
+  "coreReminderFeedbackTitle": "How did it go?",
+  "coreReminderFeedbackBody": "A short, private answer helps us choose better.",
+  "dateDayTitle": "Today",
+  "datesTitle": "Dates",
+  "datesBookTitle": "Book your date",
+  "datesDetailTitle": "Your date",
+  "datesCancelTitle": "Cancel date",
+  "eventsTitle": "Events",
+  "eventsDetailTitle": "Event",
+  "eventsTicketTitle": "Ticket",
+  "eventsPicksTitle": "Who would you like to meet?",
+  "feedbackTitle": "How did it go?",
+  "interviewTitle": "Questions",
+  "interviewWrittenTitle": "In your words",
+  "interviewAnswersTitle": "Your answers",
+  "introsTitle": "Intros",
+  "introsProfileTitle": "Profile",
+  "introsYesTitle": "Say yes",
+  "introsPassTitle": "Pass",
+  "joinTitle": "Your invite",
+  "paymentsTitle": "Pay",
+  "preferencesTitle": "What matters to you",
+  "profileBuilderTitle": "Your profile",
+  "profileBuilderCropTitle": "Crop photo",
+  "profileBuilderPromptTitle": "A prompt",
+  "profileBuilderPreviewTitle": "Preview",
+  "profileBuilderEditTitle": "Edit profile",
+  "reportTitle": "Report",
+  "reviewTitle": "In review",
+  "systemLoading": "Getting things ready",
+  "systemStillTrying": "Still trying.",
+  "systemSignOut": "Sign out",
+  "systemOfflineTitle": "No connection",
+  "systemOfflineBody": "Mila needs the internet to start for the first time.",
+  "systemMaintenanceTitle": "Back soon",
+  "systemMaintenanceBody": "We're doing some work. This screen checks again by itself.",
+  "systemUpdateTitle": "Update Mila",
+  "systemUpdateBody": "This version can no longer work properly.",
+  "systemUpdateButton": "Get the new version",
+  "systemReload": "Reload",
+  "systemBlockedTitle": "This account is closed",
+  "systemBlockedBody": "If you think this is a mistake, write to us and we'll look again.",
+  "systemWriteToUs": "Write to us",
+  "systemMessageLabel": "What should we know?",
+  "systemMessageTooShort": "Write at least 10 characters.",
+  "systemSend": "Send",
+  "systemSent": "Sent. Your reference is {reference}.",
+  "@systemSent": {
+    "placeholders": {
+      "reference": {
+        "type": "String"
+      }
+    }
+  },
+  "systemRestoreTitle": "Your account is set to be erased",
+  "systemRestoreBody": "It will be erased on {date}. You can still bring it back.",
+  "@systemRestoreBody": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "systemRestoreBodySoon": "You can still bring it back.",
+  "systemRestoreButton": "Bring it back",
+  "systemRestoreLeave": "Leave it and sign out",
+  "systemLegalPrivacy": "Privacy notice",
+  "systemLegalTerms": "Terms",
+  "systemLegalCommunity": "Community rules",
+  "systemLegalRefunds": "Refund rules",
+  "systemLegalLicences": "Licences",
+  "systemLegalOnWeb": "The full text is on our website.",
+  "systemLegalOpen": "Read it on the web",
+  "systemLegalShowLicences": "Show open source licences",
+  "verificationTitle": "Verify it is you",
+  "verificationSelfieTitle": "Take a selfie",
+  "welcomeTitle": "Welcome",
+  "youTitle": "You",
+  "youInvitesTitle": "Invites",
+  "youUpdatesTitle": "Updates",
+  "youNotificationsTitle": "Notifications",
+  "youReceiptsTitle": "Receipts",
+  "youPrivacyTitle": "Privacy",
+  "youBlockedTitle": "Blocked people",
+  "youDeleteTitle": "Delete account",
+  "youHelpTitle": "Help",
+  "youContactTitle": "Contact us"
 }
