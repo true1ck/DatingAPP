@@ -144,6 +144,8 @@ with c as (
   insert into public.conversations (date_id, a_id, b_id)
   select current_setting('t.date')::uuid, least(a, b), greatest(a, b)
   from (select current_setting('t.asha')::uuid a, current_setting('t.ravi')::uuid b) s
+  -- A booked date already has one.
+  on conflict (date_id) do update set date_id = excluded.date_id
   returning id)
 select set_config('t.conv', id::text, true) from c;
 insert into public.messages (id, conversation_id, sender_id, body, held) values

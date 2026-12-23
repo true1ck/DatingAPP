@@ -250,19 +250,24 @@ Flow: `choose_slot` → first person books → they see `wait_for_other`, the ot
 - When `date_pass.enabled` is false, `payer` is always `nobody` and nothing about money may be shown.
 - Own history: table `payments(id, user_id, date_id?, event_id?, purpose, amount_paise, status, invoice_number?, created_at, updated_at)`, `refunds(id, payment_id, amount_paise, reason, status, created_at)` [EXISTS].
 
-## 6. Chat [NEW WP5]
-`Message {"id": uuid, "conversation_id": uuid, "sender_id": uuid, "body": string, "created_at": ts, "tip": "never_send_money"?}`
+## 6. Chat [EXISTS]
+`Message {"id": uuid, "conversation_id": uuid, "sender_id": uuid, "body": string, "created_at": ts, "tip": "never_send_money"?}` (`tip` is `null` except on a flagged message you received).
+
+A conversation is made when a date is booked (`DateCard.conversation_id`, `chat_open`, `unread`). It closes 7 days after the date (`closes_at`; 30 more, once, if both said `meet_again = yes`), at once if the date is cancelled, and stays open with `closes_at: null` while a café cancellation is being re-booked. Closed chats stay readable until `read_only_until` (30 days), then the messages are erased.
+
 | RPC | Returns | Errors |
 | --- | --- | --- |
-| `get_conversation(conversation_id uuid)` | `{"id", "date_id", "other": Person, "is_open": bool, "closes_at": ts?, "closed_at": ts?, "read_only_until": ts?}` | `not_found` |
-| `get_messages(conversation_id uuid, before ts=null, page_size int=50 ≤100)` | `Message[]` newest first | `not_found` |
-| `send_message(id uuid, conversation_id uuid, body text 1..1000)` | `Message`; same `id` again returns the stored one | `chat_closed, rate_limited` (30/min, 200/day), `invalid_message, not_found` |
-| `mark_read(conversation_id uuid)` | void; for the unread badge only, never shown to the other person | |
+| `get_conversation(conversation_id uuid)` | `{"id", "date_id", "other": Person, "is_open": bool, "closes_at": ts?, "closed_at": ts?, "read_only_until": ts?}`; `is_open` false means sending gives `chat_closed` (closed, blocked, or an account that can't send), which is never explained | `not_found` |
+| `get_messages(conversation_id uuid, before ts=null, page_size int=50 ≤100)` pass the last row's `created_at` as `before`; a page can hold a few more when rows share one instant | `Message[]` newest first | `not_found` |
+| `send_message(id uuid, conversation_id uuid, body text 1..1000)` *consented*; the body is trimmed | `Message`; same `id` again returns the stored one | `chat_closed, rate_limited` (30/min, 200/day), `invalid_message, not_found` |
+| `mark_read(conversation_id uuid)` | void; for the unread badge only, never shown to the other person. Also drops a push not yet sent | `not_found` |
 
-Make the `id` on the phone and keep it in the outbox until the row returns. A held message looks exactly like a sent one to its sender: there is no "delivered" state (WP5 removes `delivered_at` from the member's grant, because `null` would reveal the hold). `tip` is set only for the recipient of a flagged message.
+Make the `id` on the phone and keep it in the outbox until the row returns. A held message looks exactly like a sent one to its sender: there is no "delivered" state (`delivered_at`, `flagged` and `held` are not readable). One push per chat waits at a time (`new_message`, never with the text); on the day of the date it ignores quiet hours.
+
+**Scan**: every message is checked on the server for links, phone numbers, email and UPI ids, requests for money and, in the first day, other chat apps. A match shows the recipient `tip`. A request for money together with somewhere to send it (or to go) is held for staff review; if refused it is never delivered, and a third refusal in 30 days opens a P1 `scam` report.
 
 ### Realtime
-Channel per open conversation, Postgres changes on `public.messages` with `filter: conversation_id=eq.{id}`, events **INSERT and UPDATE** (a released message arrives as UPDATE). Payload row: `id, conversation_id, sender_id, body, created_at`; merge by `id`, sort by `created_at, id`. Also subscribe to `public.introductions` and `public.dates` [added WP3], unfiltered (RLS limits rows to the caller's), and treat any event as "refetch", never as data. On reconnect or app resume always refetch: Realtime does not replay. DELETE events are not used.
+Channel per open conversation, Postgres changes on `public.messages` with `filter: conversation_id=eq.{id}`, events **INSERT and UPDATE** (a released message arrives as UPDATE, to both). Payload row: `id, conversation_id, sender_id, body, created_at`; it carries no `tip`, so after an event for a message from the other person, re-read with `get_messages` to get the warning. Merge by `id`, sort by `created_at, id`. Also subscribe to `public.introductions` and `public.dates`, unfiltered (RLS limits rows to the caller's), and treat any event there as "refetch", never as data. On reconnect or app resume always refetch: Realtime does not replay. DELETE events are not used. A stranger's subscription is accepted but receives nothing.
 
 ## 7. Safety and feedback [NEW WP6]
 | RPC | Returns | Errors |
@@ -370,7 +375,7 @@ Mini = {"id","first_name","gender","age","area","job_title","intent","photo_path
 | --- | --- | --- |
 | `admin_review_queue()` [owner, reviewer] | ≤50 × `{"user_id","first_name","age","gender","city_code","area","job_title","company","education","submitted_at","legal_initial","verification":{"status","liveness_passed","name_match","face_match_score"}?,"photos":[{"id","path","position","moderation","has_face","matches_selfie"}],"prompts":[{"id","question","answer","moderation"}],"flags":[string]}` | |
 | `admin_review_profile(user_id uuid, decision 'approve'\|'reject'\|'request_changes', reason text=null 5..500)` | `{"state"}` | `not_pending, need_3_photos, need_3_prompts, reason_required, invalid_decision` |
-| `admin_moderation_queue()` | ≤100 × `{"queue_id","item_type","item_id","user_id","reason","created_at","first_name","job_title","company","education","photo_path","prompt_answer","note_text"}` (`item_type` `note` is a note sent with a yes; `admin_moderate` approves or refuses it, and a refused one is never shown); WP5 adds `message_context` | |
+| `admin_moderation_queue()` | ≤100 × `{"queue_id","item_type","item_id","user_id","reason","created_at","first_name","job_title","company","education","photo_path","prompt_answer","note_text"}` (`item_type` `note` is a note sent with a yes; `admin_moderate` approves or refuses it, and a refused one is never shown). For `item_type` `message` also `message_text` and `message_context` (up to 5 earlier messages, oldest first: `{"from": "sender"\|"other", "body", "created_at", "held"}`); `reason` is `chat_hold` or `ai_screen`. Approve delivers a held message; reject keeps it hidden, or takes a delivered one out of the chat | |
 | `admin_moderate(queue_id uuid, decision 'approve'\|'reject', reason text=null)` | void | `invalid_decision, not_pending, reason_required` |
 | `admin_match_run(run_id uuid)` [owner, reviewer] | `{"run":{"id","city_code","kind","week_start","status","pool_size","pairs_considered","pairs_proposed","params"},"pairs":[{"intro_id","status","final","is_explore","note_for_a","note_for_b","score_ab","score_ba","parts":{"ab","ba"}?,"a":Mini,"b":Mini}]}` | `not_found` |
 | `admin_swap_candidates(intro_id uuid, keep_id uuid)` | `[{"member":Mini,"final","score_ab","score_ba","parts","at_cap"}]` | `not_found` |
@@ -432,6 +437,8 @@ Fewer than 6 free real times in a city in the next 7 days raises the `slots_low`
 `/s/{token}` sends `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `X-Robots-Tag: noindex`.
 
 ## 13. Never callable by clients
-Service role, cron or internal only, blocked at the proxy as well: `push-send, payments-reconcile, refunds-send, email-send, ops-alert, member-access, embed-answers, purge-files, export-build, hard-delete, auth-send-sms`. The database signs its scheduled calls (`x-cron-signature`, so the secret never sits in its request queue); an operator may send `x-cron-secret` instead. `auth-verify` is reached only through the `/auth/v1/verify` rewrite. `healthz` (GET, no key) is open for the uptime monitor. Reachable by providers with a signature: `verification-webhook, razorpay-webhook`.
+Service role, cron or internal only, blocked at the proxy as well: `push-send, payments-reconcile, refunds-send, email-send, ops-alert, chat-screen, member-access, embed-answers, purge-files, export-build, hard-delete, auth-send-sms`. The database signs its scheduled calls (`x-cron-signature`, so the secret never sits in its request queue); an operator may send `x-cron-secret` instead. `auth-verify` is reached only through the `/auth/v1/verify` rewrite. `healthz` (GET, no key) is open for the uptime monitor. Reachable by providers with a signature: `verification-webhook, razorpay-webhook`.
 
 Granted to signed-in users only because row policies call them, not for client use: `can_see_profile(target)`, `can_see_photos(target)`, `is_date_participant(p_date_id)`, `is_staff(roles)`, `current_partner_id()`, `caller_is_test()`. The web may call `is_staff` and `current_partner_id` for routing.
+
+`chat-screen` [EXISTS] is an optional second opinion on flagged messages and one in ten others, by a model, off unless `app_config.chat_ai_screening` is true **and** the function has `ANTHROPIC_API_KEY` and `CHAT_SCREEN_MODEL`. It sends the message and up to five before it, marked A and B, without names or ids. Turn it on only once the consent notice names the processor. A bad or refused answer goes to the moderation queue as `ai_screen`; nothing is removed by the model.

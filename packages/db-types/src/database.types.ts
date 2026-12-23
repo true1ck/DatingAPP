@@ -131,6 +131,40 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"chat_rules": {
+                  Row: {
+                    "first_day_only": boolean,"flag": string,"id": number,"is_active": boolean,"pattern": string,"risk": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "first_day_only"?: boolean,"flag": string,"id"?: never,"is_active"?: boolean,"pattern": string,"risk": string
+                  }
+                  Update: {
+                    "first_day_only"?: boolean,"flag"?: string,"id"?: never,"is_active"?: boolean,"pattern"?: string,"risk"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"chat_screens": {
+                  Row: {
+                    "attempts": number,"claimed_at": string | null,"message_id": string,"queued_at": string,"screened_at": string | null,"verdict": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"claimed_at"?: string | null,"message_id": string,"queued_at"?: string,"screened_at"?: string | null,"verdict"?: string | null
+                  }
+                  Update: {
+                    "attempts"?: number,"claimed_at"?: string | null,"message_id"?: string,"queued_at"?: string,"screened_at"?: string | null,"verdict"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "chat_screens_message_id_fkey"
+      columns: ["message_id"]
+isOneToOne: true
+      referencedRelation: "messages"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"cities": {
                   Row: {
                     "code": string,"created_at": string,"is_open": boolean,"max_male_share": number,"name": string,"require_pair_review": boolean,"timezone": string,"weekly_matching_open": boolean
@@ -171,16 +205,48 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"conversations": {
+                },"conversation_reads": {
                   Row: {
-                    "a_id": string,"b_id": string,"closed_at": string | null,"closes_at": string | null,"date_id": string,"id": string,"opened_at": string
+                    "conversation_id": string,"read_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "a_id": string,"b_id": string,"closed_at"?: string | null,"closes_at"?: string | null,"date_id": string,"id"?: string,"opened_at"?: string
+                    "conversation_id": string,"read_at"?: string,"user_id": string
                   }
                   Update: {
-                    "a_id"?: string,"b_id"?: string,"closed_at"?: string | null,"closes_at"?: string | null,"date_id"?: string,"id"?: string,"opened_at"?: string
+                    "conversation_id"?: string,"read_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "conversation_reads_conversation_id_fkey"
+      columns: ["conversation_id"]
+isOneToOne: false
+      referencedRelation: "conversations"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "conversation_reads_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "conversation_reads_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"conversations": {
+                  Row: {
+                    "a_id": string,"b_id": string,"closed_at": string | null,"closes_at": string | null,"date_id": string,"extended": boolean,"id": string,"opened_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "a_id": string,"b_id": string,"closed_at"?: string | null,"closes_at"?: string | null,"date_id": string,"extended"?: boolean,"id"?: string,"opened_at"?: string
+                  }
+                  Update: {
+                    "a_id"?: string,"b_id"?: string,"closed_at"?: string | null,"closes_at"?: string | null,"date_id"?: string,"extended"?: boolean,"id"?: string,"opened_at"?: string
                   }
                   Relationships: [
                     {
@@ -813,14 +879,14 @@ isOneToOne: false
                   ]
                 },"messages": {
                   Row: {
-                    "body": string,"conversation_id": string,"created_at": string,"deleted_at": string | null,"delivered_at": string | null,"flag_reasons": (string)[] | null,"flagged": boolean,"held": boolean,"id": string,"sender_id": string
+                    "body": string,"conversation_id": string,"created_at": string,"deleted_at": string | null,"delivered_at": string | null,"flag_reasons": (string)[] | null,"flagged": boolean,"held": boolean,"id": string,"released_at": string | null,"sender_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"conversation_id": string,"created_at"?: string,"deleted_at"?: string | null,"delivered_at"?: string | null,"flag_reasons"?: (string)[] | null,"flagged"?: boolean,"held"?: boolean,"id": string,"sender_id": string
+                    "body": string,"conversation_id": string,"created_at"?: string,"deleted_at"?: string | null,"delivered_at"?: string | null,"flag_reasons"?: (string)[] | null,"flagged"?: boolean,"held"?: boolean,"id": string,"released_at"?: string | null,"sender_id": string
                   }
                   Update: {
-                    "body"?: string,"conversation_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"delivered_at"?: string | null,"flag_reasons"?: (string)[] | null,"flagged"?: boolean,"held"?: boolean,"id"?: string,"sender_id"?: string
+                    "body"?: string,"conversation_id"?: string,"created_at"?: string,"deleted_at"?: string | null,"delivered_at"?: string | null,"flag_reasons"?: (string)[] | null,"flagged"?: boolean,"held"?: boolean,"id"?: string,"released_at"?: string | null,"sender_id"?: string
                   }
                   Relationships: [
                     {
@@ -1625,6 +1691,9 @@ isOneToOne: false
 "book_date":
 { Args: { "date_id": string,"slot_id": string }; Returns: Json
                            },
+"caller_is_open":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "caller_is_test":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -1645,6 +1714,18 @@ isOneToOne: false
                            },
 "cfg":
 { Args: { "p_key": string }; Returns: Json
+                           },
+"chat_close":
+{ Args: { "p_now"?: string }; Returns: Json
+                           },
+"chat_is_open":
+{ Args: { "p_conversation_id": string }; Returns: boolean
+                           },
+"chat_message_json":
+{ Args: { "p_message_id": string,"p_viewer": string }; Returns: Json
+                           },
+"chat_normalise":
+{ Args: { "p_text": string,"p_words"?: boolean }; Returns: string
                            },
 "check_code":
 { Args: { "code": string }; Returns: Json
@@ -1676,6 +1757,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"claim_chat_screen":
+{ Args: { "p_limit"?: number }; Returns: Json
+                           },
 "claim_emails":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
@@ -1690,6 +1774,9 @@ isOneToOne: false
                            },
 "consume_rate_limit":
 { Args: { "p_bucket": string,"p_limit": number,"p_user_id": string,"p_window_seconds": number }; Returns: boolean
+                           },
+"count_chat_strikes":
+{ Args: { "p_conversation_id": string,"p_user_id": string }; Returns: undefined
                            },
 "create_date":
 { Args: { "p_intro_id": string }; Returns: string
@@ -1736,6 +1823,9 @@ isOneToOne: false
 "format_when":
 { Args: { "p_at": string }; Returns: string
                            },
+"get_conversation":
+{ Args: { "conversation_id": string }; Returns: Json
+                           },
 "get_date":
 { Args: { "date_id": string }; Returns: Json
                            },
@@ -1744,6 +1834,9 @@ isOneToOne: false
                            },
 "get_dates":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"get_messages":
+{ Args: { "before"?: string,"conversation_id": string,"page_size"?: number }; Returns: Json
                            },
 "get_notifications":
 { Args: { "before"?: string,"page_size"?: number }; Returns: Json
@@ -1863,6 +1956,9 @@ isOneToOne: false
 "mark_notifications_read":
 { Args: { "ids"?: (string)[] }; Returns: Json
                            },
+"mark_read":
+{ Args: { "conversation_id": string }; Returns: undefined
+                           },
 "mark_selfies_deleted":
 { Args: { "p_ids": (string)[] }; Returns: undefined
                            },
@@ -1886,6 +1982,23 @@ isOneToOne: false
 "member_weekly_cap":
 { Args: { "p_user_id": string }; Returns: number
                            },
+"my_conversation":
+{ Args: { "p_conversation_id": string,"p_user_id": string }; Returns: {
+              "a_id": string,
+"b_id": string,
+"closed_at": string | null,
+"closes_at": string | null,
+"date_id": string,
+"extended": boolean,
+"id": string,
+"opened_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "conversations"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "next_drop_at":
 { Args: { "p_now"?: string }; Returns: string
                            },
@@ -1897,6 +2010,9 @@ isOneToOne: false
                            },
 "notify_admitted":
 { Args: { "p_joined_at": string,"p_phone": string }; Returns: undefined
+                           },
+"notify_new_message":
+{ Args: { "p_conversation_id": string,"p_message_id": string }; Returns: undefined
                            },
 "open_slots":
 { Args: { "p_intro_id": string }; Returns: {
@@ -1955,6 +2071,9 @@ isOneToOne: false
                            },
 "record_alert_send":
 { Args: { "p_delivered": boolean,"p_id": string }; Returns: undefined
+                           },
+"record_chat_screen":
+{ Args: { "p_message_id": string,"p_verdict": string }; Returns: undefined
                            },
 "record_sends":
 { Args: { "p_results": Json }; Returns: undefined
@@ -2031,6 +2150,9 @@ isOneToOne: false
 "save_prompt":
 { Args: { "answer": string,"position": number,"prompt_id": string }; Returns: undefined
                            },
+"scan_message":
+{ Args: { "p_first_day"?: boolean,"p_text": string }; Returns: Json
+                           },
 "scrub_profile_text":
 { Args: { "p_text": string }; Returns: string
                            },
@@ -2047,6 +2169,9 @@ isOneToOne: false
                            },
 "send_intro_reminders":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"send_message":
+{ Args: { "body": string,"conversation_id": string,"id": string }; Returns: Json
                            },
 "set_pause":
 { Args: { "paused": boolean }; Returns: Json
