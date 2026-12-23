@@ -133,6 +133,14 @@ String? locationForLink(
     return null;
   }
   return switch (segments) {
+    // The website's "open the app" button, on an invite page without a code and
+    // on its other pages.
+    ['join'] => switch (uri.queryParameters['code']) {
+      final code? when _code.hasMatch(code) => Paths.joinWith(code),
+      _ => Paths.join,
+    },
+    ['intros'] => Paths.intros,
+    ['dates'] => Paths.dates,
     ['i' || 'p', final code] when _code.hasMatch(code) => Paths.joinWith(code),
     ['e', final code] when _code.hasMatch(code) =>
       member ? Paths.events : Paths.joinWith(code),

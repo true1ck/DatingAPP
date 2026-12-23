@@ -1,0 +1,8 @@
+// The app's name, id and link domain. A build overrides them in Local.xcconfig
+// beside this file, which is git-ignored and written by CI. A signed build also
+// sets CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements there.
+MILA_BUNDLE_ID = app.mila
+MILA_APP_NAME = Mila
+// Never verifies, so no web links are claimed until a domain is set.
+LINK_HOST = links.invalid
+#include? "Local.xcconfig"

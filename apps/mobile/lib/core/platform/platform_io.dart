@@ -17,7 +17,6 @@ import 'package:material_ui/material_ui.dart' show BuildContext;
 import 'package:mila/core/env.dart';
 import 'package:mila/core/logger.dart';
 import 'package:mila/core/platform/interfaces.dart';
-import 'package:mila/core/platform/shared.dart';
 import 'package:mila/domain/payment.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -52,12 +51,26 @@ const cachesMessages = true;
 final _notifications = FlutterLocalNotificationsPlugin();
 
 const _channels = [
+  // The server's pushes, which name no channel (see the Android manifest).
+  AndroidNotificationChannel('updates', 'Updates', importance: Importance.high),
   AndroidNotificationChannel('introductions', 'Introductions'),
   AndroidNotificationChannel('dates', 'Dates', importance: Importance.high),
   AndroidNotificationChannel('safety', 'Safety', importance: Importance.max),
   AndroidNotificationChannel('messages', 'Messages'),
   AndroidNotificationChannel('events', 'Events'),
 ];
+
+AndroidFlutterLocalNotificationsPlugin? _androidNotifications() =>
+    _notifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+
+Future<void> _createChannels() async {
+  for (final channel in _channels) {
+    await _androidNotifications()?.createNotificationChannel(channel);
+  }
+}
 
 PushService createPushService(Env env) {
   final platform = Platform.isIOS ? 'ios' : 'android';
@@ -68,7 +81,7 @@ PushService createPushService(Env env) {
       ? env.firebaseIosAppId
       : env.firebaseAndroidAppId;
   if (!env.hasFirebase || apiKey.isEmpty || appId.isEmpty) {
-    return NoPush(platform);
+    return RemindersOnlyPush(platform);
   }
   return FirebasePush(
     platform,
@@ -79,6 +92,73 @@ PushService createPushService(Env env) {
       projectId: env.firebaseProjectId,
     ),
   );
+}
+
+/// A phone build without Firebase settings. Nothing is pushed, but the
+/// reminders the phone schedules itself, the safety check-in among them, still
+/// need the system's permission.
+final class RemindersOnlyPush implements PushService {
+  new(this.platform);
+
+  @override
+  final String platform;
+
+  /// The system does not say whether it has asked before, so a refusal is
+  /// remembered for this run of the app.
+  bool _refused = false;
+
+  @override
+  bool get available => false;
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<PushPermission> permission() async {
+    final android = _androidNotifications();
+    if (android != null) {
+      return _status(await android.areNotificationsEnabled());
+    }
+    final ios = _notifications
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    if (ios == null) return PushPermission.unavailable;
+    return _status((await ios.checkPermissions())?.isEnabled);
+  }
+
+  @override
+  Future<PushPermission> requestPermission() async {
+    final android = _androidNotifications();
+    final ios = _notifications
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    if (android == null && ios == null) return PushPermission.unavailable;
+    final granted = android != null
+        ? await android.requestNotificationsPermission()
+        : await ios!.requestPermissions(alert: true, badge: true, sound: true);
+    _refused = granted != true;
+    return _status(granted);
+  }
+
+  PushPermission _status(bool? allowed) => switch (allowed) {
+    true => PushPermission.granted,
+    _ when _refused => PushPermission.denied,
+    _ => PushPermission.notAsked,
+  };
+
+  @override
+  Future<String?> token() async => null;
+
+  @override
+  Stream<String> get tokenRefreshes => const Stream.empty();
+
+  @override
+  Stream<PushMessage> get received => const Stream.empty();
+
+  @override
+  Stream<PushMessage> get opened => const Stream.empty();
 }
 
 final class FirebasePush implements PushService {
@@ -100,13 +180,7 @@ final class FirebasePush implements PushService {
 
   Future<void> _start() async {
     await Firebase.initializeApp(options: _options);
-    final android = _notifications
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    for (final channel in _channels) {
-      await android?.createNotificationChannel(channel);
-    }
+    await _createChannels();
   }
 
   @override
@@ -188,7 +262,7 @@ final class PluginReminders implements LocalReminders {
   Future<void> _start(void Function(String route) onOpen) async {
     await _notifications.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('ic_stat_mila'),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -200,6 +274,7 @@ final class PluginReminders implements LocalReminders {
         if (route != null) onOpen(route);
       },
     );
+    await _createChannels();
     final launch = await _notifications.getNotificationAppLaunchDetails();
     final route = launch?.notificationResponse?.payload;
     if ((launch?.didNotificationLaunchApp ?? false) && route != null) {
@@ -212,6 +287,7 @@ final class PluginReminders implements LocalReminders {
     // Pending only: notifications already shown stay.
     await _notifications.cancelAllPendingNotifications();
     for (final reminder in reminders) {
+      final channel = _channels.firstWhere((c) => c.id == reminder.channel);
       await _notifications.zonedSchedule(
         // Android replaces by (tag, id); the server's tagged push uses id 0.
         id: reminder.tag == null ? reminder.key.hashCode & 0x7fffffff : 0,
@@ -222,8 +298,9 @@ final class PluginReminders implements LocalReminders {
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
-            reminder.channel,
-            _channels.firstWhere((c) => c.id == reminder.channel).name,
+            channel.id,
+            channel.name,
+            importance: channel.importance,
             tag: reminder.tag,
           ),
           iOS: DarwinNotificationDetails(threadIdentifier: reminder.tag),
