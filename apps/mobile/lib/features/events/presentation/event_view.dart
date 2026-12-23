@@ -53,6 +53,15 @@ class _EventViewState extends ConsumerState<EventView> {
     super.dispose();
   }
 
+  Future<void> _refresh(String eventId) async {
+    ref.invalidate(eventProvider(eventId));
+    try {
+      await ref.read(eventProvider(eventId).future);
+    } on AppError {
+      // The page says what went wrong.
+    }
+  }
+
   Future<void> _directions(Venue venue) async {
     final l10n = AppLocalizations.of(context);
     final opened = await ref
@@ -124,19 +133,21 @@ class _EventViewState extends ConsumerState<EventView> {
             EventPhase.started => l10n.eventsStarted,
             EventPhase.over => l10n.eventsOver,
           };
+    // Said only while it is still so: a place can open up later.
     final change = switch (rsvp.change) {
-      RsvpChange.going => l10n.eventsNowGoing,
-      RsvpChange.waitlisted => l10n.eventsNowWaitlisted,
-      RsvpChange.gaveUp => l10n.eventsNowGivenUp,
-      RsvpChange.leftWaitlist => l10n.eventsNowLeft,
-      null => null,
+      RsvpChange.going when isGoing(event) => l10n.eventsNowGoing,
+      RsvpChange.waitlisted when isWaitlisted(event) =>
+        l10n.eventsNowWaitlisted,
+      RsvpChange.gaveUp when standing == null => l10n.eventsNowGivenUp,
+      RsvpChange.leftWaitlist when standing == null => l10n.eventsNowLeft,
+      _ => null,
     };
 
     return MilaScaffold(
       onBack: widget.onBack,
       backLabel: l10n.eventsBack,
       title: event.title,
-      onRefresh: () async => ref.invalidate(eventProvider(event.eventId)),
+      onRefresh: () => _refresh(event.eventId),
       picture: PlacePhoto(
         name: pictureName(event),
         image: eventImage(event),

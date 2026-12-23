@@ -252,6 +252,24 @@ void main() {
       expect(find.text("You've left the waitlist."), findsOneWidget);
     });
 
+    testWidgets('stops saying waitlist once a place opens', (tester) async {
+      final t = _app(one: _event(more: {'spots_left': 0}));
+      await _open(tester, t, _detail);
+      t.events.one = Event.fromJson(_event(rsvp: 'waitlisted'));
+      await _tap(tester, find.text('Join the waitlist'));
+
+      t.events.one = Event.fromJson(_event(rsvp: 'going'));
+      // Pulling down reads it again.
+      await tester.fling(
+        find.text('Board games').first,
+        const Offset(0, 500),
+        1200,
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining("You're on the waitlist"), findsNothing);
+      expect(find.text("You're going"), findsOneWidget);
+    });
+
     testWidgets('asks before giving up a place', (tester) async {
       final t = _app(one: _event(rsvp: 'going'));
       await _open(tester, t, _detail);
