@@ -12,11 +12,18 @@ export class App extends theirs.App {
     watch(this.context);
     await super.open(path);
     const wait = this.page.waitForURL.bind(this.page);
-    this.page.waitForURL = (match, options) =>
-      wait(
-        typeof match === "function" ? (url) => match(new URL(inside(url.pathname) + url.search, url)) : match,
-        options,
-      );
+    this.page.waitForURL = async (match, options) => {
+      if (typeof match !== "function") return wait(match, options);
+      const there = (url) => match(new URL(inside(url.pathname) + url.search, url));
+      const end = Date.now() + (options?.timeout ?? 30_000);
+      for (;;) {
+        await wait(there, { ...options, timeout: Math.max(1, end - Date.now()) });
+        // The app may pass through a remembered screen before it has the server's
+        // answer: arriving means still being there a second later.
+        await this.page.waitForTimeout(1000);
+        if (there(new URL(this.page.url()))) return;
+      }
+    };
   }
 
   path() {
