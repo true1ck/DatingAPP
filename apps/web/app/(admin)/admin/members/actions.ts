@@ -30,9 +30,10 @@ export async function searchMembers(_: SearchState, data: FormData): Promise<Sea
   return { results: found as unknown as MemberHit[] };
 }
 
-/** The page the form was on: payments, a report, or the member's own. */
+/** The page the form was on: payments, the bans list, a report, or the member's own. */
 function origin(data: FormData): string {
   if (field(data, "back") === "payments") return paymentsPath(paymentView(field(data, "show")));
+  if (field(data, "back") === "bans") return "/admin/safety/bans";
   const report = field(data, "report_id");
   if (isUuid(report)) return `/admin/safety/${report}`;
   const member = field(data, "user_id");

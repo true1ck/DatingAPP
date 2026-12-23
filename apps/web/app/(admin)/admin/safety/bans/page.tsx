@@ -1,17 +1,33 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Badge } from "@/components/badge";
 import { textLink } from "@/components/button";
 import { MemberSearch } from "@/components/member-search";
+import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
-import { auditNote, auditWords } from "@/lib/admin/members";
+import { ReplyForm } from "@/components/reply-form";
+import { ReasonForm } from "@/components/staff-forms";
+import {
+  auditNote,
+  auditWords,
+  memberError,
+  memberNotice,
+  type RestrictedMember,
+} from "@/lib/admin/members";
+import { telUrl } from "@/lib/admin/safety";
 import type { StaffMember } from "@/lib/admin/staff";
+import { supportNotice, topicWords } from "@/lib/admin/support";
 import { requireStaff } from "@/lib/auth";
+import { rpcCode } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
-import { hasRole, ownerOnly, safetyRoles } from "@/lib/roles";
+import { hasRole, ownerOnly, safetyRoles, supportRoles } from "@/lib/roles";
 import { getPublicConfig } from "@/lib/rpc/public";
 import { createClient } from "@/lib/supabase/server";
+import { unbanMember, unsuspendMember } from "../../members/actions";
 
 export const metadata: Metadata = { title: "Bans and appeals" };
+
+const heading = "border-b border-ink pb-1 font-serif text-[28px] leading-tight";
 
 const decisions = [
   "member_banned",
@@ -20,7 +36,7 @@ const decisions = [
   "member_unsuspended",
 ];
 
-/** Recent bans and suspensions, from the audit log only owners can read. */
+/** Recent decisions, lifted ones included, from the audit log only owners can read. */
 async function Recent({ viewer }: { viewer: string }) {
   const supabase = await createClient();
   const [log, staff] = await Promise.all([
@@ -75,11 +91,117 @@ async function Recent({ viewer }: { viewer: string }) {
   );
 }
 
-export default async function BansPage() {
+function Restricted({ member, answers }: { member: RestrictedMember; answers: boolean }) {
+  const id = `member-${member.user_id}`;
+  const banned = member.status === "banned";
+  const who = member.first_name ?? "Unnamed";
+  return (
+    <article aria-labelledby={id} className="space-y-2 border-b border-hairline py-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge tone={banned ? "urgent" : "warn"}>{banned ? "Banned" : "Suspended"}</Badge>
+        {member.appeals.some((a) => a.status === "open" && a.replies.length === 0) ? (
+          <Badge tone="strong">Has written and had no answer</Badge>
+        ) : null}
+      </div>
+      <h3 id={id} className="font-serif text-[26px] leading-tight break-words">
+        {who}
+        {member.phone_e164 ? `, ${member.phone_e164}` : ""}
+      </h3>
+      <p className="text-sm">
+        Since {formatDateTime(member.since)}
+        {member.by?.email ? `, by ${member.by.email}` : ""}.{" "}
+        {member.reason ? <span className="break-words">Reason: {member.reason}</span> : null}
+      </p>
+      <p className="flex flex-wrap gap-x-4 text-sm">
+        <Link href={`/admin/members/${member.user_id}`} className={textLink} aria-describedby={id}>
+          Member page
+        </Link>
+        {member.phone_e164 ? (
+          <a href={telUrl(member.phone_e164)} className={textLink}>
+            Call
+          </a>
+        ) : null}
+      </p>
+
+      {member.history.length > 1 ? (
+        <ul className="border-l border-hairline pl-3 text-sm" aria-label={`Earlier decisions about ${who}`}>
+          {member.history.map((entry) => (
+            <li key={`${entry.at}-${entry.action}`}>
+              {auditWords(entry.action)} {formatDateTime(entry.at)}
+              {entry.by ? ` by ${entry.by}` : ""}
+              {entry.reason ? <span className="block break-words text-ink2">{entry.reason}</span> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {member.appeals.map((appeal) => (
+        <div key={appeal.request_id} className="border-l border-ink pl-3 text-sm">
+          <p className="text-xs text-ink2">
+            {appeal.reference} · {topicWords(appeal.topic)} · {formatDateTime(appeal.created_at)}
+            {appeal.status === "closed" ? " · closed" : ""}
+          </p>
+          <p className="max-w-prose break-words whitespace-pre-wrap">{appeal.message}</p>
+          {appeal.replies.map((reply) => (
+            <p key={reply.at} className="mt-1 max-w-prose break-words whitespace-pre-wrap text-ink2">
+              Answered {formatDateTime(reply.at)}: {reply.text}
+            </p>
+          ))}
+          {appeal.status === "open" ? (
+            answers ? (
+              <div className="max-w-xl [&>details]:border-b-0">
+                <ReplyForm
+                  key={appeal.replies.length}
+                  requestId={appeal.request_id}
+                  summary={`Reply to ${appeal.reference}`}
+                  fields={{ back: "bans" }}
+                />
+              </div>
+            ) : (
+              <p className="mt-1">An owner or a support person can reply to this.</p>
+            )
+          ) : null}
+        </div>
+      ))}
+
+      <div className="max-w-xl [&>details]:border-b-0">
+        {banned ? (
+          <ReasonForm
+            id={`unban-${member.user_id}`}
+            summary="Lift the ban"
+            effect="Their account returns to how it was and they can sign in again within about a minute. Cancelled dates and refunds don't come back."
+            confirm="Lift ban"
+            fields={{ user_id: member.user_id, back: "bans" }}
+            action={unbanMember}
+          />
+        ) : (
+          <ReasonForm
+            id={`unsuspend-${member.user_id}`}
+            summary="Lift the suspension"
+            effect="They can be introduced, book and write again."
+            confirm="Lift suspension"
+            fields={{ user_id: member.user_id, back: "bans" }}
+            action={unsuspendMember}
+          />
+        )}
+      </div>
+    </article>
+  );
+}
+
+export default async function BansPage({ searchParams }: PageProps<"/admin/safety/bans">) {
   const viewer = await requireStaff(safetyRoles);
-  const config = await getPublicConfig();
+  const { done } = await searchParams;
+  const supabase = await createClient();
+  const [listed, config] = await Promise.all([
+    supabase.rpc("admin_restricted_members"),
+    getPublicConfig(),
+  ]);
+  if (listed.error) return <ErrorNotice>{memberError(rpcCode(listed.error))}</ErrorNotice>;
+  const members = listed.data as unknown as RestrictedMember[];
   const contacts = [config?.grievance_officer?.email, config?.support_email].filter(Boolean);
-  const heading = "border-b border-ink pb-1 font-serif text-[28px] leading-tight";
+  const notice = memberNotice(done) ?? supportNotice(done);
+  const answers = hasRole(viewer.roles, supportRoles);
 
   return (
     <div className="space-y-8">
@@ -87,35 +209,42 @@ export default async function BansPage() {
         <Link href="/admin/safety" className={`${textLink} text-sm`}>
           Safety queue
         </Link>
-        <PageHead context="Who was held back, and asking to come back" title="Bans and appeals" />
+        <PageHead context="Who is held back, and asking to come back" title="Bans and appeals" />
       </div>
+      {notice ? <Notice>{notice}</Notice> : null}
 
-      <section aria-labelledby="appeals" className="max-w-prose space-y-2 text-sm">
-        <h2 id="appeals" className={heading}>
-          Appeals
+      <p className="max-w-prose text-sm">
+        A suspended member can still write to support from the app, and it shows here. A banned
+        person can&apos;t sign in, so an appeal arrives outside the app
+        {contacts.length > 0 ? `, at ${contacts.join(" or ")}` : ""}: find them below by their phone
+        number. Lifting a ban or a suspension doesn&apos;t bring cancelled dates or refunds back.
+      </p>
+
+      <section aria-labelledby="held" className="space-y-3">
+        <h2 id="held" className={heading}>
+          Banned and suspended now ({members.length})
         </h2>
-        <p>
-          A banned person can&apos;t sign in, so an appeal arrives outside the app
-          {contacts.length > 0 ? `, at ${contacts.join(" or ")}` : ""}. Find them by their phone
-          number, read what happened on their member page, and lift the ban there with a note. Their
-          account returns to how it was; cancelled dates and refunds don&apos;t come back.
-        </p>
+        {members.length === 0 ? (
+          <Empty>Nobody is banned or suspended.</Empty>
+        ) : (
+          <div>
+            {members.map((member) => (
+              <Restricted key={member.user_id} member={member} answers={answers} />
+            ))}
+          </div>
+        )}
       </section>
 
       <MemberSearch label="Find the person appealing" />
 
-      <section aria-labelledby="recent" className="space-y-3">
-        <h2 id="recent" className={heading}>
-          Recent decisions
-        </h2>
-        {hasRole(viewer.roles, ownerOnly) ? (
+      {hasRole(viewer.roles, ownerOnly) ? (
+        <section aria-labelledby="recent" className="space-y-3">
+          <h2 id="recent" className={heading}>
+            Recent decisions
+          </h2>
           <Recent viewer={viewer.userId} />
-        ) : (
-          <p className="text-sm text-ink2">
-            Only owners can list past decisions. A member&apos;s own page shows theirs.
-          </p>
-        )}
-      </section>
+        </section>
+      ) : null}
     </div>
   );
 }

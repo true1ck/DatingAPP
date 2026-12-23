@@ -180,3 +180,24 @@ const notices: Record<string, string> = {
 export function memberNotice(code: unknown): string | null {
   return typeof code === "string" && Object.hasOwn(notices, code) ? notices[code]! : null;
 }
+
+/** A banned or suspended member, with what they wrote since (`admin_restricted_members`). */
+export type RestrictedMember = {
+  user_id: string;
+  first_name: string | null;
+  phone_e164: string | null;
+  status: "banned" | "suspended";
+  since: string;
+  reason: string | null;
+  by: { id: string; email: string | null } | null;
+  history: { action: string; at: string; by: string | null; reason: string | null }[];
+  appeals: {
+    request_id: string;
+    reference: string;
+    topic: string;
+    message: string;
+    status: string;
+    created_at: string;
+    replies: { text: string; at: string }[];
+  }[];
+};

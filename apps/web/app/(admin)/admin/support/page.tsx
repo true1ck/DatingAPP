@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ActionForm } from "@/components/action-form";
 import { Badge } from "@/components/badge";
-import { button, input, textLink } from "@/components/button";
+import { button, textLink } from "@/components/button";
 import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
-import { labelText } from "@/components/staff-forms";
-import { SubmitButton } from "@/components/submit-button";
+import { ReplyForm } from "@/components/reply-form";
 import { dueWords, telUrl } from "@/lib/admin/safety";
 import {
   inSupportView,
@@ -23,13 +21,11 @@ import { rpcCode } from "@/lib/errors";
 import { formatDateTime, waitingFor, words } from "@/lib/format";
 import { supportRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
-import { replyToMessage } from "./actions";
 
 export const metadata: Metadata = { title: "Support" };
 
 function Message({ item, view, viewer }: { item: SupportItem; view: SupportView; viewer: string }) {
   const headingId = `message-${item.request_id}`;
-  const replyId = `reply-${item.request_id}`;
   const member = item.member;
   const grievance = item.topic === "grievance";
 
@@ -97,36 +93,13 @@ function Message({ item, view, viewer }: { item: SupportItem; view: SupportView;
       ) : null}
 
       <div className="mt-2 max-w-xl [&>details]:border-b-0">
-        <ActionForm
+        <ReplyForm
           // Comes back folded and empty once a reply has gone.
           key={item.replies.length}
-          action={replyToMessage}
+          requestId={item.request_id}
           summary={item.replies.length > 0 ? "Reply again" : "Reply"}
-        >
-          <input type="hidden" name="request_id" value={item.request_id} />
-          <input type="hidden" name="show" value={view} />
-          <p className="text-sm">
-            They get it in the app, and by email too if they gave one. Don&apos;t ask for passwords,
-            codes or ID numbers.
-          </p>
-          <div>
-            <label htmlFor={replyId} className={labelText}>
-              Reply
-            </label>
-            <textarea
-              id={replyId}
-              name="text"
-              required
-              maxLength={2000}
-              className={`${input} min-h-24 side:min-h-24`}
-            />
-          </div>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" name="close" value="yes" className="size-5 shrink-0" />
-            Close the message after sending
-          </label>
-          <SubmitButton className={button.primary}>Send reply</SubmitButton>
-        </ActionForm>
+          fields={{ show: view }}
+        />
       </div>
     </article>
   );

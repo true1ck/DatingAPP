@@ -20,7 +20,10 @@ export async function replyToMessage(_: FormState, data: FormData): Promise<Form
   const supabase = await createClient();
   const { error } = await supabase.rpc("admin_support_reply", { request_id: id, text, close });
   if (error) return { error: supportError(rpcCode(error))! };
-  const view = supportView(data.get("show"));
+  const done = close ? "closed" : "replied";
   revalidatePath("/admin/support");
-  redirect(`/admin/support?done=${close ? "closed" : "replied"}${view === "all" ? "" : `&show=${view}`}`);
+  // An appeal can also be answered from the list of bans.
+  if (data.get("back") === "bans") redirect(`/admin/safety/bans?done=${done}`);
+  const view = supportView(data.get("show"));
+  redirect(`/admin/support?done=${done}${view === "all" ? "" : `&show=${view}`}`);
 }
