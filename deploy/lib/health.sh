@@ -253,12 +253,12 @@ doctor_vendors() {
     note "SMS: this release sends only through MSG91: set SMS_PROVIDER to msg91 (nobody can sign in)"
   fi
   provider=$(cfg VERIFICATION_PROVIDER)
-  provider=${provider:-manual}
-  if release_reads "name === \"$provider\""; then
-    pass "identity checks are configured ($provider)"
-  else
-    note "identity checks: this release has no '$provider' provider (members can't finish signing up)"
-  fi
+  case ${provider:-manual} in
+    manual) pass "identity checks: a selfie, then a video call by your staff" ;;
+    cashfree) vendor "identity checks (Cashfree)" "members can't finish signing up" \
+      CASHFREE_CLIENT_ID CASHFREE_CLIENT_SECRET ;;
+    *) note "identity checks: a live server has no '$provider' provider (members can't finish signing up)" ;;
+  esac
   vendor "sign-in email" "no sign-in mail for staff and partners" SMTP_HOST SMTP_ADMIN_EMAIL
   vendor "app email (Resend)" "no receipts and no alert email" RESEND_API_KEY
   if [ -n "$(cfg RESEND_API_KEY)" ] && [ -z "$(cfg EMAIL_FROM)$(cfg SMTP_ADMIN_EMAIL)" ]; then

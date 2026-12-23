@@ -24,6 +24,8 @@ start_stack() {
 cmd_up() {
   if [ "${1:-}" = --build ]; then compose build; fi
   start_stack
+  # Settings the database repeats to the apps follow an edited settings file.
+  apply_app_config
 }
 
 cmd_down() {
