@@ -1,0 +1,31 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { textLink } from "@/components/button";
+import { EventForm } from "@/components/event-form";
+import { PageHead } from "@/components/page-head";
+import { requirePartner } from "@/lib/auth";
+import { getVenues } from "@/lib/partner/data";
+
+export const metadata: Metadata = { title: "New event" };
+
+export default async function NewEventPage() {
+  await requirePartner();
+  const venues = await getVenues();
+  return (
+    <div className="space-y-6">
+      <PageHead
+        context={
+          <Link href="/partner/events" className={textLink}>
+            All events
+          </Link>
+        }
+        title="New event"
+      />
+      <p className="max-w-prose text-sm">
+        We look at every event before members see it. You can save a draft and add the picture or
+        café later.
+      </p>
+      <EventForm venues={venues} />
+    </div>
+  );
+}

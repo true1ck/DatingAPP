@@ -34,7 +34,16 @@ async function shrink(field: HTMLInputElement) {
   }
 }
 
-export function PhotoField({ name, label }: { name: string; label: string }) {
+export function PhotoField({
+  name,
+  label,
+  help = "Members see it with the date.",
+}: {
+  name: string;
+  label: string;
+  /** Who sees the picture, and where. */
+  help?: string;
+}) {
   const id = useId();
   return (
     <div>
@@ -51,7 +60,7 @@ export function PhotoField({ name, label }: { name: string; label: string }) {
         className={`${input} py-2 text-sm`}
       />
       <p id={`${id}-help`} className="mt-1 text-xs text-ink2">
-        JPEG, PNG or WebP, up to 8 MB. Members see it with the date.
+        JPEG, PNG or WebP, up to 8 MB. {help}
       </p>
     </div>
   );
