@@ -171,7 +171,13 @@ async function cafes(page) {
   const slots = () => Number(psql(`select count(*) from public.venue_slots where venue_id = '${id}'`));
   check("weekly times are added", slots() === 14, slots());
   const notice = await page.getByRole("status").first().innerText();
-  check("and counted", /Added 14 times/.test(notice) && /28 free places/.test(notice), notice);
+  // How many of them fall within seven days depends on the hour this runs.
+  const free = psql(`select sum(capacity - booked) from public.venue_slots where venue_id = '${id}'
+                     and starts_at > now() and starts_at < now() + interval '7 days'`);
+  check("and counted", notice.includes("Added 14 times") && notice.includes(`${free} free places`), {
+    notice,
+    free,
+  });
   check(
     "which clears the warning",
     (await page.getByRole("main").getByRole("alert").count()) === 0,
@@ -180,7 +186,7 @@ async function cafes(page) {
 
   await page.getByText("Add one time").click();
   const once = page.locator("details", { hasText: "Add one time" });
-  await once.getByLabel("Date").fill(isoDay(10));
+  await once.getByLabel("Date", { exact: true }).fill(isoDay(10));
   await once.getByLabel("Start time").fill("16:00");
   await once.getByRole("button", { name: "Add this time" }).click();
   await page.waitForURL(/created=1&/);
@@ -263,7 +269,7 @@ async function withoutScripts(cookies, venueId) {
   await page.goto(`${web}/admin/venues/${venueId}`);
   await page.getByText("Add one time").click();
   const once = page.locator("details", { hasText: "Add one time" });
-  await once.getByLabel("Date").fill(isoDay(11));
+  await once.getByLabel("Date", { exact: true }).fill(isoDay(11));
   await once.getByLabel("Start time").fill("10:30");
   await once.getByRole("button", { name: "Add this time" }).click();
   await page.waitForURL(/notice=added/);
