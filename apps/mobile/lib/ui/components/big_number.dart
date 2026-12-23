@@ -48,8 +48,10 @@ class BigNumber extends StatelessWidget {
       words,
       style: context.type.body.copyWith(color: colors.ink2, fontSize: 14),
     );
-    final stacked =
-        !captionBeside || MediaQuery.textScalerOf(context).scale(10) > 15;
+    final large = MediaQuery.textScalerOf(context).scale(10) > 15;
+    // With large text a short figure keeps its caption beside it, which is
+    // half the height; a long one would leave the words no room.
+    final stacked = !captionBeside || (large && value.length > 4);
     return MergeSemantics(
       child: stacked
           ? Column(
@@ -58,7 +60,10 @@ class BigNumber extends StatelessWidget {
               children: [number, captionText],
             )
           : Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
+              // Wrapped words would hang far below a shared baseline.
+              crossAxisAlignment: large
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
                 Text(
