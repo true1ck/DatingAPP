@@ -7,7 +7,7 @@ select set_config('t.ravi', tests.create_member('+919000000002', 'active', 'man'
 select set_config('t.zed', tests.create_member('+919000000003', 'active', 'man')::text, true);
 
 insert into public.photos (user_id, id, storage_path, position, moderation)
-select u::uuid, pid, u || '/' || pid || '.jpg', pos, m::public.moderation_status
+select u::uuid, pid, u || '/checked/' || pid || '.jpg', pos, m::public.moderation_status
 from (values
   (current_setting('t.ravi'), gen_random_uuid(), 0, 'approved'),
   (current_setting('t.ravi'), gen_random_uuid(), 1, 'pending')

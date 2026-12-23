@@ -296,7 +296,9 @@ grant select (id, user_id, provider, status, failure_reason, attempts, created_a
 create table public.photos (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
-  storage_path text not null unique,  -- object name in the 'photos' bucket
+  -- Object name in the 'photos' bucket: the server's checked copy, which members
+  -- can't write to (see 0012_storage.sql).
+  storage_path text not null unique,
   position smallint not null check (position between 0 and 5),
   width int,
   height int,
@@ -306,7 +308,7 @@ create table public.photos (
   moderation_labels jsonb,
   created_at timestamptz not null default now(),
   unique (user_id, position) deferrable initially immediate,
-  check (storage_path ~ ('^' || user_id::text || '/[A-Za-z0-9-]+\.(jpg|jpeg|heic|webp)$'))
+  check (storage_path ~ ('^' || user_id::text || '/checked/[A-Za-z0-9-]+\.(jpg|webp)$'))
 );
 alter table public.photos enable row level security;
 create policy photos_own_read on public.photos for select to authenticated

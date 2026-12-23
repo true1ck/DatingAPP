@@ -51,3 +51,22 @@ export function errorResponse(error: unknown): Response {
     },
   }, 500);
 }
+
+/** CORS preflight, POST only, and the shared error shape around a handler. */
+export function endpoint(handler: (req: Request) => Promise<Response>) {
+  return async (req: Request): Promise<Response> => {
+    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
+    if (req.method !== "POST") return new Response(null, { status: 405, headers: corsHeaders });
+    try {
+      return await handler(req);
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}
+
+export async function readJson(req: Request): Promise<Record<string, unknown>> {
+  const body = await req.json().catch(() => null);
+  if (body && typeof body === "object" && !Array.isArray(body)) return body;
+  throw new AppError("invalid_request", "That request couldn't be read.");
+}

@@ -1,10 +1,15 @@
 // Magic-link sign-in and role guards for the partner and admin web app.
 // Run with the local stack and the web app up: npm run e2e:web
+import { randomUUID } from "node:crypto";
 import { chromium } from "playwright";
 import { check, finish, psql, sleep, stackEnv } from "./lib.mjs";
 
 const env = stackEnv();
 const web = process.env.WEB_URL ?? "http://localhost:3000";
+const TINY_JPEG = Buffer.from(
+  "/9j/4AAQSkZJRgABAQAAAQABAAD/4QBuRXhpZgAATU0AKgAAAAgAAgEPAAIAAAAKAAAAJoglAAQAAAABAAAAMAAAAABFMkVDQU1FUkEAAAIAAQACAAAAAk4AAAAAAgAFAAAAAwAAAE4AAAAAAAAADAAAAAEAAAA6AAAAAQAAABEAAAAB/9sAQwANCQoLCggNCwoLDg4NDxMgFRMSEhMnHB4XIC4pMTAuKS0sMzpKPjM2RjcsLUBXQUZMTlJTUjI+WmFaUGBKUVJP/9sAQwEODg4TERMmFRUmTzUtNU9PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09P/8AAEQgAFAAQAwEiAAIRAQMRAf/EAB8AAAEFAQEBAQEBAAAAAAAAAAABAgMEBQYHCAkKC//EALUQAAIBAwMCBAMFBQQEAAABfQECAwAEEQUSITFBBhNRYQcicRQygZGhCCNCscEVUtHwJDNicoIJChYXGBkaJSYnKCkqNDU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6g4SFhoeIiYqSk5SVlpeYmZqio6Slpqeoqaqys7S1tre4ubrCw8TFxsfIycrS09TV1tfY2drh4uPk5ebn6Onq8fLz9PX29/j5+v/EAB8BAAMBAQEBAQEBAQEAAAAAAAABAgMEBQYHCAkKC//EALURAAIBAgQEAwQHBQQEAAECdwABAgMRBAUhMQYSQVEHYXETIjKBCBRCkaGxwQkjM1LwFWJy0QoWJDThJfEXGBkaJicoKSo1Njc4OTpDREVGR0hJSlNUVVZXWFlaY2RlZmdoaWpzdHV2d3h5eoKDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uLj5OXm5+jp6vLz9PX29/j5+v/aAAwDAQACEQMRAD8Ay6KKK5DqCiiigD//2Q==",
+  "base64",
+);
 const mailpit = env.MAILPIT_URL ?? env.INBUCKET_URL;
 
 const createUser = async (email) => {
@@ -33,9 +38,73 @@ const linkFromNewestMail = async () => {
   }
   throw new Error("no sign-in mail arrived");
 };
+const APPLICANT = "919800000042";
 const cleanUp = () =>
-  psql(`delete from auth.users where email like '%@e2e.test';
+  psql(`set storage.allow_delete_query = 'true';
+        delete from storage.objects where bucket_id = 'photos' and name in (
+          select ph.storage_path from public.photos ph
+          join auth.users u on u.id = ph.user_id where u.phone = '${APPLICANT}');
+        delete from auth.users where phone = '${APPLICANT}' or email like '%@e2e.test';
         delete from public.partners where contact_email = 'host@e2e.test';`);
+
+// A profile waiting for review, with three real photos in storage.
+async function submittedProfile() {
+  const id = randomUUID();
+  psql(`insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)
+        values ('${id}', '00000000-0000-0000-0000-000000000000', 'authenticated',
+                'authenticated', '${APPLICANT}', now());
+        update public.profiles set first_name = 'Browser', gender = 'woman', city_code = 'blr',
+          birth_date = date '1996-01-01', onboarding_state = 'profile_submitted',
+          profile_submitted_at = now() where id = '${id}';
+        insert into public.profile_prompts (user_id, prompt_id, answer, position)
+        select '${id}', q.id, 'An answer for the reviewer to read.', q.n - 1
+        from (select id, row_number() over (order by sort)::int as n from public.prompts limit 3) q;`);
+  for (let position = 0; position < 3; position++) {
+    const photo = `${id}/checked/${randomUUID()}.jpg`;
+    const stored = await fetch(`${env.API_URL}/storage/v1/object/photos/${photo}`, {
+      method: "POST",
+      headers: {
+        apikey: env.SECRET_KEY,
+        authorization: `Bearer ${env.SECRET_KEY}`,
+        "content-type": "image/jpeg",
+      },
+      body: TINY_JPEG,
+    });
+    if (!stored.ok) throw new Error(`could not store a photo: ${await stored.text()}`);
+    psql(`insert into public.photos (user_id, storage_path, position)
+          values ('${id}', '${photo}', ${position})`);
+  }
+  return id;
+}
+
+async function reviewAProfile(page, path) {
+  const applicant = await submittedProfile();
+  const state = () => psql(`select onboarding_state from public.profiles where id = '${applicant}'`);
+  await page.goto(`${web}/admin/review`);
+  const card = page.getByRole("article").filter({ hasText: "Browser," });
+  check("the reviewer sees the submitted profile", (await card.count()) === 1, await card.count());
+  await page.waitForLoadState("networkidle");
+  const loaded = await card.locator("img").evaluateAll(
+    (images) => images.filter((i) => i.complete && i.naturalWidth > 0).length,
+  );
+  check("with its photos", loaded === 3, loaded);
+
+  await card.getByRole("button", { name: "Request changes" }).click();
+  await page.waitForURL(/error=reason_required/);
+  check("changes need a reason", state() === "profile_submitted", state());
+  await card.getByRole("textbox").fill("Add a photo without sunglasses.");
+  await card.getByRole("button", { name: "Request changes" }).click();
+  await page.waitForURL((url) => url.pathname === "/admin/review" && !url.search);
+  check("requesting changes sends it back", state() === "rejected", state());
+
+  psql(`update public.profiles set onboarding_state = 'profile_submitted' where id = '${applicant}'`);
+  await page.goto(`${web}/admin/review`);
+  await card.getByRole("button", { name: "Approve" }).click();
+  await page.waitForLoadState("networkidle");
+  await sleep(500);
+  check("approving approves it", ["approved", "active"].includes(state()), state());
+  check("still on the admin side", path() === "/admin/review", path());
+}
 
 const browser = await chromium.launch();
 try {
@@ -67,6 +136,7 @@ try {
   check("the page answers both the same way", known === unknown, { unknown, known });
   await page.goto(await linkFromNewestMail());
   check("the link signs staff in to /admin", path() === "/admin", path());
+  await reviewAProfile(page, path);
   await page.goto(`${web}/partner`);
   check("staff without a partner cannot open /partner", path() === "/no-access", path());
 

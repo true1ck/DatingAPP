@@ -1,7 +1,19 @@
+import Link from "next/link";
 import { requireStaff } from "@/lib/auth";
 
 export default async function AdminHome() {
   // Layouts don't re-run on every navigation, so each page checks for itself.
   await requireStaff();
-  return <p>Review queues and match review arrive in milestones M2 and M3.</p>;
+  return (
+    <nav>
+      <ul className="list-disc pl-5">
+        <li>
+          <Link href="/admin/review">Profile review</Link>
+        </li>
+        <li>
+          <Link href="/admin/edits">Edits and flags</Link>
+        </li>
+      </ul>
+    </nav>
+  );
 }

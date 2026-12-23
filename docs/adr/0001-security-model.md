@@ -36,6 +36,8 @@ table-wide write grant, or a definer function forgets its `search_path`.
 | Storage policies allow update and delete | No update; no delete once registered | A moderated photo could be swapped |
 | Member uploads the selfie | Server writes it | It would defeat the face match |
 | Phone number can change | Fixed once confirmed | Waitlist admission and under-age blocks are keyed on it |
+| The uploaded photo is the profile photo | A checked, metadata-free copy under `{user}/checked/` | A member could swap the file between the check and the record |
+| Photos may be HEIC | JPEG and WebP only | The function can't remove location data from HEIC; the app must convert first |
 
 ## Other choices where the plan was silent or could not be followed
 
@@ -46,9 +48,20 @@ table-wide write grant, or a definer function forgets its `search_path`.
   `match_runs.settled_at`.
 - Members can't change their phone number. The SMS hook refuses the code, and a trigger refuses
   the change. Support can do it in SQL with `set local mila.allow_phone_change = 'on'`.
+- `Idempotency-Key` is read by `verification-start`. The other functions can safely be repeated:
+  photo uploads are keyed on the photo id and verification results on the provider reference.
+- Added `contains_contact_details` as a prompt error: phone numbers, handles and links are refused.
+- Photos that aren't checked automatically are reviewed with the profile, not one by one. Set
+  `app_config.photo_auto_moderation` to `true` when Rekognition is switched on.
+- An under-21 result deletes the account while the member is still in the app. The app should show
+  the age message when its session stops working straight after verification.
 
 ## Open items
 
+- No verification provider is chosen. Only the `sandbox` stand-in exists, and it must not be
+  configured in production.
+- Rekognition, OpenAI embeddings and MSG91 have never been called for real. In particular the
+  Rekognition label names in `_shared/moderation.ts` need checking against live responses.
 - The plan asks for a 15-minute lock after 5 wrong codes for a number. Supabase's auth hooks
   can't see failed attempts, so only Auth's per-IP verification limit applies today.
 - The plan's voice-call fallback for codes is not built.

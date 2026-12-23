@@ -24,6 +24,9 @@ npm run web:dev
 cd apps/mobile && flutter run --flavor dev --dart-define-from-file=config/dev.json
 ```
 
+To finish a verification locally, post a signed result to `verification-webhook`;
+`scripts/e2e/onboarding.mjs` shows how.
+
 With `SMS_DRY_RUN=true` sign-in codes are printed in the function log
 (`docker logs supabase_edge_runtime_mila`). Sign-in mail lands in Mailpit at
 <http://127.0.0.1:54324>. After changing `config.toml`, run `npm run db:stop && npm run db:start`.
@@ -49,6 +52,15 @@ With `SMS_DRY_RUN=true` sign-in codes are printed in the function log
    - Email: confirmations **on**, site URL and redirect URL (`https://<web>/auth/callback`).
      Set up SMTP; the built-in sender is for testing only.
 4. MSG91 needs a DLT-registered sender and template before any real code can be sent.
+5. Let the database call the scheduled functions (embeddings, file purge). In the SQL editor,
+   with the same value as the `CRON_SECRET` function secret:
+
+   ```sql
+   select vault.create_secret('https://<ref>.supabase.co', 'project_url');
+   select vault.create_secret('<CRON_SECRET>', 'cron_secret');
+   ```
+
+6. Production must not use `VERIFICATION_PROVIDER=sandbox`. No real provider adapter exists yet.
 
 ## People
 

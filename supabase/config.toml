@@ -423,8 +423,28 @@ enabled = true
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
 
-# Functions that authenticate their caller themselves (hook signature, webhook
-# signature or cron secret) rather than with a member's JWT.
+# Every function authenticates its caller itself: a hook or webhook signature, the
+# cron secret, or the member's token checked with Auth (requireUser).
 [functions.auth-send-sms]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.verification-start]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.verification-webhook]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.photo-upload-complete]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.embed-answers]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+[functions.purge-files]
 verify_jwt = false
 import_map = "./functions/deno.json"

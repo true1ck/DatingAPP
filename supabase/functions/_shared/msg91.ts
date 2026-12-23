@@ -1,8 +1,8 @@
 // MSG91 "Flow" send for a DLT-registered template.
 //
-// NOT YET CHECKED against MSG91's current documentation or a live account. Before
-// the M1 staging test, confirm the endpoint, body shape and error format, and
-// the variable name in the registered template.
+// NOT YET TRIED against a live account. The endpoint and body follow MSG91's
+// published descriptions; before the M1 staging test, confirm the error format
+// and the variable name in the registered template.
 
 export interface Msg91Config {
   authKey: string;

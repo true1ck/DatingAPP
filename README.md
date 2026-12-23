@@ -21,6 +21,7 @@ npm run db:test && npm run db:lint                 # database
 npm run functions:check && npm run functions:test  # Edge Functions
 npm run web:lint && npm run web:typecheck && npm test -w apps/web && npm run web:build
 npm run e2e:phone                                  # sign-in through the local stack
+npm run e2e:onboarding                             # verification to an approved profile
 npm run e2e:web                                    # needs the web app running too
 cd apps/mobile && flutter analyze && flutter test
 ```
