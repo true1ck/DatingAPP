@@ -1,3 +1,197 @@
 {
-  "dateDayTitle": "Today"
+  "dateDayTitle": "Today",
+  "dateDayBack": "Back",
+  "dateDayLoading": "Loading your date",
+  "dateDayStale": "Couldn't refresh",
+  "dateDayCancelled": "This date was cancelled.",
+  "dateDayNoTime": "No time is set for this date.",
+  "dateDayHeadline": "{time} at {venue}.",
+  "@dateDayHeadline": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "venue": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayWith": "With {name} · {address}",
+  "@dateDayWith": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayWithName": "With {name}",
+  "@dateDayWithName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayDirections": "Directions",
+  "dateDayShareTitle": "Share my date",
+  "dateDayShareHint": "A friend with the link sees the place, the time and your check-in. Not who you're meeting.",
+  "dateDayShare": "Share",
+  "dateDayShareOnTitle": "Sharing is on",
+  "dateDayShareOnHint": "The link works until {time}. It shows the place, the time and your check-in.",
+  "@dateDayShareOnHint": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayShareAgain": "Send the link again",
+  "dateDayShareStop": "Stop sharing",
+  "dateDayShareMessage": "Here's where I'll be for my date: {url}",
+  "@dateDayShareMessage": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayShareCopied": "Link copied. Paste it to a friend.",
+  "dateDayShareOffline": "Sharing needs a connection.",
+  "dateDayCheckinAt": "Check-in at {time}",
+  "@dateDayCheckinAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayCheckinOpens": "Opens at {time}.",
+  "@dateDayCheckinOpens": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayCheckinClosed": "Check-in is closed",
+  "dateDayCheckedIn": "You checked in at {time}",
+  "@dateDayCheckedIn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayCheckedLeft": "You said you'd left at {time}",
+  "@dateDayCheckedLeft": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayAskedHelp": "You asked for help at {time}",
+  "@dateDayAskedHelp": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDaySending": "Sending your answer",
+  "dateDayUnsent": "Not sent yet. We'll keep trying while the app is open.",
+  "dateDayReminderOn": "This phone reminds you around {time}.",
+  "@dateDayReminderOn": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayReminderAsk": "Turn on notifications so this phone can remind you to check in.",
+  "dateDayReminderDenied": "Notifications are off. To be reminded, allow them for Mila in your phone's settings.",
+  "dateDayReminderNone": "You won't be reminded here. Set an alarm for {time}.",
+  "@dateDayReminderNone": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayReminderTurnOn": "Turn on",
+  "dateDayOkay": "I'm okay",
+  "dateDayIveLeft": "I've left",
+  "dateDayHelp": "Get help now",
+  "dateDayHelpNote": "Get help now calls {number} and tells Mila.",
+  "@dateDayHelpNote": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayCallFallback": "If the call didn't start, dial {number} on your phone.",
+  "@dateDayCallFallback": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayCannotCall": "This device couldn't start the call. Dial {number} on a phone.",
+  "@dateDayCannotCall": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayCall": "Call {number}",
+  "@dateDayCall": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDaySafetyLine": "Call Mila's safety line",
+  "dateDayTelling": "Telling Mila you need help.",
+  "dateDayNotTold": "Mila doesn't have your alert yet. We'll keep trying while the app is open. Don't wait for it: call {number}.",
+  "@dateDayNotTold": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayTold": "Mila has your alert. Don't wait for a reply: for help now, call {number}.",
+  "@dateDayTold": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayLeftTitle": "Glad you're out.",
+  "dateDayLeftHint": "If something was wrong, you can report or block {name}.",
+  "@dateDayLeftHint": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayReport": "Report or block {name}",
+  "@dateDayReport": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayFeedback": "Tell us how it went",
+  "dateDaySafetyTips": "Safety tips"
 }
