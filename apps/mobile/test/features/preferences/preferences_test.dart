@@ -9,6 +9,7 @@ import 'package:mila/features/preferences/application/preferences.dart';
 import 'package:mila/ui/mila_ui.dart';
 
 import '../../support/app.dart';
+import '../../support/devices.dart';
 import '../../support/json.dart';
 import '../onboarding_support.dart';
 
@@ -263,6 +264,25 @@ void main() {
     await _settle(tester);
     expect(_sent(app, PreferenceAttribute.age)['importance'], 'must');
     expect(app.onboarding.calls, isNot(contains('submitInterview')));
+  });
+
+  group('the editors fit', () {
+    for (final title in [
+      'Age',
+      'Looking for',
+      'Travel time',
+      'Children',
+      'Languages',
+    ]) {
+      testWidgets('$title, small and at twice the text size', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final app = _app();
+        await app.pump(tester, on: Devices.small);
+        await tapOn(tester, find.text(title));
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   fitsEverywhere(

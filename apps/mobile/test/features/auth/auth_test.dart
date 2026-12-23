@@ -5,6 +5,7 @@ import 'package:mila/features/auth/application/sent_code.dart';
 import 'package:mila/ui/mila_ui.dart';
 
 import '../../support/app.dart';
+import '../../support/devices.dart';
 import '../onboarding_support.dart';
 
 const _number = '9876543210';
@@ -153,4 +154,21 @@ void main() {
   });
 
   fitsEverywhere('the number', TestApp.new, path: '/auth/phone');
+
+  group('the code fits', () {
+    for (final device in [...layoutDevices, Devices.foldFlat]) {
+      testWidgets('$device, at twice the text size', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final app = TestApp()..config.config = configWith();
+        await app.pump(tester, on: device);
+        await goTo(tester, app, '/auth/phone');
+        await tester.enterText(find.byType(TextField), _number);
+        await tester.pumpAndSettle();
+        await tapOn(tester, find.text('Send code'));
+        expect(app.location, '/auth/otp');
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 }

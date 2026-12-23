@@ -282,6 +282,13 @@ void main() {
     });
   });
 
+  fitsEverywhere(
+    'your answers',
+    () =>
+        _app(answered: _quick)
+          ..onboarding.current = onboardingAt('active', '/intros'),
+    path: '/you/answers',
+  );
   fitsEverywhere('a single choice', _app);
   fitsEverywhere('several choices', () => _app(answered: _first));
   fitsEverywhere('a written answer', () => _app(answered: _quick));
