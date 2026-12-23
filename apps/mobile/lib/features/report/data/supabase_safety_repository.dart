@@ -20,15 +20,40 @@ final class SupabaseSafetyRepository implements SafetyRepository {
       );
 
   @override
-  Future<ShareLink> createShareLink(String dateId) => _rpc.call(
-    'create_share_link',
-    params: {'date_id': dateId},
-    parse: (data) => ShareLink.fromJson(asJson(data)),
-  );
+  Future<ShareLink> createShareLink(String dateId) async {
+    final link = await _rpc.call(
+      'create_share_link',
+      params: {'date_id': dateId},
+      parse: (data) => ShareLink.fromJson(asJson(data)),
+    );
+    await _cache.put('share:$dateId', {
+      'until': link.expiresAt.toIso8601String(),
+    });
+    return link;
+  }
 
   @override
-  Future<void> revokeShareLink(String dateId) =>
-      _rpc.command('revoke_share_link', {'date_id': dateId});
+  Future<void> revokeShareLink(String dateId) async {
+    await _rpc.command('revoke_share_link', {'date_id': dateId});
+    await _cache.put('share:$dateId', {'until': null});
+  }
+
+  @override
+  Future<DateTime?> sharedUntil(String dateId) => _cache.readThrough(
+    key: 'share:$dateId',
+    fetch: () => _rpc.run('share_links', () async {
+      final row = await _rpc.client
+          .from('share_links')
+          .select('expires_at')
+          .eq('date_id', dateId)
+          .isFilter('revoked_at', null)
+          .order('expires_at')
+          .limit(1)
+          .maybeSingle();
+      return {'until': row?['expires_at']};
+    }),
+    parse: (data) => asTimeOrNull(asJson(data)['until']),
+  );
 
   @override
   Future<FeedbackResult> submitFeedback(String dateId, DateFeedback feedback) =>
@@ -66,7 +91,12 @@ final class SupabaseSafetyRepository implements SafetyRepository {
       },
       parse: (data) => ReportReceipt.fromJson(asJson(data)),
     );
-    if (alsoBlock) await _forget(reportedId);
+    // Serious reports end contact even without a block, so always.
+    await _forget(reportedId);
+    if (contextType == ContextType.date ||
+        contextType == ContextType.feedback) {
+      await _cache.remove('date:$contextId');
+    }
     return receipt;
   }
 
