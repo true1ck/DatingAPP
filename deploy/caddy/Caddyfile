@@ -19,7 +19,7 @@
 				request>tls delete
 				request>uri multi_regexp {
 					regexp "\?.*$" ""
-					regexp "^/(s|i|p|e)/[^/]+" "/${1}/***"
+					regexp "(?i)^/+(s|i|p|e)/+[^/]+" "/${1}/***"
 				}
 			}
 		}
@@ -43,7 +43,7 @@
 				resp_headers delete
 				request>uri multi_regexp {
 					regexp "\?.*$" ""
-					regexp "^/(s|i|p|e)/[^/]+" "/${1}/***"
+					regexp "(?i)^/+(s|i|p|e)/+[^/]+" "/${1}/***"
 				}
 			}
 		}

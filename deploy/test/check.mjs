@@ -267,7 +267,13 @@ check("and so are the pages that look a code up", views === 429, views);
 const logFile = execFileSync("docker", ["exec", container("caddy"), "cat", "/data/log/access.log"], {
   encoding: "utf8",
 });
-await fetch(`${web}/s/secretsharetoken123`);
+const shared = await fetch(`${web}/s/secretsharetoken123`);
+check("a shared date's page is kept nowhere and sends its address nowhere",
+  /no-store/.test(shared.headers.get("cache-control") ?? "") &&
+    shared.headers.get("referrer-policy") === "no-referrer", [...shared.headers]);
+// Written another way, the token is still a token.
+await status(web, "GET", "//s/secretsharetoken123");
+await status(web, "GET", "/S/secretsharetoken123");
 await sleep(500);
 const after = execFileSync("docker", ["exec", container("caddy"), "cat", "/data/log/access.log"], {
   encoding: "utf8",
