@@ -1,6 +1,6 @@
 // A member takes a copy of her data, writes to the team, deletes her account
-// with a date booked, signs in again and brings it back. All in the web build
-// of the app against the real server, with nothing stood in.
+// with a date booked, signs in again and brings it back; a banned one appeals.
+// All in the web build of the app against the real server.
 //
 //   supabase start, then in apps/mobile:
 //     flutter build web --release --no-web-resources-cdn \
@@ -150,6 +150,24 @@ try {
      where id = '${asha.id}'`,
   ) === "active true");
   await tab.shot("08-restored");
+
+  // ---- A closed account can still write --------------------------------------
+  const banned = await createMember({ name: "Nina", gender: "woman", state: "banned" });
+  const closed = await openApp(browser, app, banned, "/you");
+  const nina = new App(closed.context(), app.url, shots);
+  nina.page = closed;
+  await nina.arrive("/blocked");
+  await nina.tap("Write to us");
+  await nina.type("What should we know?", "Please look at this again, I think it is a mistake.");
+  await nina.tap(/^Send$/);
+  await nina.see(/Your reference is ML-[A-Z0-9]{6}/);
+  await nina.shot("09-blocked-appeal");
+  check("a closed account's appeal reaches the inbox", one(
+    `select count(*) from public.support_requests where user_id = '${banned.id}'`,
+  ) === "1");
+  await nina.tap("Sign out");
+  await nina.arrive("/welcome");
+  check("and it can sign out", true);
 
   check("no page errors", tab.errors.length === 0, tab.errors);
 } catch (error) {
