@@ -165,13 +165,12 @@ db "update public.notification_templates set dlt_template_id = '<id>' where chan
 
 The alert template (`MSG91_ALERT_TEMPLATE_ID`) has one variable, `kind`.
 
-**Identity checks.** With `VERIFICATION_PROVIDER` empty or `manual`, a new member takes a live
-selfie and then waits for a video call from your staff, who record the result with
-`admin_verify_member` (`docs/api.md`). This release's staff site has no screen for that queue yet,
-so real members stop at that step until a release adds one; test members don't go through it.
-`cashfree` (with `CASHFREE_CLIENT_ID` and `CASHFREE_CLIENT_SECRET`) checks by itself through
-DigiLocker, but has never been tried against Cashfree: try it with `CASHFREE_ENV` set to `sandbox`
-first. Set any of these with `sudo mila config set <KEY>`.
+**Identity checks.** By default a new member takes a live selfie and then waits for a video call
+from your staff, who record the result on the staff site under `/admin/verification`; someone has
+to make those calls every day. `VERIFICATION_PROVIDER` set to `cashfree` (with
+`CASHFREE_CLIENT_ID` and `CASHFREE_CLIENT_SECRET`) checks by itself through DigiLocker, but has
+never been tried against Cashfree: try it with `CASHFREE_ENV` set to `sandbox` first. Set these
+with `sudo mila config set <KEY>`; to go back to calls, set it to `manual`.
 
 **Cafés.** Dates are booked at cafés and times that an owner adds on the staff site, under
 `/admin/venues`. Until a city has a café with free times, a mutual yes there has nothing to book.
@@ -358,8 +357,8 @@ you get an alert. The proxy keeps an access log for 14 days, without query strin
 
 Nothing below can be tested without your own accounts and hardware.
 
-- [ ] A new person can get through the identity check: with manual checks that needs the staff
-      screen for the video-call queue (section 5) and someone to make the calls
+- [ ] A new person gets through the identity check: someone picks them up in `/admin/verification`
+      and calls them
 - [ ] Both addresses open with a valid certificate from a phone on mobile data
 - [ ] If you sell the date pass: pay for a date and cancel it, with Razorpay test keys and then
       live ones, and see the refund arrive

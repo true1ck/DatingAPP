@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the repository's end-to-end scripts against a test install.
-#   MILA_ENV_FILE=... deploy/test/e2e.sh [phone_sign_in ... safety verification web_sign_in web/pages app/onboarding]
+#   MILA_ENV_FILE=... deploy/test/e2e.sh [phone_sign_in ... privacy web_sign_in web/pages app/onboarding]
 # web_sign_in also needs app.mila.test and api.mila.test in /etc/hosts and Caddy's
 # test certificate trusted by the browser (see .github/workflows/prod-stack.yml).
 set -euo pipefail
@@ -65,7 +65,7 @@ trap cleanup EXIT
   } >"$functions_env"
 )
 
-[ $# -gt 0 ] || set -- phone_sign_in onboarding matching intros date payment event chat safety verification
+[ $# -gt 0 ] || set -- phone_sign_in onboarding matching intros date payment event chat safety verification privacy
 failed=0
 for script in "$@"; do
   echo "== $script"

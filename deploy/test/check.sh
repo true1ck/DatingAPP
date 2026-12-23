@@ -27,7 +27,7 @@ fi
 
 # Every edge function is either published by the proxy or internal. auth-verify
 # is published as /auth/v1/verify.
-internal=' auth-send-sms auth-verify chat-screen email-send embed-answers export-build member-access ops-alert payments-reconcile purge-files push-send refunds-send '
+internal=' auth-send-sms auth-verify chat-screen email-send embed-answers export-build hard-delete member-access ops-alert payments-reconcile purge-files push-send refunds-send '
 # Published by name. (auth-verify is reached only through /auth/v1/verify.)
 listed=$(grep '@functions path ' "$MILA_DEPLOY/caddy/Caddyfile" |
   grep -oE '/functions/v1/[a-z0-9-]+' | sed 's|.*/||' | sort -u)

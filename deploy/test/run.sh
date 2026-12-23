@@ -157,11 +157,17 @@ for ((i = 0; i < 90; i += 5)); do
 done
 [ "$(db "$open_alerts")" = 0 ]
 
+step "The host tells the database about its disk and backups"
+mila health
+[ "$(db "select count(*) from public.host_health
+  where reported_at > now() - interval '5 minutes' and last_backup_at > now() - interval '1 hour'")" = 1 ]
+
 step "Database tests on the production database image"
 # They assume a fresh database, without what setup tells it about this host.
 # (`mila migrate` puts both back.)
 db "delete from vault.secrets where name in ('project_url', 'cron_secret')" >/dev/null
 db "update public.app_config set value = 'null' where key = 'api_url'" >/dev/null
+db "delete from public.host_health" >/dev/null
 (cd "$repo" && SEND_SMS_HOOK_SECRET=$(value SEND_SMS_HOOK_SECRET) npx supabase test db \
   --db-url "postgresql://postgres:$(value POSTGRES_PASSWORD)@127.0.0.1:55422/postgres?sslmode=disable")
 mila migrate
@@ -179,12 +185,12 @@ step "A sign-in link from mila staff link"
 (cd "$repo" && node "$test_dir/staff-link.mjs")
 
 step "End-to-end scripts"
-"$test_dir/e2e.sh" phone_sign_in onboarding matching intros date payment event chat safety verification
+"$test_dir/e2e.sh" phone_sign_in onboarding matching intros date payment event chat safety verification privacy
 "$test_dir/e2e.sh" web_sign_in
-for check in pages ops safety; do
+for check in pages ops safety verification payments partner; do
   if [ -f "$repo/scripts/e2e/web/$check.mjs" ]; then "$test_dir/e2e.sh" "web/$check"; fi
 done
-for check in onboarding mutual_yes book_and_chat safety_and_you; do
+for check in onboarding mutual_yes book_and_chat safety_and_you events; do
   if [ -f "$repo/scripts/e2e/app/$check.mjs" ]; then "$test_dir/e2e.sh" "app/$check"; fi
 done
 

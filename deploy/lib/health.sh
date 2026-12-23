@@ -253,6 +253,9 @@ doctor_vendors() {
     note "SMS: this release sends only through MSG91: set SMS_PROVIDER to msg91 (nobody can sign in)"
   fi
   provider=$(cfg VERIFICATION_PROVIDER)
+  # Left empty, the database says (set on this host, or since by staff).
+  [ -n "$provider" ] || provider=$(sql_value "select value #>> '{}' from public.app_config
+    where key = 'verification_mode'" 2>/dev/null) || provider=''
   case ${provider:-manual} in
     manual) pass "identity checks: a selfie, then a video call by your staff" ;;
     cashfree) vendor "identity checks (Cashfree)" "members can't finish signing up" \
@@ -419,6 +422,17 @@ certificate_days_left() {
   echo $((($(date -d "$end" +%s) - $(date +%s)) / 86400))
 }
 
+# The disk and the last finished backup, for the database's health watch. Nothing
+# is said before the first backup: there is nothing to be late yet.
+report_host_health() {
+  local last
+  last=$(cat "$MILA_DATA/state/last-backup" 2>/dev/null) || last=''
+  db_psql -q -v "used=$1" -v "last=$last" -f - >/dev/null 2>&1 <<'SQL' || warn "could not report to the database"
+select public.report_host_health(:'used'::int, to_timestamp(nullif(:'last', '')::double precision))
+where :'last' <> '' or exists (select 1 from public.host_health);
+SQL
+}
+
 cmd_health() {
   local service id state used available days stuck fine=()
   # Nothing is restarted after `mila down`, during a restore, or during an
@@ -445,7 +459,16 @@ cmd_health() {
   fi
   fine+=(database)
   used=$(disk_used_percent)
-  if [ "$used" -ge 85 ]; then alert p0 disk "the disk is $used% full"; else fine+=(disk); fi
+  # Where the database watches the host it raises the disk alert itself, and
+  # notices if these reports stop.
+  if has_relation public.host_health; then
+    report_host_health "$used"
+    fine+=(disk)
+  elif [ "$used" -ge 85 ]; then
+    alert p0 disk "the disk is $used% full"
+  else
+    fine+=(disk)
+  fi
   available=$(awk '/^MemTotal:/ {total = $2} /^MemAvailable:/ {free = $2} END {print int(free * 100 / total)}' /proc/meminfo)
   if [ "$available" -lt 5 ]; then
     alert warn memory "only $available% of memory is available"

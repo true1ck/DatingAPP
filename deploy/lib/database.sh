@@ -118,11 +118,12 @@ SQL
 apply_app_config() {
   local mfa=true check
   if internal_mode; then mfa=false; fi
-  # The apps read the database's answer and the functions the settings file's:
-  # one is written from the other, so they can't disagree.
+  # The apps read the database's answer, and the functions the settings file's
+  # if it names a provider, else the database's. Writing a named one into the
+  # database keeps the two from disagreeing; empty leaves the database's choice.
   check=$(cfg VERIFICATION_PROVIDER)
   db_psql -q -v "site=$(cfg SITE_URL)" -v "api=$(cfg SUPABASE_PUBLIC_URL)" \
-    -v "check=${check:-manual}" -v "mfa=$mfa" -v "support=$(cfg SUPPORT_EMAIL)" \
+    -v "check=$check" -v "mfa=$mfa" -v "support=$(cfg SUPPORT_EMAIL)" \
     -v "privacy_name=$(cfg PRIVACY_NAME)" -v "privacy_email=$(cfg PRIVACY_EMAIL)" \
     -v "grievance_name=$(cfg GRIEVANCE_NAME)" -v "grievance_email=$(cfg GRIEVANCE_EMAIL)" \
     -f - >/dev/null <<'SQL'
@@ -134,7 +135,7 @@ from (values
   -- Links to public files (café photos) are built from this.
   ('api_url', to_jsonb(:'api'::text), false),
   ('staff_mfa_required', to_jsonb(:'mfa'::boolean), false),
-  ('verification_mode', to_jsonb(:'check'::text), true),
+  ('verification_mode', case when :'check' <> '' then to_jsonb(:'check'::text) end, true),
   ('support_email', case when :'support' <> '' then to_jsonb(:'support'::text) end, true),
   ('privacy_contact', case when :'privacy_email' <> '' then
      jsonb_build_object('name', :'privacy_name', 'email', :'privacy_email') end, true),
@@ -146,6 +147,7 @@ on conflict (key) do update set value = excluded.value, is_public = excluded.is_
 
 insert into public.app_config (key, value, is_public) values
   ('payments_enabled', 'false', true),
+  ('verification_mode', '"manual"', true),
   ('maintenance', 'false', true)
 on conflict (key) do nothing;
 SQL
