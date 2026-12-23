@@ -1,7 +1,7 @@
 // The back office, through a browser: the support inbox, an erasure ordered for
 // someone, the launch numbers, the settings and switches, and a colleague's
 // authenticator. Part of ops.mjs, which signs the owner in and tidies up.
-import { as, check, look, member, psql, createStaff, web } from "./lib.mjs";
+import { as, check, look, member, psql, web } from "./lib.mjs";
 
 const PHONES = ["919800000071", "919800000072"];
 const MINE = `(select id from auth.users where phone in (${PHONES.map((p) => `'${p}'`).join(",")}))`;
@@ -68,8 +68,12 @@ async function numbers(page) {
   await page.getByLabel("City").selectOption("pnq");
   await page.getByRole("button", { name: "Show" }).click();
   await page.waitForURL(/city=pnq/);
-  const main = await page.getByRole("main").innerText();
-  check("the numbers can be read for one city, with the service's health", /Pune/.test(main) && /Health/.test(main), main.slice(0, 300));
+  const chosen = await page.getByLabel("City").inputValue();
+  const health = await page.getByRole("heading", { level: 2, name: "Health" }).count();
+  check("the numbers can be read for one city, with the service's health", chosen === "pnq" && health === 1, {
+    chosen,
+    health,
+  });
 }
 
 async function settings(page) {
@@ -159,9 +163,8 @@ async function travel(page) {
 }
 
 async function authenticator(page) {
-  const colleague = await createStaff("matcher@e2e.test", "analyst").catch(() =>
-    psql("select id from auth.users where email = 'matcher@e2e.test'"),
-  );
+  // Signed up by ops.mjs, and finished with by now: the reset signs them out.
+  const colleague = psql("select id from auth.users where email = 'matcher@e2e.test'");
   psql(`insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, secret, created_at, updated_at)
         values (gen_random_uuid(), '${colleague}', 'e2e', 'totp', 'verified', 'JBSWY3DPEHPK3PXP', now(), now())`);
   const factors = () => psql(`select count(*) from auth.mfa_factors where user_id = '${colleague}'`);
