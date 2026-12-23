@@ -50,6 +50,7 @@ const about = (member: MiniProfile) =>
     .join(" · ");
 
 const heading = "mb-2 font-serif text-[28px] leading-tight";
+const listName = "pt-2 text-xs font-medium text-ink2";
 
 type Query = Record<string, string>;
 type To = (query: Query) => { pathname: string; query: Query };
@@ -121,6 +122,7 @@ function FindByName({
       </form>
       {found ? (
         <>
+          {eligible.length > 0 ? <p className={listName}>Found by name</p> : null}
           {eligible.length > 0 ? (
             <ul aria-label="Found by name" className="border-t border-ink">
               {eligible.map((member) => (
@@ -316,6 +318,7 @@ export default async function IntroducePage({
               choose={(id) => to({ a: id })}
             />
           ) : null}
+          {canSearch && people.length > 0 ? <p className={listName}>From the run</p> : null}
           {people.length > 0 ? (
             <ul aria-label="From the run" className="border-t border-ink">
               {people.map((person) => (
@@ -351,6 +354,7 @@ export default async function IntroducePage({
               choose={(id) => to({ a: first.id, b: id })}
             />
           ) : null}
+          {canSearch && partners.length > 0 ? <p className={listName}>From the run</p> : null}
           {partners.length > 0 ? (
             <ul aria-label="From the run" className="border-t border-ink">
               {partners.map((partner) => (
