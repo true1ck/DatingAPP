@@ -1,6 +1,6 @@
 # API contract for the mobile app and the web
 
-Status tags: **[EXISTS]** shape copied from the SQL/TypeScript in the repository at `cf9d7dd`. **[CHANGE]** exists, and the work package named changes it. **[NEW WPn]** specified here, built in that work package. `WPn` is the work package that builds or changes the item. Build models from this file; if code and this file disagree once a package lands, that package must update this file.
+Status tags: **[EXISTS]** in the repository (shape copied from the SQL/TypeScript; WP0, migration `0016`, is in). **[CHANGE]** exists, and the work package named changes it. **[NEW WPn]** specified here, built in that work package. `WPn` is the work package that builds or changes the item. Build models from this file; if code and this file disagree once a package lands, that package must update this file.
 
 ## 1. Conventions
 
@@ -13,6 +13,8 @@ Status tags: **[EXISTS]** shape copied from the SQL/TypeScript in the repository
 | `int` / `num` | number | `int` / `num` (never cast `num` with `as double`) |
 | `T?` | key present, value may be `null` | nullable |
 | paise | int | `int` |
+
+**Test accounts** are numbers starting `+91 00`, which India never issues. Test members, cafés and events never meet real ones: they are invisible to each other, and putting them together is refused with `mixed_world`.
 
 Every key listed is always present unless marked "absent". Clients must ignore unknown keys and map unknown enum strings to a fallback, so the server can add values without breaking old builds.
 
@@ -50,12 +52,12 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
 
 ## 2. Before sign-in
 
-### `get_public_config()` [NEW WP0] anon, authenticated
+### `get_public_config()` [EXISTS] anon, authenticated
 ```json
 {"maintenance": false, "maintenance_message": null,
- "min_app_version": {"ios": "1.0.0", "android": "1.0.0"},
+ "min_app_version": {"ios": "0.0.0", "android": "0.0.0"},
  "store_url": {"ios": null, "android": null},
- "min_join_age": 21, "consent_notice_version": "v2",
+ "min_join_age": 21, "consent_notice_version": "v1",
  "drop_weekday": 4, "drop_time": "20:00", "intro_window_hours": 48, "note_max_chars": 140,
  "date_pass": {"enabled": false, "price_paise": 39900},
  "verification_mode": "manual",
@@ -64,13 +66,13 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
  "grievance_officer": {"name": "…", "email": "…"},
  "emergency_number": "112", "safety_phone": null}
 ```
-`verification_mode`: `manual | cashfree | sandbox`. Call at every cold start; cache the last answer. `min_app_version` above the build → blocking update screen. `maintenance` true → blocking screen.
+`verification_mode`: `manual | cashfree | sandbox`; a production database never reports `sandbox`. Until the owner fills them in, `site_url`, `support_email` and the contacts' `name` and `email` are `""`, and `maintenance_message`, `store_url.*` and `safety_phone` are `null`: treat `""` and `null` alike as not set up and hide the control. Call at every cold start; cache the last answer. `min_app_version` above the build → blocking update screen. `maintenance` true → blocking screen.
 
 ### `cities` table read [EXISTS] anon, authenticated
 `code text, name text, timezone text, is_open bool, weekly_matching_open bool`.
 
-### `check_code(code text)` [EXISTS, CHANGE WP0] anon, authenticated
-→ `{"kind": "invite"|"partner"|"event", "city_code": string?}`; WP0 adds `"event_id": uuid?`. Errors `code_invalid, code_used, code_expired, city_closed`. Checks only; redeeming happens after sign-in.
+### `check_code(code text)` [EXISTS] anon, authenticated
+→ `{"kind": "invite"|"partner"|"event", "city_code": string, "event_id": uuid?}`; `event_id` is set for `event` codes. Errors `code_invalid, code_used, code_expired, city_closed`. Checks only; redeeming happens after sign-in.
 
 ### Phone sign-in (GoTrue) [EXISTS, CHANGE WP7]
 - `POST /auth/v1/otp {"phone": "+91XXXXXXXXXX"}` (`signInWithOtp`). Only `+91[6-9]` followed by nine digits. The code is 6 digits, valid **10 minutes** on our servers; resend allowed after 30 s; 5 per hour per number.
@@ -82,7 +84,7 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
 
 ### `get_onboarding()` [EXISTS, CHANGE WP9]
 → `{"state": onboarding_state, "next_route": string, "missing": string[]}`. Routes: `/auth/phone, /blocked, /welcome, /consent, /join, /onboarding/verify, /onboarding/interview/{step}, /onboarding/written/{n}, /onboarding/preferences, /onboarding/profile, /onboarding/review, /intros`; steps and n start at 1 and follow the active questions sorted by `sort, id`, quick taps and written counted separately. `missing`: `consent | verification | invite_or_waitlist | interview | written_answers | preferences | profile`. **It works for every account state**; it is the router's only source.
-WP0 change: at `id_verified` with first name, gender, interested_in, city, area or intent empty, `next_route` is `/onboarding/basics` and `missing` is `["basics"]`.
+At `id_verified` with first name, gender, interested_in, city, area or intent empty, `next_route` is `/onboarding/basics` and `missing` is `["basics"]`.
 WP9 change: a deleted account inside its 30 days gets `next_route: "/restore"` and an extra key `"hard_delete_on": date` (otherwise absent).
 
 ### Consent and entry [EXISTS]
@@ -95,7 +97,7 @@ WP9 change: a deleted account inside its 30 days gets `next_route: "/restore"` a
 
 `already_listed` is not a failure to show: call `get_waitlist()`.
 
-### `get_waitlist()` [NEW WP0] signed in
+### `get_waitlist()` [EXISTS] signed in
 → `null` or `{"city_code","gender","position_band","joined_at": ts,"admitted": bool}`. Needed so `/join` can show the honest place after a restart.
 
 ### Verification
@@ -123,14 +125,14 @@ Reads [EXISTS]: `interview_questions(id text, kind 'single'|'multi'|'scale'|'wri
 | Call [EXISTS] | Returns | Errors |
 | --- | --- | --- |
 | `save_interview_answer(question_id text, choice_ids text[]?, scale_value int?, written text?)` states id_verified, interview_done, approved, rejected, active, paused | void | `invalid_choice, too_short` (<40), `too_long` (>400) |
-| `save_preferences(items jsonb)`; items `[{"attribute","importance","value"}]` | `{"pool_size": int, "excluded_share": {attribute: num?}}`, musts only, `null` when the pool is under 20 people; warn above 0.85. WP0 adds `"matching": int?`: people who meet all musts together, `null` under 20 | `invalid_preference` |
+| `save_preferences(items jsonb)`; items `[{"attribute","importance","value"}]` | `{"pool_size": int, "excluded_share": {attribute: num?}}`, musts only, `null` when the pool is under 20 people; warn above 0.85. `"matching": int?` is the number who meet all musts together, `null` under 20 | `invalid_preference` |
 | `submit_interview()` | `{"state"}` | `wrong_step`; `incomplete` with `hint` = **JSON string** of an array: `first_name, gender, interested_in, city_code, area_id, intent, preferences, question:<id>` |
 
 `value` by attribute: `age {"min":≥21,"max":≤99}`; `height {"min":≥120,"max":≤230}`; `travel_minutes {"max":5..180}`; `intent {"any_of": intent[]}`; `diet {"any_of": [veg|eggetarian|non_veg|vegan|jain]}`; `smoking`, `drinking {"any_of": [never|sometimes|often]}`; `children {"has_children": bool?, "any_of": [yes|no|open]?}` (absent when unset); `religion`, `languages {"any_of": string[1..20]}`, each ≤ 30 characters.
 
 ### Own profile
-Read own `profiles` row [EXISTS]: `id, first_name, gender?, interested_in gender[], birth_date date?, city_code?, area_id?, intent?, job_title?, company?, education?, height_cm?, languages string[], religion?, diet?, smoking?, drinking?, has_children bool?, wants_children 'yes'|'no'|'open'?, onboarding_state, private_photos bool, paused_at ts?, invites_left int, review_note string?, created_at, updated_at`. Always name the columns; `select *` breaks in WP0, which removes `reliability, ignored_weeks, cooldown_until, is_reviewed, last_intro_at` from the member's grant (telling someone their hidden score invites gaming).
-Update by `PATCH` on: `first_name` (≤30), `gender` (once), `interested_in`, `city_code` (once), `area_id`, `intent`, `job_title` ≤60, `company` ≤60, `education` ≤80, `height_cm` 120–230, `languages`, `religion` ≤30, `diet`, `smoking`, `drinking`, `has_children`, `wants_children`, `private_photos`. Errors: `area_not_in_city` (P0001), `protected_field` (42501), 23514 for a length/range breach; from WP0 also `contains_contact_details`, `too_many_languages` (>10) and `name_locked` (first name cannot change after approval; ask support).
+Read own `profiles` row [EXISTS]: `id, first_name, gender?, interested_in gender[], birth_date date?, city_code?, area_id?, intent?, job_title?, company?, education?, height_cm?, languages string[], religion?, diet?, smoking?, drinking?, has_children bool?, wants_children 'yes'|'no'|'open'?, onboarding_state, private_photos bool, paused_at ts?, invites_left int, review_note string?, created_at, updated_at`. Always name the columns: `select *` is refused (403, `42501`), because `reliability, ignored_weeks, cooldown_until, is_reviewed, last_intro_at, is_test, suspended_at, suspend_reason, suspended_by` are not granted to members.
+Update by `PATCH` on: `first_name` (≤30), `gender` (once), `interested_in`, `city_code` (once), `area_id`, `intent`, `job_title` ≤60, `company` ≤60, `education` ≤80, `height_cm` 120–230, `languages`, `religion` ≤30, `diet`, `smoking`, `drinking`, `has_children`, `wants_children`, `private_photos`. Errors: `area_not_in_city` (P0001), `protected_field` (42501), 23514 for a length/range breach (including a language that is blank or over 30 characters), `contains_contact_details` (first name, job title, company, education, religion, languages), `too_many_languages` (>10) and `name_locked` (first name cannot change after approval; ask support).
 `private_details` own row: read `user_id, phone_e164, email?, marketing_opt_in, updated_at`; update `email, marketing_opt_in`.
 
 ### Photos and prompts [EXISTS]
@@ -284,7 +286,7 @@ Tickets are paid at the door in v1: `price_paise > 0` is shown with a note that 
 ## 9. You: settings, notifications, privacy
 | Call | Returns | Errors |
 | --- | --- | --- |
-| `set_pause(paused bool)` [EXISTS, CHANGE WP0] | `{"state"}` | WP0: `suspended` |
+| `set_pause(paused bool)` [EXISTS] | `{"state"}` | `suspended` (a member staff suspended can't resume) |
 | `register_device(fcm_token text 20..4096, platform 'ios'\|'android', app_version text?)` [EXISTS] after sign-in and on token refresh | void | `invalid_device` |
 | `unregister_device(fcm_token text)` [NEW WP2] call **before** sign-out | void | |
 | `get_notifications(before ts=null, page_size int=30)` [NEW WP2] | `[{"id": uuid, "kind": string, "title": string, "body": string, "route": string?, "at": ts, "read": bool}]` | |
@@ -354,7 +356,7 @@ Mini = {"id","first_name","gender","age","area","job_title","intent","photo_path
 | `admin_pair_action(intro_id uuid, action 'approve'\|'hold'\|'edit_note'\|'swap', swap_with uuid=null, note_for_a text=null, note_for_b text=null, keep_id uuid=null)` | `{"intro_id","status"}` | `not_found, already_sent, too_long` (220), `contains_contact_details, note_required, invalid_swap, at_cap, invalid_action` |
 | `admin_approve_all(run_id uuid, min_score num=0.75)` | `{"approved","skipped_no_note"}` | `not_found` |
 | `admin_send_drop(run_id uuid)` | `{"members","cancelled"}` | `stale_run, not_found` |
-| `engine-trigger` Edge `{"kind":"weekly"\|"manual"\|"event"\|"notes","city_code"?,"event_id"?,"intro_ids"?}` [owner, reviewer] | 202 `{"accepted": true}`; `notes`: `{"rewritten","model_notes"}` | `engine_not_configured` 503, `engine_unavailable` 502, `not_allowed` 403 |
+| `engine-trigger` Edge `{"kind":"weekly"\|"manual"\|"event"\|"notes","city_code"?,"event_id"?,"intro_ids"?,"test"?}` [owner, reviewer]; `"test": true` (only with `manual`) matches test members only, otherwise test members are never matched | 202 `{"accepted": true}`; `notes`: `{"rewritten","model_notes"}` | `engine_not_configured` 503, `engine_unavailable` 502, `not_allowed` 403 |
 
 Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, reviewer, analyst); `introductions` (owner, reviewer); `moderation_queue`; `reports` granted columns; `audit_log`, `staff_roles` (owner).
 
@@ -362,9 +364,9 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 | RPC [roles] | Returns | Errors |
 | --- | --- | --- |
 | `admin_home()` [any] WP6 | `{"queues":[{"queue":"review"\|"moderation"\|"verification"\|"safety"\|"pairs"\|"events"\|"support"\|"data_requests","count","oldest_at","overdue"}],"alerts":[{"id","kind","severity","text","at"}]}`, only queues the role may open | |
-| `admin_ack_alert(alert_id uuid)` [any] WP0 | void | |
+| `admin_ack_alert(alert_id uuid)` [any] [EXISTS] | void | `not_found` |
 | `admin_create_intro(a_id uuid, b_id uuid, note_for_a text, note_for_b text)` [owner, reviewer] WP1 hand-picked, sent at once | `{"intro_id","status"}` | `invalid_pair, note_required, too_long, contains_contact_details` |
-| `admin_runs(city_code text=null)` [owner, reviewer] WP0 | last 20 `{"id","city_code","kind","week_start","status","pool_size","pairs_proposed","approved","held","error","started_at"}` | |
+| `admin_runs(city_code text=null)` [owner, reviewer] [EXISTS] | last 20 `{"id","city_code","kind","week_start","status","pool_size","pairs_proposed","approved","held","error","started_at"}` | |
 | `admin_verification_queue()` [owner, safety] WP7 | `[{"verification_id","user_id","first_name","phone_e164","provider","step","selfie_path","attempts","failure_reason","waiting_since"}]` | |
 | `admin_verify_member(verification_id uuid, decision 'pass'\|'fail', dob date=null, legal_name text=null, doc_kind text=null, doc_last4 text=null, face_matches bool=null, reason text=null)` [owner, safety] WP7 | `{"status","state"}`; `state: "removed"` when under age | `not_pending, dob_required, last4_only, reason_required` |
 | `admin_safety_queue()` [owner, safety] WP6 | `[{"item":"report"\|"checkin","id","priority","category","opened_at","respond_by","overdue","status","assigned_to","reporter":{"id","first_name","phone_e164"}?,"reported":{"id","first_name","open_reports"}?,"date":{"date_id","venue_name","venue_address","starts_at","share_link_active"}?,"details"}]` | |
@@ -373,7 +375,7 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 | `admin_checkin_resolve(checkin_id uuid, outcome 'safe'\|'unreachable'\|'police', note text)` WP6 | void | `note_required` |
 | `admin_member_search(q text ≥2)` [owner, support, safety] WP6 | ≤25 × `{"id","first_name","age","city_code","state","suspended","is_test"}`; matches id, first name, full phone number only; audited | `too_short` |
 | `admin_member(user_id uuid)` same roles WP6 | `{"profile":{…},"account":{"phone_e164","email","created_at","last_active_at","state","suspended_at","suspend_reason","reliability","cooldown_until","is_test"},"verification":{"status","provider","completed_at","doc_last4"}?,"intros":[…],"dates":[DateCard-like],"payments":[…],"reports_by":[…],"reports_about":[…],"audit":[…]}`; audited | `not_found` |
-| `admin_suspend(user_id, reason)` / `admin_unsuspend(user_id, note)` [owner, safety] WP0 | `{"suspended"}` | `reason_required` |
+| `admin_suspend(user_id, reason)` / `admin_unsuspend(user_id, note)` [owner, safety] [EXISTS]; reason and note 5..500 | `{"suspended"}` | `reason_required, not_found, not_allowed` (lifting your own) |
 | `admin_ban(user_id, reason)` / `admin_unban(user_id, note)` [owner, safety] WP6 | `{"state","dates_cancelled","refunds"}` | `reason_required` |
 | `admin_message_member(user_id, text ≤500)` WP6 | void (in-app plus push) | |
 | `admin_refund(payment_id uuid, amount_paise int, note text)` [owner, support] WP4 | `{"refund_id","status":"pending"}` | `too_much, not_captured, note_required` |
@@ -394,4 +396,4 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 ## 13. Never callable by clients
 Service role, cron or internal only, blocked at the proxy as well: `push-send, payments-reconcile, refunds-send, email-send, ops-alert, member-access, embed-answers, purge-files, export-build, hard-delete, auth-send-sms`. `auth-verify` is reached only through the `/auth/v1/verify` rewrite. `healthz` (GET, no key) is open for the uptime monitor. Reachable by providers with a signature: `verification-webhook, razorpay-webhook`.
 
-Granted to signed-in users only because row policies call them, not for client use: `can_see_profile(target)`, `can_see_photos(target)`, `is_date_participant(p_date_id)`, `is_staff(roles)`, `current_partner_id()`. The web may call the last two for routing.
+Granted to signed-in users only because row policies call them, not for client use: `can_see_profile(target)`, `can_see_photos(target)`, `is_date_participant(p_date_id)`, `is_staff(roles)`, `current_partner_id()`, `caller_is_test()`. The web may call `is_staff` and `current_partner_id` for routing.

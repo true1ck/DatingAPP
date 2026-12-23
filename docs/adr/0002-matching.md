@@ -28,13 +28,17 @@ same ones, so a block or a report made after a run still stops the send.
 - **Ignored introductions** lower reliability by 0.1 (floor 0.5); answering raises it by 0.05.
   Two ignored weeks running pause introductions (`pause_after_ignored_weeks`). All of this is off
   (`count_ignored_intros`) until members can answer in the app, which is milestone 4.
+- **Two worlds.** A run matches real members or, when a manual run asks for it, test members
+  (`+91 00` numbers); never both. A test run releases only test pairs and the drop watch ignores it.
+- **The weekly run starts from the database** (`start_weekly_runs`), due from Wednesday 23:00 IST
+  until Thursday 19:30, so a machine that was off at 23:00 catches up.
+- **The engine has its own database role** (`mila_engine`) with column grants. It skips row-level
+  security, so the grants are its limit; it still reads interview answers and preferences.
 - **Runs are answered at once** (`202`) and carried out in the background, because a large city can
   outlast the caller's timeout. A failed run is recorded in `match_runs` with the error's type only.
 
 ## Open items
 
-- The engine connects with the database's own connection string, which can do anything. A role
-  limited to the tables it touches would narrow what a leaked string exposes.
 - The note model has never been called for real; only the rules and the fallback are tested.
   Read the first few dozen notes before switching review off for a city.
 - `require_pair_review` should stay on until real runs have been reviewed for several weeks.

@@ -13,7 +13,14 @@ can reach, a modified client can reach too.
   Service-role code (Edge Functions, the engine) writes what clients may not.
 - **Errors** are raised as `errcode 'P0001'`, `message = <code>`, `detail = <sentence for people>`.
   Clients switch on the code and may show the sentence.
-- **Server configuration** in `app_config` is private unless `is_public`.
+- **Server configuration** in `app_config` is private unless `is_public`; clients read the public
+  part through `get_public_config`.
+- **A server is production unless it says `local` or `ci`.** Only then may a vendor be replaced,
+  and only by pointing the normal code at `tools/fakes`. There are no dry-run branches.
+- **Test accounts** (`+91 00`, never issued) and test cafés and events are walled off from real
+  ones by row policies and triggers.
+- **Members don't see how they are scored** (reliability, ignored weeks, review marks) or the
+  staff's suspension notes.
 
 `supabase/tests/010_security_model.sql` fails if a new table lacks RLS, a client role gains a
 table-wide write grant, or a definer function forgets its `search_path`.
@@ -58,8 +65,9 @@ table-wide write grant, or a definer function forgets its `search_path`.
 
 ## Open items
 
-- No verification provider is chosen. Only the `sandbox` stand-in exists, and it must not be
-  configured in production.
+- No verification provider is chosen. Only the `sandbox` stand-in exists; production refuses it.
+- `pg_net` leaves its request queue and responses readable by any database login, so the cron
+  secret is briefly visible to `mila_engine` there. Members and visitors cannot run SQL.
 - Rekognition, OpenAI embeddings and MSG91 have never been called for real. In particular the
   Rekognition label names in `_shared/moderation.ts` need checking against live responses.
 - The plan asks for a 15-minute lock after 5 wrong codes for a number. Supabase's auth hooks

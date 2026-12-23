@@ -25,8 +25,25 @@ python3.12 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.lock && pip install --no-deps -e .
 export DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
 python scripts/fake_city.py --size 200        # made-up members
-python -m mila_engine.run --city blr
+python -m mila_engine.run --city blr --kind manual --test
 ```
+
+The made-up members have `+91 00` numbers, so they are test accounts: a weekly run leaves them out
+and only `--kind manual --test` matches them.
+
+## Database role
+
+The engine needs only the `mila_engine` role, which the migrations create with no password. It
+reads the columns it scores with (no names, contact details or private tables) and writes runs,
+pools, scores and introductions. `fake_city.py` creates accounts, so it needs the owner's URL.
+
+```sh
+psql "$DATABASE_URL" -c "alter role mila_engine password 'local-only'"
+export DATABASE_URL=postgresql://mila_engine:local-only@127.0.0.1:54322/postgres
+```
+
+A query that reads a new table or column needs a grant for this role in a migration.
+`npm run e2e:matching` runs the engine as `mila_engine`, so a missing grant fails there.
 
 To let the admin tool start runs, also serve the API, with the `ENGINE_SECRET` the functions use:
 
