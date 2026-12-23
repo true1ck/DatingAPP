@@ -1,0 +1,20 @@
+# Answers for a throwaway test install:
+#   sudo MILA_ENV_FILE=/tmp/mila-test/.env deploy/mila setup --answers answers --internal-tls
+# Copy this file, set MILA_DATA and the two paths to real ones. Nothing here is secret.
+MILA_DOMAIN='app.mila.test'
+MILA_API_DOMAIN='api.mila.test'
+OWNER_EMAIL='owner@mila.test'
+SUPPORT_EMAIL='support@mila.test'
+PRIVACY_NAME='Test Privacy'
+PRIVACY_EMAIL='privacy@mila.test'
+GRIEVANCE_NAME='Test Grievance'
+GRIEVANCE_EMAIL='grievance@mila.test'
+MILA_PROJECT='mila-ci'
+MILA_DATA='/tmp/mila-test/data'
+BACKUP_LOCAL='/tmp/mila-test/backups'
+# A mail catcher instead of a mail server, for the sign-in link checks.
+SMTP_HOST='mail'
+SMTP_PORT='1025'
+SMTP_ADMIN_EMAIL='staff@mila.test'
+# Stand-ins and local ports, test installs only.
+MILA_EXTRA_COMPOSE='/opt/mila/deploy/test/compose.ci.yml'

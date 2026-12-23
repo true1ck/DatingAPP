@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# The whole proof on a throwaway install (project mila-ci), as CI runs it:
+# set up from nothing, database tests, the public door, the end-to-end scripts,
+# back up, destroy, restore, and the same images without any stand-in.
+#
+#   sudo deploy/test/run.sh <empty work folder>
+#
+# Needs Docker, the repository's npm packages (npm ci) with Playwright's
+# Chromium, certutil, and ENGINE_PYTHON (a Python with services/engine
+# installed). It adds app.mila.test and api.mila.test to /etc/hosts and trusts
+# the install's own certificate authority, and undoes both at the end.
+# MILA_CI_EXTRA_COMPOSE adds Compose files (e.g. a build mirror); KEEP=1 leaves
+# the install running.
+set -euo pipefail
+
+test_dir=$(cd "$(dirname "$0")" && pwd)
+deploy=$(dirname "$test_dir")
+repo=$(dirname "$deploy")
+work=${1:?usage: run.sh <work folder>}
+mkdir -p "$work"
+work=$(cd "$work" && pwd)
+project=mila-ci
+export MILA_ENV_FILE="$work/mila.env"
+export SUPABASE_TELEMETRY_DISABLED=1 DO_NOT_TRACK=1 NEXT_TELEMETRY_DISABLED=1
+nss="sql:$HOME/.pki/nssdb"
+hosts_line='127.0.0.1 app.mila.test api.mila.test # mila-deploy-test'
+
+mila() { "$deploy/mila" "$@"; }
+step() { printf '\n######## %s\n' "$*"; }
+value() { sed -n "s/^$1='\(.*\)'$/\1/p" "$MILA_ENV_FILE"; }
+extra() { sed -i "s|^MILA_EXTRA_COMPOSE=.*|MILA_EXTRA_COMPOSE='$1'|" "$MILA_ENV_FILE"; }
+db() { docker exec "$project-db-1" psql -U postgres -h 127.0.0.1 -v ON_ERROR_STOP=1 -At -c "$1"; }
+counts() {
+  db "select (select count(*) from auth.users) || ' users, ' || (select count(*) from public.profiles)
+    || ' profiles, ' || (select count(*) from storage.objects) || ' files, '
+    || (select count(*) from public.staff_roles) || ' staff'"
+}
+trust_ca() {
+  export NODE_EXTRA_CA_CERTS="$work/data/state/test-ca.crt"
+  mkdir -p "$HOME/.pki/nssdb"
+  certutil -L -d "$nss" >/dev/null 2>&1 || certutil -N -d "$nss" --empty-password
+  certutil -D -d "$nss" -n mila-deploy-test >/dev/null 2>&1 || true
+  certutil -A -d "$nss" -t "C,," -n mila-deploy-test -i "$NODE_EXTRA_CA_CERTS"
+}
+
+[ "$(id -u)" = 0 ] || { echo "run with sudo" >&2; exit 1; }
+if [ ! -f "$MILA_ENV_FILE" ] && [ -n "$(docker ps -aq --filter "label=com.docker.compose.project=$project")" ]; then
+  echo "a $project install from another folder exists; remove it first" >&2
+  exit 1
+fi
+
+added_hosts=
+finish() {
+  local status=$?
+  if [ $status != 0 ] && [ -f "$MILA_ENV_FILE" ]; then
+    mila status || true
+    for service in functions auth web caddy; do
+      echo "--- $service"
+      docker logs --tail 40 "$project-$service-1" 2>&1 || true
+    done
+  fi
+  if [ -z "${KEEP:-}" ]; then
+    if [ -f "$MILA_ENV_FILE" ]; then mila down -v >/dev/null 2>&1 || true; fi
+    rm -rf "$work/data" "$work/backups" "$work/mila.env" "$work/written-down"
+    certutil -D -d "$nss" -n mila-deploy-test >/dev/null 2>&1 || true
+    if [ -n "$added_hosts" ]; then sed -i '/# mila-deploy-test$/d' /etc/hosts; fi
+  fi
+  exit $status
+}
+trap finish EXIT
+
+export no_proxy="${no_proxy:+$no_proxy,}app.mila.test,api.mila.test"
+export NO_PROXY="$no_proxy"
+if ! getent hosts app.mila.test >/dev/null; then
+  echo "$hosts_line" >>/etc/hosts
+  added_hosts=1
+fi
+
+step "Static checks"
+"$test_dir/check.sh"
+
+step "Set up from nothing"
+overlays="$test_dir/compose.ci.yml${MILA_CI_EXTRA_COMPOSE:+,$MILA_CI_EXTRA_COMPOSE}"
+sed -e "s|^MILA_DATA=.*|MILA_DATA='$work/data'|" \
+  -e "s|^BACKUP_LOCAL=.*|BACKUP_LOCAL='$work/backups'|" \
+  -e "s|^MILA_EXTRA_COMPOSE=.*|MILA_EXTRA_COMPOSE='$overlays'|" \
+  "$test_dir/answers.example" >"$work/answers"
+mila setup --answers "$work/answers" --internal-tls
+trust_ca
+step "Setup again changes nothing"
+before=$(sha256sum "$MILA_ENV_FILE")
+mila setup --answers "$work/answers" --internal-tls >"$work/setup-again.log" 2>&1 ||
+  { cat "$work/setup-again.log"; exit 1; }
+[ "$(sha256sum "$MILA_ENV_FILE")" = "$before" ] || { echo "setup changed the settings" >&2; exit 1; }
+grep -q ' 0 migration(s) applied' "$work/setup-again.log"
+trust_ca
+mila doctor >"$work/doctor.log" || true
+cat "$work/doctor.log"
+# The only fault a test install may have is its stand-ins.
+if grep '^FAIL' "$work/doctor.log" | grep -v 'no stand-ins'; then exit 1; fi
+
+step "Database tests on the production database image"
+db "delete from vault.secrets where name in ('project_url', 'cron_secret')" >/dev/null
+(cd "$repo" && SEND_SMS_HOOK_SECRET=$(value SEND_SMS_HOOK_SECRET) npx supabase test db \
+  --db-url "postgresql://postgres:$(value POSTGRES_PASSWORD)@127.0.0.1:55422/postgres?sslmode=disable")
+mila migrate
+
+step "The public door"
+node "$test_dir/check.mjs"
+
+step "End-to-end scripts"
+"$test_dir/e2e.sh" phone_sign_in onboarding matching
+"$test_dir/e2e.sh" web_sign_in
+
+step "Test members"
+mila seed-test --count 4
+member=$(node "$test_dir/production.mjs" member)
+echo "$member"
+rows=$(counts)
+
+step "Back up, destroy, restore"
+mila backup --dump
+value BACKUP_PASSWORD >"$work/written-down"
+chmod 600 "$work/written-down"
+mila down -v
+rm -rf "$work/data" "$MILA_ENV_FILE"
+RESTIC_PASSWORD=$(cat "$work/written-down") "$deploy/mila" restore --from "$work/backups" --yes
+trust_ca
+[ "$(counts)" = "$rows" ] || { echo "rows differ: before '$rows', after '$(counts)'" >&2; exit 1; }
+[ "$(node "$test_dir/production.mjs" member)" = "$member" ] ||
+  { echo "the test member's data differs after the restore" >&2; exit 1; }
+echo "ok    restored: $rows; the test member's photo is byte for byte the same"
+mila restore drill
+node "$test_dir/check.mjs"
+
+step "The same images without stand-ins"
+extra "${MILA_CI_EXTRA_COMPOSE:-}"
+mila up
+mila doctor | tee "$work/doctor.log"
+if grep '^FAIL' "$work/doctor.log"; then exit 1; fi
+node "$test_dir/production.mjs" member refuses
+# (A pipe into grep -q would fail under pipefail once grep stops reading.)
+logs=$(docker logs "$project-functions-1" 2>&1)
+grep -q sms_failed <<<"$logs"
+if grep -q 'dry run' <<<"$logs"; then
+  echo "a dry-run SMS in production mode" >&2
+  exit 1
+fi
+
+step "Remove the test members"
+mila purge-test --yes
+[ "$(db "select count(*) from auth.users where phone like '9100%'")" = 0 ]
+
+step "All checks passed"

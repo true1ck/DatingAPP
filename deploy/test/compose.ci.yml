@@ -1,0 +1,28 @@
+# Only for a throwaway test install (--internal-tls): stand-ins for the SMS and
+# identity vendors, a mail catcher, and ports on this machine for the end-to-end
+# scripts. `mila` refuses extra Compose files on a real install.
+services:
+  db:
+    ports: ["127.0.0.1:55422:5432"]
+
+  api-gw:
+    ports: ["127.0.0.1:55421:8000"]
+    networks:
+      default:
+        # The end-to-end scripts point the database at the CLI stack's gateway name.
+        aliases: [supabase_kong_mila]
+
+  mail:
+    image: axllent/mailpit:v1.31.3
+    ports: ["127.0.0.1:55424:8025"]
+
+  functions:
+    environment:
+      MILA_ENV: ci
+      ALLOW_STAND_INS: "yes"
+      STAND_IN_SMS: "yes"
+      STAND_IN_VERIFICATION: "yes"
+      SMS_DRY_RUN: "true"
+      VERIFICATION_PROVIDER: sandbox
+      # Any value the test harness can read will do; this one is generated.
+      SANDBOX_WEBHOOK_SECRET: ${CRON_SECRET}

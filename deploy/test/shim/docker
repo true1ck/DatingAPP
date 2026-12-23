@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# The end-to-end scripts name the CLI stack's containers; point them at the
+# test install's instead.
+args=()
+for arg in "$@"; do
+  case $arg in
+    supabase_db_mila) arg=$MILA_SHIM_PROJECT-db-1 ;;
+    supabase_edge_runtime_mila) arg=$MILA_SHIM_PROJECT-functions-1 ;;
+  esac
+  args+=("$arg")
+done
+PATH=${PATH#"$MILA_SHIM_DIR:"} exec docker "${args[@]}"
