@@ -1,4 +1,21 @@
 {
+  "authBack": "Back",
   "authPhoneTitle": "Your phone number",
-  "authCodeTitle": "Enter the code"
+  "authPhoneHelp": "We'll text you a code to sign you in.",
+  "authPhoneLabel": "Mobile number",
+  "authPhoneInvalid": "Enter a 10-digit mobile number.",
+  "authLegal": "By continuing you agree to our terms and have read the privacy notice.",
+  "authTerms": "Terms",
+  "authPrivacy": "Privacy notice",
+  "authSendCode": "Send code",
+  "authCodeTitle": "Enter the code",
+  "authCodeSentTo": "We sent it to {number}.",
+  "@authCodeSentTo": {"placeholders": {"number": {"type": "String"}}},
+  "authCodeLabel": "Code from the SMS",
+  "authVerify": "Sign in",
+  "authResendIn": "You can ask for a new code in {seconds} s",
+  "@authResendIn": {"placeholders": {"seconds": {"type": "int"}}},
+  "authResend": "Send a new code",
+  "authChangeNumber": "Change number",
+  "authTooManyCodes": "Too many wrong codes. Wait 15 minutes, then try again."
 }
