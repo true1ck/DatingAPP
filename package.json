@@ -6,6 +6,7 @@
   },
   "workspaces": [
     "apps/web",
+    "packages/copy",
     "packages/db-types"
   ],
   "scripts": {
@@ -22,13 +23,15 @@
     "web:typecheck": "npm run typecheck --workspace apps/web",
     "web:build": "npm run build --workspace apps/web",
     "e2e:phone": "node scripts/e2e/phone_sign_in.mjs",
-    "e2e:web": "node scripts/e2e/web_sign_in.mjs",
+    "e2e:web": "node scripts/e2e/web_sign_in.mjs && node scripts/e2e/web/pages.mjs",
     "e2e:onboarding": "node scripts/e2e/onboarding.mjs",
     "e2e:matching": "node scripts/e2e/matching.mjs",
-    "e2e:intros": "node scripts/e2e/intros.mjs"
+    "e2e:intros": "node scripts/e2e/intros.mjs",
+    "e2e:date": "node scripts/e2e/date.mjs"
   },
   "devDependencies": {
-    "supabase": "2.122.1",
-    "playwright": "1.63.0"
+    "@axe-core/playwright": "4.14.1",
+    "playwright": "1.63.0",
+    "supabase": "2.122.1"
   }
 }

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- packages/design-tokens/tokens.json -->
+    <color name="mila_black">#0A0A0A</color>
+    <color name="mila_accent">#FF4D2E</color>
+</resources>

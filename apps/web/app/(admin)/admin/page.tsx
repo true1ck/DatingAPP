@@ -1,22 +1,188 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { button, textLink } from "@/components/button";
+import { Figures } from "@/components/figures";
+import { ErrorNotice } from "@/components/notice";
+import { PageHead } from "@/components/page-head";
+import { SubmitButton } from "@/components/submit-button";
+import {
+  EDIT_QUEUE_LIMIT,
+  PROFILE_QUEUE_LIMIT,
+  type ModerationItem,
+  type ReviewProfile,
+} from "@/lib/admin/review";
+import type { RunSummary } from "@/lib/admin/matches";
 import { requireStaff } from "@/lib/auth";
+import { errorText, rpcCode } from "@/lib/errors";
+import { formatDate, formatDateTime, waitingFor, words } from "@/lib/format";
+import { hasRole, reviewerRoles } from "@/lib/roles";
+import { createClient } from "@/lib/supabase/server";
+import { acknowledgeAlert } from "./actions";
 
-export default async function AdminHome() {
+export const metadata: Metadata = { title: "Overview" };
+
+type Client = Awaited<ReturnType<typeof createClient>>;
+
+const fail = (what: string, code: string | undefined): never => {
+  throw new Error(`${what} failed: ${code}`);
+};
+
+const capped = (count: number, limit: number) => (count >= limit ? `${limit}+` : String(count));
+
+/** What a reviewer has waiting. */
+async function reviewerView(supabase: Client) {
+  const [profiles, edits, pairs, runs] = await Promise.all([
+    supabase.rpc("admin_review_queue"),
+    supabase.rpc("admin_moderation_queue"),
+    supabase.from("introductions").select("id", { count: "exact", head: true }).eq("status", "proposed"),
+    supabase.rpc("admin_runs"),
+  ]);
+  if (profiles.error) fail("admin_review_queue", profiles.error.code);
+  if (edits.error) fail("admin_moderation_queue", edits.error.code);
+  if (pairs.error) fail("introductions", pairs.error.code);
+  if (runs.error) fail("admin_runs", runs.error.code);
+
+  const profileQueue = profiles.data as unknown as ReviewProfile[];
+  const editQueue = edits.data as unknown as ModerationItem[];
+  // Newest first, so the first of each city is its latest.
+  const latest = (runs.data as unknown as RunSummary[]).filter(
+    (run, i, all) => all.findIndex((r) => r.city_code === run.city_code) === i,
+  );
+  return { profileQueue, editQueue, pairs: pairs.count ?? 0, latest };
+}
+
+export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   // Layouts don't re-run on every navigation, so each page checks for itself.
-  await requireStaff();
+  const viewer = await requireStaff();
+  const params = await searchParams;
+  const supabase = await createClient();
+
+  const alerts = await supabase
+    .from("ops_alerts")
+    .select("id, severity, text, created_at, acked_at")
+    .is("resolved_at", null)
+    .order("severity")
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (alerts.error) throw new Error(`ops_alerts failed: ${rpcCode(alerts.error)}`);
+
+  const view = hasRole(viewer.roles, reviewerRoles) ? await reviewerView(supabase) : null;
+  const problem = errorText({}, params.error);
+  const oldest = (since: string | undefined) =>
+    since ? `oldest waiting ${waitingFor(since)}` : "nothing waiting";
+
   return (
-    <nav>
-      <ul className="list-disc pl-5">
-        <li>
-          <Link href="/admin/review">Profile review</Link>
-        </li>
-        <li>
-          <Link href="/admin/edits">Edits and flags</Link>
-        </li>
-        <li>
-          <Link href="/admin/matches">Match review</Link>
-        </li>
-      </ul>
-    </nav>
+    <div className="space-y-8">
+      <PageHead context={formatDate(new Date().toISOString())} title="Overview" />
+      {params.denied ? <ErrorNotice>Your role can&apos;t open that page.</ErrorNotice> : null}
+      {problem ? <ErrorNotice>{problem}</ErrorNotice> : null}
+
+      {view ? (
+        <>
+          <Figures
+            items={[
+              {
+                value: capped(view.profileQueue.length, PROFILE_QUEUE_LIMIT),
+                label: "profiles to review",
+                note: oldest(view.profileQueue[0]?.submitted_at),
+              },
+              {
+                value: capped(view.editQueue.length, EDIT_QUEUE_LIMIT),
+                label: "edits and flags",
+                note: oldest(view.editQueue[0]?.created_at),
+              },
+              { value: view.pairs, label: "pairs to review", urgent: view.pairs > 0 },
+              { value: alerts.data.length, label: "open alerts" },
+            ]}
+          />
+          <p className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <Link href="/admin/review" className={textLink}>
+              Review profiles
+            </Link>
+            <Link href="/admin/edits" className={textLink}>
+              Check edits and flags
+            </Link>
+            <Link href="/admin/matches" className={textLink}>
+              Review matches
+            </Link>
+          </p>
+
+          <section aria-labelledby="runs">
+            <h2 id="runs" className="mb-2 font-serif text-[28px]">
+              Latest matching runs
+            </h2>
+            {view.latest.length === 0 ? (
+              <p className="text-sm text-ink2">Nothing has run yet.</p>
+            ) : (
+              <table className="table text-sm">
+                <thead>
+                  <tr>
+                    <th scope="col">City</th>
+                    <th scope="col">Week of</th>
+                    <th scope="col">State</th>
+                    <th scope="col">Proposed</th>
+                    <th scope="col">Approved</th>
+                    <th scope="col">Held</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.latest.map((run) => (
+                    <tr key={run.id}>
+                      <td data-label="City">
+                        <Link href={`/admin/matches?city=${run.city_code}`} className={textLink}>
+                          {run.city_code.toUpperCase()}
+                        </Link>
+                      </td>
+                      <td data-label="Week of">{formatDate(run.week_start ?? run.started_at)}</td>
+                      <td data-label="State" className={run.status === "failed" ? "text-danger" : ""}>
+                        {words(run.status)}
+                      </td>
+                      <td data-label="Proposed">{run.pairs_proposed ?? 0}</td>
+                      <td data-label="Approved">{run.approved}</td>
+                      <td data-label="Held">{run.held}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        </>
+      ) : null}
+
+      <section aria-labelledby="alerts">
+        <h2 id="alerts" className="mb-2 font-serif text-[28px]">
+          Alerts
+        </h2>
+        {alerts.data.length === 0 ? (
+          <p className="text-sm text-ink2">No open alerts.</p>
+        ) : (
+          <ul className="border-t border-ink">
+            {alerts.data.map((alert) => (
+              <li
+                key={alert.id}
+                className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-3"
+              >
+                <div className="min-w-0">
+                  <p className={alert.severity === "p0" ? "font-medium text-danger" : ""}>
+                    {alert.severity === "p0" ? "Urgent: " : ""}
+                    {alert.text}
+                  </p>
+                  <p className="text-xs text-ink2">
+                    {formatDateTime(alert.created_at)}
+                    {alert.acked_at ? ` · acknowledged ${formatDateTime(alert.acked_at)}` : ""}
+                  </p>
+                </div>
+                {alert.acked_at ? null : (
+                  <form action={acknowledgeAlert}>
+                    <input type="hidden" name="alert_id" value={alert.id} />
+                    <SubmitButton className={button.quiet}>Acknowledge</SubmitButton>
+                  </form>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
   );
 }

@@ -3,6 +3,16 @@ allprojects {
         google()
         mavenCentral()
     }
+    // razorpay_flutter asks for checkout 1.6.+, which asks for the newest
+    // standard-core. Pinned, so that one commit always builds the same app.
+    // Raise these together when razorpay_flutter is upgraded.
+    configurations.configureEach {
+        resolutionStrategy.force(
+            "com.razorpay:checkout:1.6.41",
+            "com.razorpay:standard-core:1.7.23",
+            "com.razorpay:core:1.0.23",
+        )
+    }
 }
 
 val newBuildDir: Directory =

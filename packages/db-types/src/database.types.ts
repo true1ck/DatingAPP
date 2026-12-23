@@ -275,14 +275,14 @@ isOneToOne: false
                   ]
                 },"dates": {
                   Row: {
-                    "a_showed": boolean | null,"b_showed": boolean | null,"cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"created_at": string,"held_by": string | null,"held_until": string | null,"id": string,"intro_id": string,"meet_again_both": boolean | null,"offered_slot_ids": (string)[],"payer_id": string | null,"slot_id": string | null,"status": Database["public"]['Enums']["date_status"],"updated_at": string
+                    "a_showed": boolean | null,"b_showed": boolean | null,"book_by": string | null,"cancel_kind": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"confirmed_at": string | null,"created_at": string,"held_by": string | null,"held_until": string | null,"id": string,"intro_id": string,"meet_again_both": boolean | null,"mutual_at": string | null,"no_slots_since": string | null,"offered_slot_ids": (string)[],"offers_round": number,"pay_by": string | null,"payer_id": string | null,"picked_by": string | null,"slot_id": string | null,"status": Database["public"]['Enums']["date_status"],"times_requested": number,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "a_showed"?: boolean | null,"b_showed"?: boolean | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id": string,"meet_again_both"?: boolean | null,"offered_slot_ids": (string)[],"payer_id"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"updated_at"?: string
+                    "a_showed"?: boolean | null,"b_showed"?: boolean | null,"book_by"?: string | null,"cancel_kind"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id": string,"meet_again_both"?: boolean | null,"mutual_at"?: string | null,"no_slots_since"?: string | null,"offered_slot_ids": (string)[],"offers_round"?: number,"pay_by"?: string | null,"payer_id"?: string | null,"picked_by"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"times_requested"?: number,"updated_at"?: string
                   }
                   Update: {
-                    "a_showed"?: boolean | null,"b_showed"?: boolean | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id"?: string,"meet_again_both"?: boolean | null,"offered_slot_ids"?: (string)[],"payer_id"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"updated_at"?: string
+                    "a_showed"?: boolean | null,"b_showed"?: boolean | null,"book_by"?: string | null,"cancel_kind"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id"?: string,"meet_again_both"?: boolean | null,"mutual_at"?: string | null,"no_slots_since"?: string | null,"offered_slot_ids"?: (string)[],"offers_round"?: number,"pay_by"?: string | null,"payer_id"?: string | null,"picked_by"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"times_requested"?: number,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -324,6 +324,18 @@ isOneToOne: false
     },{
       foreignKeyName: "dates_payer_id_fkey"
       columns: ["payer_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_picked_by_fkey"
+      columns: ["picked_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_picked_by_fkey"
+      columns: ["picked_by"]
 isOneToOne: false
       referencedRelation: "public_profiles"
       referencedColumns: ["id"]
@@ -1425,14 +1437,14 @@ isOneToOne: false
                   ]
                 },"venue_slots": {
                   Row: {
-                    "booked": number,"capacity": number,"duration_min": number,"id": string,"starts_at": string,"venue_id": string
+                    "booked": number,"cancelled_at": string | null,"capacity": number,"duration_min": number,"id": string,"starts_at": string,"venue_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "booked"?: number,"capacity"?: number,"duration_min"?: number,"id"?: string,"starts_at": string,"venue_id": string
+                    "booked"?: number,"cancelled_at"?: string | null,"capacity"?: number,"duration_min"?: number,"id"?: string,"starts_at": string,"venue_id": string
                   }
                   Update: {
-                    "booked"?: number,"capacity"?: number,"duration_min"?: number,"id"?: string,"starts_at"?: string,"venue_id"?: string
+                    "booked"?: number,"cancelled_at"?: string | null,"capacity"?: number,"duration_min"?: number,"id"?: string,"starts_at"?: string,"venue_id"?: string
                   }
                   Relationships: [
                     {
@@ -1445,14 +1457,14 @@ isOneToOne: false
                   ]
                 },"venues": {
                   Row: {
-                    "address": string,"area_id": string,"city_code": string,"created_at": string,"first_date_menu": string | null,"id": string,"is_active": boolean,"is_test": boolean,"location": unknown,"name": string,"partner_id": string | null
+                    "address": string,"area_id": string,"city_code": string,"created_at": string,"first_date_menu": string | null,"id": string,"is_active": boolean,"is_test": boolean,"location": unknown,"name": string,"partner_id": string | null,"photo_path": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "address": string,"area_id": string,"city_code": string,"created_at"?: string,"first_date_menu"?: string | null,"id"?: string,"is_active"?: boolean,"is_test"?: boolean,"location"?: unknown,"name": string,"partner_id"?: string | null
+                    "address": string,"area_id": string,"city_code": string,"created_at"?: string,"first_date_menu"?: string | null,"id"?: string,"is_active"?: boolean,"is_test"?: boolean,"location"?: unknown,"name": string,"partner_id"?: string | null,"photo_path"?: string | null
                   }
                   Update: {
-                    "address"?: string,"area_id"?: string,"city_code"?: string,"created_at"?: string,"first_date_menu"?: string | null,"id"?: string,"is_active"?: boolean,"is_test"?: boolean,"location"?: unknown,"name"?: string,"partner_id"?: string | null
+                    "address"?: string,"area_id"?: string,"city_code"?: string,"created_at"?: string,"first_date_menu"?: string | null,"id"?: string,"is_active"?: boolean,"is_test"?: boolean,"location"?: unknown,"name"?: string,"partner_id"?: string | null,"photo_path"?: string | null
                   }
                   Relationships: [
                     {
@@ -1571,6 +1583,9 @@ isOneToOne: false
 "admin_send_drop":
 { Args: { "run_id": string }; Returns: Json
                            },
+"admin_slot_cancel":
+{ Args: { "reason": string,"slot_id": string }; Returns: Json
+                           },
 "admin_suspend":
 { Args: { "reason": string,"user_id": string }; Returns: Json
                            },
@@ -1579,6 +1594,21 @@ isOneToOne: false
                            },
 "admin_unsuspend":
 { Args: { "note": string,"user_id": string }; Returns: Json
+                           },
+"admin_venue_json":
+{ Args: { "p_venue_id": string }; Returns: Json
+                           },
+"admin_venue_save":
+{ Args: { "venue": Json }; Returns: Json
+                           },
+"admin_venue_slots":
+{ Args: { "from"?: string,"venue_id": string }; Returns: Json
+                           },
+"admin_venue_slots_bulk":
+{ Args: { "capacity": number,"duration_min"?: number,"from_date": string,"times": (string)[],"venue_id": string,"weekdays": (number)[],"weeks": number }; Returns: Json
+                           },
+"admin_venues":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "admit_all_waitlists":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -1592,6 +1622,9 @@ isOneToOne: false
 "audit":
 { Args: { "p_action": string,"p_actor_kind": string,"p_meta"?: Json,"p_target_id"?: string,"p_target_type"?: string }; Returns: undefined
                            },
+"book_date":
+{ Args: { "date_id": string,"slot_id": string }; Returns: Json
+                           },
 "caller_is_test":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -1600,6 +1633,12 @@ isOneToOne: false
                            },
 "can_see_profile":
 { Args: { "target": string }; Returns: boolean
+                           },
+"cancel_booking":
+{ Args: { "p_canceller"?: string,"p_date_id": string,"p_kind": string,"p_reason"?: string }; Returns: undefined
+                           },
+"cancel_date":
+{ Args: { "date_id": string,"expected_refund"?: string,"reason"?: string }; Returns: Json
                            },
 "cancel_stale_intros":
 { Args: { "p_city": string,"p_test"?: boolean,"p_week_start": string }; Returns: number
@@ -1612,6 +1651,9 @@ isOneToOne: false
                            },
 "check_main_photo":
 { Args: { "p_user_id": string }; Returns: undefined
+                           },
+"check_slot_supply":
+{ Args: { "p_city": string,"p_now"?: string }; Returns: number
                            },
 "claim_alerts":
 { Args: { "p_limit"?: number }; Returns: {
@@ -1643,6 +1685,9 @@ isOneToOne: false
 "close_expired_intros":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
+"confirm_booking":
+{ Args: { "p_actor"?: string,"p_date_id": string }; Returns: undefined
+                           },
 "consume_rate_limit":
 { Args: { "p_bucket": string,"p_limit": number,"p_user_id": string,"p_window_seconds": number }; Returns: boolean
                            },
@@ -1654,6 +1699,24 @@ isOneToOne: false
                            },
 "current_partner_id":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"date_card":
+{ Args: { "p_date_id": string,"p_viewer": string }; Returns: Json
+                           },
+"date_chat_state":
+{ Args: { "p_date_id": string,"p_user_id": string }; Returns: Record<string, unknown>
+                           },
+"date_clock":
+{ Args: { "p_now"?: string }; Returns: Json
+                           },
+"date_members":
+{ Args: { "p_date_id": string }; Returns: string[]
+                           },
+"date_options":
+{ Args: { "p_date_id": string,"p_viewer": string }; Returns: Json
+                           },
+"date_payer":
+{ Args: { "p_other": string,"p_picker": string }; Returns: string
                            },
 "delete_photo":
 { Args: { "photo_id": string }; Returns: string
@@ -1672,6 +1735,15 @@ isOneToOne: false
                            },
 "format_when":
 { Args: { "p_at": string }; Returns: string
+                           },
+"get_date":
+{ Args: { "date_id": string }; Returns: Json
+                           },
+"get_date_options":
+{ Args: { "date_id": string }; Returns: Json
+                           },
+"get_dates":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_notifications":
 { Args: { "before"?: string,"page_size"?: number }; Returns: Json
@@ -1699,6 +1771,9 @@ isOneToOne: false
                            },
 "has_core_consent":
 { Args: { "p_user_id": string }; Returns: boolean
+                           },
+"has_date_near":
+{ Args: { "p_at": string,"p_except_intro": string,"p_user_id": string }; Returns: boolean
                            },
 "has_upcoming_date":
 { Args: { "p_user_id": string }; Returns: boolean
@@ -1748,6 +1823,40 @@ isOneToOne: false
 "jsonb_int":
 { Args: { "p": Json }; Returns: number
                            },
+"lock_my_date":
+{ Args: { "p_date_id": string,"p_user_id": string }; Returns: {
+              "a_showed": boolean | null,
+"b_showed": boolean | null,
+"book_by": string | null,
+"cancel_kind": string | null,
+"cancel_reason": string | null,
+"cancelled_at": string | null,
+"cancelled_by": string | null,
+"confirmed_at": string | null,
+"created_at": string,
+"held_by": string | null,
+"held_until": string | null,
+"id": string,
+"intro_id": string,
+"meet_again_both": boolean | null,
+"mutual_at": string | null,
+"no_slots_since": string | null,
+"offered_slot_ids": (string)[],
+"offers_round": number,
+"pay_by": string | null,
+"payer_id": string | null,
+"picked_by": string | null,
+"slot_id": string | null,
+"status": Database["public"]['Enums']["date_status"],
+"times_requested": number,
+"updated_at": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "dates"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
 "mark_drop_seen":
 { Args: { "run_id": string }; Returns: undefined
                            },
@@ -1789,14 +1898,28 @@ isOneToOne: false
 "notify_admitted":
 { Args: { "p_joined_at": string,"p_phone": string }; Returns: undefined
                            },
+"open_slots":
+{ Args: { "p_intro_id": string }; Returns: {
+              "part": string,"slot_id": string,"starts_at": string,"travel": number,"venue_id": string
+            }[]
+                           },
 "orphan_photo_uploads":
 { Args: { "p_limit"?: number }; Returns: string[]
+                           },
+"other_of_date":
+{ Args: { "p_date_id": string,"p_user_id": string }; Returns: string
+                           },
+"owes_date_pass":
+{ Args: { "p_user_id": string }; Returns: boolean
                            },
 "pair_is_blocked":
 { Args: { "p_one": string,"p_two": string }; Returns: boolean
                            },
 "pair_is_excluded":
 { Args: { "p_one": string,"p_two": string }; Returns: boolean
+                           },
+"payments_on":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "pending_embeddings":
 { Args: { "p_limit"?: number }; Returns: {
@@ -1809,8 +1932,14 @@ isOneToOne: false
 "photo_upload_allowed":
 { Args: { "p_user_id": string }; Returns: undefined
                            },
+"pick_slots":
+{ Args: { "p_exclude"?: (string)[],"p_intro_id": string }; Returns: (string)[]
+                           },
 "preference_is_valid":
 { Args: { "p_attribute": string,"p_value": Json }; Returns: boolean
+                           },
+"public_file_url":
+{ Args: { "p_bucket": string,"p_path": string }; Returns: string
                            },
 "queue_for_review":
 { Args: { "p_item_id": string,"p_item_type": string,"p_labels"?: Json,"p_reason": string,"p_user_id": string }; Returns: undefined
@@ -1836,17 +1965,32 @@ isOneToOne: false
 "redeem_code":
 { Args: { "code": string }; Returns: Json
                            },
+"refund_due":
+{ Args: { "p_canceller": string,"p_date_id": string }; Returns: string
+                           },
+"refund_json":
+{ Args: { "p_payment_id": string }; Returns: Json
+                           },
 "register_device":
 { Args: { "app_version"?: string,"fcm_token": string,"platform": string }; Returns: undefined
                            },
 "register_photo":
 { Args: { "p_has_face"?: boolean,"p_labels"?: Json,"p_matches_selfie"?: boolean,"p_moderation": Database["public"]['Enums']["moderation_status"],"p_path": string,"p_photo_id": string,"p_position": number,"p_user_id": string }; Returns: Json
                            },
+"release_slot":
+{ Args: { "date_id": string }; Returns: Json
+                           },
 "render_text":
 { Args: { "p_data": Json,"p_text": string }; Returns: string
                            },
+"reopen_booking":
+{ Args: { "p_date_id": string,"p_keep"?: string,"p_now"?: string }; Returns: string
+                           },
 "reorder_photos":
 { Args: { "photo_ids": (string)[] }; Returns: undefined
+                           },
+"request_new_times":
+{ Args: { "date_id": string }; Returns: Json
                            },
 "require_consented_member":
 { Args: Record<PropertyKey, never>; Returns: string
@@ -1910,8 +2054,23 @@ isOneToOne: false
 "settle_run":
 { Args: { "p_run_id": string }; Returns: undefined
                            },
+"slot_bookable":
+{ Args: { "p_intro_id": string,"p_slot_id": string }; Returns: boolean
+                           },
+"slot_json":
+{ Args: { "p_available": boolean,"p_slot_id": string,"p_viewer": string }; Returns: Json
+                           },
+"slot_return":
+{ Args: { "p_slot_id": string }; Returns: undefined
+                           },
+"slot_take":
+{ Args: { "p_slot_id": string }; Returns: boolean
+                           },
 "start_event_runs":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"start_refunds":
+{ Args: { "p_canceller": string,"p_date_id": string,"p_reason": string }; Returns: undefined
                            },
 "start_verification":
 { Args: { "p_provider": string,"p_provider_ref": string,"p_user_id": string }; Returns: string
@@ -1925,8 +2084,20 @@ isOneToOne: false
 "submit_profile":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"tell_date":
+{ Args: { "p_channel"?: Database["public"]['Enums']["notif_channel"],"p_date_id": string,"p_dedupe": string,"p_kind": string,"p_urgent"?: boolean,"p_user_id": string }; Returns: undefined
+                           },
+"travel_minutes":
+{ Args: { "p_from": string,"p_to": string }; Returns: number
+                           },
 "unregister_device":
 { Args: { "fcm_token": string }; Returns: undefined
+                           },
+"venue_json":
+{ Args: { "p_venue_id": string }; Returns: Json
+                           },
+"venue_slot_list":
+{ Args: { "p_from": string,"p_venue_id": string }; Returns: Json
                            },
 "waitlist_band":
 { Args: { "p_entry": Omit<Database["public"]['Tables']["waitlist"]['Row'], Database["public"]['Tables']["waitlist"]['ComputedFields']> }; Returns: string

@@ -24,10 +24,11 @@ npm run e2e:phone                                  # sign-in through the local s
 npm run e2e:onboarding                             # verification to an approved profile
 npm run e2e:matching                               # a matching week with the real engine
 npm run e2e:web                                    # needs the web app running too
-cd apps/mobile && flutter analyze && flutter test
+cd apps/mobile && tool/gen.sh && flutter analyze && flutter test
 ```
 
 The engine has its own checks: [services/engine/README.md](services/engine/README.md).
+Building and releasing the app: [apps/mobile/README.md](apps/mobile/README.md).
 
 ## Where things stand
 
