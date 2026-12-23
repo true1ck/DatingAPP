@@ -1,0 +1,113 @@
+import { assertEquals, assertRejects } from "@std/assert";
+import { Webhook } from "standardwebhooks";
+import { sendOtpViaMsg91 } from "../_shared/msg91.ts";
+import { handleSendSms, type SendSmsDeps } from "./handler.ts";
+
+const secret = "v1,whsec_" + btoa("a-test-secret-that-is-long-enough");
+
+function signedRequest(payload: unknown, signWith = secret): Request {
+  const body = JSON.stringify(payload);
+  const id = "msg_1";
+  const at = new Date();
+  const signature = new Webhook(signWith.replace(/^v1,whsec_/, "")).sign(id, at, body);
+  return new Request("http://local/auth-send-sms", {
+    method: "POST",
+    body,
+    headers: {
+      "webhook-id": id,
+      "webhook-timestamp": String(Math.floor(at.getTime() / 1000)),
+      "webhook-signature": signature,
+    },
+  });
+}
+
+function fakeDeps(overrides: Partial<SendSmsDeps> = {}) {
+  const sent: [string, string][] = [];
+  const deps: SendSmsDeps = {
+    hookSecret: secret,
+    isPhoneBlocked: () => Promise.resolve(false),
+    consumeOtpQuota: () => Promise.resolve(true),
+    sendOtp: (phone, otp) => {
+      sent.push([phone, otp]);
+      return Promise.resolve();
+    },
+    ...overrides,
+  };
+  return { deps, sent };
+}
+
+const payload = {
+  user: { id: "u1", phone: "919876543210" },
+  sms: { otp: "123456", phone: "919876543210" },
+};
+
+Deno.test("sends the code to the E.164 number", async () => {
+  const { deps, sent } = fakeDeps();
+  const response = await handleSendSms(signedRequest(payload), deps);
+  assertEquals(response.status, 200);
+  assertEquals(sent, [["+919876543210", "123456"]]);
+});
+
+Deno.test("refuses an unsigned or wrongly signed call", async () => {
+  const { deps, sent } = fakeDeps();
+  const other = "v1,whsec_" + btoa("some-other-secret-that-is-long-enough");
+  assertEquals((await handleSendSms(signedRequest(payload, other), deps)).status, 401);
+  const unsigned = new Request("http://local", { method: "POST", body: JSON.stringify(payload) });
+  assertEquals((await handleSendSms(unsigned, deps)).status, 401);
+  assertEquals(sent.length, 0);
+});
+
+Deno.test("only texts Indian mobile numbers", async () => {
+  const { deps, sent } = fakeDeps();
+  const foreign = { user: { id: "u1", phone: "14155550100" }, sms: { otp: "123456" } };
+  assertEquals((await handleSendSms(signedRequest(foreign), deps)).status, 422);
+  assertEquals(sent.length, 0);
+});
+
+Deno.test("a number change sends nothing, to either number", async () => {
+  const { deps, sent } = fakeDeps();
+  const change = { ...payload, sms: { otp: "123456", phone: "919800000000" } };
+  assertEquals((await handleSendSms(signedRequest(change), deps)).status, 403);
+  assertEquals(sent.length, 0);
+});
+
+Deno.test("a blocked number gets no code", async () => {
+  const { deps, sent } = fakeDeps({ isPhoneBlocked: () => Promise.resolve(true) });
+  assertEquals((await handleSendSms(signedRequest(payload), deps)).status, 403);
+  assertEquals(sent.length, 0);
+});
+
+Deno.test("stops at the hourly limit", async () => {
+  const { deps, sent } = fakeDeps({ consumeOtpQuota: () => Promise.resolve(false) });
+  const response = await handleSendSms(signedRequest(payload), deps);
+  assertEquals(response.status, 429);
+  assertEquals((await response.json()).error.http_code, 429);
+  assertEquals(sent.length, 0);
+});
+
+Deno.test("reports a provider failure without leaking it", async () => {
+  const { deps } = fakeDeps({ sendOtp: () => Promise.reject(new Error("boom")) });
+  const response = await handleSendSms(signedRequest(payload), deps);
+  assertEquals(response.status, 500);
+  assertEquals((await response.json()).error.message, "sms_failed");
+});
+
+Deno.test("MSG91 request carries the template variable and treats type:error as failure", async () => {
+  let seen: { url: string; body: Record<string, unknown> } | undefined;
+  const ok: typeof fetch = (url, init) => {
+    seen = { url: String(url), body: JSON.parse(String(init?.body)) };
+    return Promise.resolve(Response.json({ type: "success" }));
+  };
+  const config = { authKey: "k", templateId: "t", otpVar: "code" };
+  await sendOtpViaMsg91(config, "+919876543210", "123456", ok);
+  assertEquals(seen?.url, "https://control.msg91.com/api/v5/flow");
+  assertEquals(seen?.body.recipients, [{ mobiles: "919876543210", code: "123456" }]);
+
+  const refused: typeof fetch = () =>
+    Promise.resolve(Response.json({ type: "error", message: "bad template" }));
+  await assertRejects(
+    () => sendOtpViaMsg91(config, "+919876543210", "123456", refused),
+    Error,
+    "bad template",
+  );
+});

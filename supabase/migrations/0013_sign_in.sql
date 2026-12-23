@@ -28,6 +28,27 @@ create trigger on_auth_phone_confirmed
   after insert or update of phone, phone_confirmed_at on auth.users
   for each row execute function public.handle_phone_confirmed();
 
+-- v1 has no "change my number" flow. Waitlist admission and under-age blocks are
+-- keyed on the phone, so a confirmed number is fixed: a client calling
+-- updateUser({phone}) must not be able to take over someone else's place.
+create function public.block_phone_change() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  -- Support can still move an account to a new number from SQL, after checking
+  -- who is asking: begin; set local mila.allow_phone_change = 'on'; update ...; commit;
+  if old.phone_confirmed_at is not null and coalesce(old.phone, '') <> ''
+     and new.phone is distinct from old.phone
+     and coalesce(current_setting('mila.allow_phone_change', true), '') <> 'on' then
+    raise exception using errcode = 'P0001', message = 'phone_change_not_allowed',
+      detail = 'Contact support to change your phone number.';
+  end if;
+  return new;
+end $$;
+
+create trigger on_auth_phone_change
+  before update of phone on auth.users
+  for each row execute function public.block_phone_change();
+
 ---------------------------------------------------------------------------
 -- Internal helpers (not callable by clients)
 ---------------------------------------------------------------------------
@@ -67,6 +88,18 @@ language sql stable security definer set search_path = '' as $$
     order by c.created_at desc, c.id desc
     limit 1), false);
 $$;
+
+-- For RPCs that record anything about the member: the notice comes first.
+create function public.require_consented_member() returns uuid
+language plpgsql stable security definer set search_path = '' as $$
+declare v_uid uuid := public.require_member();
+begin
+  if not public.has_core_consent(v_uid) then
+    raise exception using errcode = 'P0001', message = 'consent_required',
+      detail = 'Please read and accept the privacy notice first.';
+  end if;
+  return v_uid;
+end $$;
 
 create function public.normalize_code(p_code text) returns text
 language sql immutable set search_path = '' as $$
@@ -133,7 +166,7 @@ grant execute on function public.check_code(text) to anon, authenticated;
 create function public.redeem_code(code text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_uid uuid := public.require_member();
+  v_uid uuid := public.require_consented_member();
   v_code text := public.normalize_code(redeem_code.code);
   v_info jsonb;
   v_rows int;
@@ -268,7 +301,7 @@ $$;
 create function public.join_waitlist(city_code text, gender public.gender) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_uid uuid := public.require_member();
+  v_uid uuid := public.require_consented_member();
   v_city text := join_waitlist.city_code;
   v_gender public.gender;
   v_phone text;

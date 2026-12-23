@@ -1,0 +1,18 @@
+{
+  "lock": false,
+  "nodeModulesDir": "none",
+  "imports": {
+    "@std/assert": "jsr:@std/assert@^1.0.0",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@2.121.0",
+    "standardwebhooks": "npm:standardwebhooks@1.4.2",
+    "@aws-sdk/client-rekognition": "npm:@aws-sdk/client-rekognition@3.1196.0"
+  },
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitOverride": true,
+    "noUnusedLocals": true
+  },
+  "fmt": {
+    "lineWidth": 100
+  }
+}

@@ -24,6 +24,22 @@ select is((select count(*)::int from public.profiles
            where id = current_setting('t.web')::uuid), 0,
   'email-only web users get no member profile');
 
+-- A confirmed number can't be swapped from the app (account takeover).
+select throws_ok(
+  $$update auth.users set phone = '919100000002'
+    where id = '00000000-0000-0000-0000-0000000000a1'$$,
+  'P0001', 'phone_change_not_allowed', 'a confirmed phone cannot be changed');
+select lives_ok(
+  $$update auth.users set phone = '919100000001'
+    where id = '00000000-0000-0000-0000-0000000000a1'$$,
+  'writing the same number again is fine');
+set local mila.allow_phone_change = 'on';
+select lives_ok(
+  $$update auth.users set phone = '919100000002'
+    where id = '00000000-0000-0000-0000-0000000000a1'$$,
+  'support can move an account to a new number from SQL');
+set local mila.allow_phone_change = '';
+
 ---------------------------------------------------------------------------
 -- Codes
 ---------------------------------------------------------------------------
@@ -161,9 +177,13 @@ select is((select channel::text from public.notifications where kind = 'waitlist
 ---------------------------------------------------------------------------
 -- Consent and onboarding routes
 ---------------------------------------------------------------------------
-select set_config('t.m', tests.create_member('+919300000001')::text, true);
+select set_config('t.m', tests.create_member('+919300000001', p_consented => false)::text, true);
 select tests.authenticate(current_setting('t.m')::uuid);
 select is(public.get_onboarding() ->> 'next_route', '/consent', 'consent comes first');
+select throws_ok($$ select public.join_waitlist('blr', 'woman') $$, 'P0001',
+  'consent_required', 'nothing is collected before consent');
+select throws_ok($$ select public.redeem_code('ANYCODE1') $$, 'P0001',
+  'consent_required', 'nor can a code be used');
 select throws_ok($$ select public.accept_consents('v0', '{core_service}') $$, 'P0001',
   'notice_outdated', 'an old notice version is refused');
 select throws_ok($$ select public.accept_consents('v1', '{analytics}') $$, 'P0001',

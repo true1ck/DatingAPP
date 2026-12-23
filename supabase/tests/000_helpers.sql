@@ -9,7 +9,8 @@ create or replace function tests.create_member(
   p_phone text,
   p_state public.onboarding_state default 'phone_verified',
   p_gender public.gender default 'woman',
-  p_city text default 'blr'
+  p_city text default 'blr',
+  p_consented boolean default true
 ) returns uuid language plpgsql as $$
 declare v_id uuid := gen_random_uuid();
 begin
@@ -19,6 +20,10 @@ begin
   update public.profiles set onboarding_state = p_state, gender = p_gender, city_code = p_city,
          first_name = 'Test' || right(p_phone, 4), birth_date = date '1997-05-01'
   where id = v_id;
+  if p_consented then
+    insert into public.consents (user_id, purpose, notice_version, granted)
+    values (v_id, 'core_service', public.cfg('consent_notice_version') #>> '{}', true);
+  end if;
   return v_id;
 end $$;
 
