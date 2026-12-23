@@ -1,0 +1,168 @@
+# Signed Android packages, and an iOS build that goes to TestFlight once the
+# Apple secrets exist. Runs on a tag app-vX.Y.Z, which also publishes a GitHub
+# release, or by hand. The repository is public: release files, logs and
+# artifacts are public too. The settings are listed in apps/mobile/README.md.
+name: mobile-release
+
+on:
+  push:
+    tags:
+      - "app-v*"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: GitHub environment to take the settings from
+        type: choice
+        options:
+          - prod
+          - staging
+        default: prod
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: ${{ inputs.environment || 'prod' }}
+    permissions:
+      contents: write # the GitHub release
+    env:
+      FLAVOR: ${{ inputs.environment || 'prod' }}
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.4"
+          cache: true
+      - name: Version
+        id: version
+        run: |
+          version=$(tool/release_version.sh)
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+      - run: tool/gen.sh --enforce-lockfile
+      - run: flutter gen-l10n
+      - run: flutter analyze
+      - run: flutter test
+      - name: Build settings
+        env: &settings
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SENTRY_DSN: ${{ vars.SENTRY_DSN }}
+          LINK_HOST: ${{ vars.LINK_HOST }}
+          POSTHOG_KEY: ${{ vars.POSTHOG_KEY }}
+          POSTHOG_HOST: ${{ vars.POSTHOG_HOST }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FIREBASE_SENDER_ID: ${{ vars.FIREBASE_SENDER_ID }}
+          FIREBASE_ANDROID_API_KEY: ${{ vars.FIREBASE_ANDROID_API_KEY }}
+          FIREBASE_ANDROID_APP_ID: ${{ vars.FIREBASE_ANDROID_APP_ID }}
+          FIREBASE_IOS_API_KEY: ${{ vars.FIREBASE_IOS_API_KEY }}
+          FIREBASE_IOS_APP_ID: ${{ vars.FIREBASE_IOS_APP_ID }}
+        run: tool/release_settings.sh "$FLAVOR"
+      - name: Build, sign and check
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          MILA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          MILA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          MILA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: tool/release_android.sh "$FLAVOR" "$VERSION" "$GITHUB_RUN_NUMBER"
+      # The symbols turn a crash report of this build back into names
+      # (flutter symbolize).
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android-${{ env.FLAVOR }}-${{ steps.version.outputs.name }}-${{ github.run_number }}
+          path: |
+            apps/mobile/build/release
+            apps/mobile/build/symbols
+          if-no-files-found: error
+          retention-days: 90
+      - name: GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          notes="Android $VERSION, build $GITHUB_RUN_NUMBER. Install mila.apk. The other APKs are smaller, one per processor type. SHA256SUMS lists the checksums."
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" build/release/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" build/release/* \
+              --verify-tag --title "Mila $VERSION" --notes "$notes"
+          fi
+
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 90
+    environment: ${{ inputs.environment || 'prod' }}
+    env:
+      FLAVOR: ${{ inputs.environment || 'prod' }}
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.4"
+          cache: true
+      - name: Version
+        id: version
+        run: |
+          version=$(tool/release_version.sh)
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+      - run: tool/gen.sh --enforce-lockfile
+      - run: flutter gen-l10n
+      - name: Build settings
+        env: *settings
+        run: tool/release_settings.sh "$FLAVOR"
+      - name: Build without signing
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          flutter build ios --release --no-codesign \
+            --dart-define-from-file="config/$FLAVOR.json" \
+            --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER"
+      - name: Is TestFlight set up?
+        id: testflight
+        env: &apple
+          IOS_DISTRIBUTION_P12_BASE64: ${{ secrets.IOS_DISTRIBUTION_P12_BASE64 }}
+          IOS_DISTRIBUTION_P12_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_P12_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          APPSTORE_CONNECT_KEY_ID: ${{ secrets.APPSTORE_CONNECT_KEY_ID }}
+          APPSTORE_CONNECT_ISSUER_ID: ${{ secrets.APPSTORE_CONNECT_ISSUER_ID }}
+          APPSTORE_CONNECT_KEY_P8: ${{ secrets.APPSTORE_CONNECT_KEY_P8 }}
+        run: |
+          have=
+          missing=
+          for name in IOS_DISTRIBUTION_P12_BASE64 IOS_DISTRIBUTION_P12_PASSWORD \
+            IOS_PROVISIONING_PROFILE_BASE64 APPSTORE_CONNECT_KEY_ID \
+            APPSTORE_CONNECT_ISSUER_ID APPSTORE_CONNECT_KEY_P8; do
+            if [ -n "${!name}" ]; then have=1; else missing="$missing $name"; fi
+          done
+          if [ -z "$have" ]; then
+            echo "::notice::No Apple secrets, so nothing goes to TestFlight."
+          elif [ -n "$missing" ]; then
+            echo "::error::TestFlight is half set up. Missing:$missing"
+            exit 1
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Signed build to TestFlight
+        if: steps.testflight.outputs.ready == 'true'
+        env: *apple
+        run: tool/release_ios.sh "$FLAVOR" "${{ steps.version.outputs.name }}" "$GITHUB_RUN_NUMBER"
