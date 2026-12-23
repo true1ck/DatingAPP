@@ -20,6 +20,19 @@ const longDate = new Intl.DateTimeFormat("en-IN", {
 const parts = (format: Intl.DateTimeFormat, date: Date) =>
   Object.fromEntries(format.formatToParts(date).map((p) => [p.type, p.value]));
 
+const time = new Intl.DateTimeFormat("en-IN", {
+  timeZone: zone,
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+/** "11:05 PM" */
+export function formatTime(iso: string): string {
+  const p = parts(time, new Date(iso));
+  return `${p.hour}:${p.minute} ${p.dayPeriod!.toUpperCase()}`;
+}
+
 /** "Wed 23 Dec, 11:05 PM" */
 export function formatDateTime(iso: string): string {
   const p = parts(dateTime, new Date(iso));

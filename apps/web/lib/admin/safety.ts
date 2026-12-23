@@ -1,0 +1,267 @@
+/** Shapes returned by the safety RPCs (supabase/migrations/0022_safety.sql, 0024). */
+import { errorText, type ErrorTable } from "../errors.ts";
+import { waitingFor, words } from "../format.ts";
+
+export type Priority = "p0" | "p1" | "p2";
+
+export type Person = { id: string; first_name: string | null };
+
+export type SafetyDate = {
+  date_id: string;
+  venue_name: string;
+  venue_address: string;
+  starts_at: string;
+  share_link_active: boolean;
+  other: Person | null;
+};
+
+export type SafetyItem = {
+  /** A report someone made, or a check-in that needs a person. */
+  item: "report" | "checkin";
+  id: string;
+  priority: Priority;
+  /** A report category, or missed, need_help, missed_offline. */
+  category: string;
+  opened_at: string;
+  respond_by: string;
+  overdue: boolean;
+  status: string;
+  assigned_to: string | null;
+  reporter: (Person & { phone_e164: string | null }) | null;
+  reported: (Person & { open_reports: number }) | null;
+  date: SafetyDate | null;
+  details: string | null;
+};
+
+export type EvidenceMessage = {
+  id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+  held: boolean;
+  deleted_at: string | null;
+};
+
+export type EvidenceProfile = {
+  first_name?: string | null;
+  age?: number | null;
+  gender?: string | null;
+  city_code?: string | null;
+  job_title?: string | null;
+  company?: string | null;
+  education?: string | null;
+  prompts?: { question: string; answer: string }[];
+  /** Storage paths, as they were when the report was made. */
+  photos?: string[];
+};
+
+export type ClaimantPayment = {
+  payment_id: string;
+  amount_paise: number;
+  status: string;
+  refundable_paise: number;
+};
+
+export type ReportDetail = SafetyItem & {
+  resolution: string | null;
+  /** Disputed no-shows only: what the person who raised it paid. */
+  claimant_payment?: ClaimantPayment | null;
+  evidence: { messages: EvidenceMessage[]; profile: EvidenceProfile };
+  history: {
+    id: string;
+    category: string;
+    priority: Priority;
+    status: string;
+    created_at: string;
+    resolution: string | null;
+  }[];
+  other_dates: {
+    date_id: string;
+    starts_at: string;
+    venue_name: string;
+    status: string;
+    with: Person;
+  }[];
+};
+
+/** A row of public.date_checkins, as safety staff may read it. */
+export type CheckinRow = {
+  id: string;
+  date_id: string;
+  user_id: string;
+  due_at: string;
+  answered_at: string | null;
+  answer: string | null;
+};
+
+/** A row of public.feedback: what a member said about a date. */
+export type Feedback = {
+  user_id: string;
+  showed_up: boolean;
+  meet_again: string | null;
+  matched_profile: string | null;
+  felt_safe: boolean | null;
+  comment: string | null;
+  created_at: string;
+};
+
+const categories: Record<string, string> = {
+  fake: "Fake profile",
+  harassment: "Harassment",
+  scam: "Scam or asking for money",
+  safety: "Safety",
+  underage: "Under age",
+  inappropriate: "Inappropriate behaviour",
+  no_show: "Disputed no-show",
+  other: "Something else",
+  need_help: "Asked for help",
+  missed: "Missed check-in",
+  missed_offline: "Missed check-in (the server was off)",
+};
+
+export function categoryWords(category: string): string {
+  return Object.hasOwn(categories, category) ? categories[category]! : words(category);
+}
+
+export function priorityWords(priority: Priority): string {
+  return priority === "p0" ? "Urgent (P0)" : priority === "p1" ? "Priority P1" : "Priority P2";
+}
+
+export function statusWords(status: string): string {
+  const known: Record<string, string> = {
+    open: "Open",
+    in_review: "Being looked at",
+    actioned: "Closed: action taken",
+    dismissed: "Closed: dismissed",
+    resolved: "Closed",
+  };
+  return Object.hasOwn(known, status) ? known[status]! : words(status);
+}
+
+/** Open work, as opposed to something already closed. */
+export function isOpen(item: Pick<SafetyItem, "status">): boolean {
+  return item.status === "open" || item.status === "in_review";
+}
+
+export const queueViews = [
+  { key: "all", label: "Everything" },
+  { key: "incidents", label: "Incidents" },
+  { key: "reports", label: "Reports" },
+  { key: "no-shows", label: "No-show disputes" },
+] as const;
+
+export type QueueView = (typeof queueViews)[number]["key"];
+
+export function queueView(value: unknown): QueueView {
+  return queueViews.find((v) => v.key === value)?.key ?? "all";
+}
+
+/** The server's order (open first, most urgent first) is kept. */
+export function inView<T extends Pick<SafetyItem, "item" | "category">>(
+  items: T[],
+  view: QueueView,
+): T[] {
+  switch (view) {
+    case "incidents":
+      return items.filter((i) => i.item === "checkin");
+    case "reports":
+      return items.filter((i) => i.item === "report" && i.category !== "no_show");
+    case "no-shows":
+      return items.filter((i) => i.item === "report" && i.category === "no_show");
+    default:
+      return items;
+  }
+}
+
+/** "Answer due in 12 min" or "12 min late". */
+export function dueWords(respondBy: string, now: Date = new Date()): string {
+  const due = new Date(respondBy);
+  return due.getTime() >= now.getTime()
+    ? `answer due in ${waitingFor(now.toISOString(), due)}`
+    : `${waitingFor(respondBy, now)} late`;
+}
+
+/** The reference a member was given for their report. */
+export function reportReference(id: string): string {
+  return `R-${id.replaceAll("-", "").slice(0, 8).toUpperCase()}`;
+}
+
+export function mapsUrl(name: string, address: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name}, ${address}`)}`;
+}
+
+export function telUrl(phone: string): string {
+  return `tel:${phone.replace(/[^+0-9]/g, "")}`;
+}
+
+/** What each decision on a report does, said before it is made. */
+export const reportActions = [
+  {
+    action: "dismiss",
+    label: "Dismiss",
+    heading: "Dismiss this report",
+    effect:
+      "Nothing changes for the member it is about. The person who raised it is told we reviewed it.",
+  },
+  {
+    action: "warn",
+    label: "Warn",
+    heading: "Send a warning",
+    effect:
+      "The member gets our standard warning (not your note). The person who raised it is told we acted.",
+  },
+  {
+    action: "suspend",
+    label: "Suspend",
+    heading: "Suspend this member",
+    effect:
+      "They get no introductions, can't book and can't send messages until you lift it. " +
+      "Dates already booked stay: cancel them above if they shouldn't go ahead.",
+  },
+  {
+    action: "ban",
+    label: "Ban",
+    heading: "Ban this member",
+    effect:
+      "Their upcoming dates are cancelled and the other people refunded, they are signed out, " +
+      "and their number can't sign in again. A ban can be lifted, but nothing cancelled comes back.",
+  },
+] as const;
+
+export type ReportActionName = (typeof reportActions)[number]["action"];
+
+export const checkinOutcomes = [
+  { value: "safe", label: "Safe: I reached them and they're fine" },
+  { value: "unreachable", label: "Unreachable: I couldn't reach them and have stopped trying" },
+  { value: "police", label: "Police: I called the police or emergency services" },
+] as const;
+
+const messages: ErrorTable = {
+  already_closed: "Someone has already closed this.",
+  note_required: "Say what happened or why, in 5 to 500 characters.",
+  reason_required: "Say why, in 5 to 300 characters.",
+  invalid_action: "Choose what to do.",
+  invalid_outcome: "Choose how it ended.",
+  not_open: "That date has started or is already cancelled.",
+};
+
+export function safetyError(code: unknown): string | null {
+  return errorText(messages, code);
+}
+
+const notices: Record<string, string> = {
+  claim: "It's yours. Others can see that someone is on it.",
+  dismiss: "Dismissed.",
+  warn: "Warning sent and the report closed.",
+  suspend: "Member suspended and the report closed.",
+  ban: "Member banned and the report closed.",
+  checkin_closed: "Incident closed.",
+  acknowledged: "Acknowledged: the repeat alerts have stopped. The incident stays open.",
+  date_cancelled: "Date cancelled. Both people are told and refunded.",
+  refunded: "Refund queued. It goes to the payment provider within a minute.",
+};
+
+/** Only known notices are turned into words. */
+export function safetyNotice(code: unknown): string | null {
+  return typeof code === "string" && Object.hasOwn(notices, code) ? notices[code]! : null;
+}

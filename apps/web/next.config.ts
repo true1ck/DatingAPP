@@ -53,7 +53,7 @@ export default function config(phase: string): NextConfig {
           ],
         },
         // The address holds a code or an id: keep it out of referrers and search.
-        ...["/i/:code", "/p/:code", "/e/:code", "/intro/:id", "/d/:id"].map((source) => ({
+        ...["/i/:code", "/p/:code", "/e/:code", "/intro/:id", "/d/:id", "/s/:token"].map((source) => ({
           source,
           headers: [
             { key: "Referrer-Policy", value: "no-referrer" },
