@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/photo_urls.dart';
 import 'package:mila/core/supabase.dart';
+import 'package:mila/domain/account.dart';
 import 'package:mila/domain/consent.dart';
 import 'package:mila/domain/enums.dart';
 import 'package:mila/domain/onboarding.dart';
@@ -127,6 +128,21 @@ void main() {
         appVersion: '1.0.0',
       );
       await devices.unregister(token);
+    });
+
+    test('reads notifications and changes what it is told about', () async {
+      final account = SupabaseAccountRepository(member.rpc, scratchCache());
+      final list = await account.notifications(before: DateTime.now());
+      expect(list, isEmpty);
+      expect(await account.markNotificationsRead(), 0);
+
+      final defaults = await account.notificationSettings();
+      expect((defaults.reminders, defaults.events), (true, true));
+      await account.saveNotificationSettings(
+        const NotificationSettings(events: false),
+      );
+      final saved = await account.notificationSettings();
+      expect((saved.reminders, saved.events), (true, false));
     });
   });
 }
