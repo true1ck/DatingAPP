@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { Badge } from "@/components/badge";
+import { BalanceLine } from "@/components/balance-line";
 import { button, input, textLink } from "@/components/button";
 import { CodeShare } from "@/components/code-share";
 import { EventPicture, Terms } from "@/components/event-facts";
@@ -190,6 +191,7 @@ export default async function EventPage({
               { value: event.counts.checked_in, label: "checked in" },
             ]}
           />
+          <BalanceLine counts={event.counts} capacity={event.capacity} />
           <Terms
             items={[
               ["Who is going", splitWords(event.counts)],
