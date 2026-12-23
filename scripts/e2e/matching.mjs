@@ -90,7 +90,6 @@ const cleanUp = () =>
         delete from public.match_runs where city_code = 'blr';
         delete from public.ops_alerts where kind like 'drop%';
         delete from vault.secrets where name in ('project_url', 'cron_secret');
-        update public.app_config set value = 'false' where key = 'count_ignored_intros';
         delete from auth.users where ltrim(phone, '+') like '9100%' or email = '${email}';
         update public.cities set is_open = ${cityBefore[0]},
           weekly_matching_open = ${cityBefore[1]} where code = 'blr';`);
@@ -209,7 +208,6 @@ try {
         values ('${intro}', '${answered}', 'pass', 'timing');
         update public.introductions set expires_at = now() - interval '1 minute'
         where run_id = '${first}' and status = 'sent';
-        update public.app_config set value = 'true' where key = 'count_ignored_intros';
         select public.close_expired_intros();`);
   const after = psql(`select
     (select ignored_weeks from public.profiles where id = '${answered}') || ',' ||

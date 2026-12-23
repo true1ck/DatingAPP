@@ -26,8 +26,9 @@ same ones, so a block or a report made after a run still stops the send.
 - **"No strong match"** is sent to pool members who had no pair, or whose pair a reviewer held. It
   is not sent to someone whose pair nobody reviewed in time, because it would be untrue.
 - **Ignored introductions** lower reliability by 0.1 (floor 0.5); answering raises it by 0.05.
-  Two ignored weeks running pause introductions (`pause_after_ignored_weeks`). All of this is off
-  (`count_ignored_intros`) until members can answer in the app, which is milestone 4.
+  Two ignored weeks running pause introductions (`pause_after_ignored_weeks`). This is on
+  (`count_ignored_intros`) now that members can answer. A week is not counted against someone whose
+  only counterpart was on hold, or who had less than a day before the other side passed.
 - **Two worlds.** A run matches real members or, when a manual run asks for it, test members
   (`+91 00` numbers); never both. A test run releases only test pairs and the drop watch ignores it.
 - **The weekly run starts from the database** (`start_weekly_runs`), due from Wednesday 23:00 IST

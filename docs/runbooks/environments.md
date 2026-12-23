@@ -120,8 +120,17 @@ must be done.
 Each city also needs `weekly_matching_open`:
 `update public.cities set weekly_matching_open = true where code = 'blr';`
 
-Members can't answer an introduction yet, so don't open a real city before milestone 4. When it
-ships, set `count_ignored_intros` to `true` in `app_config`.
+Members answer introductions in the app, and `count_ignored_intros` is on, so a member who leaves
+two weeks unanswered is paused. Don't open a real city before the date steps that follow a mutual
+yes are in place.
+
+Before weekly matching opens, an owner or reviewer can introduce two approved members by hand with
+`admin_create_intro(a_id, b_id, note_for_a, note_for_b)`. It applies the matching engine's hard
+rules and counts toward each member's weekly limit.
+
+Notes members send with a yes are held for review when they contain a word in
+`app_config.note_review_terms` (a short starter list; edit it there). They show up in the
+moderation queue as `note`.
 
 `drop_watch` raises a warning on a drop day if a city has no run, has unreviewed pairs, or has not
 sent after 20:00. To try the engine on test members only, start a manual run with `"test": true`

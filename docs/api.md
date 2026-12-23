@@ -150,7 +150,7 @@ Adding a photo: (1) make a uuid; (2) crop 4:5, convert to JPEG or WebP (HEIC is 
 
 A rejected upload is HTTP 200 with `moderation: "rejected"`, not an error.
 
-## 4. Introductions [NEW WP1]
+## 4. Introductions [EXISTS]
 ### Shared shapes
 ```
 Photo      {"id": uuid?, "path": string?, "locked": bool, "width": int?, "height": int?}
@@ -166,7 +166,9 @@ Intro      {"intro_id": uuid, "source": "weekly"|"event"|"manual",
             "sent_at": ts, "expires_at": ts, "other": Person, "note": string?,
             "my_response": MyResponse?, "their_yes_hint": YesHint?, "date_id": uuid?}
 ```
-`status` is from the caller's side: `open` = the caller can answer; `waiting` = caller said yes, other has not answered. `closed` = one of you passed, never says who. `their_yes_hint` only while `open`, when the other person said yes and flag `show_first_yes_to_other` is on; its `note` only once approved. `is_explore` is **not** returned: it is for matching and staff review only.
+`status` is from the caller's side: `open` = the caller can answer; `waiting` = caller said yes, other has not answered. `closed` = it can't go further: one of you passed, or the other person is on hold; it never says which or who. `expired` as soon as `expires_at` has passed, even before the job marks it; `other.photo` is then null. `their_yes_hint` only while `open`, when the other person said yes and flag `show_first_yes_to_other` is on; its `target_id` points into the caller's own profile and is null if that photo or answer has since changed (`prompt_question` keeps the question as it read); its `note` only once approved. Introductions with someone blocked (either way), banned or deleted are not returned at all. `is_explore` is **not** returned: it is for matching and staff review only.
+
+A locked photo is `{"id": null, "path": null, "locked": true, "width": null, "height": null}`, one per approved photo. `Person.verified` is true for approved, active and paused members.
 
 ### `get_week_intros()` states approved, active, paused
 ```json
@@ -175,7 +177,7 @@ Intro      {"intro_id": uuid, "source": "weekly"|"event"|"manual",
  "last_drop": {"at": "ts", "outcome": "introduced|no_strong_match|not_in_pool"},
  "reveal": {"run_id": "uuid", "intro_ids": ["uuid"]}}
 ```
-`intros`: everything sent in the last 7 days, newest first. `next_drop_at` null while `matching_open` is false (say that the city is still filling up, never give a date). `last_drop` null before the first. `reveal` null once `mark_drop_seen(run_id)` was called; drives the reveal screen once on every device. `suspended` true: say that introductions are paused while staff check something, and offer support.
+`intros`: everything sent in the last 7 days, newest first. `next_drop_at` null while `matching_open` is false (say that the city is still filling up, never give a date). `last_drop` is the latest weekly drop sent in the caller's city, and null until the caller has been part of one. `reveal` covers every unopened weekly drop that still has something to answer (`run_id` is the newest); null when there is none, or once `mark_drop_seen(run_id)` was called; it drives the reveal screen once on every device. Hand-picked (`manual`) introductions have no drop, so they never appear in `reveal`. `suspended` true: say that introductions are paused while staff check something, and offer support.
 
 ### `mark_drop_seen(run_id uuid)` → void. Repeatable.
 
@@ -187,10 +189,10 @@ Intro      {"intro_id": uuid, "source": "weekly"|"event"|"manual",
    "drinking": null, "wants_children": null},
  "intro": Intro}
 ```
-`intro` is the latest introduction between the two; `null` for the caller's own id (used for "preview as others see it", which then applies the same moderation filter). Error `not_visible`.
+`intro` is the latest introduction between the two; `null` for the caller's own id (used for "preview as others see it", which applies the same moderation filter and works in any onboarding state). Error `not_visible`.
 
 ### `respond_to_intro(intro_id uuid, kind text, target_type text=null, target_id uuid=null, note text=null, pass_reason text=null)`
-→ `{"status": "waiting"|"mutual"|"closed", "date_id": uuid?}`. `date_id` only on `mutual`. Errors `not_found, intro_closed` (expired, passed, withdrawn), `already_answered` (different answer than stored; repeating the same answer returns the same result), `note_too_long, contains_contact_details, invalid_target, pass_reason_required, invalid_response`. Paused members can still answer an introduction they already have.
+→ `{"status": "waiting"|"mutual"|"closed", "date_id": uuid?}`. `date_id` only on `mutual`. `target_type` defaults to `profile` for a yes, with `target_id` null (the other member's id is accepted too). `photo` and `prompt` take the id of an approved photo (not locked) or answer of the other member. Errors `not_found, intro_closed` (expired, passed, withdrawn), `already_answered` (different answer than stored; repeating the same answer returns the same result), `note_too_long, contains_contact_details, invalid_target, pass_reason_required, invalid_response, suspended` (the caller is on hold). Paused members can still answer an introduction they already have. A note with a word on the review list is saved and held for staff; the yes counts at once. A mutual yes creates the date in `pending_slot` and notifies both (`intro_mutual`).
 
 ## 5. Dates [NEW WP3]
 ### Shapes
@@ -349,7 +351,7 @@ Mini = {"id","first_name","gender","age","area","job_title","intent","photo_path
 | --- | --- | --- |
 | `admin_review_queue()` [owner, reviewer] | ≤50 × `{"user_id","first_name","age","gender","city_code","area","job_title","company","education","submitted_at","legal_initial","verification":{"status","liveness_passed","name_match","face_match_score"}?,"photos":[{"id","path","position","moderation","has_face","matches_selfie"}],"prompts":[{"id","question","answer","moderation"}],"flags":[string]}` | |
 | `admin_review_profile(user_id uuid, decision 'approve'\|'reject'\|'request_changes', reason text=null 5..500)` | `{"state"}` | `not_pending, need_3_photos, need_3_prompts, reason_required, invalid_decision` |
-| `admin_moderation_queue()` | ≤100 × `{"queue_id","item_type","item_id","user_id","reason","created_at","first_name","job_title","company","education","photo_path","prompt_answer"}`; WP1/WP5 add `note_text`, `message_context` | |
+| `admin_moderation_queue()` | ≤100 × `{"queue_id","item_type","item_id","user_id","reason","created_at","first_name","job_title","company","education","photo_path","prompt_answer","note_text"}` (`item_type` `note` is a note sent with a yes; `admin_moderate` approves or refuses it, and a refused one is never shown); WP5 adds `message_context` | |
 | `admin_moderate(queue_id uuid, decision 'approve'\|'reject', reason text=null)` | void | `invalid_decision, not_pending, reason_required` |
 | `admin_match_run(run_id uuid)` [owner, reviewer] | `{"run":{"id","city_code","kind","week_start","status","pool_size","pairs_considered","pairs_proposed","params"},"pairs":[{"intro_id","status","final","is_explore","note_for_a","note_for_b","score_ab","score_ba","parts":{"ab","ba"}?,"a":Mini,"b":Mini}]}` | `not_found` |
 | `admin_swap_candidates(intro_id uuid, keep_id uuid)` | `[{"member":Mini,"final","score_ab","score_ba","parts","at_cap"}]` | `not_found` |
@@ -365,7 +367,7 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 | --- | --- | --- |
 | `admin_home()` [any] WP6 | `{"queues":[{"queue":"review"\|"moderation"\|"verification"\|"safety"\|"pairs"\|"events"\|"support"\|"data_requests","count","oldest_at","overdue"}],"alerts":[{"id","kind","severity","text","at"}]}`, only queues the role may open | |
 | `admin_ack_alert(alert_id uuid)` [any] [EXISTS] | void | `not_found` |
-| `admin_create_intro(a_id uuid, b_id uuid, note_for_a text, note_for_b text)` [owner, reviewer] WP1 hand-picked, sent at once | `{"intro_id","status"}` | `invalid_pair, note_required, too_long, contains_contact_details` |
+| `admin_create_intro(a_id uuid, b_id uuid, note_for_a text, note_for_b text)` [owner, reviewer] hand-picked, sent at once | `{"intro_id","status":"sent"}` | `invalid_pair` (the `details` say which rule: same person, not approved or on hold, other city, introduced or blocked before, not looking for each other, a must unmet), `note_required, too_long, contains_contact_details, mixed_world` |
 | `admin_runs(city_code text=null)` [owner, reviewer] [EXISTS] | last 20 `{"id","city_code","kind","week_start","status","pool_size","pairs_proposed","approved","held","error","started_at"}` | |
 | `admin_verification_queue()` [owner, safety] WP7 | `[{"verification_id","user_id","first_name","phone_e164","provider","step","selfie_path","attempts","failure_reason","waiting_since"}]` | |
 | `admin_verify_member(verification_id uuid, decision 'pass'\|'fail', dob date=null, legal_name text=null, doc_kind text=null, doc_last4 text=null, face_matches bool=null, reason text=null)` [owner, safety] WP7 | `{"status","state"}`; `state: "removed"` when under age | `not_pending, dob_required, last4_only, reason_required` |

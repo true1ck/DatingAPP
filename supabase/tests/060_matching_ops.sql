@@ -190,9 +190,8 @@ select tests.as_postgres();
 ---------------------------------------------------------------------------
 -- Close: who answered and who ignored it
 ---------------------------------------------------------------------------
-select is((public.cfg('count_ignored_intros') #>> '{}')::boolean, false,
-  'ignoring is not held against anyone until members can answer');
-update public.app_config set value = 'true' where key = 'count_ignored_intros';
+select is((public.cfg('count_ignored_intros') #>> '{}')::boolean, true,
+  'ignoring counts now that members can answer');
 select public.close_expired_intros();
 select is(pg_temp.status_of('divya', 'eshan'), 'sent', 'nothing closes early');
 
