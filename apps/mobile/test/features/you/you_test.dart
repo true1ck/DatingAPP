@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/ui/mila_ui.dart';
 
 import '../../support/app.dart';
 import '../../support/devices.dart';
@@ -495,6 +496,26 @@ void main() {
         await tester.pumpAndSettle();
         expect(_enabled(tester, 'Delete my account'), enough, reason: typed);
       }
+    });
+
+    testWidgets('the box for the word is in sight at large text', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearAllTestValues);
+      final app = TestApp.member();
+      await _open(
+        tester,
+        app,
+        '/you/privacy/delete',
+        on: const Device('360x740', Size(360, 740)),
+      );
+      final box = tester.getRect(find.byType(EditableText));
+      final button = tester.getRect(
+        find.widgetWithText(MilaButton, 'Delete my account'),
+      );
+      expect(box.top, greaterThan(0));
+      expect(box.bottom, lessThanOrEqualTo(button.top));
     });
 
     testWidgets('needs the word, then says when it is erased', (tester) async {
