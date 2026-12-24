@@ -276,7 +276,12 @@ insert into coverage values
   ('support_replies', 'staff_id', 'staff', null),
   ('support_requests', 'user_id', 'member', 'messages_to_support'),
   ('verifications', 'user_id', 'member', 'identity_checks'),
-  ('verifications', 'reviewed_by', 'staff', null);
+  ('verifications', 'reviewed_by', 'staff', null),
+  ('verifications', 'call_note_by', 'staff', null),
+  ('report_notes', 'staff_id', 'staff', null),
+  ('staff_claims', 'staff_id', 'staff', null),
+  ('support_requests', 'closed_by', 'staff', null),
+  ('data_requests', 'requested_by', 'staff', null);
 
 -- Columns that name a person without a foreign key.
 create temp table loose (tbl text, col text);

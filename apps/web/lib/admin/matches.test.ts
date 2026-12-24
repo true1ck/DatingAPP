@@ -1,22 +1,24 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  awaitingReview,
   canStillSend,
   formatParts,
   holdTime,
-  introducible,
   isTestRun,
   matchError,
   matchNotice,
   medianScore,
-  miniProfile,
   nameQuery,
+  notStarted,
   PAGE_SIZE,
   pageOf,
   partnersFor,
   peopleIn,
   runRequest,
+  runToShow,
   type MiniProfile,
+  type RunSummary,
   type ReviewPair,
 } from "./matches.ts";
 
@@ -105,47 +107,27 @@ test("only a first name is looked up, never a number", () => {
   assert.equal(nameQuery(["Anika"]), null);
 });
 
-test("only approved members of the city can be picked from a search", () => {
-  const found = (id: string, more = {}) => ({
-    id,
-    first_name: id,
-    age: 30,
-    city_code: "pnq",
-    state: "active",
-    suspended: false,
-    is_test: false,
-    ...more,
-  });
-  const all = [
-    found("a"),
-    found("b", { state: "approved" }),
-    found("c", { state: "profile_submitted" }),
-    found("d", { suspended: true }),
-    found("e", { city_code: "blr" }),
-    found("f"),
-  ];
-  assert.deepEqual(
-    introducible(all, "pnq", "f").map((m) => m.id),
-    ["a", "b"],
-  );
+const run = (id: string, waiting: number, week_start = "2026-12-24") =>
+  ({ id, waiting, week_start }) as RunSummary;
+const now = new Date("2026-12-24T08:00:00Z");
+
+test("a later run with nothing to review doesn't hide the pairs that wait", () => {
+  const runs = [run("extra", 0), run("weekly", 3)];
+  assert.equal(runToShow(runs, new Set(), undefined, false, now), "weekly");
+  assert.equal(runToShow(runs, new Set(), "extra", false, now), "extra");
+  // Just started: they want to see what it made.
+  assert.equal(runToShow(runs, new Set(), undefined, true, now), "extra");
+  // A real run before a test one, and nothing that can no longer be sent.
+  assert.equal(runToShow([run("t", 2), run("real", 1)], new Set(["t"]), undefined, false, now), "real");
+  assert.equal(runToShow([run("new", 0), run("old", 4, "2026-12-10")], new Set(), undefined, false, now), "new");
+  assert.deepEqual(awaitingReview([run("old", 4, "2026-12-10")], now), []);
+  assert.equal(runToShow([], new Set(), undefined, false, now), undefined);
 });
 
-test("a looked-up member shows their first approved photo", () => {
-  const card = miniProfile({
-    id: "a",
-    first_name: "Anika",
-    age: 28,
-    gender: "woman",
-    city_code: "pnq",
-    area: null,
-    job_title: null,
-    intent: null,
-    photos: [
-      { path: "rejected.jpg", moderation: "rejected" },
-      { path: "fine.jpg", moderation: "approved" },
-    ],
-    prompts: [],
-  });
-  assert.equal(card.photo_path, "fine.jpg");
-  assert.equal("city_code" in card, false);
+test("says why a run didn't start instead of claiming it did", () => {
+  assert.equal(notStarted({ run_id: "r", already_run: true }), "already_run");
+  assert.equal(notStarted({ busy: true }), "busy");
+  assert.equal(notStarted({ run_id: "r", proposed: 2 }), null);
+  assert.equal(notStarted(null), null);
+  assert.match(matchError("already_run")!, /Extra run/);
 });

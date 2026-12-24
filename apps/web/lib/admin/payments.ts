@@ -108,7 +108,10 @@ export function problemWords(problem: string): string {
     : `Needs a person: ${words(problem)}.`;
 }
 
-const messages: ErrorTable = { invalid_status: "Choose one of the lists above." };
+const messages: ErrorTable = {
+  invalid_status: "Choose one of the lists above.",
+  too_short: "Type at least 2 characters.",
+};
 
 export function paymentsError(code: unknown): string | null {
   return errorText(messages, code);

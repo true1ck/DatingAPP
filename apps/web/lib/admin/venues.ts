@@ -118,6 +118,10 @@ export type VenueFields = {
   first_date_menu: string;
   is_active: boolean;
   is_test?: boolean;
+  partner_id: string | null;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
 };
 
 /** What the café form holds, and the fields that can be told apart as wrong here. */
@@ -133,6 +137,10 @@ export function venueFields(data: FormData): { fields: VenueFields; wrong: strin
     lng: position && position !== "invalid" ? position.lng : null,
     first_date_menu: text(data, "first_date_menu"),
     is_active: data.get("is_active") === "on",
+    partner_id: text(data, "partner_id") || null,
+    contact_name: text(data, "contact_name"),
+    contact_email: text(data, "contact_email"),
+    contact_phone: text(data, "contact_phone"),
     // Only chosen when the café is added: it decides which accounts ever see it.
     ...(id ? {} : { is_test: data.get("is_test") === "on" }),
   };
@@ -142,6 +150,13 @@ export function venueFields(data: FormData): { fields: VenueFields; wrong: strin
     fields.area_id ? null : "area_id",
     position === "invalid" ? "position" : null,
     fields.first_date_menu.length > 500 ? "first_date_menu" : null,
+    fields.contact_name.length > 80 ? "contact_name" : null,
+    fields.contact_email && !/^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/.test(fields.contact_email)
+      ? "contact_email"
+      : null,
+    fields.contact_phone && !/^\+?[0-9 ()-]{6,20}$/.test(fields.contact_phone)
+      ? "contact_phone"
+      : null,
   ].filter((f) => f !== null);
   return { fields, wrong };
 }
@@ -155,6 +170,10 @@ const FIELD_HELP: Readonly<Record<string, string>> = {
   lat: "Map position: two numbers such as 12.9716, 77.5946, or leave it empty.",
   lng: "Map position: two numbers such as 12.9716, 77.5946, or leave it empty.",
   first_date_menu: "First-date menu: up to 500 characters.",
+  partner_id: "Run by: pick a partner from the list, or none.",
+  contact_name: "Contact name: up to 80 characters.",
+  contact_email: "Contact email: one full address, or leave it empty.",
+  contact_phone: "Contact phone: digits, spaces and an optional +, or leave it empty.",
   photo: "Picture: a JPEG, PNG or WebP file under 8 MB.",
 };
 

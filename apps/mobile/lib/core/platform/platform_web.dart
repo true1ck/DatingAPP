@@ -7,6 +7,7 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
+import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/core/env.dart';
 import 'package:mila/core/logger.dart';
@@ -188,6 +189,9 @@ final class CanvasPhotoEncoder implements PhotoEncoder {
     return _jpegFromCanvas(canvas, quality);
   }
 }
+
+/// A picked picture's bytes. A browser hands over no file to remove.
+Future<Uint8List> takeBytes(XFile file) => file.readAsBytes();
 
 SelfieCamera createSelfieCamera() => const BrowserSelfieCamera();
 

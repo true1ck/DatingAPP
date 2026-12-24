@@ -198,3 +198,18 @@ test("says what happened from codes and counts only", () => {
   assert.match(cancelEffect(1), /^1 date is on this time.*Both people are told.*refunded in full/);
   assert.match(cancelEffect(2), /^2 dates are on this time/);
 });
+
+test("takes who to tell about bookings, and says which part is wrong", () => {
+  const base = { name: "Third Wave", address: "100 Feet Road", area_id: "a" };
+  const empty = venueFields(form(base));
+  assert.deepEqual(empty.wrong, []);
+  assert.equal(empty.fields.partner_id, null);
+  const given = venueFields(
+    form({ ...base, contact_email: " a@cafe.test ", contact_phone: "+91 98000 00000" }),
+  );
+  assert.deepEqual(given.wrong, []);
+  assert.equal(given.fields.contact_email, "a@cafe.test");
+  const bad = venueFields(form({ ...base, contact_email: "nobody", contact_phone: "call me" }));
+  assert.deepEqual(bad.wrong, ["contact_email", "contact_phone"]);
+  assert.equal(fieldProblems(bad.wrong).length, 2);
+});

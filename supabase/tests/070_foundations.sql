@@ -336,8 +336,8 @@ select set_config('t.event', id::text, true) from e;
 select tests.anonymous();
 select is(public.check_code('MIXNIGHT'),
   jsonb_build_object('kind', 'event', 'city_code', 'blr',
-    'event_id', current_setting('t.event')),
-  'an event code says which event');
+    'event_id', current_setting('t.event'), 'host', 'Mixers'),
+  'an event code says which event and whose; one not yet approved is not described');
 
 ---------------------------------------------------------------------------
 -- Public config

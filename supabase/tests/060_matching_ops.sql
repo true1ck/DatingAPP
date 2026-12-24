@@ -178,7 +178,8 @@ select ok((select last_intro_at is not null from public.profiles where id = pg_t
   'their wait is reset');
 select is(public.send_drop(current_setting('t.run')::uuid) ->> 'members', '0',
   'sending twice sends nothing');
-select is((select count(*)::int from public.notifications), 3, 'and tells nobody again');
+select is((select count(*)::int from public.notifications), 5,
+  'and tells nobody again: three notices, and texts for the two whose phones take no push');
 
 select tests.authenticate(current_setting('t.reviewer')::uuid);
 select throws_ok($$ select public.admin_pair_action(current_setting('t.de')::uuid, 'hold') $$,

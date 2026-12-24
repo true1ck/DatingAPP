@@ -39,6 +39,8 @@ export type RunSummary = {
   status: string;
   pool_size: number | null;
   pairs_proposed: number | null;
+  /** Still waiting for a reviewer. */
+  waiting: number;
   approved: number;
   held: number;
   error: string | null;
@@ -83,6 +85,9 @@ const errors: ErrorTable = {
   invalid_pair: "These two can't be introduced.",
   mixed_world: "Test members and real members can't be introduced to each other.",
   too_short: "Type at least 2 letters of the name.",
+  already_run:
+    "This week's matching has already run; it is the one shown. To pair people approved since, press Extra run.",
+  busy: "A run for this city is already going. Reload in a minute.",
 };
 
 export function matchError(code: unknown): string | null {
@@ -99,6 +104,7 @@ export function matchNotice(
   if (code === "started") return "Matching has started. Reload in a minute to see the run.";
   if (code === "rewritten") return "New notes written. Check them, then approve again.";
   if (code === "introduced") return "Sent. Both are being told now.";
+  if (code === "saved") return "Notes saved.";
   return null;
 }
 
@@ -142,6 +148,39 @@ export function formatParts(parts: Record<string, number> | undefined): string {
 /** The engine marks a run over test members only in what it was run with. */
 export function isTestRun(params: unknown): boolean {
   return typeof params === "object" && params !== null && "test" in params && params.test === true;
+}
+
+/** The engine answers a run it didn't make with why. */
+export function notStarted(answer: unknown): "already_run" | "busy" | null {
+  const reply = (answer ?? {}) as { already_run?: unknown; busy?: unknown };
+  return reply.already_run === true ? "already_run" : reply.busy === true ? "busy" : null;
+}
+
+/** A run whose pairs still want a reviewer and can still be sent. */
+export function awaitingReview(runs: RunSummary[], now: Date = new Date()): RunSummary[] {
+  return runs.filter((r) => r.waiting > 0 && (!r.week_start || canStillSend(r.week_start, now)));
+}
+
+/**
+ * Which run Match review opens: the one asked for; the newest just after
+ * starting one; otherwise the newest with pairs still to review, a real run
+ * before a test one, so that a later empty run doesn't hide them.
+ */
+export function runToShow(
+  runs: RunSummary[],
+  tests: ReadonlySet<string>,
+  asked: string | undefined,
+  justStarted: boolean,
+  now: Date = new Date(),
+): string | undefined {
+  const found = runs.find((r) => r.id === asked);
+  if (found) return found.id;
+  if (!justStarted) {
+    const open = awaitingReview(runs, now);
+    const pick = open.find((r) => !tests.has(r.id)) ?? open[0];
+    if (pick) return pick.id;
+  }
+  return runs[0]?.id;
 }
 
 /** What to ask `engine-trigger` for. A test run is a manual run over test members. */
@@ -203,31 +242,6 @@ export function partnersFor(
   return partners;
 }
 
-/** A line of `admin_member_search`. */
-export type FoundMember = {
-  id: string;
-  first_name: string;
-  age: number;
-  city_code: string | null;
-  state: string;
-  suspended: boolean;
-  is_test: boolean;
-};
-
-/** What a hand introduction shows of `admin_member`'s answer. */
-export type MemberProfile = {
-  id: string;
-  first_name: string;
-  age: number;
-  gender: string;
-  city_code: string | null;
-  area: string | null;
-  job_title: string | null;
-  intent: string | null;
-  photos: { path: string; moderation: string }[];
-  prompts: { question: string; answer: string }[];
-};
-
 /**
  * Only a first name is looked up from these pages: what is typed goes in the
  * page's address, which servers log, so a phone number mustn't.
@@ -237,19 +251,13 @@ export function nameQuery(value: unknown): string | null {
   return name.length >= 2 && name.length <= 40 && !/\d/.test(name) ? name : null;
 }
 
-/** Those found who could be introduced in this city: approved and not suspended. */
-export function introducible(found: FoundMember[], cityCode: string, except?: string): FoundMember[] {
-  return found.filter(
-    (m) =>
-      m.id !== except &&
-      m.city_code === cityCode &&
-      !m.suspended &&
-      (m.state === "approved" || m.state === "active"),
-  );
-}
-
-export function miniProfile(member: MemberProfile): MiniProfile {
-  const { id, first_name, age, gender, area, job_title, intent, prompts } = member;
-  const photo_path = member.photos.find((p) => p.moderation === "approved")?.path ?? null;
-  return { id, first_name, age, gender, area, job_title, intent, photo_path, prompts };
-}
+/** A line of `admin_unmatched`: no introduction in the last seven days. */
+export type Unmatched = {
+  id: string;
+  first_name: string;
+  gender: string;
+  age: number;
+  area: string | null;
+  last_intro_at: string | null;
+  joined_at: string;
+};

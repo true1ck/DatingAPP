@@ -7,30 +7,59 @@ import { textLink } from "@/components/button";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
+import { IncidentSummary } from "@/components/incident-summary";
 import { CancelDateForm, ReasonForm, RefundForm } from "@/components/staff-forms";
+import { SupportThread } from "@/components/support-thread";
 import {
   appShowsMessages,
   auditNote,
   auditWords,
+  canLift,
   isBanned,
   memberError,
   memberNotice,
+  noShowWords,
   refundable,
   stateWords,
   type MemberDetail,
   type MemberReport,
 } from "@/lib/admin/members";
 import { signedPhotoUrls } from "@/lib/admin/photos";
-import { categoryWords, priorityWords, statusWords, telUrl } from "@/lib/admin/safety";
+import { intentWords } from "@/lib/admin/review";
+import {
+  categoryWords,
+  priorityWords,
+  resolutionWords,
+  statusWords,
+  telUrl,
+} from "@/lib/admin/safety";
 import type { StaffMember } from "@/lib/admin/staff";
+import { topicWords } from "@/lib/admin/support";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime, rupees, words } from "@/lib/format";
-import { hasRole, memberLookupRoles, moneyRoles, ownerOnly, safetyRoles } from "@/lib/roles";
+import {
+  hasRole,
+  memberLookupRoles,
+  moneyRoles,
+  ownerOnly,
+  privacyRoles,
+  safetyRoles,
+} from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { eraseMember } from "../../data-requests/actions";
-import { banMember, messageMember, suspendMember, unbanMember, unsuspendMember } from "../actions";
+import {
+  banMember,
+  deleteMember,
+  liftPenalty,
+  messageMember,
+  reopenProfile,
+  requestExport,
+  suspendMember,
+  unbanMember,
+  unsuspendMember,
+} from "../actions";
 
 export const metadata: Metadata = { title: "Member" };
 
@@ -89,7 +118,9 @@ function Reports({
               )}{" "}
               · {priorityWords(report.priority)} · {statusWords(report.status)} ·{" "}
               {formatDateTime(report.created_at)}
-              {report.resolution ? <span className="block text-ink2">{report.resolution}</span> : null}
+              {report.resolution ? (
+                <span className="block text-ink2">{resolutionWords(report.resolution)}</span>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -120,11 +151,13 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
 
   const safety = hasRole(viewer.roles, safetyRoles);
   const money = hasRole(viewer.roles, moneyRoles);
+  const privacy = hasRole(viewer.roles, privacyRoles);
   // Who the storage policy lets see members' photos.
   const seesPhotos = hasRole(viewer.roles, ["owner", "reviewer", "safety"]);
   const banned = isBanned(account);
   const gone = account.state === "deleted";
   const suspended = account.suspended_at !== null && !banned;
+  const refused = account.rejected_final_at !== null && account.state === "rejected";
   const urls = seesPhotos ? await signedPhotoUrls(profile.photos.map((p) => p.path)) : new Map();
 
   // Owners see who did what; others see "you" or "staff".
@@ -156,6 +189,17 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
   const round = member.audit[0]?.at ?? "none";
   const fields = { user_id: profile.id };
 
+  const exportForm = (
+    <ReasonForm
+      id="export-note"
+      summary="Make a copy of their data"
+      effect="For a request that reaches you outside the app. If they can sign in, the app tells them and they download it there. If they are banned or deleted, you download it under data requests and send it to them."
+      confirm="Make the copy"
+      fields={fields}
+      action={requestExport}
+    />
+  );
+
   return (
     <div className="space-y-8">
       <div className="space-y-3">
@@ -169,6 +213,10 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
         <div className="flex flex-wrap items-center gap-2">
           {banned ? <Badge tone="urgent">Banned</Badge> : null}
           {suspended ? <Badge tone="warn">Suspended</Badge> : null}
+          {refused ? <Badge tone="warn">Profile refused</Badge> : null}
+          {account.erase_after ? (
+            <Badge tone="warn">To be erased {formatDate(account.erase_after)}</Badge>
+          ) : null}
           {account.cooldown_until && account.cooldown_until > now ? (
             <Badge tone="warn">Booking paused until {formatDate(account.cooldown_until)}</Badge>
           ) : null}
@@ -196,7 +244,19 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
             ["Joined", formatDateTime(account.created_at)],
             ["Last active", account.last_active_at ? formatDateTime(account.last_active_at) : "Never"],
             ["State", stateWords(account.state)],
-            ["Reliability", account.reliability ?? "Not set"],
+            [
+              "Reliability",
+              <>
+                {account.reliability ?? "Not set"}
+                <span className="block text-xs text-ink2">
+                  Starts at 1 and never goes below 0.5. Not turning up takes 0.2 off; leaving
+                  introductions unanswered takes 0.1.
+                </span>
+              </>,
+            ],
+            ...(refused && account.review_note
+              ? ([["Why refused", account.review_note]] as [string, ReactNode][])
+              : []),
             ...(account.suspend_reason
               ? ([[banned ? "Why banned" : "Why suspended", account.suspend_reason]] as [string, ReactNode][])
               : []),
@@ -219,7 +279,11 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
 
       <Section id="do" title="What you can do">
         {gone ? (
-          <p className="text-sm">This account was deleted.</p>
+          <div className="max-w-xl">
+            {/* They can't sign in to ask for it, so this is the only way to a copy. */}
+            <p className="text-sm">This account was deleted.</p>
+            {privacy ? exportForm : null}
+          </div>
         ) : (
           <div key={round} className="max-w-xl">
             {!banned ? (
@@ -242,7 +306,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
               <ReasonForm
                 id="suspend-note"
                 summary="Suspend"
-                effect="They get no introductions, can't book and can't send messages until you lift it. Dates already booked stay: cancel them below if they shouldn't go ahead."
+                effect="They get no introductions, can't book and can't send messages until you lift it, and they are told. Dates already booked stay: cancel them below if they shouldn't go ahead."
                 confirm="Suspend member"
                 danger
                 fields={fields}
@@ -253,10 +317,42 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
               <ReasonForm
                 id="unsuspend-note"
                 summary="Lift the suspension"
-                effect="They can be introduced, book and write again."
+                effect="They can be introduced, book and write again, and are told. Dates cancelled while they were suspended stay cancelled."
                 confirm="Lift suspension"
                 fields={fields}
                 action={unsuspendMember}
+              />
+            ) : null}
+            {safety && refused ? (
+              <ReasonForm
+                id="reopen-note"
+                summary="Let them try again"
+                effect="They are told, and can change their profile and send it in once more."
+                confirm="Reopen the profile"
+                fields={fields}
+                action={reopenProfile}
+              />
+            ) : null}
+            {safety && account.cooldown_until && account.cooldown_until > now ? (
+              <ReasonForm
+                id="lift-note"
+                summary="Lift the booking pause"
+                effect="They can be introduced and book again at once, and are told. The no-show stays on record: take it back below if it was wrong. Dates already cancelled stay cancelled."
+                confirm="Lift the pause"
+                fields={fields}
+                action={liftPenalty}
+              />
+            ) : null}
+            {privacy ? exportForm : null}
+            {privacy && !account.erase_after ? (
+              <ReasonForm
+                id="delete-note"
+                summary="Delete their account"
+                effect="The same as if they had asked in the app: they are signed out now and erased after the waiting period. Use it when they ask and can't do it themselves."
+                confirm="Delete the account"
+                danger
+                fields={fields}
+                action={deleteMember}
               />
             ) : null}
             {safety && !banned ? (
@@ -302,7 +398,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
           items={[
             ["Gender", profile.gender ?? "Not set"],
             ["Area", profile.area ?? "Not set"],
-            ["Looking for", profile.intent ? words(profile.intent) : "Not set"],
+            ["Looking for", profile.intent ? intentWords(profile.intent) : "Not set"],
             ["Work", [profile.job_title, profile.company].filter(Boolean).join(", ") || "Not set"],
             ["Education", profile.education ?? "Not set"],
           ]}
@@ -367,6 +463,70 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
                 </p>
                 {safety && cancellable(date) ? (
                   <CancelDateForm dateId={date.date_id} fields={fields} />
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      {member.no_shows.length > 0 ? (
+        <Section id="no-shows" title="Said not to have turned up">
+          <ul key={round}>
+            {member.no_shows.map((claim) => (
+              <li key={claim.date_id} className="border-b border-hairline py-2 text-sm [&>details]:border-b-0">
+                <p>
+                  By{" "}
+                  <Link href={`/admin/members/${claim.by.id}`} className={textLink}>
+                    {name(claim.by)}
+                  </Link>
+                  , {formatDateTime(claim.at)} · {noShowWords(claim.outcome)}
+                </p>
+                {safety && canLift(claim) ? (
+                  <ReasonForm
+                    id={`no-show-${claim.date_id}`}
+                    summary="Take this no-show back"
+                    effect="It no longer counts against them: reliability is restored and any pause ends, and they are told. A refund already made stays."
+                    confirm="Take it back"
+                    fields={{ ...fields, date_id: claim.date_id }}
+                    action={liftPenalty}
+                  />
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
+      <Section id="incidents" title="Calls for help and missed check-ins">
+        {member.incidents.length === 0 ? (
+          nothing
+        ) : (
+          <ul>
+            {member.incidents.map((incident) => (
+              <li key={incident.checkin_id} className="border-b border-hairline py-2">
+                <IncidentSummary incident={incident} link={safety} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section id="support" title="Messages to support">
+        {member.support.length === 0 ? (
+          nothing
+        ) : (
+          <ul>
+            {member.support.map((item) => (
+              <li key={item.request_id} className="border-b border-hairline py-2 text-sm">
+                <p className="text-xs text-ink2">
+                  {item.reference} · {topicWords(item.topic)} · {formatDateTime(item.created_at)} ·{" "}
+                  {item.status === "open" ? "open" : "closed"}
+                </p>
+                <p className="max-w-prose break-words whitespace-pre-wrap">{item.message}</p>
+                <SupportThread replies={item.replies} viewer={viewer.userId} />
+                {item.close_note ? (
+                  <p className="text-ink2">Closed without a reply: {item.close_note}</p>
                 ) : null}
               </li>
             ))}

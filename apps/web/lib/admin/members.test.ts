@@ -4,6 +4,8 @@ import {
   appShowsMessages,
   auditNote,
   auditWords,
+  canLift,
+  noShowWords,
   paiseFrom,
   refundable,
   stateWords,
@@ -40,4 +42,14 @@ test("messages can be read once someone has finished joining", () => {
   for (const state of ["phone_verified", "id_verified", "rejected", "banned"]) {
     assert.equal(appShowsMessages(state), false, state);
   }
+});
+
+test("only a no-show that stands can be taken back", () => {
+  assert.equal(canLift({ outcome: "penalty" }), true);
+  assert.equal(canLift({ outcome: "upheld" }), true);
+  assert.equal(canLift({ outcome: "lifted" }), false);
+  assert.equal(canLift({ outcome: "disputed" }), false);
+  assert.match(noShowWords("disputed"), /safety/);
+  assert.equal(auditWords("penalty_lifted"), "No-show penalty taken back");
+  assert.equal(auditWords("member_deletion_ordered"), "Account deletion ordered");
 });

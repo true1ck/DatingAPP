@@ -127,3 +127,28 @@ test("calling hours read as the app says them", () => {
   assert.equal(callHours("10:00-20:00"), "10 AM and 8 PM");
   assert.equal(callHours("09:30-18:00"), "9:30 AM and 6 PM");
 });
+
+test("the gender on the ID is sent only when it is one the profile can be compared with", () => {
+  const data = (gender: string) => {
+    const form = new FormData();
+    for (const [name, value] of Object.entries({
+      dob: "1995-05-05",
+      doc_kind: "passport",
+      doc_last4: "12ab",
+      face_matches: "yes",
+      doc_gender: gender,
+    })) {
+      form.set(name, value);
+    }
+    return form;
+  };
+  const args = (gender: string) => {
+    const read = readPass(data(gender), "2026-12-24", 21);
+    return read.ok ? read.args.doc_gender : "refused";
+  };
+  assert.equal(args("woman"), "woman");
+  assert.equal(args("man"), "man");
+  assert.equal(args(""), undefined);
+  assert.equal(args("other"), undefined);
+  assert.match(verificationError("already_claimed")!, /colleague is calling/);
+});

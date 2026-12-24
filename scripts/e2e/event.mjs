@@ -46,6 +46,8 @@ const fetchPhoto = (who, path) =>
 
 const engineDir = fileURLToPath(new URL("../../services/engine", import.meta.url));
 const venv = `${engineDir}/.venv/bin/python`;
+// Where the local functions look for the engine.
+const ENGINE_PORT = new URL(secrets.ENGINE_URL || "http://127.0.0.1:8100").port || "8100";
 const python = process.env.ENGINE_PYTHON ?? (existsSync(venv) ? venv : "python3");
 const enginePassword = randomUUID();
 const engineEnv = {
@@ -243,7 +245,7 @@ try {
     third.my_rsvp?.status === "waitlisted" && third.my_rsvp.ticket_code === null, third);
   const hers = await take(asha);
   check("a woman gets a ticket",
-    hers.my_rsvp.status === "going" && hers.my_rsvp.ticket_code.length === 12, hers);
+    hers.my_rsvp.status === "going" && hers.my_rsvp.ticket_code.length === 6, hers);
   await take(meera);
   await take(ravi, false);
   const promoted = (await rpc(dev, "get_event", { event_id: eventId })).body;
@@ -328,11 +330,11 @@ try {
   server = spawn(
     python,
     ["-m", "uvicorn", "mila_engine.api:create_app", "--factory", "--host", "0.0.0.0",
-      "--port", "8100"],
+      "--port", ENGINE_PORT],
     { cwd: engineDir, env: engineEnv, stdio: ["ignore", "ignore", "inherit"] },
   );
   const up = await until(
-    () => fetch("http://127.0.0.1:8100/health").then((r) => r.ok, () => false), 60, 1000);
+    () => fetch(`http://127.0.0.1:${ENGINE_PORT}/health`).then((r) => r.ok, () => false), 60, 1000);
   if (!up) throw new Error("the engine did not start");
   move(eventId, "-52 hours");
   psql("select public.start_event_runs()");

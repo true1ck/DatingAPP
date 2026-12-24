@@ -14,6 +14,11 @@ export type AdminVenue = {
   photo_path: string | null;
   partner_id: string | null;
   partner_name: string | null;
+  /** Who booking mail goes to; the partner's addresses when there is none. */
+  contact_name: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  can_be_told: boolean;
   is_active: boolean;
   is_test: boolean;
   created_at: string;

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { startTransition, useActionState, type FormEvent, type ReactNode } from "react";
 import type { InviteState } from "@/lib/admin/invite";
 import { button, input } from "./button";
@@ -31,6 +32,14 @@ export function InviteForm({ action, children }: Props) {
         {state.error ? (
           <p role="alert" className="border-y border-t-danger border-b-hairline py-3 text-sm text-danger">
             {state.error}
+            {state.fix ? (
+              <>
+                {" "}
+                <Link href={state.fix.href} className="underline">
+                  {state.fix.label}
+                </Link>
+              </>
+            ) : null}
           </p>
         ) : null}
         <div>

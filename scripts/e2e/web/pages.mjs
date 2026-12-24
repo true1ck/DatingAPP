@@ -95,6 +95,7 @@ async function publicPages() {
     ["child-safety", "/child-safety"],
     ["contact", "/contact"],
     ["download", "/download"],
+    ["cafes", "/cafes"],
     ["verified", "/verified"],
     ["intro-link", `/intro/${SOME_ID}`],
     ["date-link", `/d/${SOME_ID}`],
@@ -112,9 +113,25 @@ async function publicPages() {
   check("public pages set no cookies", (await context.cookies()).length === 0, await context.cookies());
   check("public pages: nothing blocked by the script policy", blocked.length === 0, blocked);
 
+  await page.goto(`${web}/privacy`);
+  const weights = await page.locator(".prose h3").evaluateAll((all) =>
+    all.map((h) => Number(getComputedStyle(h).fontWeight)),
+  );
+  check("the privacy notice's subheadings look like headings",
+    weights.length > 0 && weights.every((w) => w >= 600), weights);
+
   await page.goto(`${web}/`);
   const home = await page.getByRole("main").innerText();
   check("the home page names the open cities", /Open now in Bengaluru/.test(home), home);
+  check("and says what it costs", /Free at present\./.test(home), home);
+  await page.getByRole("navigation", { name: "Legal" })
+    .getByRole("link", { name: "For cafés and hosts" }).click();
+  await page.waitForURL(/\/cafes$/);
+  const forHosts = await page.getByRole("main").innerText();
+  check("a café can find how to take part and whom to write to",
+    /both first names, the time/.test(forHosts) &&
+      (await page.getByRole("main").getByRole("link", { name: /^(Write to|Contact) us$/ }).count()) === 1,
+    forHosts);
 
   // Public pages follow the phone's theme; check the dark one too.
   const dark = await visitor({ colorScheme: "dark" });
@@ -132,8 +149,19 @@ async function publicPages() {
   const main = () => page.getByRole("main").innerText();
   const good = await main();
   check("a good code is shown with its city", good.includes("E2ECODE1") && /Bengaluru/.test(good), good);
-  const open = await page.getByRole("link", { name: "Open the app" }).getAttribute("href");
-  check("and opens the app", open === "mila:///i/E2ECODE1", open);
+  const open = await page.getByRole("link", { name: "I have the app: open it" }).getAttribute("href");
+  check("and opens the app for someone who has it", open === "mila:///i/E2ECODE1", open);
+  check("a stranger is told what Mila is and who is asking",
+    /dating app/.test(good) && good.includes("E2E Cafe invites you"), good);
+  const preview = await page.locator('meta[property="og:title"]').getAttribute("content");
+  check("and so is the link's preview", preview === "E2E Cafe invites you to Mila", preview);
+  await page.goto(`${web}/e/E2EEVENT1`);
+  const invite = await main();
+  check("an event code names the event, the day and the place",
+    invite.includes("E2E Morning Run") && /\d{1,2}:\d{2} [AP]M · /.test(invite), invite);
+  await page.getByRole("main").getByRole("link", { name: "Get the app" }).click();
+  await page.waitForURL(/\/download\?code=E2EEVENT1/);
+  check("the code is carried to the download page", (await main()).includes("E2EEVENT1"), await main());
 
   const answers = [];
   for (const code of ["NOSUCHCODE", "E2ECODE2", "%3Cscript%3E"]) {
@@ -152,11 +180,11 @@ async function publicPages() {
     policy,
   );
   check("and can't be framed", first.headers()["x-frame-options"] === "DENY", first.headers());
-  const invite = (await page.request.get(`${web}/i/E2ECODE1`)).headers();
+  const headers = (await page.request.get(`${web}/i/E2ECODE1`)).headers();
   check(
     "a code stays out of referrers and search",
-    invite["referrer-policy"] === "no-referrer" && /noindex/.test(invite["x-robots-tag"] ?? ""),
-    invite,
+    headers["referrer-policy"] === "no-referrer" && /noindex/.test(headers["x-robots-tag"] ?? ""),
+    headers,
   );
 
   await page.goto(`${web}/`);
@@ -177,7 +205,7 @@ async function publicPages() {
   const sitemap = await (await page.request.get(`${web}/sitemap.xml`)).text();
   check(
     "the sitemap lists the public pages",
-    ["privacy", "terms", "refunds", "community-rules", "delete-account"].every((page) =>
+    ["privacy", "terms", "refunds", "community-rules", "delete-account", "cafes"].every((page) =>
       sitemap.includes(`/${page}</loc>`),
     ),
     sitemap,
@@ -279,7 +307,7 @@ async function owner() {
   check(
     "with every section",
     menu.join() ===
-      "Overview,Safety,Identity checks,Support,Members,Payments,Match review,Profile review," +
+      "Overview,Safety,Identity checks,Support,Members,Waiting list,Payments,Match review,Profile review," +
         "Edits and flags,Events,Venues,Partners,Numbers,Data requests,Settings,Staff",
     menu,
   );
@@ -290,6 +318,11 @@ async function owner() {
     cookies.map((c) => [c.name, c.httpOnly, c.sameSite]),
   );
   await look(page, "admin-overview");
+  await page.goto(`${web}/admin/safety/appeals`);
+  check("an address with no record behind it says so, menu and all",
+    (await page.getByRole("heading", { name: "Page not found" }).isVisible()) &&
+      (await menuLinks(page)).length > 0, page.url());
+  await page.goto(`${web}/admin`);
   const cached = (await page.request.get(`${web}/admin`)).headers()["cache-control"];
   check("admin pages are never cached", /no-store/.test(cached ?? ""), cached);
 
@@ -309,10 +342,12 @@ async function owner() {
     .getByRole("link", { name: /Nandita,/ })
     .click();
   await page.waitForURL(/id=/);
-  await page.getByRole("link", { name: "Face not clear" }).click();
-  await page.waitForURL(/reason=face/);
-  const filled = await page.getByLabel(/What needs to change/).inputValue();
-  check("a ready-made reason fills the box", /face is clear/.test(filled), filled);
+  const why = page.getByLabel(/What needs to change/);
+  await why.fill("Nearly there.");
+  await page.getByRole("button", { name: "Face not clear" }).click();
+  const filled = await why.inputValue();
+  check("a ready-made reason is added to what was typed",
+    filled.startsWith("Nearly there. ") && /face is clear/.test(filled), filled);
   await look(page, "admin-review");
 
   await page.goto(`${web}/admin/edits`);
@@ -320,7 +355,9 @@ async function owner() {
   const note = page.getByRole("article").filter({ hasText: "about monsoons" });
   const words = await note.innerText();
   check("a held note is shown in full", words.includes("Your answer about monsoons made me smile."), words);
-  const unseen = page.getByRole("article").filter({ hasText: "Devika · Chat message" });
+  const unseen = page.getByRole("article").filter({ hasText: /Devika, \d+ · Chat message/ });
+  check("an item says who it is from and how close they are to the safety team",
+    /refused in the last 30 days/.test(await unseen.innerText()), await unseen.innerText());
   const disabled = await unseen.getByRole("button", { name: "Approve" }).isDisabled();
   check("what can't be shown can't be approved", disabled, disabled);
   await note.getByRole("button", { name: "Approve" }).click();
@@ -384,7 +421,7 @@ async function support() {
   const menu = await menuLinks(page);
   check(
     "support staff see the inbox, members, payments, numbers and data requests",
-    menu.join() === "Overview,Support,Members,Payments,Numbers,Data requests",
+    menu.join() === "Overview,Support,Members,Waiting list,Payments,Numbers,Data requests",
     menu,
   );
   await look(page, "admin-overview-support");
@@ -395,6 +432,10 @@ async function support() {
   }
   const alert = await page.getByRole("main").getByRole("alert").innerText();
   check("with a plain reason", /can't open that page/.test(alert), alert);
+  await page.goto(`${web}/admin/nothing/here`);
+  check("a wrong staff address stays inside the staff pages",
+    (await page.getByRole("heading", { name: "Page not found" }).isVisible()) &&
+      (await menuLinks(page)).length > 0, page.url());
   await page.goto(`${web}/partner`);
   check("and have no partner area", new URL(page.url()).pathname === "/no-access", page.url());
   await context.close();
@@ -469,7 +510,14 @@ async function secondFactor() {
 // A fresh stack has no city open; codes only work in an open one.
 const wasOpen = psql("select is_open from public.cities where code = 'blr'");
 
+// The event and its place don't go with their partner.
+const dropEvent = () =>
+  psql(`delete from public.partner_codes where code = 'E2EEVENT1';
+        delete from public.events where title = 'E2E Morning Run';
+        delete from public.venues where name = 'E2E Web Corner';`);
+
 try {
+  dropEvent();
   cleanUp([...PHONES, LEAVER, UNKNOWN]);
   psql("update public.cities set is_open = true where code = 'blr'");
   psql(`insert into public.ops_alerts (kind, severity, dedupe_key, text)
@@ -487,7 +535,24 @@ try {
         insert into public.partner_codes (code, partner_id, is_active)
         select c.code, p.id, c.active
         from public.partners p, (values ('E2ECODE1', true), ('E2ECODE2', false)) as c(code, active)
-        where p.contact_email = 'cafe@e2e.test';`);
+        where p.contact_email = 'cafe@e2e.test';
+        update public.partners set vetted_at = now(), vetting = '{"video_call": true,
+          "two_references": true, "venue_permission": true, "code_of_conduct": true}'
+        where contact_email = 'cafe@e2e.test';
+        with v as (
+          insert into public.venues (name, city_code, area_id, address)
+          select 'E2E Web Corner', 'blr', a.id, '1 Test Road' from public.areas a
+          where a.city_code = 'blr' order by a.name limit 1
+          returning id),
+        e as (
+          insert into public.events (partner_id, city_code, venue_id, title, starts_at, ends_at,
+            capacity, submitted_at, approved_at)
+          select p.id, 'blr', v.id, 'E2E Morning Run', now() + interval '3 days',
+            now() + interval '3 days 2 hours', 10, now(), now()
+          from public.partners p, v where p.contact_email = 'cafe@e2e.test'
+          returning id, partner_id)
+        insert into public.partner_codes (code, partner_id, event_id)
+        select 'E2EEVENT1', partner_id, id from e;`);
   await submittedProfile(PHONES[0], "Nandita");
   const pair = await proposedPair(PHONES.slice(1, 3));
   // Edits are from people already in: an approved member with photos.
@@ -518,6 +583,7 @@ try {
   await secondFactor();
 } finally {
   await browser.close();
+  dropEvent();
   cleanUp([...PHONES, LEAVER, UNKNOWN]);
   psql(`update public.cities set is_open = ${wasOpen === "t"} where code = 'blr'`);
 }

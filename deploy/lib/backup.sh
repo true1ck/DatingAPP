@@ -60,7 +60,7 @@ erasure_rows() {
 }
 
 cmd_backup() {
-  local dump='' db stage before repo failed=0 last_dump prune=''
+  local dump='' db stage before repo failed=0 last_dump tags=()
   if [ "${1:-}" = --dump ]; then dump=1; fi
   [ -n "$(cfg BACKUP_PASSWORD)" ] || die "BACKUP_PASSWORD is empty"
   db=$(container_of db)
@@ -73,15 +73,15 @@ cmd_backup() {
   chmod 700 "$stage"
   before=$(row_counts)
   say "  database"
-  docker exec "$db" sh -ec 'rm -rf /backup/base
+  docker exec "$db" sh -ec 'rm -rf /backup/base /backup/mila.dump
     pg_basebackup -h /var/run/postgresql -U supabase_admin -D /backup/base -Ft -X stream -c fast
     tar -C /etc/postgresql-custom -cf /backup/base/db-config.tar .'
-  # Once a day also a logical dump, which can be read table by table.
+  # Once a day also a logical dump, which can be read table by table. It is
+  # every table unencrypted, so it stays on disk only until it is uploaded.
   last_dump=$(cat "$MILA_DATA/state/last-dump" 2>/dev/null || echo 0)
   if [ -n "$dump" ] || [ $(($(date +%s) - last_dump)) -ge 82800 ]; then
     docker exec "$db" pg_dump -h /var/run/postgresql -U supabase_admin -Fc -f /backup/mila.dump postgres
-    date +%s >"$MILA_DATA/state/last-dump"
-    prune=--prune
+    tags=(--tag dump)
   fi
   write_backup_meta "$stage" "$before"
 
@@ -91,15 +91,22 @@ cmd_backup() {
     [ -n "$repo" ] || continue
     say "  files and database -> $repo"
     if ! { run_restic "$repo" cat config >/dev/null 2>&1 || run_restic "$repo" init --quiet; } ||
-      ! run_restic "$repo" backup --quiet --host mila --tag mila /mila ||
-      ! run_restic "$repo" forget --quiet --host mila --keep-hourly 48 --keep-daily 14 --keep-weekly 4 $prune; then
+      ! run_restic "$repo" backup --quiet --host mila --tag mila "${tags[@]}" /mila ||
+      # Only some snapshots hold a dump, so those age among themselves.
+      ! run_restic "$repo" forget --quiet --host mila --tag dump \
+        --keep-within 48h --keep-daily 14 --keep-weekly 4 ||
+      ! run_restic "$repo" forget --quiet --host mila --keep-tag dump \
+        --keep-hourly 48 --keep-daily 14 --keep-weekly 4 ||
+      ! { [ ${#tags[@]} = 0 ] || run_restic "$repo" prune --quiet; }; then
       warn "backup to $repo failed"
       failed=1
     fi
   done
   RESTIC_MOUNTS=()
-  rm -rf "$stage" "$MILA_DATA/state/pgbackup/base"
+  rm -rf "$stage" "$MILA_DATA/state/pgbackup/base" "$MILA_DATA/state/pgbackup/mila.dump"
   [ "$failed" = 0 ] || die "the backup did not reach every destination"
+  # A dump that didn't arrive is taken again next time.
+  [ ${#tags[@]} = 0 ] || date +%s >"$MILA_DATA/state/last-dump"
   date +%s >"$MILA_DATA/state/last-backup"
   if [ -n "$(cfg BACKUP_PING_URL)" ]; then
     curl -fsS -m 10 "$(cfg BACKUP_PING_URL)" >/dev/null || warn "could not ping BACKUP_PING_URL"

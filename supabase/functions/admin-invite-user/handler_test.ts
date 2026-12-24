@@ -23,6 +23,8 @@ function fake(account: Account | null = null, over: Partial<InviteDeps> = {}) {
     },
     token: () => Promise.resolve("abc123"),
     siteUrl: () => Promise.resolve("https://mila.example/"),
+    partnerName: () => Promise.resolve("Kaapi Club"),
+    supportEmail: () => Promise.resolve("help@mila.example"),
     noteResend: (userId) => {
       calls.push(["resend", userId]);
       return Promise.resolve();
@@ -48,13 +50,13 @@ Deno.test("invited, created, given the role, then sent a link, in that order", a
     ["grant", "new-id", "staff", "safety", null],
   ]);
   assertEquals(
-    t.mails[0].includes("https://mila.example/auth/callback?token_hash=abc123&type=magiclink"),
+    t.mails[0].includes("https://mila.example/auth/confirm?token_hash=abc123&type=magiclink"),
     true,
   );
 });
 
 Deno.test("without mail, or when it fails, the owner gets the link to hand over", async () => {
-  const link = "https://mila.example/auth/callback?token_hash=abc123&type=magiclink";
+  const link = "https://mila.example/auth/confirm?token_hash=abc123&type=magiclink";
   const partner = { email: "cafe@work.example", kind: "partner", partner_id: PARTNER };
   const none = fake(null, { mail: undefined });
   assertEquals(await invite(partner, none.deps), { invited: true, link });
@@ -114,4 +116,30 @@ Deno.test("a partner's user who has signed in gets a new link when asked for", a
   // Staff links are not resent this way.
   const colleague = fake({ id: "s", has_phone: false, signed_in: true }, already);
   assertEquals(await code(invite({ ...staff, resend: true }, colleague.deps)), "already_member");
+});
+
+Deno.test("a cafe's invitation says who wrote, about which cafe, and what to do", async () => {
+  const subjects: string[] = [];
+  const texts: string[] = [];
+  const t = fake(null, {
+    mail: (_to, subject, text) => {
+      subjects.push(subject);
+      texts.push(text);
+      return Promise.resolve();
+    },
+  });
+  await invite({ email: "cafe@work.example", kind: "partner", partner_id: PARTNER }, t.deps);
+  assertEquals(subjects, ["Your sign-in link for Kaapi Club on Mila"]);
+  for (
+    const part of [
+      "The Mila team",
+      "partner pages for Kaapi Club",
+      "dating app",
+      "within an hour",
+      "https://mila.example/login",
+      "help@mila.example",
+    ]
+  ) {
+    assertEquals(texts[0].includes(part), true, part);
+  }
 });

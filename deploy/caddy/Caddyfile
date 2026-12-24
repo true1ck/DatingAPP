@@ -72,8 +72,10 @@
 
 (to_gateway) {
 	reverse_proxy api-gw:8000 {
-		# Always overwritten, never taken from the caller. Auth limits by it.
+		# Always overwritten, never taken from the caller. Auth limits by the
+		# first and records the second.
 		header_up X-Mila-Client-IP {client_ip}
+		header_up X-Forwarded-For {client_ip}
 	}
 }
 
@@ -109,7 +111,36 @@
 			}
 		}
 
-		@auth path /auth/v1/otp /auth/v1/token /auth/v1/user /auth/v1/logout /auth/v1/factors /auth/v1/factors/* /auth/v1/.well-known/* /auth/v1/callback
+		# A code is asked for through the function that answers alike for every
+		# number when no account is wanted.
+		handle /auth/v1/otp {
+			rewrite * /functions/v1/auth-otp
+			import to_gateway
+		}
+
+		# Only the renewal of a session. Members sign in by code alone, so the
+		# grant is named in the address and nowhere else.
+		@renew {
+			path /auth/v1/token
+			method POST OPTIONS
+			vars_regexp {http.request.uri.query} ^grant_type=refresh_token$
+		}
+		handle @renew {
+			request_header Content-Type application/json
+			import to_gateway
+		}
+
+		# An account is read, not changed, from outside: no password, no new
+		# email or number.
+		@account {
+			path /auth/v1/user
+			method GET HEAD OPTIONS
+		}
+		handle @account {
+			import to_gateway
+		}
+
+		@auth path /auth/v1/logout /auth/v1/factors /auth/v1/factors/* /auth/v1/.well-known/* /auth/v1/callback
 		handle @auth {
 			import to_gateway
 		}
@@ -120,9 +151,27 @@
 			import to_gateway
 		}
 
+		# Links to private files are signed by a function that lets none last
+		# more than an hour.
+		@sign {
+			path /storage/v1/object/sign /storage/v1/object/sign/*
+			not method GET HEAD OPTIONS
+		}
+		handle @sign {
+			route {
+				uri strip_prefix /storage/v1/object/sign
+				rewrite * /functions/v1/storage-sign{uri}
+				import to_gateway
+			}
+		}
+
 		# There is no image resizer: a request for a smaller copy gets the
 		# original, which the phone already scaled before upload.
-		handle /storage/v1/render/image/* {
+		@smaller {
+			path /storage/v1/render/image/*
+			method GET HEAD OPTIONS
+		}
+		handle @smaller {
 			uri replace /storage/v1/render/image/ /storage/v1/object/
 			import to_gateway
 		}

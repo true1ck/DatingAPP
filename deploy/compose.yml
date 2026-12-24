@@ -61,6 +61,10 @@ services:
       GOTRUE_LOG_LEVEL: warn
       GOTRUE_JWT_KEYS: ${JWT_KEYS}
       GOTRUE_MAILER_OTP_EXP: "3600"
+      # The sign-in mail's link carries the token itself, so it works on any
+      # device. Auth fetches the text from the website.
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: Your Mila sign-in link
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://web:3000/mail/sign-in.html
       GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
       GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10"
       GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
@@ -286,10 +290,14 @@ services:
         APP: ${MILA_APP_BUILD:-none}
         FLUTTER_BASE_IMAGE: ${FLUTTER_BASE_IMAGE}
         FLUTTER_VERSION: ${FLUTTER_VERSION}
+        FLUTTER_COMMIT: ${FLUTTER_COMMIT}
         SUPABASE_URL: ${SUPABASE_PUBLIC_URL}
         SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
         SENTRY_DSN: ${APP_SENTRY_DSN:-}
         LINK_HOST: ${MILA_DOMAIN}
+    # It needs one capability, to listen on 80 and 443.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
     mem_limit: 256m
     environment:
       ACME_EMAIL_DIRECTIVE: ${ACME_EMAIL_DIRECTIVE:-}

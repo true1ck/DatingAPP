@@ -25,10 +25,11 @@ else
   problem "deploy/supabase differs from its checksums in UPSTREAM"
 fi
 
-# Every edge function is either published by the proxy or internal. auth-verify
-# is published as /auth/v1/verify.
-internal=' auth-send-sms auth-verify chat-screen email-send embed-answers export-build hard-delete member-access ops-alert payments-reconcile purge-files push-send refunds-send '
-# Published by name. (auth-verify is reached only through /auth/v1/verify.)
+# Every edge function is either published by the proxy or internal. auth-otp,
+# auth-verify and storage-sign are reached only through a rewrite of an Auth or
+# Storage address, so they count as internal.
+internal=' auth-otp auth-send-sms auth-verify chat-screen email-send embed-answers export-build hard-delete member-access ops-alert payments-reconcile purge-files push-send refunds-send storage-sign '
+# Published by name.
 listed=$(grep '@functions path ' "$MILA_DEPLOY/caddy/Caddyfile" |
   grep -oE '/functions/v1/[a-z0-9-]+' | sed 's|.*/||' | sort -u)
 unsorted=
@@ -73,6 +74,14 @@ else
 fi
 
 flutter=$(locked FLUTTER_VERSION)
+# shellcheck disable=SC2016  # the text as it is written in those files
+if [[ $(locked FLUTTER_COMMIT) =~ ^[0-9a-f]{40}$ ]] &&
+  grep -q 'rev-parse HEAD)" = "${FLUTTER_COMMIT}"' "$MILA_DEPLOY/caddy.Dockerfile" &&
+  grep -q 'FLUTTER_COMMIT: ${FLUTTER_COMMIT}' "$MILA_DEPLOY/compose.yml"; then
+  passed "the web client's Flutter is checked against a commit"
+else
+  problem "versions.lock, compose.yml and caddy.Dockerfile must pin FLUTTER_COMMIT"
+fi
 if ! grep -q 'flutter-version:' "$MILA_REPO/.github/workflows/mobile.yml" 2>/dev/null ||
   grep -q "flutter-version: \"$flutter\"" "$MILA_REPO/.github/workflows/mobile.yml"; then
   passed "the web client is built with the app's Flutter version"
@@ -80,12 +89,62 @@ else
   problem "FLUTTER_VERSION in versions.lock differs from .github/workflows/mobile.yml"
 fi
 
+# The jobs that hold signing keys run only code named by a full commit, restore no
+# cache and keep no token; the only job that may write holds no key.
+release="$MILA_REPO/.github/workflows/mobile-release.yml"
+unsafe=
+! grep -E '^ *(- )?uses:' "$release" | grep -qvE '@[0-9a-f]{40}( |$)' || unsafe+=" an-action-not-named-by-commit"
+[ "$(grep -c 'uses: actions/checkout@' "$release")" = "$(grep -c 'persist-credentials: false' "$release")" ] ||
+  unsafe+=" a-checkout-keeps-its-token"
+! { grep -E 'actions/cache|^ *(pub-)?cache:' "$release" | grep -qv 'cache: false$'; } || unsafe+=" a-cache"
+! grep -q 'write-all' "$release" || unsafe+=" write-all"
+grep -q '^  contents: read$' "$release" || unsafe+=" no-read-only-default"
+unsafe+=$(awk '
+  function judge() { if (writes && keys) printf " %s-has-keys-and-can-write", job }
+  /^jobs:/ { jobs = 1; next }
+  jobs && /^  [A-Za-z0-9_-]+:$/ { judge(); job = $1; sub(/:$/, "", job); writes = keys = 0 }
+  jobs && /: write( |$)/ { writes = 1 }
+  jobs && (/secrets\./ || /^    environment:/) { keys = 1 }
+  END { judge() }' "$release")
+if [ -z "$unsafe" ]; then
+  passed "the release workflow keeps its signing keys apart"
+else
+  problem ".github/workflows/mobile-release.yml:$unsafe"
+fi
+
 if docker run --rm -v "$MILA_DEPLOY:/mnt:ro" -w /mnt "$SHELLCHECK_IMAGE" -x \
   mila lib/common.sh lib/setup.sh lib/database.sh lib/stack.sh lib/backup.sh lib/health.sh \
-  lib/admin.sh test/check.sh test/e2e.sh test/run.sh test/shim/npx test/shim/docker; then
+  lib/admin.sh test/check.sh test/door.sh test/e2e.sh test/run.sh test/shim/npx test/shim/docker; then
   passed "shellcheck"
 else
   problem "shellcheck"
+fi
+
+# Not root for the functions, and one capability for the proxy (which door.sh
+# starts that way).
+if grep -q '^USER 65534' "$MILA_DEPLOY/functions.Dockerfile" &&
+  sed -n '/^  caddy:/,/^networks:/p' "$MILA_DEPLOY/compose.yml" | grep -qF 'cap_drop: [ALL]'; then
+  passed "the functions and the proxy run with less than root's powers"
+else
+  problem "functions.Dockerfile needs a USER, and compose.yml cap_drop for caddy"
+fi
+
+if grep -q 'pip install --require-hashes' "$MILA_REPO/services/engine/Dockerfile" &&
+  ! grep -qE '^pip install|--no-deps \.' "$MILA_REPO/services/engine/Dockerfile" &&
+  grep -q -- '--hash=sha256:' "$MILA_REPO/services/engine/requirements.lock"; then
+  passed "the engine's packages are installed by hash"
+else
+  problem "services/engine must install from a lock with hashes, and nothing outside it"
+fi
+
+# run.sh sees that the dump is gone after a backup that worked; this is the
+# same for one that didn't finish.
+# shellcheck disable=SC2016  # the text as it is written in that file
+if grep -qF 'rm -rf /backup/base /backup/mila.dump' "$MILA_DEPLOY/lib/backup.sh" &&
+  grep -qF '"$MILA_DATA/state/pgbackup/mila.dump"' "$MILA_DEPLOY/lib/backup.sh"; then
+  passed "no backup leaves the plain database dump on disk"
+else
+  problem "backup.sh must remove /backup/mila.dump before it starts and after uploading"
 fi
 
 # The web app's settings, likewise: build arguments and runtime environment.
@@ -122,6 +181,29 @@ docker build -q -f "$MILA_DEPLOY/caddy.Dockerfile" --target server -t "$caddy_se
   --build-arg CADDY_BUILDER_IMAGE="$(locked CADDY_BUILDER_IMAGE)" \
   --build-arg CADDY_RATELIMIT_VERSION="$(locked CADDY_RATELIMIT_VERSION)" \
   "$MILA_REPO" >/dev/null
+
+# Versions that carry fixes: the backup tool, and the libraries caddy.Dockerfile
+# replaces, none of which may be older than the one Caddy itself asks for.
+older_than() { [ "$(printf '%s\n' "$1" "$2" | sort -V | head -n 1)" != "$2" ]; }
+restic=$(locked RESTIC_IMAGE)
+restic=${restic#*:}
+old=
+! older_than "${restic%@*}" 0.20.0 || old+=" restic-${restic%@*}"
+built=$(docker run --rm --network none "$caddy_server" caddy build-info |
+  awk '$1 == "dep" { was[$2] = $3 } $1 == "=>" { print $2, was[$2], $3 }')
+for entry in golang.org/x/net=v0.64.0 github.com/klauspost/compress=v1.20.2; do
+  read -r _ asked got <<<"$(grep "^${entry%=*} " <<<"$built" || true)"
+  if [ -z "$got" ] || older_than "$got" "${entry#*=}" || older_than "$got" "$asked"; then
+    old+=" ${entry%=*}(${got:-not replaced}; Caddy asks for ${asked:-?})"
+  fi
+done
+if [ -z "$old" ]; then
+  passed "the backup tool and the proxy's libraries have their fixes"
+else
+  problem "older than the version with the fix (versions.lock, caddy.Dockerfile):$old"
+fi
+
+"$MILA_DEPLOY/test/door.sh" "$caddy_server" || failed=1
 
 # The Compose files and the Caddyfile, as each mode would use them.
 for mode in public tunnel internal; do

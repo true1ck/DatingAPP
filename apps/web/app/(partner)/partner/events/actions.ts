@@ -12,28 +12,41 @@ import { requirePartner } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
 import { findEvent } from "@/lib/partner/data";
-import { eventFromForm, eventProblems, partnerEventError, savedAs } from "@/lib/partner/events";
+import {
+  DEFAULT_MIN_AGE,
+  eventFromForm,
+  eventProblems,
+  partnerEventError,
+  savedAs,
+} from "@/lib/partner/events";
 import type { PartnerEvent } from "@/lib/rpc/partners";
+import { getPublicConfig } from "@/lib/rpc/public";
 import { createClient } from "@/lib/supabase/server";
 
-type RpcError = { code?: string; message: string; hint?: string | null };
+type RpcError = { code?: string; message: string; hint?: string | null; details?: string | null };
 
 const field = (data: FormData, name: string) => String(data.get(name) ?? "").trim();
 
-const wrongFields = (fields: string[]): FormState => {
-  const { problems, inputs } = eventProblems(fields);
+const minAge = async () => (await getPublicConfig())?.min_join_age ?? DEFAULT_MIN_AGE;
+
+const wrongFields = (fields: string[], youngest?: number): FormState => {
+  const { problems, inputs } = eventProblems(fields, youngest);
   return { error: partnerEventError("invalid_event")!, problems, fields: inputs };
 };
 
-function refused(error: RpcError): FormState {
+function refused(error: RpcError, youngest?: number): FormState {
+  // The hint lists the fields.
+  const hint: unknown = JSON.parse(error.hint?.startsWith("[") ? error.hint : "[]");
+  const fields = Array.isArray(hint) ? hint.map(String) : [];
   if (error.message === "contains_contact_details") {
-    return { error: partnerEventError(error.message)!, fields: ["title", "description"] };
+    // The database's sentence names the words to take out: they are the host's own.
+    return { error: error.details || partnerEventError(error.message)!, fields };
   }
   if (error.message === "invalid_event") {
-    // The hint lists the fields; an empty list is the limit on waiting events.
-    const hint: unknown = JSON.parse(error.hint || "[]");
-    const fields = Array.isArray(hint) ? hint.map(String) : [];
-    return fields.length > 0 ? wrongFields(fields) : { error: partnerEventError("too_many")! };
+    // An empty list is the limit on waiting events.
+    return fields.length > 0
+      ? wrongFields(fields, youngest)
+      : { error: partnerEventError("too_many")! };
   }
   return { error: partnerEventError(rpcCode(error))! };
 }
@@ -52,10 +65,11 @@ export async function saveEvent(_: FormState, data: FormData): Promise<FormState
   const id = field(data, "event_id");
   if (id && !isUuid(id)) return { error: partnerEventError("not_found")! };
   const submit = data.get("intent") === "submit";
-  const { event, wrong } = eventFromForm(data, { submit });
+  const youngest = await minAge();
+  const { event, wrong } = eventFromForm(data, { submit, minAge: youngest });
   const picture = await picked(data);
   if (picture === "wrong") wrong.push("image_path");
-  if (wrong.length > 0 || picture === "wrong") return wrongFields(wrong);
+  if (wrong.length > 0 || picture === "wrong") return wrongFields(wrong, youngest);
 
   const supabase = await createClient();
   const removing = !picture && data.get("remove_photo") === "on";
@@ -69,7 +83,7 @@ export async function saveEvent(_: FormState, data: FormData): Promise<FormState
     },
     submit: picture ? false : submit,
   });
-  if (first.error) return refused(first.error);
+  if (first.error) return refused(first.error, youngest);
   let saved = first.data as unknown as PartnerEvent;
   revalidatePath("/partner", "layout");
 

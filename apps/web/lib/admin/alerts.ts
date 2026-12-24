@@ -4,6 +4,7 @@ import {
   hasRole,
   moneyRoles,
   ownerOnly,
+  privacyRoles,
   reviewerRoles,
   safetyRoles,
   supportRoles,
@@ -41,13 +42,15 @@ export function alertLink(
     return { href: paymentsPath(view), label: "Open payments" };
   }
   switch (alert.kind) {
+    case "mfa_locked":
+      return may(ownerOnly) ? { href: "/admin/staff", label: "Open staff" } : null;
     case "support_safety":
       return may(supportRoles)
         ? { href: "/admin/support?show=safety", label: "Open support" }
         : null;
     case "export_failed":
     case "erasure_late":
-      return may(supportRoles)
+      return may(privacyRoles)
         ? { href: "/admin/data-requests", label: "Open data requests" }
         : null;
     case "erasure_held":

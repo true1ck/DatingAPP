@@ -12,6 +12,7 @@ import {
   mails,
   proposedPair,
   psql,
+  signInWithLink,
   sleep,
   submittedProfile,
   web,
@@ -45,11 +46,16 @@ async function reviewAProfile(page, path) {
   check("with its photos", loaded === 3, loaded);
 
   await card.getByRole("button", { name: "Request changes" }).click();
-  await page.waitForURL(/error=reason_required/);
+  await card.getByRole("alert").waitFor();
   check("changes need a reason", state() === "profile_submitted", state());
   await card.getByRole("textbox").fill("Add a photo without sunglasses.");
+  await card.getByRole("button", { name: "Reject" }).click();
+  await card.getByRole("alert").filter({ hasText: "Tick the box" }).waitFor();
+  check("a refusal for good takes its own tick, and keeps the words",
+    state() === "profile_submitted" &&
+      (await card.getByRole("textbox").inputValue()) === "Add a photo without sunglasses.", state());
   await card.getByRole("button", { name: "Request changes" }).click();
-  await page.waitForURL((url) => url.pathname === "/admin/review" && !url.search);
+  await page.waitForURL((url) => url.pathname === "/admin/review" && url.searchParams.has("done"));
   check("requesting changes sends it back", state() === "rejected", state());
 
   psql(`update public.profiles set onboarding_state = 'profile_submitted' where id = '${applicant}'`);
@@ -72,12 +78,13 @@ async function reviewAMatch(page) {
 
   await card.getByLabel(/Note Meera/).fill("Call me on 98765 43210");
   await card.getByRole("button", { name: "Save notes" }).click();
-  await page.waitForURL(/error=contains_contact_details/);
-  check("a note with a number is refused", status() === "proposed", status());
+  await card.getByRole("alert").waitFor();
+  check("a note with a number is refused and stays in its box",
+    status() === "proposed" &&
+      (await card.getByLabel(/Note Meera/).inputValue()) === "Call me on 98765 43210", status());
 
   await card.getByLabel(/Note Meera/).fill("You both bake on Sundays.");
   await card.getByRole("button", { name: "Approve", exact: true }).click();
-  await page.waitForURL((url) => !url.searchParams.has("error"));
   await card.getByRole("heading", { name: /approved/ }).waitFor();
   check("approving the pair approves it", status() === "approved", status());
   check("with the note as typed", column("note_for_a") === "You both bake on Sundays.",
@@ -116,7 +123,12 @@ try {
 
   const known = await ask("staff@e2e.test");
   check("the page answers both the same way", known === unknown, { unknown, known });
-  await page.goto(await linkFromNewestMail());
+  const press = async (target, link) => {
+    await target.goto(link);
+    await target.getByRole("button", { name: "Sign in" }).click();
+    await target.waitForURL((url) => !url.pathname.startsWith("/auth/") && url.pathname !== "/home");
+  };
+  await press(page, await linkFromNewestMail());
   check("the link signs staff in to /admin", path() === "/admin", path());
   await reviewAProfile(page, path);
   await reviewAMatch(page);
@@ -150,10 +162,21 @@ try {
         insert into public.partner_users (user_id, partner_id) select '${hostId}', id from p`);
   await clearMail();
   await ask("host@e2e.test");
-  await page.goto(await linkFromNewestMail());
+  // Asked for on the laptop, read and opened on the phone.
+  const phone = await (await browser.newContext()).newPage();
+  const onPhone = () => new URL(phone.url()).pathname;
+  await press(phone, await linkFromNewestMail());
+  check("a mailed link works on a device that didn't ask for it", onPhone() === "/partner", onPhone());
+
+  await signInWithLink(page, "host@e2e.test");
+  await page.goto(`${web}/partner`);
   check("a partner lands on /partner", path() === "/partner", path());
   await page.goto(`${web}/admin`);
   check("a partner cannot open /admin", path() === "/no-access", path());
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(/login/);
+  await phone.reload();
+  check("signing out on one device leaves the other signed in", onPhone() === "/partner", onPhone());
 } finally {
   await browser.close();
   cleanUp(PHONES);

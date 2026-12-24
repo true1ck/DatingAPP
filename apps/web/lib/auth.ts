@@ -83,7 +83,9 @@ export async function requireViewer() {
  * with a plain explanation. Every admin page and action calls this.
  */
 export async function requireStaff(allowed?: readonly StaffRole[]) {
-  const viewer = await requireViewer();
+  const viewer = await getViewer();
+  // Said plainly: they were on a staff page and are signed in no longer.
+  if (!viewer) redirect("/login?status=signed_out");
   const detour = staffDetour(viewer, allowed);
   if (detour) redirect(detour);
   return viewer;

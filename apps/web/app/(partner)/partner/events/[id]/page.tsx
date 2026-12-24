@@ -118,7 +118,7 @@ function Cancel({ event }: { event: PartnerEvent }) {
         <input type="hidden" name="event_id" value={event.event_id} />
         <p className="text-sm">
           {event.status === "live"
-            ? "Everyone with a place or on the waiting list is told it's off, and its invite links stop working. It can't be undone."
+            ? "Everyone with a place or on the waiting list is told it's off (by text if a notification can't reach them), and its invite links stop working. It can't be undone."
             : "It hasn't been approved, so nobody is told. It can't be undone."}
         </p>
         <div>

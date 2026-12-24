@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   startTransition,
   useActionState,
@@ -16,6 +17,10 @@ export type FormState = {
   problems?: string[];
   /** Names of the inputs to mark as wrong. */
   fields?: string[];
+  /** Where to go to put it right, when that is another page. */
+  link?: { href: string; label: string };
+  /** It worked: said above the form, which is then emptied. */
+  done?: string;
 };
 
 type Props = {
@@ -46,7 +51,12 @@ export function ActionForm({ action, children, className, summary, danger }: Pro
     for (const name of state.fields ?? []) {
       form.current?.querySelector(`[name="${name}"]`)?.setAttribute("aria-invalid", "true");
     }
-    if (state.error) alert.current?.focus();
+    if (state.error) {
+      // What was typed has not been saved after all.
+      form.current?.dispatchEvent(new CustomEvent("mila:refused", { bubbles: true }));
+      alert.current?.focus();
+    }
+    if (state.done) form.current?.reset();
   }, [state]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -67,6 +77,11 @@ export function ActionForm({ action, children, className, summary, danger }: Pro
       aria-busy={pending || undefined}
       className={className}
     >
+      {state.done ? (
+        <p role="status" className="mb-4 border-y border-t-ink border-b-hairline py-3 text-sm">
+          {state.done}
+        </p>
+      ) : null}
       {state.error ? (
         <div
           ref={alert}
@@ -75,6 +90,13 @@ export function ActionForm({ action, children, className, summary, danger }: Pro
           className="mb-4 border-y border-t-danger border-b-hairline py-3 text-sm text-danger"
         >
           <p>{state.error}</p>
+          {state.link ? (
+            <p>
+              <Link href={state.link.href} className="underline">
+                {state.link.label}
+              </Link>
+            </p>
+          ) : null}
           {state.problems?.length ? (
             <ul className="mt-1 list-disc pl-5">
               {state.problems.map((problem) => (

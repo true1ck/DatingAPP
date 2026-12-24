@@ -41,7 +41,8 @@ const messages: ErrorTable = {
   invalid_request: "Choose a role.",
   already_member:
     "That address belongs to a member, or they already have that access. Use a work address.",
-  site_url_missing: "The website's address isn't set (site_url), so no link can be made.",
+  site_url_missing:
+    "The website's address hasn't been set, so no link can be made. Set it in Settings, then invite them again.",
   last_owner: "There must always be an owner. Add another owner first.",
   not_allowed: "Your role can't do this. Nobody can reset their own authenticator.",
   not_found: "They don't have that role any more.",

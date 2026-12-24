@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isProtectedPath, usesSession } from "./paths.ts";
+import { isProtectedPath, isStaffAction, usesSession } from "./paths.ts";
 
 test("protects the role areas and their children", () => {
   for (const path of ["/admin", "/admin/review", "/admin/mfa", "/partner", "/partner/events/1/door", "/home"]) {
@@ -21,4 +21,13 @@ test("public pages never touch the session", () => {
     assert.equal(isProtectedPath(path), false, path);
     assert.equal(usesSession(path), false, path);
   }
+});
+
+test("only a staff page's own actions go on without a session", () => {
+  const action = new Headers({ "next-action": "abc" });
+  assert.equal(isStaffAction("/admin/safety/1", "POST", action), true);
+  assert.equal(isStaffAction("/admin", "POST", action), true);
+  assert.equal(isStaffAction("/admin/safety/1", "GET", action), false);
+  assert.equal(isStaffAction("/admin/safety/1", "POST", new Headers()), false);
+  assert.equal(isStaffAction("/partner/events", "POST", action), false);
 });

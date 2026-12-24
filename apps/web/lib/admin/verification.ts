@@ -2,10 +2,11 @@
  * Identity checks by video call (`admin_verification_queue` and
  * `admin_verify_member`, supabase/migrations/0023_sign_in_hardening.sql).
  * No picture of an ID and no full ID number is ever taken: only the date of
- * birth, the kind of ID and its last four characters.
+ * birth, the kind of ID, its last four characters and the gender shown on it.
  */
 import { errorText, type ErrorTable } from "../errors.ts";
 import { formatClock } from "../format.ts";
+import type { Claim } from "./review.ts";
 
 export type QueueCheck = {
   verification_id: string;
@@ -24,8 +25,11 @@ export type QueueCheck = {
   /** Calls nobody answered. A missed call is not one of their tries. */
   missed_calls: number;
   last_call_at: string | null;
-  /** The latest note left with a missed call. */
+  /** The latest note left with a missed call, and who left it. */
   call_note: string | null;
+  call_note_by: string | null;
+  /** Who is calling them now. */
+  claim: Claim;
   /** When calls are made, "10:00-20:00" in India. */
   call_window: string;
 };
@@ -97,6 +101,7 @@ export type Decision = {
   doc_last4?: string;
   face_matches?: boolean;
   reason?: string;
+  doc_gender?: "woman" | "man";
 };
 
 export type Read =
@@ -150,6 +155,8 @@ export function readPass(data: FormData, today: string, minAge: number): Read {
     return { ok: false, code: "face_required", field: "face_matches" };
   }
   const name = text(data, "legal_name");
+  // Compared with what they give on their profile; anything else is left out.
+  const gender = text(data, "doc_gender");
   return {
     ok: true,
     args: {
@@ -159,6 +166,7 @@ export function readPass(data: FormData, today: string, minAge: number): Read {
       doc_last4: last4.toUpperCase(),
       face_matches: true,
       ...(name ? { legal_name: name.slice(0, 120) } : {}),
+      ...(gender === "woman" || gender === "man" ? { doc_gender: gender } : {}),
     },
   };
 }
@@ -190,6 +198,8 @@ const messages: ErrorTable = {
   not_pending: "This check isn't waiting for a call any more. Someone else may have decided it.",
   not_allowed: "Your role can't do this, or it is your own check.",
   too_long: "Keep the note under 500 characters.",
+  already_claimed: "A colleague is calling this person. Take it over only if they aren't.",
+  just_recorded: "A missed call was recorded a moment ago. Reload to see it.",
 };
 
 export function verificationError(code: unknown, age?: number): string | null {
@@ -204,6 +214,7 @@ export function verificationError(code: unknown, age?: number): string | null {
 
 const notices: Record<string, string> = {
   missed: "Missed call noted. They keep their place in the list.",
+  claimed: "Yours for half an hour. Others can see that you're calling.",
   passed: "Passed. Their identity is verified and they can carry on in the app.",
   failed: "Failed. The app tells them the check didn't pass, and they can try again.",
   removed:

@@ -63,6 +63,10 @@ export async function changeSetting(_: SettingState, data: FormData): Promise<Se
 
   const value = JSON.stringify(read.value);
   if (value === JSON.stringify(now.value)) return { error: configError("nothing_changed")!, typed };
+  // What saving would say is said before there is anything to save.
+  const checked = await supabase.rpc("admin_config_check", { key, value: read.value });
+  if (checked.error) return { error: refusal(checked.error), typed };
+  if (checked.data) return { error: checked.data, typed };
   // Only what was shown is saved: anything typed since gets shown first.
   if (field(data, "confirm") !== "yes" || field(data, "previewed") !== value) {
     return {

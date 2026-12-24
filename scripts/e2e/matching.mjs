@@ -24,6 +24,8 @@ const secrets = functionEnv();
 const call = client(env);
 const engineDir = fileURLToPath(new URL("../../services/engine", import.meta.url));
 const venv = `${engineDir}/.venv/bin/python`;
+// Where the local functions look for the engine.
+const ENGINE_PORT = new URL(secrets.ENGINE_URL || "http://127.0.0.1:8100").port || "8100";
 const python = process.env.ENGINE_PYTHON ?? (existsSync(venv) ? venv : "python3");
 // The engine gets the role the migration made for it, not the owner's.
 const enginePassword = randomUUID();
@@ -112,11 +114,11 @@ try {
   server = spawn(
     python,
     ["-m", "uvicorn", "mila_engine.api:create_app", "--factory", "--host", "0.0.0.0",
-      "--port", "8100"],
+      "--port", ENGINE_PORT],
     { cwd: engineDir, env: engineEnv, stdio: ["ignore", "inherit", "inherit"] },
   );
   await waitFor("the engine", () =>
-    fetch("http://127.0.0.1:8100/health").then((r) => r.ok, () => false));
+    fetch(`http://127.0.0.1:${ENGINE_PORT}/health`).then((r) => r.ok, () => false));
 
   const created = await call("/auth/v1/admin/users", {
     token: env.SECRET_KEY,
@@ -175,6 +177,10 @@ try {
     rpc("admin_pair_action", { intro_id, action, ...more });
   const held = pairs[0];
   check("a pair can be held", (await act(held.intro_id, "hold")).body.status === "held");
+  const whileHeld = await trigger({ kind: "notes", intro_ids: [held.intro_id] });
+  const stillHeld = psql(`select status from public.introductions where id = '${held.intro_id}'`);
+  check("new notes leave a held pair on hold", whileHeld.body.rewritten === 1 && stillHeld === "held",
+    { status: stillHeld, ...whileHeld.body });
   const phone = await act(pairs[1].intro_id, "edit_note", { note_for_a: "Call 98765 43210" });
   check("a note can't carry a number", phone.body.message === "contains_contact_details",
     phone.body);

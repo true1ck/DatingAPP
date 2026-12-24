@@ -5,6 +5,7 @@ import { ActionForm } from "@/components/action-form";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Badge } from "@/components/badge";
 import { button, input, textLink } from "@/components/button";
+import { IncidentSummary } from "@/components/incident-summary";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { labelText } from "@/components/staff-forms";
@@ -13,13 +14,16 @@ import {
   categoryWords,
   checkinOutcomes,
   dueWords,
+  helpWords,
   isOpen,
   mapsUrl,
   priorityWords,
   safetyError,
   safetyNotice,
+  startsWords,
   telUrl,
   type CheckinRow,
+  type IncidentRecord,
   type SafetyItem,
 } from "@/lib/admin/safety";
 import { requireStaff } from "@/lib/auth";
@@ -44,7 +48,9 @@ function answered(row: CheckinRow | undefined): string {
 }
 
 function happened(item: SafetyItem, own: CheckinRow | null): string {
-  if (item.category === "need_help") return "They pressed “I need help” during the date.";
+  if (item.category === "need_help") {
+    return helpWords(item.opened_at, item.date?.starts_at ?? null);
+  }
   const due = own ? ` It was due ${formatDateTime(own.due_at)}.` : "";
   return item.category === "missed_offline"
     ? `They didn't check in while our server was off.${due}`
@@ -76,10 +82,15 @@ export default async function IncidentPage({
   const item = items.find((i) => i.item === "checkin" && i.id === id);
   if (!item) {
     if (!row.data) notFound();
+    // Off the queue: what happened, how it ended and who took it stay here.
+    const closed = await supabase.rpc("admin_incident", { checkin_id: id });
+    if (closed.error) notFound();
+    const incident = closed.data as unknown as IncidentRecord;
     return (
       <div className="space-y-4">
         <PageHead context="Incident" title="Closed" />
-        <p>This incident has been closed.</p>
+        {safetyNotice(done) ? <Notice>{safetyNotice(done)}</Notice> : null}
+        <IncidentSummary incident={incident} />
         <p className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
           <Link href="/admin/safety" className={textLink}>
             Back to the safety queue
@@ -87,6 +98,11 @@ export default async function IncidentPage({
           <Link href={`/admin/members/${row.data.user_id}`} className={textLink}>
             The member&apos;s page
           </Link>
+          {incident.other ? (
+            <Link href={`/admin/members/${incident.other.id}`} className={textLink}>
+              The other person&apos;s page
+            </Link>
+          ) : null}
         </p>
       </div>
     );
@@ -100,7 +116,8 @@ export default async function IncidentPage({
       .from("date_checkins")
       .select("id, date_id, user_id, due_at, answered_at, answer")
       .eq("date_id", date.date_id)
-      .eq("user_id", other.id);
+      .eq("user_id", other.id)
+      .eq("outside_window", false);
     if (seen.error) throw new Error(`date_checkins failed: ${seen.error.code}`);
     theirs = seen.data[0];
   }
@@ -188,7 +205,12 @@ export default async function IncidentPage({
           </h2>
           <p className="font-serif text-[24px] leading-tight">{date.venue_name}</p>
           <p>{date.venue_address}</p>
-          <p className="text-sm">Started {formatDateTime(date.starts_at)} (India time)</p>
+          <p className="text-sm">
+            {startsWords(date.starts_at)} {formatDateTime(date.starts_at)} (India time)
+          </p>
+          {date.status === "cancelled" ? (
+            <p className="text-sm font-medium">This date has been cancelled.</p>
+          ) : null}
           <p className="text-sm">
             {date.share_link_active
               ? "They are sharing this date with someone they trust, who may call you."

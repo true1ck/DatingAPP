@@ -35,7 +35,10 @@ final class PluginSecureStore implements SecureStore {
 
 /// The system's photo picker or camera (a file input in the browser).
 final class SystemPhotoPicker implements PhotoPicker {
-  const new();
+  const new(this._take);
+
+  /// Reads what was picked; on a phone it also removes the temporary file.
+  final Future<Uint8List> Function(XFile) _take;
 
   @override
   Future<Uint8List?> pick(PhotoSource source) async {
@@ -46,7 +49,7 @@ final class SystemPhotoPicker implements PhotoPicker {
       },
       requestFullMetadata: false,
     );
-    return await file?.readAsBytes();
+    return file == null ? null : await _take(file);
   }
 }
 

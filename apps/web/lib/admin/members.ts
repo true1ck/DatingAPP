@@ -1,7 +1,8 @@
 /** Shapes returned by the member RPCs (supabase/migrations/0022_safety.sql). */
 import { errorText, type ErrorTable } from "../errors.ts";
 import { words } from "../format.ts";
-import type { Person, Priority } from "./safety.ts";
+import type { IncidentRecord, Person, Priority } from "./safety.ts";
+import type { SupportItem } from "./support.ts";
 
 export type MemberHit = {
   id: string;
@@ -47,6 +48,11 @@ export type MemberDetail = {
     reliability: number | null;
     cooldown_until: string | null;
     is_test: boolean;
+    /** Set when the profile was refused for good. */
+    rejected_final_at: string | null;
+    review_note: string | null;
+    /** Set once an erasure is on its way. */
+    erase_after: string | null;
   };
   verification: {
     status: string;
@@ -73,6 +79,11 @@ export type MemberDetail = {
   }[];
   reports_by: MemberReport[];
   reports_about: MemberReport[];
+  /** Calls for help and missed check-ins on their dates, theirs or the other's. */
+  incidents: IncidentRecord[];
+  /** What the other person on a date said about them not turning up. */
+  no_shows: NoShow[];
+  support: SupportItem[];
   audit: AuditEntry[];
 };
 
@@ -84,6 +95,29 @@ export type MemberReport = {
   created_at: string;
   resolution?: string | null;
 };
+
+export type NoShow = {
+  date_id: string;
+  outcome: "disputed" | "penalty" | "upheld" | "lifted";
+  at: string;
+  by: Person;
+};
+
+const noShowOutcomes: Record<NoShow["outcome"], string> = {
+  disputed: "disputed, waiting for safety to decide",
+  penalty: "counted against them",
+  upheld: "upheld by staff",
+  lifted: "taken back",
+};
+
+export function noShowWords(outcome: NoShow["outcome"]): string {
+  return noShowOutcomes[outcome];
+}
+
+/** A penalty that can still be taken back. */
+export function canLift(noShow: Pick<NoShow, "outcome">): boolean {
+  return noShow.outcome === "penalty" || noShow.outcome === "upheld";
+}
 
 const states: Record<string, string> = {
   new: "Just signed up",
@@ -132,10 +166,16 @@ const actions: Record<string, string> = {
   member_unbanned: "Ban lifted",
   member_messaged: "Sent a message",
   profile_approve: "Profile approved",
-  profile_reject: "Profile rejected",
+  profile_reject: "Profile refused for good",
+  profile_reopened: "Refusal taken back",
   profile_request_changes: "Profile sent back for changes",
   no_show_penalty: "Booking paused for not turning up",
   member_viewed: "Viewed",
+  penalty_lifted: "No-show penalty taken back",
+  export_requested: "Copy of their data asked for",
+  member_deletion_ordered: "Account deletion ordered",
+  member_erasure_ordered: "Erasure ordered",
+  profile_sent_to_safety: "Profile sent to the safety team",
 };
 
 export function auditWords(action: string): string {
@@ -161,6 +201,10 @@ const messages: ErrorTable = {
   not_captured: "There is no money to return on this payment.",
   bad_amount: "Enter an amount in rupees, such as 399 or 199.50.",
   not_open: "That date has started or is already cancelled.",
+  nothing_to_lift: "There is nothing left to lift. Reload the page.",
+  not_found: "That isn't there any more. Reload the page.",
+  request_pending: "A copy is already being made. It will appear under data requests.",
+  already_ordered: "Their data is already due to be erased.",
 };
 
 export function memberError(code: unknown): string | null {
@@ -172,6 +216,10 @@ const notices: Record<string, string> = {
   unsuspended: "Suspension lifted.",
   banned: "Banned. Their dates are cancelled and sign-in stops within a minute.",
   unbanned: "Ban lifted. Sign-in works again within a minute.",
+  reopened: "Reopened. They are told they can send their profile in again.",
+  export_asked: "A copy is being made. It appears under data requests.",
+  deletion: "Deletion ordered. They are signed out now and erased after the waiting period.",
+  lifted: "Lifted. They are told.",
   messaged: "Message sent.",
   date_cancelled: "Date cancelled. Both people are told and refunded.",
   refunded: "Refund queued. It goes to the payment provider within a minute.",
@@ -186,7 +234,8 @@ export type RestrictedMember = {
   user_id: string;
   first_name: string | null;
   phone_e164: string | null;
-  status: "banned" | "suspended";
+  /** "rejected": the profile was refused for good. */
+  status: "banned" | "suspended" | "rejected";
   since: string;
   reason: string | null;
   by: { id: string; email: string | null } | null;
@@ -198,6 +247,20 @@ export type RestrictedMember = {
     message: string;
     status: string;
     created_at: string;
-    replies: { text: string; at: string }[];
+    replies: { from: "mila" | "member"; text: string; at: string }[];
+  }[];
+};
+
+/** `admin_members_by_state`: how many are at each step, and who is at one. */
+export type MembersByState = {
+  counts: Record<string, number>;
+  members: {
+    id: string;
+    first_name: string | null;
+    phone_e164: string | null;
+    city_code: string | null;
+    created_at: string;
+    last_active_at: string | null;
+    is_test: boolean;
   }[];
 };

@@ -12,7 +12,7 @@ import { inflateSync } from "node:zlib";
 import jsQR from "jsqr";
 import { chromium } from "playwright";
 import qrcode from "qrcode-generator";
-import { received } from "../lib.mjs";
+import { received, startFakes } from "../lib.mjs";
 import {
   check,
   cleanUp,
@@ -39,11 +39,16 @@ const OURS = `(select id from public.partners where contact_email in ('cafe@e2e.
 
 function clean() {
   psql(`set storage.allow_delete_query = 'true';
+        delete from public.dates where slot_id in (select s.id from public.venue_slots s
+          join public.venues v on v.id = s.venue_id where v.name = '${CAFE}');
         delete from storage.objects where bucket_id = 'event-assets' and split_part(name, '/', 1) in (
           select id::text from public.events where partner_id in ${OURS});
         delete from public.partner_ledger where partner_id in ${OURS};
         delete from public.partner_codes where partner_id in ${OURS};
         delete from public.events where partner_id in ${OURS};
+        delete from public.ops_alerts where context ->> 'venue_id' in (
+          select id::text from public.venues where name = '${CAFE}');
+        delete from public.notifications where kind like 'cafe%';
         delete from public.venues where name = '${CAFE}';`);
   cleanUp(PHONES);
 }
@@ -138,6 +143,8 @@ function cameraFile(text) {
 }
 
 try {
+  // Invitations and mail are read from the stand-ins.
+  await startFakes();
   clean();
   psql(`update public.app_config set value = to_jsonb('${web}'::text) where key = 'site_url'`);
   await createStaff("owner@e2e.test", "owner");
@@ -189,7 +196,13 @@ try {
   await owner.page.getByLabel("Work email", { exact: true }).fill("host@e2e.test");
   await owner.page.getByRole("button", { name: "Invite" }).click();
   const link = await invitedLink(owner.page, "host@e2e.test");
-  check("the host's link points at this site", link.startsWith(`${web}/auth/callback?token_hash=`), link.split("?")[0]);
+  check("the host's link points at this site", link.startsWith(`${web}/auth/confirm?token_hash=`), link.split("?")[0]);
+  const invitation = (await received("email")).findLast((m) => m.to.includes("host@e2e.test"));
+  if (invitation) {
+    check("the invitation says who it is from and for",
+      invitation.subject.includes(PARTNER) && /dating app/.test(invitation.text) &&
+        invitation.text.includes(`${web}/login`), [invitation.subject, invitation.text]);
+  }
   await owner.page.goto(partnerUrl);
   check("they are listed as never signed in",
     (await says(owner.page, "host@e2e.test")) && (await says(owner.page, "Never")));
@@ -339,17 +352,41 @@ try {
   await page.goto(`${web}/partner/codes`);
   const make = async () => {
     await page.getByLabel("Your own word (optional)").fill("e2e run 1");
+    await page.getByLabel("A name only you see (optional)").fill("Flyer at the counter");
     await page.getByLabel("Most people who can use it (optional)").fill("5");
     await page.getByRole("button", { name: "Make code" }).click();
   };
   await make();
-  await page.waitForURL(/done=code/);
-  check("a code with their own word is listed",
-    await visible(page.getByRole("row").filter({ hasText: "E2ERUN1" }).filter({ hasText: "0 of 5" })));
+  const row = page.getByRole("row").filter({ hasText: "E2ERUN1" });
+  check("a code with their own word and name is listed",
+    (await says(page, "Invite link made: E2ERUN1.")) &&
+      (await visible(row.filter({ hasText: "0 of 5" }).filter({ hasText: "Flyer at the counter" }))));
   await make();
-  check("the same word twice is refused", await says(page, "That code is in use."));
+  check("the same word twice is refused, and nothing says it was made",
+    (await says(page, "That code is in use.")) &&
+      (await page.getByText("Invite link made").count()) === 0);
+  const active = () => psql(`select is_active::text from public.partner_codes where code = 'E2ERUN1'`);
+  await row.locator("summary", { hasText: "Switch off" }).click();
+  await row.getByRole("button", { name: "Switch off E2ERUN1" }).click();
+  check("a code is switched off, and its link goes",
+    (await visible(row.filter({ hasText: "Switched off" }).filter({ hasText: "No link" }))) &&
+      active() === "false", active());
+  await row.getByRole("button", { name: "Switch on E2ERUN1" }).click();
+  check("and switched on again",
+    (await visible(row.filter({ hasText: "Working" }))) && active() === "true", active());
   await page.goto(`${web}/partner/codes`);
   await look(page, "partner-codes");
+  await row.getByRole("link", { name: "Sheet to print for E2ERUN1" }).click();
+  await page.waitForURL(/\/sheet$/);
+  check("the sheet to print has the QR, the code and what Mila is",
+    (await page.getByRole("img", { name: "QR code for E2ERUN1" }).count()) === 1 &&
+      (await says(page, "dating app")) && (await says(page, "Join Mila through")));
+  await page.emulateMedia({ media: "print" });
+  check("and prints without the portal around it",
+    (await page.getByRole("navigation", { name: "Sections" }).filter({ visible: true }).count()) === 0 &&
+      (await page.getByText("Need help?").filter({ visible: true }).count()) === 0);
+  await page.emulateMedia({ media: "screen" });
+  await look(page, "partner-code-sheet");
 
   // ------------------------------------------------------------------- guests
   const people = [
@@ -461,9 +498,9 @@ try {
   // Without scripts the typed code still checks someone in.
   const plain = await visitor(browser, { storageState: signedIn, javaScriptEnabled: false });
   await plain.page.goto(`${web}/partner/events/${eventId}/door`);
-  await plain.page.getByLabel(/^Or type the ticket code/).fill(tickets.Kiran);
+  await plain.page.getByLabel(/^Or type the ticket code/).fill(tickets.Kiran.toLowerCase());
   await plain.page.getByRole("button", { name: "Check in" }).click();
-  check("without scripts a typed code works too", await says(plain.page, "Kiran is in"));
+  check("without scripts a typed code works too, in small letters", await says(plain.page, "Kiran is in"));
   const present = () =>
     psql(`select count(*) from public.event_rsvps where event_id = '${eventId}'
           and checked_in_at is not null`);
@@ -471,19 +508,27 @@ try {
 
   // A phone left at home: found by name, with a second press.
   await page.goto(`${web}/partner/events/${eventId}/door`);
-  const farah = page.getByRole("listitem").filter({ hasText: "Farah" });
+  await enter(tickets.Dev, "Not a valid ticket");
+  const rows = page.getByRole("list", { name: "Guest list" }).getByRole("listitem");
+  await page.getByLabel("Find a guest by name").fill("far");
+  check("a guest is found by typing part of their name",
+    (await rows.count()) === 1 && (await rows.textContent()).includes("Farah"));
+  const farah = rows.filter({ hasText: "Farah" });
   await farah.locator("summary").click();
   await farah.getByRole("button", { name: "Yes, Farah is here" }).click();
   await visible(result.filter({ hasText: "Farah is in" }));
   check("a guest without a ticket is checked in by name",
     (await says(page, "5 of 5 in")) && present() === "5", present());
+  check("and the answer replaces what the last ticket said",
+    (await result.count()) === 1 && !(await says(page, "Not a valid ticket")),
+    await result.allTextContents());
 
   // ------------------------------------------------------- a new sign-in link
   await owner.page.goto(partnerUrl);
   await owner.page.getByRole("button", { name: "Send a new sign-in link to host@e2e.test" }).click();
   const again = await invitedLink(owner.page, "host@e2e.test");
   check("someone who has signed in can be sent a new link",
-    again.startsWith(`${web}/auth/callback?token_hash=`) && again !== link, again.split("?")[0]);
+    again.startsWith(`${web}/auth/confirm?token_hash=`) && again !== link, again.split("?")[0]);
 
   // ------------------------------------------------------------ a hidden host
   const vetting = psql(`select vetting::text from public.partners where id = '${partnerId}'`);
@@ -523,6 +568,11 @@ try {
     (await says(page, "12.5% of date passes")) && (await says(page, "12 months")) &&
       (await says(page, "Run club")));
   await look(page, "partner-settings");
+  await page.goto(`${web}/partner/evnets`);
+  check("a mistyped portal address keeps the menu and the help",
+    (await says(page, "Page not found")) && (await says(page, "Need help?")) &&
+      (await page.getByRole("navigation", { name: "Sections" }).count()) > 0);
+  check("which says what to do if someone is in danger", await says(page, "call 112 first"));
   await page.goto(`${web}/partner/events`);
   await look(page, "partner-events");
 
@@ -533,10 +583,51 @@ try {
   await page.getByRole("button", { name: "Cancel the event" }).click();
   await page.waitForURL(/done=cancelled/);
   check("the host cancels, and is told what happened",
-    (await says(page, "Guests have been told")) &&
+    (await says(page, "Guests are being sent a notification")) &&
       psql(`select (cancelled_at is not null)::text from public.events where id = '${eventId}'`) === "true");
   await page.goto(`${web}/partner/events/${eventId}/door`);
   check("a cancelled event has no check-in", await says(page, "Check-in works once an event is approved"));
+
+  // ----------------------------------------------- first dates at their café
+  psql(`update public.venues set partner_id = '${partnerId}', first_date_menu = 'Two chais'
+        where name = '${CAFE}'`);
+  const [one, two] = [guests.Asha, guests.Ravi].sort();
+  const slot = psql(`insert into public.venue_slots (venue_id, starts_at)
+    select id, date_trunc('hour', now()) + interval '50 hours' from public.venues
+    where name = '${CAFE}' returning id`).split("\n")[0];
+  psql(`with i as (
+          insert into public.introductions (city_code, a_id, b_id, status, note_for_a,
+            note_for_b, final_score, sent_at, expires_at)
+          values ('blr', '${one}', '${two}', 'mutual', 'a', 'b', 0.8, now(),
+            now() + interval '48 hours') returning id)
+        insert into public.dates (intro_id, slot_id, offered_slot_ids, status)
+        select id, '${slot}', array['${slot}']::uuid[], 'booked' from i;
+        update public.venue_slots set booked = 1 where id = '${slot}'`);
+  const booking = psql(`select payload ->> 'to_email' from public.notifications
+                        where kind = 'cafe_date_booked' order by 1`);
+  check("the café is mailed about the booking", booking.includes("host@e2e.test"), booking);
+  await page.goto(`${web}/partner`);
+  await page.getByRole("navigation", { name: "Sections" }).filter({ visible: true })
+    .getByRole("link", { name: "Dates" }).click();
+  await page.waitForURL(/\/partner\/dates$/);
+  const tables = page.locator("section[aria-labelledby=booked]").getByRole("listitem");
+  const seen = await tables.first().innerText();
+  check("and sees who is coming, by first name, with the order",
+    /Asha and Ravi|Ravi and Asha/.test(seen) && (await says(page, "Two chais")), seen);
+  const source = await page.content();
+  check("and nothing else about them",
+    ![guests.Asha, guests.Ravi, ...PHONES].some((v) => source.includes(v)));
+  await look(page, "partner-dates");
+  await tables.first().locator("summary", { hasText: "We can't host this" }).click();
+  await tables.first().getByLabel(/^Why/).fill("Closed for a private party.");
+  await tables.first().getByRole("button", { name: /^Take .* off$/ }).click();
+  await page.waitForURL(/done=moved/);
+  check("saying they can't host frees the time and tells the pair",
+    (await says(page, "offered other times")) &&
+      psql(`select status || ' ' || coalesce(slot_id::text, 'none') from public.dates
+            where offered_slot_ids is not null and intro_id in (
+              select id from public.introductions where a_id = '${one}')`) === "pending_slot none" &&
+      psql(`select (cancelled_at is not null)::text from public.venue_slots where id = '${slot}'`) === "true");
 
   // ------------------------------------------------------- who can see what
   const rival = await visitor(browser);

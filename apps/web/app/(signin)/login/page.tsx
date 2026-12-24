@@ -12,6 +12,7 @@ const problems: Record<string, string> = {
   missing: "Enter your email address.",
   failed: "That link didn't work. It may have expired; ask for a new one.",
   expired: "Your staff session has ended. Sign in again.",
+  signed_out: "You've been signed out. Sign in again.",
 };
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {

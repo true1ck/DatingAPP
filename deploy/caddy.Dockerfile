@@ -8,9 +8,13 @@ ARG FLUTTER_BASE_IMAGE=buildpack-deps:bookworm
 ARG APP=none
 
 # Caddy has no rate limiting of its own: this module, by Caddy's author, adds it.
+# The two replaced libraries carry fixes that Caddy's release doesn't have yet;
+# deploy/test/check.sh says when a newer Caddy has passed them.
 FROM ${CADDY_BUILDER_IMAGE} AS caddy-build
 ARG CADDY_RATELIMIT_VERSION=v0.1.0
 RUN xcaddy build --with "github.com/mholt/caddy-ratelimit@${CADDY_RATELIMIT_VERSION}" \
+      --replace golang.org/x/net=golang.org/x/net@v0.64.0 \
+      --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2 \
       --output /usr/bin/caddy-mila
 
 # The server alone, which deploy/test/check.sh validates the Caddyfile with.
@@ -22,7 +26,11 @@ RUN mkdir /out
 
 FROM ${FLUTTER_BASE_IMAGE} AS app-flutter
 ARG FLUTTER_VERSION
+ARG FLUTTER_COMMIT
+# A tag can be moved, so the commit is checked before anything in it runs.
 RUN git clone --quiet --depth 1 --branch "${FLUTTER_VERSION}" https://github.com/flutter/flutter.git /opt/flutter \
+ && { [ "$(git -C /opt/flutter rev-parse HEAD)" = "${FLUTTER_COMMIT}" ] \
+      || { echo "Flutter ${FLUTTER_VERSION} is not the commit versions.lock records" >&2; exit 1; }; } \
  && /opt/flutter/bin/flutter config --no-analytics >/dev/null \
  && /opt/flutter/bin/flutter precache --web
 WORKDIR /src

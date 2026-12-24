@@ -53,3 +53,10 @@ test("the community rules page lists the same rules as the terms", () => {
     read(file).split(`## ${heading}\n`)[1]!.split("\n## ")[0]!.trim();
   assert.equal(rules("community-rules.md", "The rules"), rules("terms.md", "Community rules"));
 });
+
+test("the privacy text names what is kept about a number after an account is erased", () => {
+  const text = read("privacy-policy.md").replace(/\s+/g, " ");
+  assert.match(text, /erased while it is suspended, we keep a scrambled form of the number and the reason for 12 months/);
+  assert.match(text, /your block holds/);
+  assert.match(text, /If we ban an account, we keep a scrambled form of the number/);
+});

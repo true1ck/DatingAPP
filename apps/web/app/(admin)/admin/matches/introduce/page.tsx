@@ -4,32 +4,29 @@ import { ActionForm } from "@/components/action-form";
 import { button, input, textLink } from "@/components/button";
 import { ProfileCard } from "@/components/mini-profile";
 import { NoteField } from "@/components/note-field";
-import { Empty, ErrorNotice, Notice } from "@/components/notice";
+import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { SubmitButton } from "@/components/submit-button";
 import {
-  introducible,
   isTestRun,
   matchError,
   matchNotice,
-  miniProfile,
   nameQuery,
   partnersFor,
   peopleIn,
-  type FoundMember,
   type MatchRun,
-  type MemberProfile,
   type MiniProfile,
   type Partner,
   type RunSummary,
   type SwapCandidate,
+  type Unmatched,
 } from "@/lib/admin/matches";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
-import { formatDate } from "@/lib/format";
-import { hasRole, memberLookupRoles, reviewerRoles } from "@/lib/roles";
+import { formatDate, words } from "@/lib/format";
+import { reviewerRoles } from "@/lib/roles";
 import { getPublicConfig } from "@/lib/rpc/public";
 import { createClient } from "@/lib/supabase/server";
 import { createIntro } from "./actions";
@@ -82,16 +79,15 @@ function FindByName({
   hidden,
   name,
   found,
-  eligible,
+  city,
   choose,
 }: {
   hidden: Query;
   name: string | null;
-  found: FoundMember[] | null;
-  eligible: FoundMember[];
+  found: MiniProfile[] | null;
+  city: string;
   choose: (id: string) => ReturnType<To>;
 }) {
-  const others = (found?.length ?? 0) - eligible.length;
   return (
     <div className="space-y-2">
       <form action="/admin/matches/introduce" className="flex max-w-xl items-end gap-2">
@@ -122,27 +118,26 @@ function FindByName({
       </form>
       {found ? (
         <>
-          {eligible.length > 0 ? <p className={listName}>Found by name</p> : null}
-          {eligible.length > 0 ? (
-            <ul aria-label="Found by name" className="border-t border-ink">
-              {eligible.map((member) => (
-                <PersonRow
-                  key={member.id}
-                  href={choose(member.id)}
-                  name={member.first_name}
-                  details={[member.age, member.is_test ? "test member" : null]
-                    .filter(Boolean)
-                    .join(" · ")}
-                />
-              ))}
-            </ul>
+          {found.length > 0 ? (
+            <>
+              <p className={listName}>Found by name</p>
+              <ul aria-label="Found by name" className="border-t border-ink">
+                {found.map((member) => (
+                  <PersonRow
+                    key={member.id}
+                    href={choose(member.id)}
+                    name={member.first_name}
+                    details={about(member)}
+                  />
+                ))}
+              </ul>
+            </>
           ) : null}
           <p role="status" className="text-sm text-ink2">
-            {found.length === 0 ? "Nobody's first name starts with that. " : ""}
-            {others > 0
-              ? `${others} more with that name can't be introduced here: not approved yet, suspended or in another city. `
+            {found.length === 0
+              ? `Nobody who can be introduced in ${city} has a first name that starts with that. `
               : ""}
-            {found.length >= SEARCH_MAX ? "Only the first 25 are searched: type more of the name." : ""}
+            {found.length >= SEARCH_MAX ? "Only the first 25 are shown: type more of the name." : ""}
           </p>
         </>
       ) : null}
@@ -161,8 +156,7 @@ const scoreWords = (partner: Partner) =>
 export default async function IntroducePage({
   searchParams,
 }: PageProps<"/admin/matches/introduce">) {
-  const viewer = await requireStaff(reviewerRoles);
-  const canSearch = hasRole(viewer.roles, memberLookupRoles);
+  await requireStaff(reviewerRoles);
   const params = await searchParams;
   const supabase = await createClient();
 
@@ -188,11 +182,11 @@ export default async function IntroducePage({
 
   /** Someone found by name needn't be in a run. The database logs each look. */
   const lookUp = async (id: string | undefined) => {
-    if (!canSearch || !id || !isUuid(id)) return undefined;
-    const { data, error } = await supabase.rpc("admin_member", { user_id: id });
-    if (error) return undefined;
-    const { profile } = data as unknown as { profile: MemberProfile };
-    return profile.city_code === city.code ? miniProfile(profile) : undefined;
+    if (!id || !isUuid(id)) return undefined;
+    const { data, error } = await supabase.rpc("admin_match_member", { user_id: id });
+    if (error || !data) return undefined;
+    const member = data as unknown as MiniProfile & { city_code: string };
+    return member.city_code === city.code ? member : undefined;
   };
 
   const inRun = people.find((p) => p.member.id === one(params.a));
@@ -217,14 +211,20 @@ export default async function IntroducePage({
     if (member) second = { member, score: null, at_cap: false };
   }
 
-  const name = canSearch && !second ? nameQuery(params.q) : null;
-  let found: FoundMember[] | null = null;
+  const name = second ? null : nameQuery(params.q);
+  let found: MiniProfile[] | null = null;
   if (name) {
-    const searched = await supabase.rpc("admin_member_search", { q: name });
+    const searched = await supabase.rpc("admin_match_search", { q: name, city_code: city.code });
     if (searched.error) return <ErrorNotice>{matchError(rpcCode(searched.error))}</ErrorNotice>;
-    found = searched.data as unknown as FoundMember[];
+    found = (searched.data as unknown as MiniProfile[]).filter((m) => m.id !== first?.id);
   }
-  const eligible = introducible(found ?? [], city.code, first?.id);
+
+  let waiting: Unmatched[] = [];
+  if (!first) {
+    const unmatched = await supabase.rpc("admin_unmatched", { city_code: city.code });
+    if (unmatched.error) return <ErrorNotice>{matchError(rpcCode(unmatched.error))}</ErrorNotice>;
+    waiting = unmatched.data as unknown as Unmatched[];
+  }
 
   const base: Query = { city: city.code, ...(runId ? { run: runId } : {}) };
   const to: To = (query) => ({ pathname: "/admin/matches/introduce", query: { ...base, ...query } });
@@ -271,16 +271,9 @@ export default async function IntroducePage({
         </nav>
       ) : null}
 
-      {!run && !canSearch ? (
-        <Empty>
-          Nobody to choose from yet. The people listed here come from matching runs that made pairs
-          in {city.name}.
-        </Empty>
-      ) : null}
       {fromRun ? (
         <p className="text-sm text-ink2">
-          The list here is from {fromRun}.
-          {canSearch ? " Find anyone else by name." : " Only they can be listed."}
+          The list from the run is from {fromRun}. Find anyone else by name.
         </p>
       ) : null}
       {runs.length > 1 && !first ? (
@@ -304,21 +297,39 @@ export default async function IntroducePage({
         </details>
       ) : null}
 
-      {!first && (run || canSearch) ? (
+      {!first ? (
         <section aria-labelledby="first" className="space-y-3">
           <h2 id="first" className={heading}>
             Who is the first person?
           </h2>
-          {canSearch ? (
-            <FindByName
-              hidden={base}
-              name={name}
-              found={found}
-              eligible={eligible}
-              choose={(id) => to({ a: id })}
-            />
+          <FindByName
+            hidden={base}
+            name={name}
+            found={found}
+            city={city.name}
+            choose={(id) => to({ a: id })}
+          />
+          {waiting.length > 0 ? (
+            <>
+              <p className={listName}>No introduction in 7 days, longest waiting first</p>
+              <ul aria-label="No introduction in 7 days" className="border-t border-ink">
+                {waiting.map((member) => (
+                  <PersonRow
+                    key={member.id}
+                    href={to({ a: member.id })}
+                    name={member.first_name}
+                    details={[member.age, words(member.gender), member.area ?? "no area"].join(" · ")}
+                    extra={
+                      member.last_intro_at
+                        ? `last introduced ${formatDate(member.last_intro_at)}`
+                        : `never introduced, joined ${formatDate(member.joined_at)}`
+                    }
+                  />
+                ))}
+              </ul>
+            </>
           ) : null}
-          {canSearch && people.length > 0 ? <p className={listName}>From the run</p> : null}
+          {people.length > 0 ? <p className={listName}>From the run</p> : null}
           {people.length > 0 ? (
             <ul aria-label="From the run" className="border-t border-ink">
               {people.map((person) => (
@@ -345,16 +356,14 @@ export default async function IntroducePage({
               Choose someone else
             </Link>
           </p>
-          {canSearch ? (
-            <FindByName
-              hidden={{ ...base, a: first.id }}
-              name={name}
-              found={found}
-              eligible={eligible}
-              choose={(id) => to({ a: first.id, b: id })}
-            />
-          ) : null}
-          {canSearch && partners.length > 0 ? <p className={listName}>From the run</p> : null}
+          <FindByName
+            hidden={{ ...base, a: first.id }}
+            name={name}
+            found={found}
+            city={city.name}
+            choose={(id) => to({ a: first.id, b: id })}
+          />
+          {partners.length > 0 ? <p className={listName}>From the run</p> : null}
           {partners.length > 0 ? (
             <ul aria-label="From the run" className="border-t border-ink">
               {partners.map((partner) => (
@@ -367,9 +376,7 @@ export default async function IntroducePage({
                 />
               ))}
             </ul>
-          ) : canSearch ? null : (
-            <Empty>Nobody else in this run could be introduced to them.</Empty>
-          )}
+          ) : null}
         </section>
       ) : null}
 

@@ -35,7 +35,7 @@ final selfieCameraProvider = Provider<SelfieCamera>(
 );
 final hostedPageProvider = Provider<HostedPage>((ref) => const UrlHostedPage());
 final photoPickerProvider = Provider<PhotoPicker>(
-  (ref) => const SystemPhotoPicker(),
+  (ref) => const SystemPhotoPicker(impl.takeBytes),
 );
 final photoEncoderProvider = Provider<PhotoEncoder>(
   (ref) => impl.createPhotoEncoder(),

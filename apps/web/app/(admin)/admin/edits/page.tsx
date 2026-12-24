@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { button, input } from "@/components/button";
+import Link from "next/link";
+import { ActionForm } from "@/components/action-form";
+import { button, input, textLink } from "@/components/button";
 import { Empty, ErrorNotice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
@@ -13,20 +15,29 @@ import {
   flagWords,
   itemText,
   itemWords,
+  strikeWords,
   type ContextMessage,
   type ModerationItem,
 } from "@/lib/admin/review";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { formatDateTime, waitingFor, words } from "@/lib/format";
-import { reviewerRoles } from "@/lib/roles";
+import { hasRole, memberLookupRoles, reviewerRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { moderate } from "./actions";
 
 export const metadata: Metadata = { title: "Edits and flags" };
 
 /** The messages before the one being judged, so it can be judged fairly. */
-function Context({ sender, messages }: { sender: string; messages: ContextMessage[] }) {
+function Context({
+  sender,
+  other,
+  messages,
+}: {
+  sender: string;
+  other: string;
+  messages: ContextMessage[];
+}) {
   return (
     <div className="max-w-prose">
       <p className="text-xs font-medium text-ink2">Before this message</p>
@@ -34,7 +45,7 @@ function Context({ sender, messages }: { sender: string; messages: ContextMessag
         {messages.map((message, i) => (
           <li key={i}>
             <p className="text-xs text-ink2">
-              {message.from === "sender" ? sender : "The other person"} ·{" "}
+              {message.from === "sender" ? sender : other} ·{" "}
               {formatDateTime(message.created_at)}
               {message.held ? " · not delivered" : ""}
             </p>
@@ -46,9 +57,9 @@ function Context({ sender, messages }: { sender: string; messages: ContextMessag
   );
 }
 
-export default async function EditsPage({ searchParams }: PageProps<"/admin/edits">) {
-  await requireStaff(reviewerRoles);
-  const { error: code } = await searchParams;
+export default async function EditsPage() {
+  const viewer = await requireStaff(reviewerRoles);
+  const opens = hasRole(viewer.roles, memberLookupRoles);
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_moderation_queue");
   if (error) return <ErrorNotice>{editError(rpcCode(error))}</ErrorNotice>;
@@ -58,17 +69,16 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
     ...new Set(
       items.flatMap((i) => [
         ...(i.photo_path ? [i.photo_path] : []),
+        ...(i.main_photo_path ? [i.main_photo_path] : []),
         ...(i.photos ?? []).map((p) => p.storage_path),
       ]),
     ),
   ]);
-  const message = editError(code);
   const count = items.length >= EDIT_QUEUE_LIMIT ? `${items.length}+` : String(items.length);
 
   return (
     <div className="space-y-6">
       <PageHead context={`${count} waiting, oldest first`} title="Edits and flags" />
-      {message ? <ErrorNotice>{message}</ErrorNotice> : null}
       {items.length === 0 ? <Empty>Nothing is waiting.</Empty> : null}
 
       <div className={items.length > 0 ? "border-t border-ink" : ""}>
@@ -78,6 +88,9 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
           // Nothing is approved unseen, except a flag with nothing to show.
           const visible = Boolean(photo ?? text) || aboutTheMember(item);
           const effect = decisionEffect(item);
+          const strikes = strikeWords(item);
+          const face = item.main_photo_path ? urls.get(item.main_photo_path) : undefined;
+          const who = [item.first_name, item.age].filter(Boolean).join(", ");
           return (
             <article
               key={item.queue_id}
@@ -89,16 +102,34 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
                 </div>
               ) : null}
               <div className="min-w-0 flex-1 space-y-3">
-                <div>
-                  <h2 className="font-serif text-[26px] leading-tight">
-                    {item.first_name} · {itemWords(item.item_type)}
-                  </h2>
-                  <p className="text-xs text-ink2">
-                    {flagWords(item.reason)} · waiting {waitingFor(item.created_at)}
-                  </p>
+                <div className="flex items-start gap-3">
+                  {face ? (
+                    <div className="w-14 shrink-0">
+                      <PrivatePhoto src={face} alt={`${item.first_name}'s first photo`} />
+                    </div>
+                  ) : null}
+                  <div className="min-w-0">
+                    <h2 className="font-serif text-[26px] leading-tight">
+                      {who} · {itemWords(item.item_type)}
+                    </h2>
+                    <p className="text-xs text-ink2">
+                      {flagWords(item.reason)} · waiting {waitingFor(item.created_at)}
+                      {item.city_code ? ` · ${item.city_code.toUpperCase()}` : ""}
+                      {item.other_first_name ? ` · to ${item.other_first_name}` : ""}
+                    </p>
+                    {opens ? (
+                      <Link href={`/admin/members/${item.user_id}`} className={`${textLink} text-sm`}>
+                        {item.first_name}&apos;s member page
+                      </Link>
+                    ) : null}
+                  </div>
                 </div>
                 {item.message_context?.length ? (
-                  <Context sender={item.first_name} messages={item.message_context} />
+                  <Context
+                    sender={item.first_name}
+                    other={item.other_first_name ?? "The other person"}
+                    messages={item.message_context}
+                  />
                 ) : null}
                 {text ? (
                   <p className="max-w-prose font-serif text-[22px] leading-snug break-words whitespace-pre-wrap">
@@ -119,12 +150,13 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
                   </div>
                 ) : null}
                 {effect ? <p className="max-w-prose text-xs text-ink2">{effect}</p> : null}
+                {strikes ? <p className="text-sm">{strikes}</p> : null}
                 {visible ? null : (
                   <p className="text-sm text-danger">
                     This can&apos;t be shown here, so it can&apos;t be approved.
                   </p>
                 )}
-                <form action={moderate} className="max-w-xl space-y-2">
+                <ActionForm action={moderate} className="max-w-xl space-y-2">
                   <input type="hidden" name="queue_id" value={item.queue_id} />
                   <div>
                     <label
@@ -153,7 +185,7 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
                       Reject
                     </SubmitButton>
                   </div>
-                </form>
+                </ActionForm>
               </div>
             </article>
           );

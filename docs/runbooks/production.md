@@ -154,10 +154,14 @@ sudo mila config set FCM_SERVICE_ACCOUNT     # asks for the path of the .json fi
 ```
 
 **Other text messages.** Besides the sign-in code and the on-call alert, each of these needs its
-own template approved on the DLT platform: `account_erase_notice`, `checkin_due`,
-`checkin_followup`, `date_cancelled`, `date_changed`, `profile_approved`, `verification_failed`,
-`verified`, `waitlist_admitted`. Until a template's id is set that text is not sent, and
-`mila doctor` names it. Read the wording to register, then enter each id (setup also asks):
+own template approved on the DLT platform: `account_erase_notice`, `action_needed`,
+`checkin_due`, `checkin_followup`, `date_cancelled`, `date_changed`, `event_cancelled`,
+`intro_waiting`, `message_waiting`, `profile_approved`, `verification_failed`, `verified`,
+`waitlist_admitted`. Until a template's id is set that text is not sent, and `mila doctor` names
+it. Members whose phone takes no push (every iPhone, which uses the web app) rely on
+`intro_waiting`, `message_waiting` and `action_needed` to hear about introductions, messages and
+dates, so register those before inviting anyone. Read the wording to register, then enter each id
+(setup also asks):
 
 ```sh
 db() { sudo docker exec mila-prod-db-1 psql -U postgres -h 127.0.0.1 -c "$1"; }
@@ -176,6 +180,9 @@ with `sudo mila config set <KEY>`; to go back to calls, set it to `manual`.
 
 **Cafés.** Dates are booked at cafés and times that an owner adds on the staff site, under
 `/admin/venues`. Until a city has a café with free times, a mutual yes there has nothing to book.
+Give each café a contact email, or link it to its partner account: it is how the café hears that a
+date is booked or cancelled, and linked partners also see their times in the portal and can say they
+can't host one. A booking at a café with neither raises an alert, so someone can ring them.
 
 **The date pass (off).** Nothing mentions money until you switch it on. Setup asks for
 `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`; once you have the account

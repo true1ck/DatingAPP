@@ -1,15 +1,21 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { lookUpCode } from "@/lib/rpc/codes";
 import { getCityName } from "@/lib/rpc/public";
-import { normalizeCode, type CodeKind } from "@/lib/codes";
+import { inviteWords, normalizeCode, WHAT_MILA_IS, whenAndWhere } from "@/lib/codes";
 import { AppLinkButtons } from "./app-link";
 import { CopyButton } from "./copy-button";
 
-const titles: Record<CodeKind, string> = {
-  invite: "You're invited to Mila",
-  partner: "You're invited to Mila",
-  event: "Your event invite",
-};
+/** The title and preview of a shared link; codes stay out of search. */
+export async function inviteMetadata(raw: string): Promise<Metadata> {
+  const { title, description } = inviteWords(await lookUpCode(raw));
+  return {
+    title,
+    description,
+    robots: { index: false },
+    openGraph: { siteName: "Mila", type: "website", title, description },
+  };
+}
 
 function Frame({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -39,6 +45,7 @@ export async function InviteLanding({ raw, prefix }: { raw: string; prefix: "i" 
         <p>
           It may have been used or have expired. You can still get the app and join the waitlist.
         </p>
+        <p>{WHAT_MILA_IS}</p>
         <AppLinkButtons path="/join" webPath="join" />
       </Frame>
     );
@@ -46,8 +53,16 @@ export async function InviteLanding({ raw, prefix }: { raw: string; prefix: "i" 
 
   const code = normalizeCode(raw)!;
   const city = (await getCityName(answer.cityCode)) ?? "your city";
+  const { event } = answer;
   return (
-    <Frame title={titles[answer.kind]}>
+    <Frame title={inviteWords(answer).title}>
+      <p>{WHAT_MILA_IS}</p>
+      {event ? (
+        <div>
+          <p className="font-serif text-[28px] leading-tight break-words">{event.title}</p>
+          <p className="mt-1 text-sm break-words">{whenAndWhere(event)}</p>
+        </div>
+      ) : null}
       <p>
         {answer.kind === "event"
           ? `This code is for a Mila event in ${city}.`
@@ -61,8 +76,7 @@ export async function InviteLanding({ raw, prefix }: { raw: string; prefix: "i" 
         </p>
         <CopyButton text={code} label="Copy code" />
       </div>
-      <AppLinkButtons path={`/${prefix}/${code}`} webPath={`join?code=${code}`} />
-      <p className="text-sm text-ink2">Mila is for people aged 21 and over.</p>
+      <AppLinkButtons path={`/${prefix}/${code}`} webPath={`join?code=${code}`} code={code} />
     </Frame>
   );
 }

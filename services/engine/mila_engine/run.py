@@ -140,10 +140,12 @@ def rewrite_notes(conn: Connection, settings: Settings, intro_ids: Sequence[str]
     texts = writer.write_all(jobs, load_questions(conn))
     with conn.transaction():
         for r, note_a, note_b in zip(found, texts[::2], texts[1::2], strict=True):
-            # New words need a new look.
+            # New words need a new look. A held pair stays held until a person lifts it.
             conn.execute(
                 "update public.introductions set note_for_a = %s, note_for_b = %s, "
-                "status = 'proposed', reviewed_by = null, reviewed_at = null "
+                "status = case when status = 'held' then status else 'proposed' end, "
+                "reviewed_by = case when status = 'held' then reviewed_by end, "
+                "reviewed_at = case when status = 'held' then reviewed_at end "
                 "where id = %s and sent_at is null",
                 (note_a, note_b, r["id"]),
             )

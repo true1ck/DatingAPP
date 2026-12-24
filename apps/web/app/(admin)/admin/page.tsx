@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { button, textLink } from "@/components/button";
 import { Figures } from "@/components/figures";
-import { ErrorNotice } from "@/components/notice";
+import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { SubmitButton } from "@/components/submit-button";
 import {
@@ -15,10 +15,12 @@ import type { RunSummary } from "@/lib/admin/matches";
 import type { WaitingEvent } from "@/lib/rpc/partners";
 import { OVERDUE_HOURS } from "@/lib/admin/verification";
 import { alertLink } from "@/lib/admin/alerts";
+import type { AdminConfig } from "@/lib/admin/config";
+import { acknowledgedWords, canAcknowledge, missingSettings } from "@/lib/admin/overview";
 import { requireStaff } from "@/lib/auth";
 import { errorText, rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime, waitingFor, words } from "@/lib/format";
-import { hasRole, reviewerRoles, safetyRoles, supportRoles } from "@/lib/roles";
+import { hasRole, ownerOnly, reviewerRoles, safetyRoles, supportRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { acknowledgeAlert } from "./actions";
 
@@ -53,9 +55,18 @@ async function reviewerView(supabase: Client) {
   const latest = (runs.data as unknown as RunSummary[]).filter(
     (run, i, all) => all.findIndex((r) => r.city_code === run.city_code) === i,
   );
+  // Where the unreviewed pairs are, which need not be the newest run.
+  const unreviewed = (runs.data as unknown as RunSummary[]).find((run) => run.waiting > 0);
   // The longest waiting first.
   const eventQueue = events.data as unknown as WaitingEvent[];
-  return { profileQueue, editQueue, pairs: pairs.count ?? 0, latest, eventQueue };
+  return {
+    profileQueue,
+    editQueue,
+    pairs: pairs.count ?? 0,
+    unreviewed,
+    latest,
+    eventQueue,
+  };
 }
 
 type Queue = { queue: string; count: number; overdue: number; oldest_at: string | null };
@@ -71,8 +82,10 @@ async function onCallQueues(supabase: Client) {
   return {
     safety: queues.find((q) => q.queue === "safety"),
     verification: queues.find((q) => q.queue === "verification"),
-    // Open support messages, and copies of data that have not been made.
+    // Open support messages, and copies of data that have not been made. Safety
+    // staff get only the messages about safety.
     support: queues.find((q) => q.queue === "data_requests"),
+    safetyMessages: queues.find((q) => q.queue === "support"),
   };
 }
 
@@ -84,7 +97,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
 
   const alerts = await supabase
     .from("ops_alerts")
-    .select("id, kind, severity, text, context, created_at, acked_at")
+    .select("id, kind, severity, text, context, created_at, acked_at, acked_by")
     .is("resolved_at", null)
     .order("severity")
     .order("created_at", { ascending: false })
@@ -99,6 +112,13 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   const safety = onCall?.safety;
   const verification = onCall?.verification;
   const support = onCall?.support;
+  const safetyMessages = onCall?.safetyMessages;
+  let missing: ReturnType<typeof missingSettings> = [];
+  if (hasRole(viewer.roles, ownerOnly)) {
+    const settings = await supabase.rpc("admin_config");
+    if (settings.error) fail("admin_config", settings.error.code);
+    missing = missingSettings((settings.data as unknown as AdminConfig).config);
+  }
   const problem = errorText({}, params.error);
   const oldest = (since: string | undefined) =>
     since ? `oldest waiting ${waitingFor(since)}` : "nothing waiting";
@@ -108,6 +128,66 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
       <PageHead context={formatDate(new Date().toISOString())} title="Overview" />
       {params.denied ? <ErrorNotice>Your role can&apos;t open that page.</ErrorNotice> : null}
       {problem ? <ErrorNotice>{problem}</ErrorNotice> : null}
+
+      {missing.length > 0 ? (
+        <Notice>
+          Not set yet, and needed before people arrive:{" "}
+          {missing.map((setting, i) => (
+            <span key={setting.key}>
+              {i > 0 ? ", " : ""}
+              <Link href={`/admin/config/${setting.key}`} className={textLink}>
+                {setting.label}
+              </Link>
+            </span>
+          ))}
+          .
+        </Notice>
+      ) : null}
+
+      <section aria-labelledby="alerts">
+        <h2 id="alerts" className="mb-2 font-serif text-[28px]">
+          Alerts
+        </h2>
+        {alerts.data.length === 0 ? (
+          <p className="text-sm text-ink2">No open alerts.</p>
+        ) : (
+          <ul className="border-t border-ink">
+            {alerts.data.map((alert) => {
+              const link = alertLink(alert, viewer.roles);
+              return (
+                <li
+                  key={alert.id}
+                  className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-3"
+                >
+                  <div className="min-w-0">
+                    <p className={alert.severity === "p0" ? "font-medium text-danger" : ""}>
+                      {alert.severity === "p0" ? "Urgent: " : ""}
+                      {alert.text}
+                    </p>
+                    <p className="text-xs text-ink2">
+                      {formatDateTime(alert.created_at)}
+                      {alert.acked_at
+                        ? ` · ${acknowledgedWords(alert, viewer.userId)} ${formatDateTime(alert.acked_at)}`
+                        : ""}
+                    </p>
+                  </div>
+                  {link ? (
+                    <Link href={link.href} className={`${textLink} text-sm`}>
+                      {link.label}
+                    </Link>
+                  ) : null}
+                  {alert.acked_at || !canAcknowledge(alert, viewer.roles) ? null : (
+                    <form action={acknowledgeAlert}>
+                      <input type="hidden" name="alert_id" value={alert.id} />
+                      <SubmitButton className={button.quiet}>Acknowledge</SubmitButton>
+                    </form>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       {safety ? (
         <section aria-labelledby="safety" className="space-y-3">
@@ -161,6 +241,34 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
         </section>
       ) : null}
 
+      {safetyMessages ? (
+        <section aria-labelledby="messages" className="space-y-3">
+          <h2 id="messages" className="font-serif text-[28px]">
+            Messages about safety
+          </h2>
+          <Figures
+            items={[
+              {
+                value: safetyMessages.count,
+                label: "waiting for an answer",
+                note: oldest(safetyMessages.oldest_at ?? undefined),
+                urgent: safetyMessages.count > 0,
+              },
+              {
+                value: safetyMessages.overdue,
+                label: "past their time",
+                urgent: safetyMessages.overdue > 0,
+              },
+            ]}
+          />
+          <p className="text-sm">
+            <Link href="/admin/support" className={textLink}>
+              Answer them
+            </Link>
+          </p>
+        </section>
+      ) : null}
+
       {support ? (
         <section aria-labelledby="support" className="space-y-3">
           <h2 id="support" className="font-serif text-[28px]">
@@ -190,6 +298,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
 
       {view ? (
         <>
+          <h2 className="-mb-5 font-serif text-[28px]">Reviewing</h2>
           <Figures
             items={[
               {
@@ -218,7 +327,14 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
             <Link href="/admin/edits" className={textLink}>
               Check edits and flags
             </Link>
-            <Link href="/admin/matches" className={textLink}>
+            <Link
+              href={
+                view.unreviewed
+                  ? `/admin/matches?city=${view.unreviewed.city_code}&run=${view.unreviewed.id}`
+                  : "/admin/matches"
+              }
+              className={textLink}
+            >
               Review matches
             </Link>
             <Link href="/admin/events" className={textLink}>
@@ -239,7 +355,8 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                     <th scope="col">City</th>
                     <th scope="col">Week of</th>
                     <th scope="col">State</th>
-                    <th scope="col">Proposed</th>
+                    <th scope="col">Pairs</th>
+                    <th scope="col">To review</th>
                     <th scope="col">Approved</th>
                     <th scope="col">Held</th>
                   </tr>
@@ -256,7 +373,8 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                       <td data-label="State" className={run.status === "failed" ? "text-danger" : ""}>
                         {words(run.status)}
                       </td>
-                      <td data-label="Proposed">{run.pairs_proposed ?? 0}</td>
+                      <td data-label="Pairs">{run.pairs_proposed ?? 0}</td>
+                      <td data-label="To review">{run.waiting}</td>
                       <td data-label="Approved">{run.approved}</td>
                       <td data-label="Held">{run.held}</td>
                     </tr>
@@ -268,48 +386,6 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
         </>
       ) : null}
 
-      <section aria-labelledby="alerts">
-        <h2 id="alerts" className="mb-2 font-serif text-[28px]">
-          Alerts
-        </h2>
-        {alerts.data.length === 0 ? (
-          <p className="text-sm text-ink2">No open alerts.</p>
-        ) : (
-          <ul className="border-t border-ink">
-            {alerts.data.map((alert) => {
-              const link = alertLink(alert, viewer.roles);
-              return (
-                <li
-                  key={alert.id}
-                  className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline py-3"
-                >
-                  <div className="min-w-0">
-                    <p className={alert.severity === "p0" ? "font-medium text-danger" : ""}>
-                      {alert.severity === "p0" ? "Urgent: " : ""}
-                      {alert.text}
-                    </p>
-                    <p className="text-xs text-ink2">
-                      {formatDateTime(alert.created_at)}
-                      {alert.acked_at ? ` · acknowledged ${formatDateTime(alert.acked_at)}` : ""}
-                    </p>
-                  </div>
-                  {link ? (
-                    <Link href={link.href} className={`${textLink} text-sm`}>
-                      {link.label}
-                    </Link>
-                  ) : null}
-                  {alert.acked_at ? null : (
-                    <form action={acknowledgeAlert}>
-                      <input type="hidden" name="alert_id" value={alert.id} />
-                      <SubmitButton className={button.quiet}>Acknowledge</SubmitButton>
-                    </form>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
     </div>
   );
 }

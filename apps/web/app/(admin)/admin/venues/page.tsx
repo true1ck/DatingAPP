@@ -95,7 +95,11 @@ export default async function VenuesPage({ searchParams }: PageProps<"/admin/ven
                   {venue.free_slots_7d}
                 </td>
                 <td data-label="State">
-                  {[venue.is_active ? "Open" : "Closed", venue.is_test ? "test café" : null]
+                  {[
+                    venue.is_active ? "Open" : "Closed",
+                    venue.is_test ? "test café" : null,
+                    venue.can_be_told ? null : "no contact",
+                  ]
                     .filter(Boolean)
                     .join(" · ")}
                 </td>
