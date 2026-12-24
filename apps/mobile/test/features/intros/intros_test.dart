@@ -523,6 +523,21 @@ void main() {
     });
   }
 
+  testWidgets('a paused member with a booked date is told of the pause', (
+    tester,
+  ) async {
+    final app = _app(
+      week: _week(intros: [introJson(status: 'mutual')], paused: true),
+    );
+    app.dates.list = dateList(upcoming: [bookedJson()]);
+    await app.pump(tester);
+
+    expect(find.text("You're paused."), findsOneWidget);
+    expect(find.text('Resume introductions'), findsOneWidget);
+    expect(find.text('Still on'), findsOneWidget);
+    expect(find.text("It's mutual. Your date is booked."), findsOneWidget);
+  });
+
   testWidgets('between drops it gives the date and last week', (tester) async {
     final app = _app(
       week: _week(intros: [introJson(status: 'expired')]),

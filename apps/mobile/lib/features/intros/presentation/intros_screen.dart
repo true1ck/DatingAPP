@@ -61,7 +61,13 @@ class IntrosScreen extends ConsumerWidget {
       for (final intro in data.intros)
         if (dates.stillOn(intro)) intro,
     ];
-    if (live.isNotEmpty) return StoriesView(intros: live, dates: dates);
+    // Paused with nothing to answer: that is what the tab has to say, with
+    // what is still on listed under it.
+    final paused = data.paused || data.pausedUntil != null;
+    final toAnswer = live.any((intro) => intro.status == IntroStatus.open);
+    if (live.isNotEmpty && (toAnswer || !paused)) {
+      return StoriesView(intros: live, dates: dates);
+    }
     return WaitingView(week: data, dates: dates, stale: stale);
   }
 }

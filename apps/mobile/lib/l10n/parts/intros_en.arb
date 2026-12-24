@@ -116,6 +116,7 @@
   "@introsMissedChecking": {"placeholders": {"date": {"type": "String"}}},
   "introsMissedDecided": "Until {date}, after a date was marked as missed.",
   "@introsMissedDecided": {"placeholders": {"date": {"type": "String"}}},
+  "introsStillOn": "Still on",
   "introsStatusAsked": "{name} says you didn't make it.",
   "@introsStatusAsked": {"placeholders": {"name": {"type": "String"}}},
   "introsGiveSide": "Give your side",
