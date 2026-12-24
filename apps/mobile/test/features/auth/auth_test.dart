@@ -4,11 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/kept.dart';
+import 'package:mila/domain/config.dart';
 import 'package:mila/features/auth/application/sent_code.dart';
 import 'package:mila/ui/mila_ui.dart';
 
 import '../../support/app.dart';
 import '../../support/devices.dart';
+import '../../support/json.dart';
 import '../onboarding_support.dart';
 
 const _number = '9876543210';
@@ -172,6 +174,47 @@ void main() {
       );
     });
 
+    testWidgets('after a while, everyone is told what to do if none came', (
+      tester,
+    ) async {
+      final app = await _atCode(tester);
+      expect(find.textContaining('No code yet?'), findsNothing);
+      app.now = app.now.add(const Duration(seconds: 31));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      final line = find.text(
+        'No code yet? Try again later, or write to '
+        '${app.config.config.supportEmail}.',
+      );
+      expect(app.config.config.supportEmail, isNotEmpty);
+      expect(line, findsOneWidget);
+      // Asking again leaves it there.
+      await tapOn(tester, find.text('Send a new code'));
+      expect(line, findsOneWidget);
+    });
+
+    testWidgets('with no address to write to, it still says so', (
+      tester,
+    ) async {
+      final app = TestApp()
+        ..config.config = PublicConfig.fromJson({
+          ...configJson(),
+          'support_email': '',
+        });
+      await app.pump(tester);
+      await goTo(tester, app, '/auth/phone');
+      await tester.enterText(find.byType(TextField), _number);
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.text('Send code'));
+      app.now = app.now.add(const Duration(seconds: 31));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No code yet? Try again later, or write to support.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a new one can be asked for after half a minute', (
       tester,
     ) async {
@@ -220,6 +263,15 @@ void main() {
         await tester.pumpAndSettle();
         await tapOn(tester, find.text('Send code'));
         expect(app.location, '/auth/otp');
+        expect(tester.takeException(), isNull);
+        // With the line about a code that never came.
+        app.now = app.now.add(const Duration(seconds: 31));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('No code yet?', skipOffstage: false),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       });
     }

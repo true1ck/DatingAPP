@@ -4,7 +4,14 @@
 // only: no cookie, nothing stored, gone when the page closes.
 
 import { createClient, FunctionsHttpError, type SupabaseClient } from "@supabase/supabase-js";
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   codeRequestProblem,
   deleteProblem,
@@ -27,7 +34,36 @@ const heading = "font-serif text-[28px] leading-tight focus:outline-none";
 
 const never = () => () => {};
 
-export function DeleteAccount({ url, apiKey }: { url: string; apiKey: string }) {
+/** How long before the page says what to do about a code that hasn't come. */
+const CODE_DUE_MS = 30_000;
+
+/**
+ * For everyone, once a code should have come: the answer to asking for one is
+ * the same whether or not it could be sent.
+ */
+function NoCodeYet({ write }: { write: ReactNode }) {
+  const [due, setDue] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDue(true), CODE_DUE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <p role="status" className="text-sm empty:hidden">
+      {due ? <>No code yet? Try again later, or write to {write}.</> : null}
+    </p>
+  );
+}
+
+export function DeleteAccount({
+  url,
+  apiKey,
+  write,
+}: {
+  url: string;
+  apiKey: string;
+  /** A link for writing to support. */
+  write: ReactNode;
+}) {
   const [step, setStep] = useState<Step>({ name: "phone" });
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -200,6 +236,7 @@ export function DeleteAccount({ url, apiKey }: { url: string; apiKey: string }) 
               Use another number
             </button>
           </div>
+          <NoCodeYet write={write} />
         </form>
       ) : null}
 

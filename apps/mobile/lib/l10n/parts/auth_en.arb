@@ -18,5 +18,8 @@
   "@authResendIn": {"placeholders": {"seconds": {"type": "int"}}},
   "authResend": "Send a new code",
   "authChangeNumber": "Change number",
+  "authNoCode": "No code yet? Try again later, or write to support.",
+  "authNoCodeWrite": "No code yet? Try again later, or write to {email}.",
+  "@authNoCodeWrite": {"placeholders": {"email": {"type": "String"}}},
   "authTooManyCodes": "Too many wrong codes. Wait 15 minutes, then try again."
 }

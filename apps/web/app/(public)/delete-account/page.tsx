@@ -35,7 +35,7 @@ export default async function DeleteAccountPage() {
           This page needs JavaScript to delete an account. You can also write to us, below.
         </p>
       </noscript>
-      <DeleteAccount url={publicUrl} apiKey={key} />
+      <DeleteAccount url={publicUrl} apiKey={key} write={write} />
 
       <section aria-labelledby="happens" className="space-y-3">
         <h2 id="happens" className={heading}>
