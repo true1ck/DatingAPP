@@ -1,5 +1,6 @@
 // The clients call /auth/v1/otp as usual; the proxy in front rewrites it to
 // /functions/v1/auth-otp (deploy/). Locally it can be called by name.
+import { addressKey, numberKey } from "../_shared/code_requests.ts";
 import { hmacHex } from "../_shared/crypto.ts";
 import { serviceClient } from "../_shared/db.ts";
 import { requireEnv } from "../_shared/env.ts";
@@ -22,6 +23,14 @@ const deps: OtpDeps = {
   attempt: (key, limit, windowSeconds) =>
     rpc("auth_attempt", { p_key: key, p_limit: limit, p_window_seconds: windowSeconds }),
   giveBack: (key) => rpc("auth_attempt_settle", { p_key: key, p_outcome: "unknown" }),
+  countSilent: async (phone, ip) => {
+    await rpc("sms_reserve", {
+      p_provider: "none",
+      p_number_hash: await numberKey(phone),
+      p_ip_hash: ip ? await addressKey(ip) : null,
+      p_silent: true,
+    });
+  },
   hash: (value) => hmacHex(requireEnv("PHONE_HASH_SECRET"), `otp:${value}`),
   fetch,
   later: (work) => EdgeRuntime.waitUntil(work),

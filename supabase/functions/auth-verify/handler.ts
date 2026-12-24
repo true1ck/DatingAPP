@@ -37,12 +37,13 @@ const FIELDS = [
   "code_challenge_method",
 ] as const;
 
+// Not x-supabase-api-version: with it Auth words a refusal another way, and
+// hideBan has to read every one.
 const HEADERS = [
   "apikey",
   "authorization",
   "content-type",
   "x-client-info",
-  "x-supabase-api-version",
   "user-agent",
   "x-mila-client-ip",
   "x-forwarded-for",

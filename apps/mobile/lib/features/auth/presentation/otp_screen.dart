@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/clock.dart';
+import 'package:mila/core/config.dart';
 import 'package:mila/core/error_text.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/platform/platform.dart';
@@ -33,6 +34,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
   Timer? _tick;
   bool _busy = false;
   bool _resending = false;
+  bool _resent = false;
   Object? _error;
 
   @override
@@ -113,6 +115,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
     });
     try {
       await ref.read(sentCodeProvider.notifier).send(sent.digits);
+      _resent = true;
       if (mounted) _countDown();
     } on AppError catch (error) {
       if (mounted) setState(() => _error = error);
@@ -138,6 +141,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         : '';
     final wait = _wait;
     final error = _error;
+    final support = ref.watch(configProvider).value?.supportEmail ?? '';
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -194,6 +198,17 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               }),
               onCompleted: (code) => unawaited(_verify(code)),
             ),
+            // For everyone, once a code should have come: the server answers
+            // alike whether or not one could be sent.
+            if (_resent || wait == Duration.zero) ...[
+              const SizedBox(height: 16),
+              Text(
+                support.isEmpty
+                    ? l10n.authNoCode
+                    : l10n.authNoCodeWrite(support),
+                style: type.small.copyWith(color: colors.ink2),
+              ),
+            ],
             const SizedBox(height: 16),
             Align(
               alignment: AlignmentDirectional.centerStart,

@@ -260,3 +260,12 @@ test("no event is for people too young to join", () => {
   ]);
   assert.match(eventProblems(["age_min"], 23).problems[0]!, /23 to 99.*Nobody under 23/);
 });
+
+test("a very long price or share is refused at once", () => {
+  // Nothing this long is matched against the patterns.
+  const spaced = `1${" ".repeat(100_000)}x`;
+  const from = performance.now();
+  const { wrong } = save({ price: spaced, women_share: spaced });
+  assert.ok(performance.now() - from < 500);
+  assert.deepEqual(wrong, ["target_women_share", "price_paise"]);
+});

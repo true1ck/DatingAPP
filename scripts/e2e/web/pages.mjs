@@ -293,6 +293,11 @@ async function deleteAccount() {
     return [...answers.at(-1), await alert.innerText()].join("|");
   };
   const stranger = [await asked(UNKNOWN.slice(2))];
+  const help = page.getByRole("status").filter({ hasText: "No code yet?" });
+  check("nothing about a missing code yet", (await help.count()) === 0);
+  await help.waitFor({ timeout: 45_000 }).catch(() => {});
+  check("after a while, everyone is told what to do if none came",
+    /Try again later, or write to /.test(await help.innerText().catch(() => "")));
   await again.click();
   stranger.push(await asked(UNKNOWN.slice(2)));
   await again.click();

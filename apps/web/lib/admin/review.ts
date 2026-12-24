@@ -45,6 +45,8 @@ export type ReviewProfile = {
   flags: string[];
   /** The safety team has an open report about this profile. */
   with_safety: boolean;
+  /** What of the text has changed and waits; sent back with an approval. */
+  edits: string | null;
   claim: Claim;
 };
 
@@ -104,6 +106,7 @@ const messages: ErrorTable = {
   need_3_prompts: "Fewer than 3 prompts are approved. Ask for changes instead.",
   reason_required: "Say what needs to change, in 5 to 500 characters.",
   not_pending: "Someone else has already decided this.",
+  changed: "They changed their profile while you were reading it. Read it again, then decide.",
   with_safety: "The safety team is looking at this person. Approve after they have finished.",
   already_sent: "The safety team already has this one.",
   invalid_category: "Choose what worries you.",
@@ -114,7 +117,15 @@ export function reviewError(code: unknown): string | null {
 }
 
 export function editError(code: unknown): string | null {
-  return errorText({ ...messages, reason_required: "Give a reason for rejecting it." }, code);
+  return errorText(
+    {
+      ...messages,
+      // A change by the member puts the item back in the queue as a new one.
+      not_pending: "Already decided, or the member has just changed it. Reload to see it.",
+      reason_required: "Give a reason for rejecting it.",
+    },
+    code,
+  );
 }
 
 /**

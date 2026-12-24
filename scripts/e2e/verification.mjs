@@ -152,7 +152,17 @@ try {
   check("one address has an hourly limit on codes",
     perIp.status === 429 && perIp.body?.msg?.includes("network"), perIp.body);
   set("sms_ip_hourly_cap", "1000");
-  set("sms_daily_cap", psql("select count(*) from public.sms_sends"));
+  const asked = Number(psql("select count(*) from public.sms_sends"));
+  // New numbers' part of the day used: the answer is that of a sent code.
+  set("sms_daily_cap", String(asked));
+  const unsent = newPhone();
+  made.push({ phone: unsent });
+  const quiet = await call("/auth/v1/otp", { body: { phone: unsent } });
+  await sleep(2000);
+  check("past their part of the day a new number is told a code was sent, and none is",
+    quiet.status === 200 && !(await received("sms")).some((m) => m.to === unsent), quiet);
+  // Nobody may ask once requests are at twice the day's limit.
+  set("sms_daily_cap", String(Math.floor(asked / 2)));
   const capped = await call("/auth/v1/otp", { body: { phone: newPhone() } });
   check("and there is a daily limit for everyone", capped.status === 503, capped.body);
   check("which raises an alert", psql(`select count(*) from public.ops_alerts
@@ -244,8 +254,13 @@ try {
       (select count(*) from auth.users where id = '${young.id}') +
       (select count(*) from storage.objects where name like '${young.id}/%')`) === "0", 30);
   check("the account and its selfie are erased", Boolean(gone));
+  // Half a minute after they last asked.
+  psql("update public.sms_sends set created_at = created_at - interval '31 seconds'");
+  await fetch(`http://127.0.0.1:${process.env.FAKES_PORT ?? 8200}/sent`, { method: "DELETE" });
   const again = await call("/auth/v1/otp", { body: { phone: young.phone } });
-  check("and the number can't come back", again.status === 403, again.body);
+  await sleep(2000);
+  check("and the number can't come back: it is answered like any other and gets no code",
+    again.status === 200 && !(await received("sms")).some((m) => m.to === young.phone), again);
 
   // --- Cashfree, against its stand-in ------------------------------------------------
   const fake = (says) => fetch(`http://127.0.0.1:${process.env.FAKES_PORT ?? 8200}/cashfree/settings`, {

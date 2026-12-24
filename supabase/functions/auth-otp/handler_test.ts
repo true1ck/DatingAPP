@@ -26,6 +26,7 @@ function fake(answer = auth) {
   };
   const sent: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
   const pending: Promise<unknown>[] = [];
+  const counted: [string, string | null][] = [];
   const deps: OtpDeps = {
     authUrl: "http://gateway/auth/v1/otp",
     attempt: (key, limit, windowSeconds) => {
@@ -38,6 +39,10 @@ function fake(answer = auth) {
       counts.splice(counts.findLastIndex((c) => c.key === key), 1);
       return Promise.resolve();
     },
+    countSilent: (phone, ip) => {
+      counted.push([phone, ip]);
+      return Promise.resolve();
+    },
     hash: (value) => Promise.resolve(`#${value}`),
     fetch: ((url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
@@ -46,7 +51,7 @@ function fake(answer = auth) {
     }) as typeof fetch,
     later: (work) => void pending.push(work),
   };
-  return { deps, sent, marks, pending, clock };
+  return { deps, sent, marks, pending, clock, counted };
 }
 
 const post = (body: unknown, headers: Record<string, string> = {}, query = "") =>
@@ -72,6 +77,48 @@ Deno.test("without account creation every number gets the same answer, again and
   // Auth is still asked, so a member still gets a code.
   assertEquals(t.pending.length, 4);
   assertEquals(t.sent[0].body, { phone: MEMBER, create_user: false });
+});
+
+Deno.test("a number without an account is counted like one the hook counts", async () => {
+  const t = fake();
+  const ask = async (body: unknown, headers: Record<string, string> = {}) => {
+    await handleOtp(post(body, headers), t.deps);
+    await Promise.all(t.pending);
+  };
+  // The hook counts the member: Auth calls it to send the code.
+  await ask({ phone: `+${MEMBER}`, create_user: false });
+  assertEquals(t.counted, []);
+  // For a number Auth refuses, the hook is never called: counted here, against the
+  // address the hook would have been given.
+  const from = { "x-forwarded-for": "203.0.113.9, 10.0.0.2" };
+  await ask({ phone: `+${UNKNOWN}`, create_user: false }, from);
+  await ask({ phone: "+91 98000 00001", create_user: false });
+  assertEquals(t.counted, [[`+${UNKNOWN}`, "203.0.113.9"], [`+${UNKNOWN}`, null]]);
+  // Nothing the hook would refuse to text, and no email.
+  await ask({ phone: "14155550100", create_user: false });
+  await ask({ email: "a@example.test", create_user: false });
+  assertEquals(t.counted.length, 2);
+});
+
+Deno.test("only Auth saying there is no account counts one", async () => {
+  for (
+    const answer of [
+      () => new Response('{"error_code":"over_request_rate_limit"}', { status: 429 }),
+      () => new Response('{"error_code":"validation_failed"}', { status: 422 }),
+      () => new Response("not json", { status: 422 }),
+      () => new Response("{}"),
+    ]
+  ) {
+    const t = fake(answer);
+    await handleOtp(post({ phone: UNKNOWN, create_user: false }), t.deps);
+    await Promise.all(t.pending);
+    assertEquals(t.counted, []);
+  }
+  // Auth words the refusal another way for a newer client.
+  const t = fake(() => new Response('{"code":"otp_disabled"}', { status: 422 }));
+  await handleOtp(post({ phone: UNKNOWN, create_user: false }), t.deps);
+  await Promise.all(t.pending);
+  assertEquals(t.counted.length, 1);
 });
 
 Deno.test("the answer doesn't wait for Auth, and a failure there stays there", async () => {

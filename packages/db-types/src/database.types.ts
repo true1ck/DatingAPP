@@ -2093,14 +2093,14 @@ isOneToOne: false
                   ]
                 },"sms_sends": {
                   Row: {
-                    "created_at": string,"id": string,"ip_hash": string | null,"member": boolean,"ok": boolean | null,"provider": string
+                    "created_at": string,"held": boolean,"id": string,"ip_hash": string | null,"member": boolean,"number_hash": string | null,"ok": boolean | null,"provider": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"ip_hash"?: string | null,"member"?: boolean,"ok"?: boolean | null,"provider": string
+                    "created_at"?: string,"held"?: boolean,"id"?: string,"ip_hash"?: string | null,"member"?: boolean,"number_hash"?: string | null,"ok"?: boolean | null,"provider": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"ip_hash"?: string | null,"member"?: boolean,"ok"?: boolean | null,"provider"?: string
+                    "created_at"?: string,"held"?: boolean,"id"?: string,"ip_hash"?: string | null,"member"?: boolean,"number_hash"?: string | null,"ok"?: boolean | null,"provider"?: string
                   }
                   Relationships: [
                     
@@ -2633,7 +2633,7 @@ isOneToOne: false
 { Args: { "category": string,"note": string,"user_id": string }; Returns: Json
                            },
 "admin_review_profile":
-{ Args: { "decision": string,"reason"?: string,"user_id": string }; Returns: Json
+{ Args: { "decision": string,"reason"?: string,"seen_edits"?: string,"user_id": string }; Returns: Json
                            },
 "admin_review_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -3517,6 +3517,9 @@ isOneToOne: false
 "preference_is_valid":
 { Args: { "p_attribute": string,"p_value": Json }; Returns: boolean
                            },
+"profile_edit_mark":
+{ Args: { "p_user_id": string }; Returns: string
+                           },
 "profile_is_with_safety":
 { Args: { "p_user_id": string }; Returns: boolean
                            },
@@ -3801,7 +3804,7 @@ isOneToOne: false
 { Args: { "p_slot_id": string }; Returns: boolean
                            },
 "sms_reserve":
-{ Args: { "p_ip_hash"?: string,"p_provider": string,"p_user_id"?: string }; Returns: Json
+{ Args: { "p_ip_hash"?: string,"p_number_hash"?: string,"p_provider": string,"p_silent"?: boolean,"p_user_id"?: string }; Returns: Json
                            },
 "sms_result":
 { Args: { "p_id": string,"p_ok": boolean }; Returns: undefined

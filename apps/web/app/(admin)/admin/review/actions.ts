@@ -30,9 +30,12 @@ export async function decideProfile(_: FormState, data: FormData): Promise<FormS
     user_id: userId,
     decision,
     reason: field(data, "reason"),
+    seen_edits: field(data, "seen_edits") || undefined,
   });
   if (error) {
     const code = rpcCode(error);
+    // The page is drawn again, with what they say now.
+    if (code === "changed") revalidatePath("/admin/review");
     if (code !== "not_pending") return { error: reviewError(code)! };
     // Say whose it was: the next profile may look much the same.
     const decided = await supabase.rpc("admin_review_decided", { user_id: userId });

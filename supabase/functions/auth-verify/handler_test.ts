@@ -209,3 +209,27 @@ Deno.test("a ban is told only to someone who has the code", async () => {
   );
   assertEquals((await right.json()).error_code, "user_banned");
 });
+
+/** Auth words a refusal as the version header asks: the newer shape has no error_code. */
+function refusing(word: string, message: string) {
+  const t = fake();
+  t.deps.fetch = ((_url: string, init: RequestInit) => {
+    const newer = new Headers(init.headers).has("x-supabase-api-version");
+    const body = newer ? { code: word, message } : { code: 403, error_code: word, msg: message };
+    return Promise.resolve(Response.json(body, { status: 403 }));
+  }) as typeof fetch;
+  return t;
+}
+
+Deno.test("a client that asks for the newer answers is told no more about a ban", async () => {
+  const version = { "x-supabase-api-version": "2024-01-01" };
+  const banned = refusing("user_banned", "User is banned");
+  const unknown = refusing("otp_expired", "Token has expired or is invalid");
+  const ask = async (t: ReturnType<typeof refusing>) => {
+    const res = await handleVerify(post(code("919876543210"), version), t.deps);
+    return { status: res.status, headers: [...res.headers], body: await res.json() };
+  };
+  const answer = await ask(banned);
+  assertEquals(answer, await ask(unknown));
+  assertEquals(answer.body.error_code, "otp_expired");
+});

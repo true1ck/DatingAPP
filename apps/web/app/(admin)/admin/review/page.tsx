@@ -237,6 +237,8 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
             <div className="border-t border-ink pt-4">
             <ActionForm action={decideProfile} className="space-y-3">
               <input type="hidden" name="user_id" value={profile.user_id} />
+              {/* What was read: an approval of anything newer is refused. */}
+              <input type="hidden" name="seen_edits" value={profile.edits ?? ""} />
               <ReasonBox
                 name="reason"
                 label="What needs to change (the member sees this)"
