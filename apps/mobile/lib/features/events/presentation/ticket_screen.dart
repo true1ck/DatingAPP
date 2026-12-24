@@ -100,6 +100,7 @@ class _Ticket extends ConsumerWidget {
     final colors = context.colors;
     final type = context.type;
     final now = ref.watch(clockProvider)();
+    final inBrowser = ref.watch(inBrowserProvider);
     final id = event.eventId;
     final code = hasTicket(event) ? event.myRsvp!.ticketCode! : null;
     final over = phaseOf(event, now) == EventPhase.over;
@@ -165,7 +166,7 @@ class _Ticket extends ConsumerWidget {
       _Code(code!),
       const SizedBox(height: 16),
       Text(
-        l10n.eventsTicketOffline,
+        inBrowser ? l10n.eventsTicketScreenshot : l10n.eventsTicketOffline,
         textAlign: TextAlign.center,
         style: type.small.copyWith(color: colors.ink2),
       ),

@@ -268,6 +268,17 @@ void main() {
       expect(t.maps.opened.single, 'Corner Cafe, 1 Lane Road');
     });
 
+    testWidgets('a browser ticket is not promised without a connection', (
+      tester,
+    ) async {
+      final t = _app(one: _event(rsvp: 'going'))
+        ..extra.add(inBrowserProvider.overrideWithValue(true));
+      await _open(tester, t, _ticket);
+
+      expect(find.textContaining('works without a connection'), findsNothing);
+      expect(find.textContaining('Take a screenshot'), findsOneWidget);
+    });
+
     testWidgets('reserves a place and shows the ticket', (tester) async {
       final t = _app();
       await _open(tester, t, _detail);

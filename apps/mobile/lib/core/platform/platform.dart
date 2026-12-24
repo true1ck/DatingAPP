@@ -1,6 +1,7 @@
 /// Providers for the platform services. Features import this file.
 library;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mila/core/env.dart';
 import 'package:mila/core/platform/interfaces.dart';
@@ -17,6 +18,9 @@ export 'package:mila/core/platform/platform_io.dart'
         configurePlatform,
         deleteCacheDatabase,
         openCacheDatabase;
+
+/// Whether this is a page in a browser, which needs a connection to open again.
+final inBrowserProvider = Provider<bool>((ref) => kIsWeb);
 
 final secureStoreProvider = Provider<SecureStore>(
   (ref) => const PluginSecureStore(),
