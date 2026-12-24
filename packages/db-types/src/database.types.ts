@@ -2971,6 +2971,9 @@ isOneToOne: false
 "date_showed":
 { Args: { "p_date_id": string,"p_said": boolean,"p_user_id": string }; Returns: boolean
                            },
+"date_under_way":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
 "delete_account":
 { Args: { "p_even_with_date"?: boolean,"p_user_id": string }; Returns: Json
                            },
@@ -3738,6 +3741,9 @@ isOneToOne: false
                            },
 "run_load":
 { Args: { "p_run_id": string,"p_user_id": string }; Returns: number
+                           },
+"safety_case_open":
+{ Args: { "p_user_id": string }; Returns: boolean
                            },
 "safety_checkin_item":
 { Args: { "p_row": Omit<Database["public"]['Tables']["date_checkins"]['Row'], Database["public"]['Tables']["date_checkins"]['ComputedFields']> }; Returns: Json

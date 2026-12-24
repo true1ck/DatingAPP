@@ -277,6 +277,7 @@ try {
     body: "Where are you?",
   });
   await rpc(vikram, "checkin", { date_id: third.date, answer: "need_help" });
+  const followed = (await rpc(vikram, "create_share_link", { date_id: third.date })).body;
   const shut = await rpc(officer, "admin_close_underage", {
     user_id: tara.id,
     reason: "Said on a call that she is nineteen.",
@@ -300,6 +301,8 @@ try {
           || ' ' || (select count(*) from public.messages where sender_id = '${vikram.id}'
                     and conversation_id = '${third.conversation}')`);
   check("his call for help and his message are still there", kept() === "1 1", kept());
+  const friend = await rpc(null, "get_shared_date", { token: followed.url.split("/s/")[1] });
+  check("and the link his friend follows", friend.body?.venue_name === "Lantern Cafe", friend.body);
   const open = (await rpc(officer, "admin_safety_queue")).body
     .find((i) => i.item === "checkin" && i.reporter?.id === vikram.id);
   check("and still in the officer's queue", Boolean(open), open);
@@ -308,13 +311,17 @@ try {
     outcome: "safe",
     note: "Spoke on the phone.",
   });
-  // An hour can't be waited for.
+  check("the date still under way keeps her account a while",
+    psql(`select public.erasure_is_held('${tara.id}')`) === "t");
+  // Neither the date's hours nor the hour since closing can be waited for.
+  psql(`update public.venue_slots set starts_at = now() - interval '13 hours'
+          where id = (select slot_id from public.dates where id = '${third.date}')`);
   psql(`update public.profiles set erasing_at = now() - interval '2 hours'
           where id = '${tara.id}'`);
   psql("select public.invoke_edge_function('hard-delete')");
   const erased = await until(
     () => psql(`select count(*) from auth.users where id = '${tara.id}'`) === "0", 60, 1000);
-  check("once it is dealt with, the nightly run erases her", erased,
+  check("then the nightly run erases her", erased,
     psql("select status_code, content from net._http_response order by id desc limit 3"));
   check("with his call for help on record",
     psql(`select count(*) from public.audit_log where action = 'safety_incident_archived'

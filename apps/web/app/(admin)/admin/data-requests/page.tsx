@@ -40,7 +40,7 @@ function Scheduled({ item, owner }: { item: Deletion; owner: boolean }) {
     <li aria-labelledby={headingId} className="border-b border-hairline py-3 text-sm">
       <p id={headingId} className="flex flex-wrap items-center gap-2">
         <Member id={item.user_id} firstName={item.first_name} />
-        {item.held ? <Badge tone="warn">Waiting on a safety report</Badge> : null}
+        {item.held ? <Badge tone="warn">Waiting on a safety report or a date</Badge> : null}
       </p>
       <p className="text-xs text-ink2">
         {words(item.state)}

@@ -1,7 +1,7 @@
 // A person found to be under age: the number is refused for 90 days (as a
 // hash) and the account closed, then erased with its files as any account is.
-// While a safety case about it is open it is only closed; hard-delete erases it
-// once the case is dealt with. Safe to repeat.
+// While a safety case about it is open, or a date of theirs is under way, it is
+// only closed; hard-delete erases it once that is over. Safe to repeat.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { hmacHex } from "./crypto.ts";
 import { fromPostgres } from "./db.ts";

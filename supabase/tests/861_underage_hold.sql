@@ -61,9 +61,11 @@ select is((select count(*)::int from public.date_checkins
 select is((select count(*)::int from public.messages where sender_id = pg_temp.t('ravi')), 1,
   'and his message is there');
 
--- Dealt with.
+-- Dealt with, and the date's hours over (863_date_under_way.sql).
 update public.date_checkins set resolved_at = now(), outcome = 'safe'
 where user_id = pg_temp.t('ravi');
+update public.venue_slots set starts_at = now() - interval '13 hours'
+where id = (select slot_id from public.dates where id = pg_temp.t('date'));
 select ok(public.claim_erasures(100) ? current_setting('t.asha'), 'then it is erased');
 select is(public.erase_member(pg_temp.t('asha')), true, 'as any account is');
 select is((select count(*)::int from public.audit_log l
