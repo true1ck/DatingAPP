@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/logger.dart';
 import 'package:mila/core/notifications.dart';
@@ -56,6 +57,13 @@ final FutureProvider<List<MyReport>> reportsProvider =
     );
 
 /// Payments, newest first, without checkouts that were only opened.
+final FutureProviderFamily<Receipt, String> receiptProvider = FutureProvider
+    .autoDispose
+    .family<Receipt, String>(
+      (ref, paymentId) =>
+          ref.watch(paymentsRepositoryProvider).receipt(paymentId),
+    );
+
 final FutureProvider<List<PaymentRecord>> receiptsProvider =
     FutureProvider.autoDispose(
       (ref) async => [

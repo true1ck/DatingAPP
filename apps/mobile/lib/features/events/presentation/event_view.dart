@@ -204,8 +204,7 @@ class _EventViewState extends ConsumerState<EventView> {
                 MilaRow(
                   title: venue.name,
                   subtitle: [
-                    venue.address,
-                    venue.area,
+                    venue.fullAddress,
                     l10n.eventsDirections,
                   ].where((s) => s.isNotEmpty).join('\n'),
                   onTap: () => unawaited(_directions(venue)),

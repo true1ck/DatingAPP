@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/domain/config.dart';
 import 'package:mila/domain/json.dart';
+import 'package:mila/domain/payment.dart';
 
 import '../../support/app.dart';
 import '../../support/devices.dart';
@@ -388,6 +389,23 @@ void main() {
         find.textContaining('Cancel free until Sun, 27 Dec, 11:00 AM'),
         findsOneWidget,
       );
+      t.payments.written = Receipt.fromJson(const {
+        'payment_id': 'payment-1',
+        'receipt_number': 'M-1',
+        'tax_invoice': false,
+        'paid_at': '2026-12-20T10:00:00+00:00',
+        'amount_paise': 39900,
+        'purpose': 'date_pass',
+        'seller': {'name': '', 'address': '', 'gstin': ''},
+      });
+      await tap(tester, 'Receipt M-1');
+      expect(t.payments.calls, contains('receipt payment-1'));
+      expect(find.text('Share or save'), findsOneWidget);
+      // Nothing to say about a seller who isn't set up.
+      expect(find.text('Sold by'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Date pass, ₹399'), findsOneWidget);
     });
 
     testWidgets('shows what cancelling does before it does it', (tester) async {

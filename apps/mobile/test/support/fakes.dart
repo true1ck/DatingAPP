@@ -368,6 +368,7 @@ final class FakeDatesRepository extends Faked implements DatesRepository {
 final class FakePaymentsRepository extends Faked implements PaymentsRepository {
   PaymentOrder? order;
   List<PaymentRecord> records = [];
+  Receipt? written;
 
   @override
   Future<PaymentOrder> createOrder(
@@ -377,6 +378,10 @@ final class FakePaymentsRepository extends Faked implements PaymentsRepository {
 
   @override
   Future<List<PaymentRecord>> history() => answer('history', () => records);
+
+  @override
+  Future<Receipt> receipt(String paymentId) =>
+      answer('receipt $paymentId', () => need(written, 'receipt'));
 }
 
 final class FakeChatRepository extends Faked implements ChatRepository {

@@ -20,6 +20,10 @@ DateTime istToUtc(int year, int month, int day, [int hour = 0, int min = 0]) =>
 String formatDay(DateTime instant, [String locale = 'en_US']) =>
     DateFormat('EEE, d MMM', locale).format(toIst(instant));
 
+/// "24 December 2026", for something that is kept.
+String formatFullDate(DateTime instant, [String locale = 'en_US']) =>
+    DateFormat('d MMMM y', locale).format(toIst(instant));
+
 /// "24 December".
 String formatDate(DateTime instant, [String locale = 'en_US']) =>
     DateFormat('d MMMM', locale).format(toIst(instant));

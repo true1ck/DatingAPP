@@ -131,10 +131,7 @@ class DateView extends ConsumerWidget {
               if (venue != null)
                 MilaRow(
                   title: venue.name,
-                  subtitle: [
-                    venue.address,
-                    venue.area,
-                  ].where((s) => s.isNotEmpty).join(', '),
+                  subtitle: venue.fullAddress,
                   onTap: () => unawaited(openDirections(context, ref, venue)),
                 ),
               if (venue?.firstDateMenu case final menu? when menu.isNotEmpty)
@@ -150,6 +147,12 @@ class DateView extends ConsumerWidget {
               ),
               if (paid != null)
                 MilaRow(
+                  onTap: switch ((paid.paymentId, paid.receiptNumber)) {
+                    (final payment?, _?) => () => unawaited(
+                      context.push(Paths.receipt(payment)),
+                    ),
+                    _ => null,
+                  },
                   title: l10n.datesReceipt(formatPaise(paid.amountPaise)),
                   subtitle: [
                     if (paid.receiptNumber case final number?)

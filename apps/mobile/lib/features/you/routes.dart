@@ -11,6 +11,7 @@ import 'package:mila/features/you/presentation/invites_screen.dart';
 import 'package:mila/features/you/presentation/messages_screen.dart';
 import 'package:mila/features/you/presentation/notification_settings_screen.dart';
 import 'package:mila/features/you/presentation/privacy_screen.dart';
+import 'package:mila/features/you/presentation/receipt_screen.dart';
 import 'package:mila/features/you/presentation/receipts_screen.dart';
 import 'package:mila/features/you/presentation/updates_screen.dart';
 import 'package:mila/features/you/presentation/you_screen.dart';
@@ -40,6 +41,14 @@ List<RouteBase> youRoutes({required List<RouteBase> children}) => [
         path: 'receipts',
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const ReceiptsScreen(),
+        routes: [
+          GoRoute(
+            path: ':paymentId',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) =>
+                ReceiptScreen(state.pathParameters['paymentId']!),
+          ),
+        ],
       ),
       GoRoute(
         path: 'privacy',

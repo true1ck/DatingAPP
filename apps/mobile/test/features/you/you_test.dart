@@ -139,6 +139,67 @@ void main() {
       expect(find.textContaining('Refund of ₹399 on'), findsOneWidget);
     });
 
+    testWidgets('a receipt says what was paid for and can be saved', (
+      tester,
+    ) async {
+      final app = TestApp.member();
+      app.payments
+        ..records = [_payment()]
+        ..written = Receipt.fromJson(const {
+          'payment_id': 'payment-1',
+          'receipt_number': 'MILA/26-27/000001',
+          'tax_invoice': true,
+          'paid_at': '2026-12-20T10:00:00+00:00',
+          'amount_paise': 39900,
+          'status': 'refunded',
+          'method': 'upi',
+          'reference': 'pay_abc',
+          'purpose': 'date_pass',
+          'starts_at': '2026-12-27T11:30:00+00:00',
+          'venue': {
+            'id': 'v1',
+            'name': 'Corner Cafe',
+            'address': '1 Test Road, Indiranagar',
+            'area': 'Indiranagar',
+          },
+          'seller': {
+            'name': 'Test Legal Entity',
+            'address': '1 Registered Road',
+            'gstin': '29ABCDE1234F1Z5',
+          },
+          'gst_rate_bps': 1800,
+          'taxable_paise': 33814,
+          'gst_paise': 6086,
+          'refunds': [
+            {
+              'amount_paise': 39900,
+              'status': 'processed',
+              'at': '2026-12-21T10:00:00+00:00',
+            },
+          ],
+        });
+      await _open(tester, app, '/you/receipts');
+      await _tap(tester, find.text('₹399 for a date'));
+
+      expect(find.text('Tax invoice'), findsOneWidget);
+      expect(find.text('MILA/26-27/000001'), findsOneWidget);
+      expect(find.text('Test Legal Entity\n1 Registered Road'), findsOneWidget);
+      expect(find.text('20 December 2026, 3:30 PM'), findsOneWidget);
+      // The area is in the address already, and is not said twice.
+      expect(
+        find.text(
+          'Date pass\n27 December 2026, 5:00 PM\nCorner Cafe\n'
+          '1 Test Road, Indiranagar',
+        ),
+        findsOneWidget,
+      );
+      await _show(tester, find.text('GST at 18%'));
+      expect(find.text('₹60.86'), findsOneWidget);
+
+      await _tap(tester, find.text('Share or save'));
+      expect(app.sharer.shared.single, contains('MILA-26-27-000001'));
+    });
+
     testWidgets('pausing stops new introductions', (tester) async {
       final app = TestApp.member();
       await _open(tester, app, '/you');

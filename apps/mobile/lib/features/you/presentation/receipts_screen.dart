@@ -1,8 +1,12 @@
 /// What the member has paid and been refunded.
 library;
 
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mila/app/links.dart';
 import 'package:mila/core/formats.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/features/you/application/you.dart';
@@ -52,6 +56,11 @@ class ReceiptsScreen extends ConsumerWidget {
                     for (final payment in payments)
                       MergeSemantics(
                         child: MilaRow(
+                          onTap: payment.invoiceNumber == null
+                              ? null
+                              : () => unawaited(
+                                  context.push(Paths.receipt(payment.id)),
+                                ),
                           kicker: formatDay(payment.createdAt),
                           title: l10n.youPayment(
                             formatPaise(payment.amountPaise),

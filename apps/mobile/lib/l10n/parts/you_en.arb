@@ -157,6 +157,35 @@
   "youSend": "Send",
   "youCopied": "Copied. Paste it to a friend.",
   "youReceiptsEmpty": "No payments yet.",
+  "youReceipt": "Receipt",
+  "youTaxInvoice": "Tax invoice",
+  "youReceiptNumber": "Number",
+  "youReceiptSeller": "Sold by",
+  "youReceiptGstin": "GSTIN",
+  "youReceiptPaidOn": "Paid on",
+  "youReceiptAmount": "Amount",
+  "youReceiptMethod": "Paid by",
+  "youMethodUpi": "UPI",
+  "youMethodCard": "Card",
+  "youMethodNetbanking": "Net banking",
+  "youMethodWallet": "Wallet",
+  "youReceiptReference": "Payment reference",
+  "youReceiptFor": "For",
+  "youReceiptDatePass": "Date pass",
+  "youReceiptTicket": "Event ticket",
+  "youReceiptTaxable": "Value before tax",
+  "youReceiptGst": "GST at {rate}%",
+  "@youReceiptGst": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "youReceiptRefunds": "Refunds",
+  "youReceiptShare": "Share or save",
+  "youReceiptNotShared": "Couldn't share the receipt. Take a screenshot instead.",
+  "youReceiptCopied": "Copied to the clipboard.",
   "youPayment": "{amount} {what}",
   "@youPayment": {
     "placeholders": {

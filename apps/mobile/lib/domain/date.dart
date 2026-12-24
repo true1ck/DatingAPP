@@ -29,6 +29,14 @@ final class Venue {
 
   /// An absolute public URL.
   final String? photoUrl;
+
+  /// The street address, with the area when the address doesn't already say it.
+  String get fullAddress {
+    if (area.isEmpty || address.toLowerCase().contains(area.toLowerCase())) {
+      return address;
+    }
+    return address.isEmpty ? area : '$address, $area';
+  }
 }
 
 final class Slot {

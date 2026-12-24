@@ -90,6 +90,7 @@ abstract final class Paths {
   static String earlyMessage(String reference) => '$earlyMessages/$reference';
   static const notificationSettings = '/you/notifications';
   static const receipts = '/you/receipts';
+  static String receipt(String paymentId) => '$receipts/$paymentId';
   static const privacy = '/you/privacy';
   static const blockedPeople = '/you/privacy/blocked';
   static const deleteAccount = '/you/privacy/delete';
