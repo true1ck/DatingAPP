@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mila/ui/components/icons.dart';
 import 'package:mila/ui/licenses.dart';
 import 'package:mila/ui/tokens/colors.dart';
 import 'package:mila/ui/tokens/palette.g.dart';
@@ -29,6 +30,8 @@ SystemUiOverlayStyle milaOverlayStyle(MilaColors colors) {
             : Brightness.dark,
       );
 }
+
+Widget _back(BuildContext context) => const MilaIcon(MilaIcons.back, size: 24);
 
 ThemeData _build(MilaColors c, Brightness brightness) {
   registerMilaLicenses();
@@ -91,6 +94,9 @@ ThemeData _build(MilaColors c, Brightness brightness) {
     materialTapTargetSize: MaterialTapTargetSize.padded,
     visualDensity: VisualDensity.standard,
     iconTheme: IconThemeData(color: c.ink, size: 22),
+    // Material's own back button labels its icon as well as its tooltip on
+    // Android, and a browser reads both: "Back Back".
+    actionIconTheme: const ActionIconThemeData(backButtonIconBuilder: _back),
     dividerTheme: DividerThemeData(
       color: c.hairline,
       thickness: MilaSizes.line,

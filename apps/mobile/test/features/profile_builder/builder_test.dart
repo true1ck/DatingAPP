@@ -363,6 +363,43 @@ void main() {
     expect(_at(app), '/onboarding/profile');
   });
 
+  testWidgets('a turned down answer says why where it is rewritten', (
+    tester,
+  ) async {
+    final app = _app(
+      state: 'active',
+      answers: [
+        ProfilePrompt.fromJson({
+          'id': 'answer-1',
+          'prompt_id': 'p1',
+          'answer': 'A long enough answer number 1.',
+          'position': 1,
+          'moderation': 'rejected',
+          'rejection_reason': 'Please leave the rude word out.',
+          'created_at': '2026-12-20T10:00:00+00:00',
+          'updated_at': '2026-12-20T10:00:00+00:00',
+        }),
+        _answer(2, moderation: 'approved'),
+      ],
+    );
+    await app.pump(tester);
+    app.router.go('/you/edit/prompt/2');
+    await tester.pumpAndSettle();
+    expect(find.text('Please leave the rude word out.'), findsOneWidget);
+    // Still there while it is being rewritten.
+    await tester.enterText(
+      find.byType(TextField),
+      'A kinder answer than that.',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Please leave the rude word out.'), findsOneWidget);
+
+    app.router.go('/you/edit/prompt/3');
+    await tester.pumpAndSettle();
+    expect(find.text('Please leave the rude word out.'), findsNothing);
+    expect(find.text('Not accepted'), findsNothing);
+  });
+
   testWidgets('contact details in an answer are refused in words', (
     tester,
   ) async {

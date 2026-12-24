@@ -557,7 +557,7 @@ export function settingWarning(
       return `Dates paid from now cost ${rupees(Number(after))}. Passes already paid are not changed.`;
     case "payments_enabled":
       if (after !== true) {
-        return "Dates become free: nobody is asked to pay from now. Money already paid stays paid, and refunds still follow the cancellation rules.";
+        return "Dates become free: nobody is asked to pay from now, and dates waiting to be paid for are confirmed. Money already paid stays paid, and refunds still follow the cancellation rules.";
       }
       if (Number(all.date_pass_price_paise ?? 0) === 0) {
         return "The price is ₹0, so dates stay free until one is set.";

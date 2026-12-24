@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/domain/interview.dart';
+import 'package:mila/domain/person.dart';
 import 'package:mila/domain/profile.dart';
 import 'package:mila/features/basics/data/intro_rules.dart';
 import 'package:mila/ui/mila_ui.dart';
@@ -438,6 +439,44 @@ void main() {
     await tapOn(tester, find.text('Save'));
     expect(app.onboarding.updates.single.isEmpty, isTrue);
     expect(app.location, Paths.edit);
+  });
+
+  testWidgets('a detail waiting to be checked is marked in review', (
+    tester,
+  ) async {
+    final app =
+        _app(
+            has: {..._done, 'job_title': 'Designer', 'company': 'Acme'},
+            state: 'active',
+          )
+          ..onboarding.current = onboardingAt('active', '/intros')
+          // What others still see: the job from before, the same company.
+          ..profile.previewProfile = PublicProfile.fromJson({
+            ...publicProfileJson(),
+            'basics': {
+              ...publicProfileJson()['basics']! as Map<String, Object?>,
+              'job_title': 'Student',
+              'company': 'Acme',
+            },
+          });
+    await app.pump(tester);
+    await goTo(tester, app, Paths.editBasics(5));
+    Finder marked(String label) => find.descendant(
+      of: find.widgetWithText(MilaField, label),
+      matching: find.text('In review'),
+    );
+    expect(marked('Job title'), findsOneWidget);
+    expect(marked('Company'), findsNothing);
+    expect(marked('Education'), findsNothing);
+    // Being retyped, it is not the one in review.
+    final job = find.descendant(
+      of: find.widgetWithText(MilaField, 'Job title'),
+      matching: find.byType(TextField),
+    );
+    await tester.ensureVisible(job);
+    await tester.enterText(job, 'Architect');
+    await tester.pumpAndSettle();
+    expect(marked('Job title'), findsNothing);
   });
 
   testWidgets('saving closes a screen opened from the editor', (tester) async {

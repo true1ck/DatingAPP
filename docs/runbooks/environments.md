@@ -68,8 +68,11 @@ second is the value of `CRON_SECRET`. The production setup creates both.
 
 ## Matching
 
-The database starts the weekly run itself (from Wednesday 23:00 IST, retried hourly until Thursday
-19:30). Each city also needs `weekly_matching_open`, on the staff site under `/admin/config`.
+The day and time of the weekly introductions are settings (`drop_weekday` and `drop_time` on
+`/admin/config`; Thursday 20:00 IST as they come), and everything below follows them. The database
+starts the weekly run itself, from 21 hours before that time and retried hourly until the review
+cut-off 30 minutes before it (Wednesday 23:00 until Thursday 19:30). Each city also needs
+`weekly_matching_open`, on the same page.
 
 Members answer introductions in the app, and `count_ignored_intros` is on, so a member who leaves
 two weeks unanswered is paused.
@@ -82,9 +85,9 @@ Notes members send with a yes are held for review when they contain a word in
 `app_config.note_review_terms` (a short starter list). They show up in the moderation queue.
 
 `drop_watch` raises a warning on a drop day if a city has no run, has unreviewed pairs, or has not
-sent after 20:00. To try the engine on test members only, start a test run on the staff site (or
+sent after the drop time. To try the engine on test members only, start a test run on the staff site (or
 `python -m mila_engine.run --city blr --kind manual --test`).
 
-On a drop day, review at `/admin/matches` before 19:30 IST. Unreviewed pairs are held, and approved
-ones go out at 20:00. If the 20:00 job didn't run, use "Send approved now".
+On a drop day, review at `/admin/matches` before the cut-off. Unreviewed pairs are held, and
+approved ones go out at the drop time. If they didn't, use "Send approved now".
 
