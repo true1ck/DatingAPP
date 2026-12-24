@@ -10,6 +10,7 @@ import 'package:mila/ui/components/icons.dart';
 import 'package:mila/ui/components/locked_photo.dart';
 import 'package:mila/ui/components/prompt_block.dart';
 import 'package:mila/ui/components/verified_tick.dart';
+import 'package:mila/ui/components/whole_words.dart';
 import 'package:mila/ui/components/why_you_two.dart';
 import 'package:mila/ui/components/yes_to_link.dart';
 import 'package:mila/ui/profile/profile_view_model.dart';
@@ -428,28 +429,36 @@ class _ProfileViewState extends State<ProfileView> {
                       children: [
                         Semantics(
                           header: true,
-                          child: Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(text: data.name),
-                                if (data.age case final age?)
-                                  TextSpan(
-                                    text: '\u2009 $age',
-                                    style: type.age.copyWith(color: white.ink),
-                                  ),
-                                if (data.verifiedLabel case final label?) ...[
-                                  const TextSpan(text: '\u00A0\u00A0'),
-                                  WidgetSpan(
-                                    alignment: PlaceholderAlignment.middle,
-                                    child: Theme(
-                                      data: photoTheme(),
-                                      child: VerifiedTick(semanticLabel: label),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
+                          child: WholeWords(
+                            data.name,
                             style: type.displayXL.copyWith(color: white.ink),
+                            builder: (style) => Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(text: data.name),
+                                  if (data.age case final age?)
+                                    TextSpan(
+                                      text: '\u2009 $age',
+                                      style: type.age.copyWith(
+                                        color: white.ink,
+                                      ),
+                                    ),
+                                  if (data.verifiedLabel case final label?) ...[
+                                    const TextSpan(text: '\u00A0\u00A0'),
+                                    WidgetSpan(
+                                      alignment: PlaceholderAlignment.middle,
+                                      child: Theme(
+                                        data: photoTheme(),
+                                        child: VerifiedTick(
+                                          semanticLabel: label,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              style: style,
+                            ),
                           ),
                         ),
                         if (data.subtitle case final text?)

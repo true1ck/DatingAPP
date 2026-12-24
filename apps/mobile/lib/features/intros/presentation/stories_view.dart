@@ -60,7 +60,10 @@ class _StoriesViewState extends ConsumerState<StoriesView> {
       canPass: intro.status == IntroStatus.open,
       profileLabel: intro.status == IntroStatus.mutual
           ? matchAction(date, l10n)
-          : l10n.introsSeeProfile(name),
+          : switch (buttonName(name)) {
+              final short? => l10n.introsSeeProfile(short),
+              null => l10n.introsSeeTheirProfile,
+            },
       retryLabel: l10n.coreRetry,
     );
   }

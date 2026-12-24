@@ -54,6 +54,7 @@ export 'components/tab_bar.dart';
 export 'components/text_options.dart';
 export 'components/thumb.dart';
 export 'components/verified_tick.dart';
+export 'components/whole_words.dart';
 export 'components/why_you_two.dart';
 export 'components/yes_button.dart';
 export 'components/yes_to_link.dart';

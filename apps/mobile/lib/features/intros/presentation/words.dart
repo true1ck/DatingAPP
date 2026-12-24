@@ -65,6 +65,13 @@ String matchPath(String introId, DateCard? date) =>
     ? Paths.book(introId)
     : Paths.date(date.dateId);
 
+/// A name as a button can carry it: its first word, and null when even that
+/// is long enough to be broken across lines there.
+String? buttonName(String firstName) {
+  final first = firstName.trim().split(RegExp(r'\s+')).first;
+  return first.isEmpty || first.length > 12 ? null : first;
+}
+
 String passReasonLabel(PassReason reason, AppLocalizations l10n) =>
     switch (reason) {
       PassReason.attraction => l10n.introsReasonAttraction,

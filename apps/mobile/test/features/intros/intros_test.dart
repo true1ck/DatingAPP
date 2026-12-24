@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/core/errors.dart';
@@ -324,6 +325,54 @@ void main() {
       await tester.tap(find.text('See your date'));
       await tester.pumpAndSettle();
       expect(app.location, '/dates/$dateId');
+    });
+  }
+
+  for (final (name, see, yes) in [
+    ('Siddharth Chandrashekhar', "See Siddharth's profile", 'Yes to Siddharth'),
+    ('Lakshminarayanan', 'See their profile', 'Say yes'),
+  ]) {
+    testWidgets('a long name is never broken inside a word: $name', (
+      tester,
+    ) async {
+      // On the narrowest phone.
+      final intro = introJson();
+      intro['other'] = {...personJson(), 'first_name': name};
+      final app = _app(week: _week(intros: [intro]));
+      app.intros.publicProfile = PublicProfile.fromJson({
+        ...publicProfileJson(),
+        'person': {...personJson(), 'first_name': name},
+      });
+      await app.pump(tester, on: Devices.small);
+
+      /// The longest word of the headline fits the width it was given.
+      void headlineFits() {
+        final headlines = tester.renderObjectList<RenderParagraph>(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is RichText &&
+                // Not the collapsed bar's one line, which is cut short.
+                widget.maxLines == null &&
+                widget.text.toPlainText().startsWith(name),
+          ),
+        );
+        expect(headlines, isNotEmpty);
+        for (final headline in headlines) {
+          expect(
+            headline.getMinIntrinsicWidth(double.infinity),
+            lessThanOrEqualTo(headline.size.width + 0.5),
+            reason: '${headline.text.toPlainText()} at ${headline.size}',
+          );
+        }
+      }
+
+      headlineFits();
+      expect(find.text(see), findsOneWidget);
+
+      app.router.go('/intros/$introId');
+      await tester.pumpAndSettle();
+      headlineFits();
+      expect(find.text(yes), findsOneWidget);
     });
   }
 

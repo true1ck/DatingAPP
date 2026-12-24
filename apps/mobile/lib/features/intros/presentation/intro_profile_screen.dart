@@ -206,7 +206,10 @@ class _IntroProfileScreenState extends ConsumerState<IntroProfileScreen> {
     if (open) {
       return ProfileActionBar(
         passLabel: l10n.introsPass,
-        yesLabel: l10n.introsYesTo(name),
+        yesLabel: switch (buttonName(name)) {
+          final short? => l10n.introsYesTo(short),
+          null => l10n.introsSayYes,
+        },
         onPass: () => context.push(Paths.introPass(intro.introId)),
         onYes: () => context.push(Paths.introYes(intro.introId)),
       );

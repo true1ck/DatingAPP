@@ -75,6 +75,8 @@
     }
   },
   "introsPickTime": "Pick a time",
+  "introsSeeTheirProfile": "See their profile",
+  "introsSayYes": "Say yes",
   "introsSeeDate": "See your date",
   "introsStatusBooked": "It's mutual. Your date is booked.",
   "introsStatusCancelled": "The date was cancelled.",
