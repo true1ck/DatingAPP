@@ -220,17 +220,17 @@ sudo mila config set RESEND_API_KEY
 sudo mila config set FCM_SERVICE_ACCOUNT     # asks for the path of the .json file
 ```
 
-**Text messages.** Besides the sign-in code and the on-call alert, each of these needs its
-own template approved on the DLT platform: `account_closed_age`, `account_erase_notice`,
-`action_needed`, `booking_due`, `call_missed`, `checkin_due`, `checkin_followup`, `date_answer`,
-`date_cancelled`, `date_changed`, `date_set`, `event_cancelled`, `intro_waiting`,
-`message_waiting`, `pick_time`, `profile_approved`, `verification_failed`, `verified`,
-`waitlist_admitted`. Until a template's id is set that text is
-not sent, and `mila doctor` names it. Members whose phone takes no push (every iPhone, which uses
-the web app) hear by text only, so register these before inviting anyone: `waitlist_admitted`,
-`verified`, `verification_failed` and `profile_approved` (every new member waits for them), and
-`intro_waiting`, `pick_time`, `booking_due`, `date_set`, `date_answer`, `message_waiting`,
-`action_needed` and `call_missed` (introductions, dates and messages).
+**Text messages.** Besides the sign-in code and the on-call alert, each of the texts below needs
+its own template approved on the DLT platform. Until a template's id is set that text is not sent,
+and `mila doctor` names it. Members whose phone takes no push (every iPhone, which uses the web
+app) hear by text only, so register all of them before inviting anyone:
+
+- joining: `waitlist_admitted`, `verified`, `verification_failed`, `profile_approved`;
+- introductions, dates and messages: `intro_waiting`, `pick_time`, `booking_due`, `date_set`,
+  `date_answer`, `message_waiting`, `action_needed`, `call_missed`;
+- a change of plan, or a safety check: `date_changed`, `date_cancelled`, `event_cancelled`,
+  `checkin_due`, `checkin_followup`;
+- the account: `account_closed_age`, `account_erase_notice`.
 
 Some templates have variables. Register each under this name (MSG91: `##deadline##`,
 `##time##`, `##place##`); a time is such as "today 8:30 PM" or "Saturday 8:30 PM", and each

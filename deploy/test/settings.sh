@@ -331,6 +331,14 @@ old_images_are_removed() {
   is "$(cat "$work/removed")" ''
 }
 
+# Members with no push hear by text only, so none of them is left for later.
+the_runbook_asks_for_every_text_before_inviting() {
+  local asked kind
+  asked=$(sed -n '/^\*\*Text messages\.\*\*/,/^Some templates have variables/p' \
+    "$MILA_REPO/docs/runbooks/production.md" | sed -n '/before inviting anyone/,$p')
+  for kind in $SMS_KINDS; do holds "$asked" "\`$kind\`"; done
+}
+
 receipts_name_the_business_setup_asked_for() {
   fresh
   CFG[LEGAL_ENTITY_NAME]='Mila Social Private Limited' CFG[LEGAL_ENTITY_ADDRESS]='1 Test Road, Bengaluru'
@@ -421,6 +429,7 @@ run "doctor looks for an open city" doctor_looks_for_an_open_city
 run "a test number can be added after seeding" a_test_number_can_be_added_after_seeding
 run "seeding keeps a code given by hand" seeding_keeps_a_code_given_by_hand
 run "old releases' images are removed" old_images_are_removed
+run "the runbook asks for every text before inviting" the_runbook_asks_for_every_text_before_inviting
 run "receipts name the business setup asked for" receipts_name_the_business_setup_asked_for
 run "doctor tries the sign-in mail" doctor_tries_the_sign_in_mail
 run "health raises a sign-in mail that did not go" health_raises_mail_that_did_not_go
