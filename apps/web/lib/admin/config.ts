@@ -179,6 +179,7 @@ const specs: Record<string, Spec> = {
   slot_hold_hours: int(1, 168),
   sms_daily_cap: int(0, 100000),
   sms_ip_hourly_cap: int(1, 10000),
+  sms_member_share_percent: int(0, 90),
   staff_mfa_required: { kind: "bool" },
   store_url: {
     kind: "group",
@@ -287,6 +288,7 @@ const groups: { title: string; keys: string[] }[] = [
       "staff_mfa_required",
       "sms_daily_cap",
       "sms_ip_hourly_cap",
+      "sms_member_share_percent",
       "hard_delete_after_days",
       "inactivity_erase_months",
     ],

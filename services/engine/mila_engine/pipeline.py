@@ -8,9 +8,9 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from .config import Params
-from .filters import Arrays, candidate_matrix, musts_matrix, orientation_matrix
+from .filters import Arrays, BoolArray, candidate_matrix, musts_matrix, orientation_matrix
 from .model import Member, Pool, pair_key
-from .scoring import PART_NAMES, Scores, directional_scores, final_scores
+from .scoring import PART_NAMES, FloatArray, Scores, directional_scores, final_scores
 from .select import Pair, pick_pairs
 
 # Pairs kept per member for the review tool's swap list.
@@ -100,6 +100,27 @@ def _explore_eligible(scores: Scores, candidates: np.ndarray, i: int, j: int) ->
     return False
 
 
+def worth_keeping(
+    candidates: BoolArray, mutual: FloatArray, final: FloatArray, bar: float
+) -> BoolArray:
+    """[i, j], i < j: the candidate pairs that need an object of their own.
+
+    A pair can be chosen only if it is above the bar, and shown only if it is
+    chosen or among either member's KEEP_PER_MEMBER best. All other candidates
+    are counted and nothing more.
+    """
+    best = np.zeros_like(candidates)
+    for i in range(len(candidates)):
+        theirs = np.flatnonzero(candidates[i])
+        if len(theirs) > KEEP_PER_MEMBER:
+            # Stable, so equal scores go to the lower partner, as propose() orders them.
+            theirs = theirs[np.argsort(-final[i, theirs], kind="stable")[:KEEP_PER_MEMBER]]
+        best[i, theirs] = True
+    above = candidates & (mutual >= bar) & (final >= bar)
+    result: BoolArray = np.triu(above | best | best.T, k=1)
+    return result
+
+
 def propose(pool: Pool, params: Params, rng: random.Random) -> Proposal:
     if len(pool.members) < 2:
         return Proposal()
@@ -110,7 +131,8 @@ def propose(pool: Pool, params: Params, rng: random.Random) -> Proposal:
     scores = directional_scores(pool, arrays, params.weights)
     mutual, final = final_scores(pool, scores)
 
-    rows, columns = np.nonzero(np.triu(candidates, k=1))
+    considered = int(np.count_nonzero(np.triu(candidates, k=1)))
+    rows, columns = np.nonzero(worth_keeping(candidates, mutual, final, params.min_mutual_score))
     pairs = [
         Pair(
             a=int(i),
@@ -151,6 +173,6 @@ def propose(pool: Pool, params: Params, rng: random.Random) -> Proposal:
     return Proposal(
         pairs=[_scored(pool, scores, p.a, p.b, p) for p in sorted(chosen, key=lambda p: -p.final)],
         scored=[_scored(pool, scores, p.a, p.b, p) for p in keep.values()],
-        considered=len(pairs),
+        considered=considered,
         narrow_musts=narrow_musts(pool, arrays),
     )

@@ -174,6 +174,8 @@ delete from public.sms_sends;
 delete from public.ops_alerts where kind like 'sms%';
 update public.app_config set value = '5' where key = 'sms_daily_cap';
 update public.app_config set value = '1000' where key = 'sms_ip_hourly_cap';
+-- Nothing kept back for members here: 720_sign_in_text_share.sql is about that.
+update public.app_config set value = '0' where key = 'sms_member_share_percent';
 
 create function pg_temp.reserve(p_ip text default null) returns text language sql as $$
   select coalesce(public.sms_reserve('msg91', p_ip) ->> 'refused', 'ok');
@@ -182,12 +184,13 @@ create function pg_temp.alerts(p_kind text) returns int language sql as $$
   select count(*)::int from public.ops_alerts where kind = p_kind and resolved_at is null;
 $$;
 
-select is((select string_agg(pg_temp.reserve(), ' ') from generate_series(1, 3)), 'ok ok ok',
+select is((select string_agg(pg_temp.reserve(), ' ') from generate_series(1, 2)), 'ok ok',
   'texts are counted');
-select is(pg_temp.alerts('sms_cap_near'), 0, 'below 80% nothing is said');
-select is(pg_temp.reserve(), 'ok', 'the fourth');
-select is(pg_temp.alerts('sms_cap_near'), 1, 'at 80% of the day a warning is raised');
-select is(pg_temp.reserve(), 'ok', 'the fifth');
+select is(pg_temp.alerts('sms_cap_near'), 0, 'below half nothing is said');
+select is(pg_temp.reserve(), 'ok', 'the third');
+select is(pg_temp.alerts('sms_cap_near'), 1, 'past half of the day a warning is raised');
+select is((select string_agg(pg_temp.reserve(), ' ') from generate_series(1, 2)), 'ok ok',
+  'the fourth and fifth');
 select is(pg_temp.reserve(), 'daily_cap', 'no sixth');
 select is(pg_temp.alerts('sms_cap_reached'), 1, 'and someone is told at once');
 update public.sms_sends set created_at = now() - interval '25 hours';

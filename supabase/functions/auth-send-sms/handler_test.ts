@@ -126,11 +126,11 @@ Deno.test("the daily and per-address limits refuse before anything is sent", asy
   }
 });
 
-Deno.test("the address is passed on, and the result is counted", async () => {
+Deno.test("the address and the account are passed on, and the result is counted", async () => {
   const seen: unknown[] = [];
   const { deps } = fakeDeps({
-    reserve: (ip) => {
-      seen.push(ip);
+    reserve: (ip, userId) => {
+      seen.push([ip, userId]);
       return Promise.resolve({ id: "send-7" });
     },
     report: (id, ok) => {
@@ -142,10 +142,10 @@ Deno.test("the address is passed on, and the result is counted", async () => {
     signedRequest({ ...payload, metadata: { ip_address: "203.0.113.5" } }),
     deps,
   );
-  assertEquals(seen, ["203.0.113.5", ["send-7", true]]);
+  assertEquals(seen, [["203.0.113.5", "u1"], ["send-7", true]]);
 
   seen.length = 0;
   const failing = { ...deps, sendOtp: () => Promise.reject(new Error("down")) };
   assertEquals(await refusal(await handleSendSms(signedRequest(payload), failing)), 500);
-  assertEquals(seen, [null, ["send-7", false]]);
+  assertEquals(seen, [[null, "u1"], ["send-7", false]]);
 });

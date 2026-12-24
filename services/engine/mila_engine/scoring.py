@@ -6,7 +6,7 @@ out and the other weights are scaled up, rather than counted as zero.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 
 import numpy as np
@@ -66,22 +66,31 @@ def _question_agreement(pool: Pool, question_id: str) -> FloatArray:
     )
 
 
-def _mean_known(parts: Sequence[FloatArray]) -> FloatArray:
-    stack = np.stack(parts)
-    count = np.sum(~np.isnan(stack), axis=0)
-    total = np.nansum(stack, axis=0)
+def _mean_known(parts: Iterable[FloatArray], size: int) -> FloatArray:
+    """[i, j]: the mean of the parts that are known for the pair; nan if none is.
+
+    Takes one part at a time: each is a whole city by city matrix.
+    """
+    total = np.zeros((size, size))
+    count = np.zeros((size, size), dtype=np.uint8)
+    for part in parts:
+        known = ~np.isnan(part)
+        np.add(total, part, out=total, where=known)
+        count += known
     result: FloatArray = np.divide(total, count, out=np.full(total.shape, np.nan), where=count > 0)
     return result
 
 
 def values_matrix(pool: Pool) -> FloatArray:
     members = pool.members
-    parts = [
-        _agreement([m.intent for m in members], INTENT_SCALE, {"not_sure"}),
-        _agreement([m.wants_children for m in members], {}, {"open"}),
-        *(_question_agreement(pool, q) for q in VALUE_QUESTIONS),
-    ]
-    return _mean_known(parts)
+
+    def parts() -> Iterator[FloatArray]:
+        yield _agreement([m.intent for m in members], INTENT_SCALE, {"not_sure"})
+        yield _agreement([m.wants_children for m in members], {}, {"open"})
+        for question in VALUE_QUESTIONS:
+            yield _question_agreement(pool, question)
+
+    return _mean_known(parts(), len(members))
 
 
 def _jaccard(pool: Pool, question_id: str) -> FloatArray:
@@ -102,15 +111,15 @@ def _jaccard(pool: Pool, question_id: str) -> FloatArray:
 
 def lifestyle_matrix(pool: Pool) -> FloatArray:
     members = pool.members
-    return _mean_known(
-        [
-            _jaccard(pool, "weekend_style"),
-            _agreement([m.drinking for m in members], DRINKING_SCALE, set()),
-            _agreement([m.diet for m in members], {}, set()),
-            _question_agreement(pool, "fitness"),
-            _question_agreement(pool, "work_hours"),
-        ]
-    )
+
+    def parts() -> Iterator[FloatArray]:
+        yield _jaccard(pool, "weekend_style")
+        yield _agreement([m.drinking for m in members], DRINKING_SCALE, set())
+        yield _agreement([m.diet for m in members], {}, set())
+        yield _question_agreement(pool, "fitness")
+        yield _question_agreement(pool, "work_hours")
+
+    return _mean_known(parts(), len(members))
 
 
 def _mean_embedding(member: Member) -> list[float] | None:
@@ -131,7 +140,9 @@ def written_matrix(pool: Pool) -> FloatArray:
         return result
     unit = unit_rows(np.array([m for m in means if m is not None]))
     cosine = unit @ unit.T
-    low, high = np.percentile(cosine[np.triu_indices(len(have), k=1)], [5, 95])
+    # A mask, not triu_indices: a byte per pair rather than two integers.
+    upper = np.triu(np.ones(cosine.shape, dtype=bool), k=1)
+    low, high = np.percentile(cosine[upper], [5, 95])
     scaled = np.clip((cosine - low) / (high - low), 0, 1) if high > low else np.ones_like(cosine)
     result[np.ix_(have, have)] = scaled
     return result

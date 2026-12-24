@@ -24,7 +24,15 @@ from .events import event_note, event_pairs
 from .notes import NoteJob, NoteWriter
 from .pipeline import Proposal, propose
 from .pool import load_event_pool, load_members, load_params, load_questions, load_weekly_pool
-from .writer import AlreadyRun, write_event, write_failure, write_weekly
+from .writer import (
+    AlreadyRun,
+    end_run,
+    start_run,
+    write_event,
+    write_event_failure,
+    write_failure,
+    write_weekly,
+)
 
 log = logging.getLogger("mila_engine")
 IST = ZoneInfo("Asia/Kolkata")
@@ -77,20 +85,24 @@ def run_weekly(
     lock = f"mila-city:{city}"
     if not rows(conn, "select pg_try_advisory_lock(hashtext(%s)) as got", (lock,))[0]["got"]:
         return {"busy": True}
+    run_id: str | None = None
     try:
+        run_id = start_run(conn, city, kind, week_start, params, test)
         pool = load_weekly_pool(conn, city, week_start, test)
         proposal = propose(pool, params, rng or random.Random(f"{city}-{week_start}"))
         writer = note_writer(settings, params)
         texts = writer.write_all(_jobs(proposal, {m.id: m for m in pool.members}), pool.questions)
         notes = list(zip(texts[::2], texts[1::2], strict=True))
-        run_id = write_weekly(conn, pool, proposal, params, kind, week_start, notes, test)
+        write_weekly(conn, run_id, pool, proposal, kind, week_start, notes, test)
     except AlreadyRun as existing:
         return {"run_id": existing.run_id, "already_run": True}
     except Exception as error:
         # The type only: database errors can quote rows.
-        write_failure(conn, city, kind, params, type(error).__name__, test)
+        write_failure(conn, run_id, city, kind, week_start, params, type(error).__name__, test)
         raise
     finally:
+        if run_id is not None:
+            end_run(conn, run_id)
         conn.execute("select pg_advisory_unlock(hashtext(%s))", (lock,))
     return {
         "run_id": run_id,
@@ -104,12 +116,16 @@ def run_weekly(
 
 def run_event(conn: Connection, settings: Settings, event_id: str) -> dict[str, Any]:
     params = load_params(conn)
-    pool, picks, title = load_event_pool(conn, event_id)
-    pairs = event_pairs(pool, picks)
     try:
-        run_id = write_event(conn, pool, event_id, pairs, event_note(title, params.note_max_chars))
+        pool, picks, title = load_event_pool(conn, event_id)
+        pairs = event_pairs(pool, picks)
+        note = event_note(title, params.note_max_chars)
+        run_id = write_event(conn, pool, event_id, pairs, note)
     except AlreadyRun as existing:
         return {"run_id": existing.run_id, "already_run": True}
+    except Exception as error:
+        write_event_failure(conn, event_id, type(error).__name__)
+        raise
     return {"run_id": run_id, "proposed": len(pairs)}
 
 

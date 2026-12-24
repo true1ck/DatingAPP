@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import date, datetime
+from types import SimpleNamespace
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
 
-from mila_engine import api
+from mila_engine import api, run
 from mila_engine.config import Params, Settings
 from mila_engine.events import event_note, event_pairs
 from mila_engine.model import Member, Pool
@@ -113,3 +116,70 @@ def test_only_a_manual_run_can_be_a_test_run(kind: str) -> None:
         run_weekly(None, Settings("postgresql://unused"), "blr", kind, test=True)  # type: ignore[arg-type]
     with pytest.raises(SystemExit):
         main(["--city", "blr", "--test"])
+
+
+class HeldCity:
+    """A connection on which every lock is free."""
+
+    def execute(self, query: object, params: object = ()) -> SimpleNamespace:
+        return SimpleNamespace(fetchall=lambda: [{"got": True}])
+
+
+@pytest.mark.parametrize("breaks_at", ["start_run", "load_weekly_pool"])
+def test_a_run_is_recorded_first_and_marked_if_it_fails(
+    monkeypatch: pytest.MonkeyPatch, breaks_at: str
+) -> None:
+    calls: list[Any] = []
+
+    def step(name: str, answer: Any = None) -> None:
+        def call(*args: Any) -> Any:
+            calls.append(name)
+            if name == breaks_at:
+                raise MemoryError
+            return answer
+
+        monkeypatch.setattr(run, name, call)
+
+    monkeypatch.setattr(run, "load_params", lambda conn: Params())
+    step("start_run", "r1")
+    step("load_weekly_pool")
+    step("end_run")
+    monkeypatch.setattr(run, "write_failure", lambda *args: calls.append(("failed", *args[1:5])))
+    now = datetime(2026, 12, 23, 23, 0, tzinfo=IST)
+    with pytest.raises(MemoryError):
+        run_weekly(HeldCity(), Settings("postgresql://unused"), "blr", now=now)  # type: ignore[arg-type]
+
+    failed = ("failed", "r1" if breaks_at == "load_weekly_pool" else None, "blr", "weekly")
+    started = ["start_run"] if breaks_at == "start_run" else ["start_run", "load_weekly_pool"]
+    assert calls[: len(started)] == started
+    assert calls[len(started)] == (*failed, date(2026, 12, 24))
+    assert calls[len(started) + 1 :] == (["end_run"] if breaks_at == "load_weekly_pool" else [])
+
+
+def test_runs_take_turns(monkeypatch: pytest.MonkeyPatch) -> None:
+    going: list[int] = []
+    seen: list[int] = []
+
+    @contextmanager
+    def connect(url: str) -> Iterator[str]:
+        yield url
+
+    def slow(*args: Any, **kwargs: Any) -> None:
+        going.append(1)
+        seen.append(len(going))
+        time.sleep(0.05)
+        going.pop()
+
+    monkeypatch.setattr(api, "connect", connect)
+    monkeypatch.setattr(api, "run_weekly", slow)
+    app = client()
+
+    def ask() -> None:
+        app.post("/runs", json=BODY, headers={"x-engine-secret": "s3cret"})
+
+    threads = [threading.Thread(target=ask) for _ in range(3)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert seen == [1, 1, 1]

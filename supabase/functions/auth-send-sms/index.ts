@@ -32,9 +32,10 @@ Deno.serve((req) =>
       if (error) throw new Error(error.message);
       return data === true;
     },
-    async reserve(ipAddress) {
+    async reserve(ipAddress, userId) {
       const { data, error } = await db.rpc("sms_reserve", {
         p_provider: sender?.name ?? "none",
+        p_user_id: userId,
         // Kept two days, hashed, to hold one address to its hourly limit.
         p_ip_hash: ipAddress
           ? await hmacHex(requireEnv("PHONE_HASH_SECRET"), `ip:${ipAddress}`)

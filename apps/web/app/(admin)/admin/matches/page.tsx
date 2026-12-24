@@ -160,6 +160,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
   const unmatched = await supabase.rpc("admin_unmatched", { city_code: city.code });
   if (unmatched.error) throw new Error(`admin_unmatched failed: ${unmatched.error.code}`);
   const nobody = (unmatched.data as unknown[]).length;
+  const statusOf = (id?: string | null) => runs.find((r) => r.id === id)?.status;
 
   return (
     <div className="space-y-6">
@@ -195,7 +196,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
       />
       <p className="max-w-prose text-xs text-ink2">
         {thisWeek.run_id
-          ? `The run for ${formatDate(thisWeek.week_start)} has been made. `
+          ? `The run for ${formatDate(thisWeek.week_start)} ${statusOf(thisWeek.run_id) === "running" ? "is being made" : "has been made"}. `
           : `No run yet for ${formatDate(thisWeek.week_start)}. `}
         Extra run: another round now, for people approved or left over since. Test run: test members
         only; nothing reaches a real member.
@@ -271,8 +272,11 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
 
       {detail ? (
         <section aria-label="This run" className="space-y-5">
-          {runs.find((r) => r.id === runId)?.status === "failed" ? (
+          {statusOf(runId) === "failed" ? (
             <ErrorNotice>This run failed. Start it again, and look at the alerts.</ErrorNotice>
+          ) : null}
+          {statusOf(runId) === "running" ? (
+            <Notice>This run is still being made. Reload in a minute.</Notice>
           ) : null}
           {current && waiting > 0 && week ? (
             <Notice>
@@ -330,7 +334,9 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
             </form>
           ) : null}
 
-          {pairs.length === 0 ? <Empty>This run proposed no pairs.</Empty> : null}
+          {pairs.length === 0 && statusOf(runId) !== "running" ? (
+            <Empty>This run proposed no pairs.</Empty>
+          ) : null}
           <div className={pairs.length > 0 ? "border-t border-ink" : ""}>
             {shown.items.map((p) => (
               <article key={p.intro_id} className="space-y-3 border-b border-hairline py-5">

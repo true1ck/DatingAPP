@@ -144,7 +144,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ad
             Correct the words
           </h2>
           <p className="text-sm">
-            Members see the change at once. The host isn&apos;t told: tell them if it matters.
+            Members see the change at once, and the host is mailed about it.
           </p>
           <ActionForm key={`${words.title}:${words.description ?? ""}`} action={editEvent} className="space-y-3">
             <input type="hidden" name="event_id" value={event.event_id} />

@@ -184,6 +184,37 @@ Give each café a contact email, or link it to its partner account: it is how th
 date is booked or cancelled, and linked partners also see their times in the portal and can say they
 can't host one. A booking at a café with neither raises an alert, so someone can ring them.
 
+**Sign-in texts.** Every code is a paid text, so there are limits. The first three are settings
+under `/admin/config`:
+
+| Limit | Default | Why that figure |
+| --- | --- | --- |
+| `sms_daily_cap`: texts in a day, for everybody | 500 | It is what bounds the bill. Members stay signed in, so most texts are sign-ups |
+| `sms_member_share_percent`: of those, kept for numbers that already have an account | 30 | New numbers share the other 350, so a rush of them can't stop members signing in |
+| `sms_ip_hourly_cap`: texts to one network address in an hour | 100 | An event of 60 or 70 people on one Wi-Fi, some asking twice |
+| Codes to one number | 5 an hour | |
+| Codes asked for, and typed, from one address (`deploy/compose.yml`) | 150 in five minutes, 30 at once | Stays above the hourly figure |
+
+You are warned (`sms_cap_near`, `sms_ip_near`) at half of the day's texts, half of the new
+numbers' part and half of one address's hour. `sms_newcomers_full` and `sms_cap_reached` mean
+people are being turned away. Before a launch or a large event, raise `sms_daily_cap` to cover
+everyone you expect, and put the MSG91 balance to match.
+
+**Live updates.** The server takes 5,000 live connections at once, with 500 new subscriptions and
+2,500 changes a second (`deploy/compose.yml`). In a test, 5,000 idle connections with three
+subscriptions each took Realtime about 1 GB, the proxy 0.6 GB and the gateway 0.45 GB; each of
+the three has memory to spare over that. One network address may open 120 connections a minute
+and 600 in half an hour, and a connection is closed after half an hour (`deploy/caddy/Caddyfile`).
+The apps reconnect by themselves, and an open chat reads every few seconds while it can't.
+
+**Matching memory.** The weekly run holds every pair of members of a city in memory. Setup sets
+`ENGINE_MEM_LIMIT` from the PC's memory: 4g with 16 GB, 2g with 8 GB. Measured peaks for one
+city were 0.6 GB at 2,000 members, 1.0 GB at 3,000, 2.5 GB at 5,000 and 3.5 GB at 6,000. A run
+that fails, or is stopped for using too much, raises `match_run_failed` within minutes;
+`match_run_slow` means one has run for an hour, and `match_run_missing` that there is no weekly
+run by Wednesday 23:30 IST. To give it more, edit `ENGINE_MEM_LIMIT` in `/etc/mila/.env` and run
+`sudo mila up` (`sudo mila setup` sets it from the PC's memory again).
+
 **The date pass (off).** Nothing mentions money until you switch it on. Setup asks for
 `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`; once you have the account
 you can also set each with `sudo mila config set`. In the Razorpay dashboard add a webhook with
@@ -360,13 +391,25 @@ you get an alert. The proxy keeps an access log for 14 days, without query strin
 | Staff get no sign-in mail | the `SMTP_*` settings, `mila logs auth` |
 | Someone lost their authenticator app | after checking it is really them: `db "delete from auth.mfa_factors where user_id = (select id from auth.users where email = '<email>')"` (`db` as in section 5); they add it again at `/admin/mfa` |
 | "Too many wrong codes" | five wrong codes lock a number or address for 15 minutes; it clears by itself |
-| No sign-in codes for anyone, and an `sms_cap_reached` alert | the day's limit for all texts (500). Look in `mila logs functions` for abuse first, then raise it: `db "update public.app_config set value = '2000' where key = 'sms_daily_cap'"` |
+| No sign-in codes for anyone, and an `sms_cap_reached` alert | the day's limit for all texts (500). Look in `mila logs functions` for abuse first, then raise `sms_daily_cap` on `/admin/config` |
+| New numbers get no code but members do, and an `sms_newcomers_full` alert | new numbers have used their part of the day. Check for abuse, then raise `sms_daily_cap` |
+| Codes refused at an event, after an `sms_ip_near` alert | one Wi-Fi reached its hour's limit: raise `sms_ip_hourly_cap` for the day, or ask people to use mobile data |
+| A `match_run_failed` or `match_run_missing` alert | `mila logs engine`; if the engine ran out of memory, raise `ENGINE_MEM_LIMIT` (section 5). Then start the week's run on `/admin/matches` |
 | "Too many tries" on invite codes | the proxy allows 20 code checks and 30 code pages a minute from one address; people behind the same mobile network share it. It clears within a minute |
 | No push notifications | `mila doctor`; `mila logs functions`, search for `fcm` |
 | Alerts don't arrive | `sudo mila doctor --alert`; `mila logs functions`, search for `ops` |
 | Lost the backup password | while the PC works: `sudo grep BACKUP_PASSWORD /etc/mila/.env`. Without both, the backups are unreadable |
 
-## 11. Check these yourself before inviting anyone
+## 11. Known limits
+
+- Someone who isn't signed in can see that messages, dates or introductions are changing, never
+  what or whose. Closing that needs private channels and an app change.
+- The public web pages come from one Node process, about 175 requests a second in a load test. A
+  widely shared link could pass that; a second `web` replica or static legal pages would raise it.
+- Limits at the front door count by network address, not by person: many people behind one mobile
+  network address share them.
+
+## 12. Check these yourself before inviting anyone
 
 Nothing below can be tested without your own accounts and hardware.
 

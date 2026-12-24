@@ -45,7 +45,8 @@ services:
     container_name: !reset null
     image: ${GATEWAY_IMAGE}
     ports: !reset []
-    mem_limit: 256m
+    # 5,000 live connections through it took about 450 MB.
+    mem_limit: 1g
     # The gateway's access log repeats query strings, which carry one-time
     # tokens. Caddy keeps the (masked) access log; errors still reach stderr.
     entrypoint: ["/bin/sh", "-c", "exec /bin/sh /docker-entrypoint.sh >/dev/null"]
@@ -71,7 +72,13 @@ services:
       GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
       # Per-client limits do nothing unless Auth is told which header Caddy sets.
       GOTRUE_RATE_LIMIT_HEADER: X-Mila-Client-IP
-      GOTRUE_RATE_LIMIT_SMS_SENT: "600"
+      # Asking for a code and typing it, per address over five minutes (30 at
+      # once): an event's worth of people can share one Wi-Fi.
+      GOTRUE_RATE_LIMIT_OTP: "150"
+      GOTRUE_RATE_LIMIT_VERIFY: "150"
+      # Auth keeps one count of texts for everybody, taken before it knows whether
+      # one may be sent. It is set out of the way: the database holds the limits.
+      GOTRUE_RATE_LIMIT_SMS_SENT: "100000"
       GOTRUE_RATE_LIMIT_EMAIL_SENT: "100"
       GOTRUE_SMS_OTP_EXP: "600"
       GOTRUE_SMS_OTP_LENGTH: "6"
@@ -100,15 +107,29 @@ services:
     <<: *mila
     container_name: !reset null
     image: ${REST_IMAGE}
-    mem_limit: 256m
+    mem_limit: 512m
+    environment:
+      # Ten by default, which is what runs out first under load. With the other
+      # services' pools this stays well within the database's 100 connections.
+      PGRST_DB_POOL: "30"
 
   realtime:
     <<: *mila
     container_name: !reset null
     image: ${REALTIME_IMAGE}
-    mem_limit: 768m
+    mem_limit: 2g
     environment:
       API_JWT_JWKS: ${JWT_JWKS}
+      # Written to the tenant at every start. The image's own figures stop at 200
+      # connections and 100 changes or joins a second.
+      TENANT_MAX_CONCURRENT_USERS: "5000"
+      TENANT_MAX_JOINS_PER_SECOND: "500"
+      TENANT_MAX_EVENTS_PER_SECOND: "2500"
+      TENANT_MAX_BYTES_PER_SECOND: "2500000"
+      # The app joins a few channels; one connection doesn't need a hundred.
+      TENANT_MAX_CHANNELS_PER_CLIENT: "20"
+      # What the server's listener takes, above the tenant's figure.
+      MAX_CONNECTIONS: "10000"
 
   storage:
     <<: *mila
@@ -216,7 +237,9 @@ services:
       context: ${MILA_REPO}/services/engine
       additional_contexts:
         python:3.12-slim: docker-image://${PYTHON_IMAGE}
-    mem_limit: 1g
+    # A weekly run compares everyone in a city with everyone else, so it needs
+    # memory with the square of their number: about 2.5 GB for 5,000.
+    mem_limit: ${ENGINE_MEM_LIMIT:-4g}
     environment:
       DATABASE_URL: postgresql://${ENGINE_DB_USER:-mila_engine}:${ENGINE_DB_PASSWORD}@db:5432/postgres
       ENGINE_SECRET: ${ENGINE_SECRET}
@@ -298,7 +321,8 @@ services:
     # It needs one capability, to listen on 80 and 443.
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
-    mem_limit: 256m
+    # 5,000 live connections through it took about 620 MB.
+    mem_limit: 1g
     environment:
       ACME_EMAIL_DIRECTIVE: ${ACME_EMAIL_DIRECTIVE:-}
       TLS_DIRECTIVE: ${TLS_DIRECTIVE:-}

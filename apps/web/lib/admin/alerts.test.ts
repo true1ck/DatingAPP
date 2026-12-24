@@ -23,3 +23,19 @@ test("a locked staff account and a refund inside the notice period lead somewher
   assert.equal(link("late_refund", { report_id: "r" }, "owner"), "/admin/safety/r");
   assert.equal(link("late_refund", { report_id: "r" }, "support"), null);
 });
+
+test("a matching run that failed leads to its city's review page", () => {
+  for (const kind of ["match_run_failed", "match_run_missing", "match_run_slow"]) {
+    assert.equal(link(kind, { city_code: "blr" }, "reviewer"), "/admin/matches?city=blr");
+    assert.equal(link(kind, { city_code: "blr" }, "owner"), "/admin/matches?city=blr");
+    assert.equal(link(kind, { city_code: "blr" }, "support"), null);
+    assert.equal(link(kind, {}, "reviewer"), null);
+  }
+});
+
+test("an alert about sign-in texts leads the owner to the limits", () => {
+  for (const kind of ["sms_cap_near", "sms_cap_reached", "sms_newcomers_full", "sms_ip_near"]) {
+    assert.equal(link(kind, {}, "owner"), "/admin/config");
+    assert.equal(link(kind, {}, "safety"), null);
+  }
+});

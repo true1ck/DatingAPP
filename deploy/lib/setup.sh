@@ -214,18 +214,21 @@ derive_settings() {
   env_set ADDITIONAL_REDIRECT_URLS "https://$domain$suffix/auth/callback,https://$domain$suffix/app/**"
 }
 
-size_database() {
+size_for_host() {
   local ram_kb
   ram_kb=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
   if [ "$ram_kb" -ge 14000000 ]; then
     env_set DB_MEM_LIMIT 6g
     env_set DB_SHARED_BUFFERS 1536MB
+    env_set ENGINE_MEM_LIMIT 4g
   elif [ "$ram_kb" -ge 7000000 ]; then
     env_set DB_MEM_LIMIT 3g
     env_set DB_SHARED_BUFFERS 768MB
+    env_set ENGINE_MEM_LIMIT 2g
   else
     env_set DB_MEM_LIMIT 2g
     env_set DB_SHARED_BUFFERS 384MB
+    env_set ENGINE_MEM_LIMIT 1g
   fi
 }
 
@@ -365,7 +368,7 @@ cmd_setup() {
   derive_settings
   export_derived
   make_directories
-  size_database
+  size_for_host
   generate_secrets
   confirm_backup_password
   git_repo rev-parse --short=12 HEAD >"$MILA_DATA/state/version" 2>/dev/null ||

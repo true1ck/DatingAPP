@@ -480,6 +480,8 @@ update public.match_runs set status = 'proposed' where id = current_setting('t.w
 select is(public.start_weekly_runs('2027-01-07 09:00+05:30'), 0, 'a finished one is not');
 
 delete from public.match_runs;
+-- The failed run above told staff itself; what follows is the drop watch alone.
+delete from public.ops_alerts;
 select public.drop_watch('2027-01-06 19:00+05:30');
 select is((select count(*)::int from public.ops_alerts), 0, 'nothing on other days');
 insert into public.match_runs (city_code, kind, week_start, params, status)
