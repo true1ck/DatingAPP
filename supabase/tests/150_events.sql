@@ -337,7 +337,7 @@ select pg_temp.denied('asha', $$ select public.promote_waitlist(gen_random_uuid(
 ---------------------------------------------------------------------------
 select pg_temp.event('mixer', 'partner', 4, '5 days', 0.5);
 select is(pg_temp.rsvp('ravi', 'mixer') #>> '{my_rsvp,status}', 'going', 'the first man');
-select is(length(pg_temp.ticket('ravi', 'mixer')), 12, 'has a ticket');
+select matches(pg_temp.ticket('ravi', 'mixer'), '^[2-9A-HJ-NP-Z]{6}$', 'has a short ticket code');
 select is(pg_temp.rsvp('ravi', 'mixer') #>> '{my_rsvp,ticket_code}',
   pg_temp.ticket('ravi', 'mixer'), 'asking again changes nothing');
 select is(pg_temp.rsvp('sam', 'mixer') #>> '{my_rsvp,status}', 'going', 'the second man');
