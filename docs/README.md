@@ -5,5 +5,6 @@
 - [adr/0001-security-model.md](adr/0001-security-model.md): how access control works, and where
   the schema differs from the plan.
 - [adr/0002-matching.md](adr/0002-matching.md): choices made in the matching engine and review.
+- [staff-guide.md](staff-guide.md): the daily work of staff and cafés.
 - [runbooks/production.md](runbooks/production.md): installing and running it on one host.
 - [runbooks/environments.md](runbooks/environments.md): local development, stand-ins and matching.
