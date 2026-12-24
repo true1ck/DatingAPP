@@ -13,6 +13,7 @@ import { RefundList } from "@/components/refund-list";
 import { CancelDateForm, CloseUnderageForm, labelText, ReasonForm, RefundForm } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
 import { paymentStateWords, type Payment } from "@/lib/admin/payments";
+import { cityName } from "@/lib/admin/cities";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import {
   actionEffect,
@@ -45,6 +46,7 @@ import { rpcCode } from "@/lib/errors";
 import { eventWhen } from "@/lib/events";
 import { formatDateTime, rupees, waitingFor, words } from "@/lib/format";
 import { hasRole, moneyRoles, ownerOnly, safetyRoles } from "@/lib/roles";
+import { getCities } from "@/lib/rpc/cities";
 import { getSafetyHolders } from "@/lib/rpc/safety";
 import { createClient } from "@/lib/supabase/server";
 import { claimReport, decideNoShow, reopenReport, reportAction, updateReport } from "../actions";
@@ -275,7 +277,8 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
   const notice = safetyNotice(done, refunded);
   const problem = safetyError(code);
   const profile = report.evidence.profile;
-  const about = [profile.age, profile.gender, profile.city_code?.toUpperCase()].filter(Boolean);
+  const cities = await getCities();
+  const about = [profile.age, profile.gender, cityName(cities, profile.city_code)].filter(Boolean);
   const work = [profile.job_title, profile.company, profile.education].filter(Boolean);
   const mayRefund = hasRole(viewer.roles, moneyRoles);
   let closeAsUnderage: ReactNode = null;
@@ -441,7 +444,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
           <p className="font-serif text-[24px] leading-tight break-words">{report.event.title}</p>
           <p className="text-sm">
             {eventWhen(report.event.starts_at, report.event.ends_at)} · {report.event.venue_name} ·{" "}
-            {report.event.city_code.toUpperCase()}
+            {cityName(cities, report.event.city_code)}
           </p>
           <p className="text-sm">
             By{" "}

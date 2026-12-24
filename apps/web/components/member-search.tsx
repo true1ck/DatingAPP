@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { startTransition, useActionState, type FormEvent } from "react";
 import { searchMembers, type SearchState } from "@/app/(admin)/admin/members/actions";
+import { cityName, type CityRow } from "@/lib/admin/cities";
 import { stateWords } from "@/lib/admin/members";
 import { Badge } from "./badge";
 import { button, input, textLink } from "./button";
 import { SubmitButton } from "./submit-button";
 
 /** Looks members up. What is typed is posted, never put in the address. */
-export function MemberSearch({ label }: { label: string }) {
+export function MemberSearch({ label, cities }: { label: string; cities: CityRow[] }) {
   const [state, send, pending] = useActionState<SearchState, FormData>(searchMembers, {});
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -54,7 +55,7 @@ export function MemberSearch({ label }: { label: string }) {
                     {[hit.first_name || "No name yet", hit.age].filter(Boolean).join(", ")}
                   </Link>
                   <span className="text-xs text-ink2">
-                    {[hit.city_code?.toUpperCase(), stateWords(hit.state)].filter(Boolean).join(" · ")}
+                    {[cityName(cities, hit.city_code), stateWords(hit.state)].filter(Boolean).join(" · ")}
                   </span>
                   {hit.state === "banned" ? <Badge tone="urgent">Banned</Badge> : null}
                   {hit.suspended && hit.state !== "banned" ? <Badge tone="warn">Suspended</Badge> : null}
