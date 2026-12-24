@@ -8,6 +8,11 @@
 //
 // Otherwise the member app, which asks with create_user true, gets Auth's own
 // answer.
+//
+// The limits on codes are counted by the SMS hook, which Auth doesn't call for a
+// number without an account when none is wanted. Such a request is counted here
+// instead, or what is left of a limit would show which numbers have one.
+import { INDIAN_MOBILE } from "../_shared/code_requests.ts";
 import { corsHeaders } from "../_shared/http.ts";
 
 export interface OtpDeps {
@@ -17,6 +22,8 @@ export interface OtpDeps {
   attempt(key: string, limit: number, windowSeconds: number): Promise<boolean>;
   /** Uncounts the use just counted. */
   giveBack(key: string): Promise<void>;
+  /** Counts a request that texts nobody, as the SMS hook counts one that does. */
+  countSilent(phoneE164: string, ipAddress: string | null): Promise<void>;
   /** Keeps numbers out of the database. */
   hash(value: string): Promise<string>;
   fetch: typeof fetch;
@@ -66,6 +73,23 @@ function authError(status: number, code: string, msg: string): Response {
     status,
     headers: { "content-type": "application/json", ...cors },
   });
+}
+
+/** The address Auth hands the SMS hook: the first in X-Forwarded-For. */
+const callerAddress = (req: Request) =>
+  req.headers.get("x-forwarded-for")?.split(",")[0].trim() || null;
+
+/** `digits` were asked about without an account being wanted, and Auth has answered. */
+async function countIfNoAccount(
+  response: Response,
+  digits: unknown,
+  req: Request,
+  deps: OtpDeps,
+): Promise<void> {
+  const answer = await response.json().catch(() => null);
+  if (response.status !== 422 || (answer?.error_code ?? answer?.code) !== "otp_disabled") return;
+  const phone = `+${digits}`;
+  if (INDIAN_MOBILE.test(phone)) await deps.countSilent(phone, callerAddress(req));
 }
 
 const unreadable = () => authError(400, "validation_failed", "That request couldn't be read.");
@@ -139,10 +163,11 @@ export async function handleOtp(req: Request, deps: OtpDeps): Promise<Response> 
     });
 
     if (quiet) {
-      deps.later(asked.then(
-        (response) => response.body?.cancel(),
-        (error) => console.error("otp_send", error instanceof Error ? error.name : "unknown"),
-      ));
+      deps.later(
+        asked.then((response) => countIfNoAccount(response, body.phone, req, deps)).catch(
+          (error) => console.error("otp_send", error instanceof Error ? error.name : "unknown"),
+        ),
+      );
       return accepted();
     }
     const response = await asked;

@@ -29,19 +29,31 @@ async function refusal(response: Response): Promise<number> {
 
 function fakeDeps(overrides: Partial<SendSmsDeps> = {}) {
   const sent: [string, string][] = [];
+  const reported: [string, boolean][] = [];
+  const pending: Promise<unknown>[] = [];
   const deps: SendSmsDeps = {
     hookSecret: secret,
+    canSend: true,
     isPhoneBlocked: () => Promise.resolve(false),
-    consumeOtpQuota: () => Promise.resolve(true),
-    reserve: () => Promise.resolve({ id: "send-1" }),
-    report: () => Promise.resolve(),
+    reserve: () => Promise.resolve({ id: "send-1", send: true }),
+    report: (id, ok) => {
+      reported.push([id, ok]);
+      return Promise.resolve();
+    },
     sendOtp: (phone, otp) => {
       sent.push([phone, otp]);
       return Promise.resolve();
     },
+    later: (work) => void pending.push(work),
     ...overrides,
   };
-  return { deps, sent };
+  return { deps, sent, reported, pending };
+}
+
+/** Status and body, which is all an asker learns. */
+async function answered(deps: SendSmsDeps): Promise<[number, string]> {
+  const response = await handleSendSms(signedRequest(payload), deps);
+  return [response.status, await response.text()];
 }
 
 const payload = {
@@ -50,9 +62,10 @@ const payload = {
 };
 
 Deno.test("sends the code to the E.164 number", async () => {
-  const { deps, sent } = fakeDeps();
+  const { deps, sent, pending } = fakeDeps();
   const response = await handleSendSms(signedRequest(payload), deps);
   assertEquals(response.status, 200);
+  await Promise.all(pending);
   assertEquals(sent, [["+919876543210", "123456"]]);
 });
 
@@ -79,23 +92,100 @@ Deno.test("a number change sends nothing, to either number", async () => {
   assertEquals(sent.length, 0);
 });
 
-Deno.test("a blocked number gets no code", async () => {
-  const { deps, sent } = fakeDeps({ isPhoneBlocked: () => Promise.resolve(true) });
-  assertEquals(await refusal(await handleSendSms(signedRequest(payload), deps)), 403);
-  assertEquals(sent.length, 0);
+Deno.test("a blocked number is counted and answered like any other, and gets no text", async () => {
+  const asked: boolean[] = [];
+  const reserve: SendSmsDeps["reserve"] = ({ blocked }) => {
+    asked.push(blocked);
+    return Promise.resolve({ id: "send-1", send: !blocked });
+  };
+  const ordinary = fakeDeps({ reserve });
+  const blocked = fakeDeps({ reserve, isPhoneBlocked: () => Promise.resolve(true) });
+  assertEquals(await answered(blocked.deps), await answered(ordinary.deps));
+  assertEquals(await answered(blocked.deps), [200, "{}"]);
+  await Promise.all(blocked.pending);
+  assertEquals([blocked.sent.length, blocked.reported.length], [0, 0]);
+  assertEquals(asked, [true, false, true]);
 });
 
-Deno.test("stops at the hourly limit", async () => {
-  const { deps, sent } = fakeDeps({ consumeOtpQuota: () => Promise.resolve(false) });
-  assertEquals(await refusal(await handleSendSms(signedRequest(payload), deps)), 429);
-  assertEquals(sent.length, 0);
+Deno.test("with new numbers' part of the day used, the answer is that of a sent code", async () => {
+  const full = fakeDeps({ reserve: () => Promise.resolve({ id: "send-1", send: false }) });
+  assertEquals(await answered(full.deps), await answered(fakeDeps().deps));
+  await Promise.all(full.pending);
+  assertEquals(full.sent.length, 0);
 });
 
-Deno.test("reports a provider failure without leaking it", async () => {
-  const { deps } = fakeDeps({ sendOtp: () => Promise.reject(new Error("boom")) });
-  const response = await handleSendSms(signedRequest(payload), deps);
-  assertEquals(response.status, 200);
-  assertEquals((await response.json()).error, { http_code: 500, message: "sms_failed" });
+Deno.test("a blocked number still runs out of codes as any other does", async () => {
+  for (const blocked of [true, false]) {
+    const { deps, sent } = fakeDeps({
+      isPhoneBlocked: () => Promise.resolve(blocked),
+      reserve: () => Promise.resolve({ refused: "number_limit" }),
+    });
+    assertEquals(await refusal(await handleSendSms(signedRequest(payload), deps)), 429);
+    assertEquals(sent.length, 0);
+  }
+});
+
+Deno.test("the limits refuse before anything is sent", async () => {
+  for (
+    const [refused, status] of [
+      ["daily_cap", 503],
+      ["ip_limit", 429],
+      ["number_limit", 429],
+      ["too_soon", 429],
+    ] as const
+  ) {
+    const { deps, sent, pending } = fakeDeps({ reserve: () => Promise.resolve({ refused }) });
+    assertEquals(await refusal(await handleSendSms(signedRequest(payload), deps)), status);
+    assertEquals([sent.length, pending.length], [0, 0]);
+  }
+});
+
+Deno.test("the answer waits for no vendor, and its refusal reaches staff only", async () => {
+  // A number that is texted and one that isn't must answer alike, and as fast.
+  const stuck = fakeDeps({ sendOtp: () => new Promise(() => {}) });
+  assertEquals(await answered(stuck.deps), [200, "{}"]);
+  const failing = fakeDeps({ sendOtp: () => Promise.reject(new Error("boom")) });
+  assertEquals(await answered(failing.deps), [200, "{}"]);
+  await Promise.all(failing.pending);
+  assertEquals(failing.reported, [["send-1", false]]);
+});
+
+Deno.test("with no vendor every number fails alike, before anything is counted", async () => {
+  let counted = 0;
+  const reserve = () => Promise.resolve({ id: `send-${++counted}`, send: true });
+  for (const blocked of [true, false]) {
+    const { deps, sent } = fakeDeps({
+      canSend: false,
+      reserve,
+      isPhoneBlocked: () => Promise.resolve(blocked),
+    });
+    const response = await handleSendSms(signedRequest(payload), deps);
+    assertEquals((await response.json()).error, { http_code: 500, message: "sms_failed" });
+    assertEquals(sent.length, 0);
+  }
+  assertEquals(counted, 0);
+});
+
+Deno.test("the address, number and account are passed on, and the result is counted", async () => {
+  const seen: unknown[] = [];
+  const { deps, reported, pending } = fakeDeps({
+    reserve: (request) => {
+      seen.push(request);
+      return Promise.resolve({ id: "send-7", send: true });
+    },
+  });
+  await handleSendSms(
+    signedRequest({ ...payload, metadata: { ip_address: "203.0.113.5" } }),
+    deps,
+  );
+  await handleSendSms(signedRequest(payload), deps);
+  await Promise.all(pending);
+  const request = { phone: "+919876543210", userId: "u1", blocked: false };
+  assertEquals(seen, [
+    { ...request, ipAddress: "203.0.113.5" },
+    { ...request, ipAddress: null },
+  ]);
+  assertEquals(reported, [["send-7", true], ["send-7", true]]);
 });
 
 Deno.test("MSG91 request carries the template variable and treats type:error as failure", async () => {
@@ -116,36 +206,4 @@ Deno.test("MSG91 request carries the template variable and treats type:error as 
     Error,
     "bad template",
   );
-});
-
-Deno.test("the daily and per-address limits refuse before anything is sent", async () => {
-  for (const [refused, status] of [["daily_cap", 503], ["ip_limit", 429]] as const) {
-    const { deps, sent } = fakeDeps({ reserve: () => Promise.resolve({ refused }) });
-    assertEquals(await refusal(await handleSendSms(signedRequest(payload), deps)), status);
-    assertEquals(sent.length, 0);
-  }
-});
-
-Deno.test("the address and the account are passed on, and the result is counted", async () => {
-  const seen: unknown[] = [];
-  const { deps } = fakeDeps({
-    reserve: (ip, userId) => {
-      seen.push([ip, userId]);
-      return Promise.resolve({ id: "send-7" });
-    },
-    report: (id, ok) => {
-      seen.push([id, ok]);
-      return Promise.resolve();
-    },
-  });
-  await handleSendSms(
-    signedRequest({ ...payload, metadata: { ip_address: "203.0.113.5" } }),
-    deps,
-  );
-  assertEquals(seen, [["203.0.113.5", "u1"], ["send-7", true]]);
-
-  seen.length = 0;
-  const failing = { ...deps, sendOtp: () => Promise.reject(new Error("down")) };
-  assertEquals(await refusal(await handleSendSms(signedRequest(payload), failing)), 500);
-  assertEquals(seen, [[null, "u1"], ["send-7", false]]);
 });

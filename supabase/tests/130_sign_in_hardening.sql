@@ -177,8 +177,10 @@ update public.app_config set value = '1000' where key = 'sms_ip_hourly_cap';
 -- Nothing kept back for members here: 720_sign_in_text_share.sql is about that.
 update public.app_config set value = '0' where key = 'sms_member_share_percent';
 
+-- 'ok' a text goes out, 'held' counted with none to go, or why it was refused.
 create function pg_temp.reserve(p_ip text default null) returns text language sql as $$
-  select coalesce(public.sms_reserve('msg91', p_ip) ->> 'refused', 'ok');
+  select coalesce(x.r ->> 'refused', case when (x.r ->> 'send')::boolean then 'ok' else 'held' end)
+  from (select public.sms_reserve('msg91', p_ip) as r) x;
 $$;
 create function pg_temp.alerts(p_kind text) returns int language sql as $$
   select count(*)::int from public.ops_alerts where kind = p_kind and resolved_at is null;
@@ -191,8 +193,10 @@ select is(pg_temp.reserve(), 'ok', 'the third');
 select is(pg_temp.alerts('sms_cap_near'), 1, 'past half of the day a warning is raised');
 select is((select string_agg(pg_temp.reserve(), ' ') from generate_series(1, 2)), 'ok ok',
   'the fourth and fifth');
-select is(pg_temp.reserve(), 'daily_cap', 'no sixth');
 select is(pg_temp.alerts('sms_cap_reached'), 1, 'and someone is told at once');
+select is(pg_temp.reserve(), 'held', 'no sixth text');
+select is((select string_agg(pg_temp.reserve(), ' ') from generate_series(1, 5)),
+  'held held held held daily_cap', 'and at twice as many requests nobody may ask');
 update public.sms_sends set created_at = now() - interval '25 hours';
 select is(pg_temp.reserve(), 'ok', 'yesterday does not count');
 

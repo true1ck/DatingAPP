@@ -1,8 +1,11 @@
+import { addressKey, numberKey } from "../_shared/code_requests.ts";
 import { hmacHex } from "../_shared/crypto.ts";
 import { serviceClient } from "../_shared/db.ts";
 import { requireEnv } from "../_shared/env.ts";
 import { smsSender } from "../_shared/sms.ts";
 import { handleSendSms } from "./handler.ts";
+
+declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
 
 const db = serviceClient();
 const sender = smsSender();
@@ -15,6 +18,7 @@ async function sendOtp(phone: string, otp: string): Promise<void> {
 Deno.serve((req) =>
   handleSendSms(req, {
     hookSecret: requireEnv("SEND_SMS_HOOK_SECRET"),
+    canSend: sender !== null,
     async isPhoneBlocked(phone) {
       const hash = await hmacHex(requireEnv("PHONE_HASH_SECRET"), phone);
       const { data, error } = await db.from("blocked_phones").select("phone_hash")
@@ -22,24 +26,13 @@ Deno.serve((req) =>
       if (error) throw new Error(error.message);
       return data !== null;
     },
-    async consumeOtpQuota(userId) {
-      const { data, error } = await db.rpc("consume_rate_limit", {
-        p_user_id: userId,
-        p_bucket: "otp",
-        p_limit: 5,
-        p_window_seconds: 3600,
-      });
-      if (error) throw new Error(error.message);
-      return data === true;
-    },
-    async reserve(ipAddress, userId) {
+    async reserve({ phone, userId, ipAddress, blocked }) {
       const { data, error } = await db.rpc("sms_reserve", {
         p_provider: sender?.name ?? "none",
         p_user_id: userId,
-        // Kept two days, hashed, to hold one address to its hourly limit.
-        p_ip_hash: ipAddress
-          ? await hmacHex(requireEnv("PHONE_HASH_SECRET"), `ip:${ipAddress}`)
-          : null,
+        p_number_hash: await numberKey(phone),
+        p_ip_hash: ipAddress ? await addressKey(ipAddress) : null,
+        p_silent: blocked,
       });
       if (error) throw new Error(error.message);
       return data;
@@ -49,5 +42,6 @@ Deno.serve((req) =>
       if (error) throw new Error(error.message);
     },
     sendOtp,
+    later: (work) => EdgeRuntime.waitUntil(work),
   })
 );

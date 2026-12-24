@@ -1,0 +1,125 @@
+-- Asking for codes never tells a number with an account from one without, or a
+-- blocked one: every order of requests is run against each, and everything the
+-- one asking can see must be the same.
+begin;
+select no_plan();
+
+delete from public.sms_sends;
+delete from public.ops_alerts where kind like 'sms%';
+-- Small limits, so that a few requests reach every one of them.
+update public.app_config set value = '3' where key = 'sms_daily_cap';
+update public.app_config set value = '50' where key = 'sms_member_share_percent';
+update public.app_config set value = '3' where key = 'sms_ip_hourly_cap';
+
+select set_config('t.member', tests.create_member('+919100000901')::text, true);
+select set_config('t.asker', tests.create_member('+919100000902')::text, true);
+
+-- What is asked about the number in question, in each of its lives.
+create function pg_temp.about_x(p_world text, p_ip text) returns jsonb language sql as $$
+  select public.sms_reserve('msg91', p_ip,
+    case when p_world in ('member', 'blocked member') then current_setting('t.member')::uuid end,
+    'number-x',
+    -- Blocked, or asked about on the website with no account to send to.
+    p_world in ('blocked member', 'blocked', 'no account, none wanted'));
+$$;
+
+-- Runs the requests from nothing and undoes them. The result is all the asker
+-- can tell: each refusal, whether a text reached their own numbers, and what is
+-- left of every limit.
+create function pg_temp.seen(p_world text, p_ops text[]) returns text language plpgsql as $$
+declare
+  v_seen text := '';
+  v_answer jsonb;
+  v_op text;
+  v_what text;
+  v_ip text;
+  n int := 0;
+begin
+  begin
+    foreach v_op in array p_ops loop
+      n := n + 1;
+      v_what := split_part(v_op, '@', 1);
+      v_ip := 'address-' || split_part(v_op, '@', 2);
+      if v_what = 'wait' then
+        update public.sms_sends set created_at = created_at - interval '31 seconds';
+        continue;
+      end if;
+      v_answer := case v_what
+        when 'x' then pg_temp.about_x(p_world, v_ip)
+        when 'own' then
+          public.sms_reserve('msg91', v_ip, current_setting('t.asker')::uuid, 'number-own')
+        else public.sms_reserve('msg91', v_ip, null, 'number-' || n)
+      end;
+      -- Whether the number in question was texted is for its owner alone.
+      v_seen := v_seen || ' ' || coalesce(v_answer ->> 'refused',
+        case when v_what = 'x' then 'sent' else v_answer ->> 'send' end);
+    end loop;
+    v_seen := v_seen || ' | ' || coalesce((
+      select string_agg(concat_ws(':', s.number_hash, s.ip_hash), ','
+                        order by s.number_hash, s.ip_hash)
+      from public.sms_sends s), '');
+    raise exception using errcode = 'P0002';
+  exception when sqlstate 'P0002' then null;
+  end;
+  return v_seen;
+end $$;
+
+-- Every order of four, from a quiet start and with the number's hour nearly used.
+create temporary table orders on commit drop as
+with recursive o(ops) as (
+  select array[]::text[]
+  union all
+  select o.ops || x from o, unnest(array['x@a', 'x@b', 'new@a', 'own@b', 'wait']) x
+  where cardinality(o.ops) < 4
+)
+select start.ops || o.ops as ops from o,
+  (values (array[]::text[]),
+          (array['x@c', 'wait', 'x@c', 'wait', 'x@c', 'wait', 'x@d', 'wait'])) as start(ops)
+where cardinality(o.ops) = 4;
+
+create temporary table results on commit drop as
+select ops, pg_temp.seen('member', ops) as member,
+  pg_temp.seen('no account', ops) as stranger,
+  pg_temp.seen('no account, none wanted', ops) as website,
+  pg_temp.seen('blocked', ops) as blocked,
+  pg_temp.seen('blocked member', ops) as banned
+from orders;
+
+select is((select count(*)::int from results), 1250, 'every order was tried');
+select is_empty(
+  $$select ops, member, stranger, website, blocked, banned from results
+    where not (member = stranger and member = website and member = blocked
+               and member = banned)
+    limit 3$$,
+  'no order of requests tells them apart');
+-- The orders reach what they are meant to try.
+select ok((select bool_or(member like '% ' || r || '%') from results),
+  'some order ends in: ' || r)
+from unnest(array['too_soon', 'number_limit', 'ip_limit', 'daily_cap', 'false']) r;
+
+-- The number in question gets its text exactly when it should.
+delete from public.sms_sends;
+select is(pg_temp.about_x('member', 'address-a') ->> 'send', 'true', 'a member is texted');
+delete from public.sms_sends;
+select is(pg_temp.about_x('blocked member', 'address-a') ->> 'send', 'false',
+  'not if the number is blocked');
+delete from public.sms_sends;
+insert into public.sms_sends (provider, held) select 'msg91', false from generate_series(1, 2);
+select is(pg_temp.about_x('member', 'address-a') ->> 'send', 'true',
+  'a member still is once new numbers'' part is used');
+delete from public.sms_sends where number_hash is not null;
+select is(pg_temp.about_x('no account', 'address-a') ->> 'send', 'false',
+  'a number without an account is not, and is answered all the same');
+select is((select severity from public.ops_alerts
+           where kind = 'sms_newcomers_full' and resolved_at is null), 'p0', 'staff are told');
+
+-- A request with nothing to send says nothing about the vendor's health.
+delete from public.sms_sends;
+delete from public.ops_alerts;
+insert into public.sms_sends (provider, ok) select 'msg91', false from generate_series(1, 5);
+insert into public.sms_sends (provider, held) select 'msg91', true from generate_series(1, 50);
+select ok(public.health_watch() -> 'raised' ? 'otp_failures',
+  'failing sends are seen among requests that sent nothing');
+
+select * from finish();
+rollback;
