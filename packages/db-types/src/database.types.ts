@@ -837,6 +837,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"held_profile_text": {
+                  Row: {
+                    "company": string | null,"education": string | null,"job_title": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "company"?: string | null,"education"?: string | null,"job_title"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "company"?: string | null,"education"?: string | null,"job_title"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "held_profile_text_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "held_profile_text_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "held_profile_text_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"host_health": {
                   Row: {
                     "disk_used_percent": number,"last_backup_at": string | null,"only_row": boolean,"reported_at": string
@@ -1673,19 +1705,25 @@ isOneToOne: true
                   ]
                 },"profile_prompts": {
                   Row: {
-                    "answer": string,"created_at": string,"id": string,"moderation": Database["public"]['Enums']["moderation_status"],"position": number,"prompt_id": string,"rejection_reason": string | null,"updated_at": string,"user_id": string
+                    "answer": string,"created_at": string,"id": string,"moderation": Database["public"]['Enums']["moderation_status"],"position": number,"prompt_id": string,"rejection_reason": string | null,"shown_answer": string | null,"shown_prompt_id": string | null,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "answer": string,"created_at"?: string,"id"?: string,"moderation"?: Database["public"]['Enums']["moderation_status"],"position": number,"prompt_id": string,"rejection_reason"?: string | null,"updated_at"?: string,"user_id": string
+                    "answer": string,"created_at"?: string,"id"?: string,"moderation"?: Database["public"]['Enums']["moderation_status"],"position": number,"prompt_id": string,"rejection_reason"?: string | null,"shown_answer"?: string | null,"shown_prompt_id"?: string | null,"updated_at"?: string,"user_id": string
                   }
                   Update: {
-                    "answer"?: string,"created_at"?: string,"id"?: string,"moderation"?: Database["public"]['Enums']["moderation_status"],"position"?: number,"prompt_id"?: string,"rejection_reason"?: string | null,"updated_at"?: string,"user_id"?: string
+                    "answer"?: string,"created_at"?: string,"id"?: string,"moderation"?: Database["public"]['Enums']["moderation_status"],"position"?: number,"prompt_id"?: string,"rejection_reason"?: string | null,"shown_answer"?: string | null,"shown_prompt_id"?: string | null,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
       foreignKeyName: "profile_prompts_prompt_id_fkey"
       columns: ["prompt_id"]
+isOneToOne: false
+      referencedRelation: "prompts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "profile_prompts_shown_prompt_id_fkey"
+      columns: ["shown_prompt_id"]
 isOneToOne: false
       referencedRelation: "prompts"
       referencedColumns: ["id"]
@@ -2831,6 +2869,9 @@ isOneToOne: false
 "event_peers":
 { Args: { "p_event_id"?: string,"p_one": string,"p_two": string }; Returns: boolean
                            },
+"event_pickable":
+{ Args: { "p_city": string,"p_other": string,"p_viewer": string }; Returns: boolean
+                           },
 "excluded_shares":
 { Args: { "p_user_id": string }; Returns: Json
                            },
@@ -2908,6 +2949,9 @@ isOneToOne: false
                            },
 "get_receipt":
 { Args: { "payment_id": string }; Returns: Json
+                           },
+"get_receipt_summaries":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_shared_date":
 { Args: { "token": string }; Returns: Json
@@ -3363,10 +3407,10 @@ isOneToOne: false
 { Args: { "p_phone_hash": string,"p_user_id": string }; Returns: undefined
                            },
 "redeem_code":
-{ Args: { "code": string }; Returns: Json
+{ Args: { "code": string,"move_city"?: boolean }; Returns: Json
                            },
 "redeem_code_now":
-{ Args: { "code": string }; Returns: Json
+{ Args: { "code": string,"move_city"?: boolean }; Returns: Json
                            },
 "refund_due":
 { Args: { "p_canceller": string,"p_date_id": string }; Returns: string
@@ -3564,6 +3608,11 @@ isOneToOne: false
                            },
 "settle_run":
 { Args: { "p_run_id": string }; Returns: undefined
+                           },
+"shown_prompts":
+{ Args: { "p_user_id": string }; Returns: {
+              "answer": string,"id": string,"position": number,"prompt_id": string
+            }[]
                            },
 "slot_bookable":
 { Args: { "p_intro_id": string,"p_slot_id": string }; Returns: boolean

@@ -95,6 +95,7 @@ begin
   select a, id, 'zel-prompt-answer', 1, 'approved' from public.prompts order by sort limit 1;
   insert into public.profile_prompts (user_id, prompt_id, answer, position, moderation)
   select b, id, 'barty-prompt-answer', 1, 'approved' from public.prompts order by sort limit 1;
+  insert into public.held_profile_text (user_id, job_title) values (a, 'zel-old-title');
   insert into public.interview_answers (user_id, question_id, choice_ids)
   values (a, 'marriage_timeline', array['1_2y']);
   insert into public.preferences (user_id, attribute, importance, value)
@@ -239,6 +240,7 @@ insert into coverage values
   ('event_picks', 'picked_id', 'member', 'excluded: would tell them who picked them'),
   ('event_rsvps', 'user_id', 'member', 'events'),
   ('feedback', 'user_id', 'member', 'dates'),
+  ('held_profile_text', 'user_id', 'member', 'profile'),
   ('interview_answers', 'user_id', 'member', 'interview_answers'),
   ('intro_responses', 'user_id', 'member', 'introductions'),
   ('introductions', 'a_id', 'member', 'introductions'),

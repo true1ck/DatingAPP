@@ -238,7 +238,7 @@ select is(pg_temp.reach(pg_temp.t('gia'), pg_temp.t('hari')), 'f f 0 0 0',
 select pg_temp.refused(pg_temp.t('gia'),
   format('select public.get_profile(%L)', pg_temp.t('hari')), 'not_visible', 'by any call');
 select is(pg_temp.call(pg_temp.t('gia'), 'select public.get_week_intros()')
-  - 'next_drop_at' - 'last_drop' - 'matching_open' - 'reveal' - 'paused',
+  - 'next_drop_at' - 'last_drop' - 'matching_open' - 'reveal' - 'paused' - 'had_intros',
   '{"intros": [], "suspended": true, "on_hold": true}'::jsonb,
   'no introductions, and is told why');
 select is(pg_temp.date_other('gia', 'gh_d') ->> 'first_name', 'Hari',

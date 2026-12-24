@@ -148,7 +148,7 @@ select is((select count(*)::int from public.notifications
      and payload ->> 'dedupe' like 'account_suspended:%'), 1,
   'and by text, since no phone of theirs takes push');
 select is(pg_temp.call('arun', 'select public.get_week_intros()')
-  - 'intros' - 'next_drop_at' - 'last_drop' - 'matching_open' - 'reveal' - 'paused',
+  - 'intros' - 'next_drop_at' - 'last_drop' - 'matching_open' - 'reveal' - 'paused' - 'had_intros',
   '{"suspended": true, "on_hold": true}'::jsonb, 'the app is told which it is');
 select pg_temp.run('safety', format(
   'select public.admin_suspend(%L, ''Still under review.'')', pg_temp.t('arun')));
@@ -166,7 +166,7 @@ insert into public.reports (reporter_id, reported_id, context_type, category, pr
 values (pg_temp.t('mira'), pg_temp.t('arun'), 'profile', 'harassment', 'p1',
   now() + interval '4 hours');
 select is(pg_temp.call('arun', 'select public.get_week_intros()')
-  - 'intros' - 'next_drop_at' - 'last_drop' - 'matching_open' - 'reveal' - 'paused',
+  - 'intros' - 'next_drop_at' - 'last_drop' - 'matching_open' - 'reveal' - 'paused' - 'had_intros',
   '{"suspended": false, "on_hold": true}'::jsonb, 'a hold isn''t a suspension');
 select is(pg_temp.told('arun', 'account_suspended'), 1, 'and says nothing of the kind');
 
