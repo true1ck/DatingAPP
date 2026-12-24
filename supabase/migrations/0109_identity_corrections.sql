@@ -42,7 +42,7 @@ declare
   v_profile public.profiles;
   v_check public.verifications;
   v_old_name text;
-  v_changed text[] := '{}';
+  v_changed text[] := array[]::text[];
 begin
   if v_uid = v_staff then
     raise exception using errcode = 'P0001', message = 'not_allowed',
