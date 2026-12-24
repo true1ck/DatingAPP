@@ -3,7 +3,6 @@ import Link from "next/link";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { textLink } from "@/components/button";
 import { Door } from "@/components/door";
-import { DoorGuests } from "@/components/door-guests";
 import { Empty } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { requirePartner } from "@/lib/auth";
@@ -23,21 +22,7 @@ async function Open({ event }: { event: PartnerEvent }) {
   const guests = data as unknown as Guest[];
   const here = guests.filter((g) => g.checked_in_at).length;
   const going = guests.filter((g) => g.status === "going").length;
-  return (
-    <>
-      <Door eventId={event.event_id} />
-      <section aria-labelledby="guests" className="space-y-2">
-        <h2 id="guests" className="font-serif text-[28px] leading-tight">
-          {here} of {going} in
-        </h2>
-        {guests.length === 0 ? (
-          <Empty>Nobody has taken a place.</Empty>
-        ) : (
-          <DoorGuests eventId={event.event_id} guests={guests} />
-        )}
-      </section>
-    </>
-  );
+  return <Door eventId={event.event_id} guests={guests} tally={`${here} of ${going} in`} />;
 }
 
 export default async function DoorPage({ params }: PageProps<"/partner/events/[id]/door">) {

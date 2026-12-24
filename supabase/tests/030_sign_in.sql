@@ -61,6 +61,9 @@ select throws_ok(format($$ select public.redeem_code(%L) $$, current_setting('t.
 select tests.anonymous();
 select is(public.check_code(lower(current_setting('t.invite'))) ->> 'kind', 'invite',
   'a signed-out visitor can check a code, typed in any case');
+select is((select array_agg(k order by k)
+           from jsonb_object_keys(public.check_code(current_setting('t.invite'))) k),
+  array['city_code', 'event_id', 'kind'], 'a member''s invite names nobody');
 select throws_ok($$ select public.check_code('NOPE2345') $$, 'P0001', 'code_invalid',
   'unknown codes are refused');
 select throws_ok(format($$ select public.redeem_code(%L) $$, current_setting('t.invite')),

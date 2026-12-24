@@ -243,7 +243,7 @@ try {
     third.my_rsvp?.status === "waitlisted" && third.my_rsvp.ticket_code === null, third);
   const hers = await take(asha);
   check("a woman gets a ticket",
-    hers.my_rsvp.status === "going" && hers.my_rsvp.ticket_code.length === 12, hers);
+    hers.my_rsvp.status === "going" && hers.my_rsvp.ticket_code.length === 6, hers);
   await take(meera);
   await take(ravi, false);
   const promoted = (await rpc(dev, "get_event", { event_id: eventId })).body;

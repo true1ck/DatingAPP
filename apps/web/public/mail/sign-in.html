@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign in to Mila</title>
+  </head>
+  <body style="font-family: Arial, Helvetica, sans-serif; color: #1c1b1a; line-height: 1.5">
+    <h1 style="font-size: 22px">Sign in to Mila</h1>
+    <p>Someone asked to sign in to Mila's partner or staff pages with this email address.</p>
+    <p>
+      <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=magiclink"
+        >Sign in to Mila</a
+      >
+    </p>
+    <p>
+      The link works once, for one hour, on any phone or computer. Open it on the one you want to be
+      signed in on.
+    </p>
+    <p>If you didn't ask for this, you can ignore this email.</p>
+  </body>
+</html>

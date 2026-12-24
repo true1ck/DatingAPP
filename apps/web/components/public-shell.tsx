@@ -11,6 +11,7 @@ const footer = [
   ["/safety", "Safety"],
   ["/child-safety", "Child safety"],
   ["/contact", "Contact"],
+  ["/cafes", "For cafés and hosts"],
   ["/delete-account", "Delete account"],
   ["/login", "Partner and staff sign in"],
 ] as const;

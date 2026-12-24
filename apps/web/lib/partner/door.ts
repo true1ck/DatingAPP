@@ -4,9 +4,10 @@ import type { CheckedIn } from "../rpc/partners.ts";
 import { guestName } from "./events.ts";
 
 /**
- * A ticket code is 12 characters and case matters; the QR holds the bare code.
- * Only spaces typed by hand are dropped. Anything that can't be a code is null,
- * so that a passing QR (a poster, a payment code) is not sent.
+ * A ticket code is 6 characters, in either case; older ones are 12 and case
+ * matters. The QR holds the bare code. Only spaces typed by hand are dropped:
+ * the database settles capitals and dashes. Anything that can't be a code is
+ * null, so that a passing QR (a poster, a payment code) is not sent.
  */
 export function ticketCode(value: string): string | null {
   const code = value.replace(/\s+/g, "");
@@ -30,7 +31,8 @@ export function admitted(guest: CheckedIn): DoorResult {
 const refusals: Record<string, { title: string; detail: string }> = {
   ticket_invalid: {
     title: "Not a valid ticket",
-    detail: "Ask them to open their ticket in the app again. People on the waiting list can't come in.",
+    detail:
+      "Check the code, or find them by name below. People on the waiting list can't come in.",
   },
   wrong_event: { title: "Wrong event", detail: "That ticket is for another of your events." },
   not_open: {
@@ -45,7 +47,7 @@ const refusals: Record<string, { title: string; detail: string }> = {
   },
   unreadable: {
     title: "That isn't a ticket code",
-    detail: "A ticket code is 12 letters and numbers. Capitals matter.",
+    detail: "Type the code shown under the QR on their ticket, or find them by name below.",
   },
   server: { title: "That didn't work", detail: "Try again." },
 };
@@ -80,4 +82,14 @@ export function refusedGuest(code: string): DoorResult {
     return { kind: "refused", title: "No place", detail: "They no longer have a place at this event." };
   }
   return refused(code);
+}
+
+/** The guests whose name has what was typed, for finding one in a long list. */
+export function findGuests<G extends { first_name: string; initial: string | null }>(
+  guests: G[],
+  typed: string,
+): G[] {
+  const wanted = typed.trim().toLowerCase();
+  if (!wanted) return guests;
+  return guests.filter((guest) => guestName(guest).toLowerCase().includes(wanted));
 }

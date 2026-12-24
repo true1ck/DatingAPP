@@ -61,6 +61,10 @@ services:
       GOTRUE_LOG_LEVEL: warn
       GOTRUE_JWT_KEYS: ${JWT_KEYS}
       GOTRUE_MAILER_OTP_EXP: "3600"
+      # The sign-in mail's link carries the token itself, so it works on any
+      # device. Auth fetches the text from the website.
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: Your Mila sign-in link
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://web:3000/mail/sign-in.html
       GOTRUE_SECURITY_REFRESH_TOKEN_ROTATION_ENABLED: "true"
       GOTRUE_SECURITY_REFRESH_TOKEN_REUSE_INTERVAL: "10"
       GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"

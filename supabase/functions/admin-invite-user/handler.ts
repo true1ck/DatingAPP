@@ -28,6 +28,10 @@ export interface InviteDeps {
   /** A fresh single-use sign-in token for the account. */
   token(email: string): Promise<string>;
   siteUrl(): Promise<string>;
+  /** The cafe or host a partner's user is being added to. */
+  partnerName(partnerId: string): Promise<string | null>;
+  /** Where to write with questions; empty when none is set. */
+  supportEmail(): Promise<string>;
   /** Records that a new link was made for someone who had signed in before. */
   noteResend(userId: string): Promise<void>;
   /** Left out when no mail service is configured. */
@@ -85,22 +89,54 @@ export async function invite(
 
   const token = await deps.token(email);
   if (again) await deps.noteResend(userId);
-  const link = `${site}/auth/callback?token_hash=${encodeURIComponent(token)}&type=magiclink`;
+  // The confirm page: the link works on whichever device the mail is read on.
+  const link = `${site}/auth/confirm?token_hash=${encodeURIComponent(token)}&type=magiclink`;
   if (!deps.mail) return { invited: true, link };
   try {
+    const host = kind === "partner" ? await deps.partnerName(partnerId!) : null;
+    const support = await deps.supportEmail();
     await deps.mail(
       email,
-      "Your Mila sign-in link",
-      (again
-        ? `Here is a new link to Mila's ${kind} pages.\n\n`
-        : `You've been invited to Mila's ${kind} pages.\n\n`) +
-        `Open this link within an hour to sign in:\n${link}\n\n` +
-        `Later, sign in with this email address at ${site}/login.\n` +
-        `If you weren't expecting this, ignore it.`,
+      host ? `Your sign-in link for ${host} on Mila` : "Your Mila sign-in link",
+      inviteText({ again, host, role, link, site, support }),
     );
   } catch (error) {
     console.error("invite_mail_failed", error instanceof Error ? error.message : "");
     return { invited: true, link };
   }
   return { invited: true };
+}
+
+/** The first thing a cafe hears from Mila: who wrote, why, and what to do. */
+function inviteText(mail: {
+  again: boolean;
+  host: string | null;
+  role: Role | null;
+  link: string;
+  site: string;
+  support: string;
+}): string {
+  const { again, host, role, link, site, support } = mail;
+  const pages = host
+    ? `Mila's partner pages for ${host}`
+    : role
+    ? "Mila's admin pages"
+    : "Mila's partner pages";
+  return [
+    again
+      ? `Here is a new link to ${pages}.`
+      : host
+      ? `The Mila team has added this address to ${pages}.`
+      : `The Mila team has given this address the ${role} role on ${pages}.`,
+    host
+      ? "Mila is a dating app for people 21 and over: one or two introductions a week, and a " +
+        "first date at a café. Your pages are where you see bookings, run events, share your " +
+        "invite link, check guests in and see your earnings."
+      : null,
+    `Open this link within an hour to sign in:\n${link}`,
+    `After that it no longer works: go to ${site}/login, enter this email address and a new ` +
+    "one is sent to you.",
+    (support ? `Questions? Write to ${support}. ` : "") +
+    "If you weren't expecting this, ignore it.",
+  ].filter(Boolean).join("\n\n");
 }

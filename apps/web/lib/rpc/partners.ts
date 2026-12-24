@@ -103,6 +103,10 @@ export type PartnerCode = {
   max_uses: number | null;
   is_active: boolean;
   url: string | null;
+  /** The host's own name for it. */
+  label?: string;
+  /** Switched off by the host, who can switch it on again. */
+  can_switch_on?: boolean;
 };
 
 export type LedgerLine = {

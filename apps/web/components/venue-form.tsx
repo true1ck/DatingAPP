@@ -7,6 +7,7 @@ import type { AdminVenue } from "@/lib/rpc/venues";
 
 export type Area = { id: string; city_code: string; name: string };
 export type CityName = { code: string; name: string };
+export type PartnerName = { id: string; name: string };
 
 const label = "mb-1 block text-xs font-medium text-ink2";
 const help = "mt-1 text-xs text-ink2";
@@ -18,11 +19,13 @@ export function VenueForm({
   venue,
   cities,
   areas,
+  partners,
   photo,
 }: {
   venue?: AdminVenue;
   cities: CityName[];
   areas: Area[];
+  partners: PartnerName[];
   /** The public address of the picture it has now. */
   photo?: string | null;
 }) {
@@ -113,6 +116,80 @@ export function VenueForm({
           What two people can order, for example “Two coffees and a dessert, about ₹500”.
         </p>
       </div>
+
+      <fieldset className="space-y-4 border-t border-hairline pt-4">
+        <legend className="text-sm font-medium">Who hears about bookings</legend>
+        <p className={help}>
+          Each booking and cancellation is mailed with two first names, the time and the menu.
+        </p>
+        {venue && !venue.can_be_told ? (
+          <p role="note" className="text-sm text-danger">
+            Nobody is mailed when a date is booked here. Add a contact email, or choose the partner
+            who runs it.
+          </p>
+        ) : null}
+        <div>
+          <label htmlFor="contact_email" className={label}>
+            Contact email
+          </label>
+          <input
+            id="contact_email"
+            name="contact_email"
+            type="email"
+            maxLength={254}
+            defaultValue={venue?.contact_email ?? ""}
+            className={input}
+          />
+        </div>
+        <div>
+          <label htmlFor="contact_name" className={label}>
+            Contact name (optional)
+          </label>
+          <input
+            id="contact_name"
+            name="contact_name"
+            maxLength={80}
+            defaultValue={venue?.contact_name ?? ""}
+            className={input}
+          />
+        </div>
+        <div>
+          <label htmlFor="contact_phone" className={label}>
+            Contact phone (optional)
+          </label>
+          <input
+            id="contact_phone"
+            name="contact_phone"
+            type="tel"
+            maxLength={20}
+            defaultValue={venue?.contact_phone ?? ""}
+            className={input}
+          />
+        </div>
+        <div>
+          <label htmlFor="partner_id" className={label}>
+            Run by (optional)
+          </label>
+          <select
+            id="partner_id"
+            name="partner_id"
+            defaultValue={venue?.partner_id ?? ""}
+            aria-describedby="partner-help"
+            className={input}
+          >
+            <option value="">No partner</option>
+            {partners.map((partner) => (
+              <option key={partner.id} value={partner.id}>
+                {partner.name}
+              </option>
+            ))}
+          </select>
+          <p id="partner-help" className={help}>
+            That partner sees the café&apos;s dates in their portal and can say they can&apos;t host
+            one. Without a contact email above, their addresses get the mail.
+          </p>
+        </div>
+      </fieldset>
 
       {photo ? (
         <div>

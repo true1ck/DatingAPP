@@ -16,6 +16,8 @@ export type FormState = {
   problems?: string[];
   /** Names of the inputs to mark as wrong. */
   fields?: string[];
+  /** It worked: said above the form, which is then emptied. */
+  done?: string;
 };
 
 type Props = {
@@ -47,6 +49,7 @@ export function ActionForm({ action, children, className, summary, danger }: Pro
       form.current?.querySelector(`[name="${name}"]`)?.setAttribute("aria-invalid", "true");
     }
     if (state.error) alert.current?.focus();
+    if (state.done) form.current?.reset();
   }, [state]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -67,6 +70,11 @@ export function ActionForm({ action, children, className, summary, danger }: Pro
       aria-busy={pending || undefined}
       className={className}
     >
+      {state.done ? (
+        <p role="status" className="mb-4 border-y border-t-ink border-b-hairline py-3 text-sm">
+          {state.done}
+        </p>
+      ) : null}
       {state.error ? (
         <div
           ref={alert}
