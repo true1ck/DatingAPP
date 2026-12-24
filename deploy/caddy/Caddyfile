@@ -98,11 +98,18 @@
 			import to_gateway
 		}
 
+		# A code is checked by POST only.
+		@code_not_posted {
+			path /rest/v1/rpc/check_code
+			not method POST OPTIONS
+		}
+		respond @code_not_posted 405
+
 		# Anyone may ask whether a code is good; not hundreds of times a minute.
 		rate_limit {
 			zone check_code {
 				match {
-					method GET POST
+					method POST
 					path /rest/v1/rpc/check_code
 				}
 				key {client_ip}

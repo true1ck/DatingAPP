@@ -114,6 +114,33 @@ expect "a smaller copy is the original" "GET /storage/v1/object/sign/$photo?toke
 expect "a photo is uploaded to storage" 'POST /storage/v1/object/photos/a/b.jpg * 200' \
   POST /storage/v1/object/photos/a/b.jpg
 
+# A code is checked by POST only.
+for method in GET HEAD PUT DELETE PATCH; do
+  for path in /rest/v1/rpc/check_code '/rest/v1/rpc/check_code?code=ABCD2345' \
+    /rest/v1/rpc/check%5Fcode /REST/v1/rpc/Check_Code; do
+    case $method in
+      HEAD) got=$(curl -sS --noproxy '*' -m 10 -I -o /dev/null -w '%{http_code}' \
+        -H 'Host: api.mila.test' "http://127.0.0.1:$port$path") || got="no answer" ;;
+      *) got=$(door "$method" "$path" || echo "no answer") ;;
+    esac
+    case $got in
+      *405) ;;
+      *)
+        printf 'FAIL  front door, a code is checked by POST alone: %s %s gave "%s"\n' \
+          "$method" "$path" "$got"
+        failed=1
+        ;;
+    esac
+  done
+done
+expect "a browser may ask before it posts" 'OPTIONS /rest/v1/rpc/check_code * 200' \
+  OPTIONS /rest/v1/rpc/check_code
+for _ in $(seq 20); do
+  door POST /rest/v1/rpc/check_code -H 'Cf-Connecting-Ip: 203.0.113.50' >/dev/null || true
+done
+expect "one address posts twenty codes a minute" '* 429' POST /rest/v1/rpc/check_code \
+  -H 'Cf-Connecting-Ip: 203.0.113.50'
+
 if [ "$failed" = 0 ]; then
   echo "ok    the front door passes on what it should, and nothing else"
 else
