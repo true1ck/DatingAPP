@@ -5,6 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
+import { smsCode, startFakes } from "../lib.mjs";
 import {
   check,
   cleanUp,
@@ -23,9 +24,9 @@ import {
 } from "./lib.mjs";
 
 const PHONES = ["919800000046", "919800000047", "919800000048", "919800000049"];
-// Numbers that take the fixed code 123456 (supabase/config.toml): no text is sent.
-const LEAVER = "919999900001";
-const UNKNOWN = "919999900002";
+// Deleting an account: one number with a member behind it and one with nobody.
+const LEAVER = "919800000075";
+const UNKNOWN = "919800000076";
 const SOME_ID = "00000000-0000-4000-8000-000000000001";
 const shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -206,6 +207,9 @@ async function publicPages() {
 
 /** Deleting an account without the app, as the app stores ask. */
 async function deleteAccount() {
+  // The code is texted to the stand-in, as it would be on a real install.
+  await startFakes();
+  psql("delete from public.sms_sends");
   const id = await createPhoneUser(LEAVER);
   psql(`update public.profiles set first_name = 'Lata', gender = 'woman', city_code = 'blr',
           birth_date = date '1996-01-01', onboarding_state = 'active' where id = '${id}'`);
@@ -233,10 +237,11 @@ async function deleteAccount() {
   await send.click();
   await step("Enter the code").waitFor();
   const code = page.getByLabel("Code from the text message");
-  await code.fill("000000");
+  const sent = await smsCode(`+${LEAVER}`);
+  await code.fill(sent === "000000" ? "111111" : "000000");
   await page.getByRole("button", { name: "Continue" }).click();
   await alert.filter({ hasText: /wrong/ }).waitFor();
-  await code.fill("123456");
+  await code.fill(sent);
   await page.getByRole("button", { name: "Continue" }).click();
   await step("Delete your account").waitFor();
   await accessible(page, "delete-account-confirm");
