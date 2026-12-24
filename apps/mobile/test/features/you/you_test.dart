@@ -384,6 +384,26 @@ void main() {
   });
 
   group('deleting the account', () {
+    testWidgets('takes the word however a keyboard capitalises it', (
+      tester,
+    ) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you/privacy/delete');
+      for (final (typed, enough) in [
+        ('delete', true),
+        ('Delete ', true),
+        ('delet', false),
+      ]) {
+        await tester.enterText(find.byType(EditableText), typed);
+        await tester.pumpAndSettle();
+        expect(
+          _enabled(tester, 'Delete my account'),
+          enough,
+          reason: typed,
+        );
+      }
+    });
+
     testWidgets('needs the word, then says when it is erased', (tester) async {
       final app = TestApp.member();
       await _open(tester, app, '/you/privacy/delete');

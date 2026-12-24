@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mila/app/links.dart';
@@ -114,7 +115,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             label: _dateSoon ? l10n.youDeleteAndCancel : l10n.youDeleteAction,
             variant: MilaButtonVariant.destructive,
             loading: _busy,
-            onPressed: _typed.text.trim() == _word
+            // A phone keyboard gives "Delete"; it means the same.
+            onPressed: _typed.text.trim().toUpperCase() == _word
                 ? () => unawaited(_delete())
                 : null,
           ),
@@ -128,6 +130,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         MilaField(
           controller: _typed,
           label: l10n.youDeleteType(_word),
+          textCapitalization: TextCapitalization.characters,
           enabled: !_busy,
           onChanged: (_) => setState(() {}),
         ),
