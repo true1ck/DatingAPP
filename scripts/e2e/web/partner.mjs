@@ -12,7 +12,7 @@ import { inflateSync } from "node:zlib";
 import jsQR from "jsqr";
 import { chromium } from "playwright";
 import qrcode from "qrcode-generator";
-import { received } from "../lib.mjs";
+import { received, startFakes } from "../lib.mjs";
 import {
   check,
   cleanUp,
@@ -143,6 +143,8 @@ function cameraFile(text) {
 }
 
 try {
+  // Invitations and mail are read from the stand-ins.
+  await startFakes();
   clean();
   psql(`update public.app_config set value = to_jsonb('${web}'::text) where key = 'site_url'`);
   await createStaff("owner@e2e.test", "owner");

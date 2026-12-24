@@ -184,7 +184,10 @@ export function cleanUp(phones) {
           select id from auth.users where phone in (${list}));
         delete from public.match_runs where params ->> 'e2e' = 'web';
         delete from public.ops_alerts where dedupe_key like 'e2e-web%';
-        delete from auth.users where phone in (${list}) or email in (${EMAILS});
+        -- Members before staff: one statement for both can't unpick what a check
+        -- of theirs says about the staff who made it.
+        delete from auth.users where phone in (${list});
+        delete from auth.users where email in (${EMAILS});
         delete from public.partners where contact_email in (${EMAILS});`);
 }
 
