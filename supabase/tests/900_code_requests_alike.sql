@@ -121,5 +121,21 @@ insert into public.sms_sends (provider, held) select 'msg91', true from generate
 select ok(public.health_watch() -> 'raised' ? 'otp_failures',
   'failing sends are seen among requests that sent nothing');
 
+-- A sign-up nobody finished isn't kept, nor the number with it.
+insert into auth.users (id, instance_id, aud, role, phone, created_at)
+select ('00000000-0000-4000-8000-00000000090' || n)::uuid,
+  '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+  '91910000091' || n, now() - make_interval(hours => h)
+from (values (1, 25), (2, 23)) as x(n, h);
+update auth.users set created_at = now() - interval '2 days'
+where id = current_setting('t.member')::uuid;
+do $$ begin
+  execute (select command from cron.job where jobname = 'purge-unfinished-sign-ups');
+end $$;
+select is((select string_agg(ltrim(phone, '+'), ' ' order by ltrim(phone, '+')) from auth.users
+    where phone like '91910000091%' or id = current_setting('t.member')::uuid),
+  '919100000901 919100000912',
+  'the day-old one is gone; a newer one and a finished one stay');
+
 select * from finish();
 rollback;
