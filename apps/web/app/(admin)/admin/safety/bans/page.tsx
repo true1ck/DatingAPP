@@ -76,7 +76,7 @@ async function Recent({ viewer }: { viewer: string }) {
         {log.data.map((entry) => (
           <tr key={entry.id}>
             <td data-label="When">{formatDateTime(entry.created_at)}</td>
-            <td data-label="Decision">{auditWords(entry.action)}</td>
+            <td data-label="Decision">{auditWords(entry.action, entry.meta as Record<string, unknown> | null)}</td>
             <td data-label="Reason" className="max-w-sm break-words">
               {auditNote(entry.meta as Record<string, unknown> | null) ?? ""}
             </td>

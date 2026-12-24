@@ -43,5 +43,10 @@ test("only a no-show that stands can be taken back", () => {
   assert.equal(canLift({ outcome: "disputed" }), false);
   assert.match(noShowWords("disputed"), /safety/);
   assert.equal(auditWords("penalty_lifted"), "No-show penalty taken back");
+  assert.equal(
+    auditWords("penalty_lifted", { note: "a", date_id: "d1" }),
+    "No-show penalty taken back",
+  );
+  assert.equal(auditWords("penalty_lifted", { note: "a", date_id: null }), "Booking pause lifted");
   assert.equal(auditWords("member_deletion_ordered"), "Account deletion ordered");
 });

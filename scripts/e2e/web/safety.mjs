@@ -336,6 +336,11 @@ async function noShow(page, { ids }) {
       text.includes("I waited by the door.") && text.includes("can refund it"),
     text,
   );
+  check(
+    "and words the decision from whoever says the other didn't come",
+    text.includes("Nisha says Arjun didn't turn up.") && text.includes("Uphold: Arjun didn't come"),
+    text,
+  );
   check("safety staff can't refund", (await page.getByText("Refund this payment").count()) === 0, null);
   await look(page, "safety-no-show");
   const address = page.url();

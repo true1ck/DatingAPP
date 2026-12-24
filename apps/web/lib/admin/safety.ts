@@ -75,6 +75,34 @@ export type NoShowClaim = {
   outcome: "disputed" | "penalty" | "upheld" | "lifted";
 };
 
+/**
+ * The words for deciding a no-show claim, from the claimant's side: the one whose
+ * feedback says the other didn't turn up. Either party may have raised the report
+ * (the penalised one disputes too), so who raised it says nothing.
+ */
+export function noShowDecision(report: {
+  reporter: Person | null;
+  reported: Person | null;
+  no_show?: NoShowClaim | null;
+}) {
+  const people = [report.reporter, report.reported];
+  const claimantAt = people.findIndex((p) => p?.id === report.no_show?.claimant_id);
+  const claimant = people[claimantAt]?.first_name ?? "Unnamed";
+  const other = people[claimantAt === 0 ? 1 : 0]?.first_name ?? "the other person";
+  const applied = report.no_show?.outcome === "penalty";
+  return {
+    claim: `${claimant} says ${other} didn't turn up.`,
+    applied: `Nothing said ${other} came, so the penalty was applied to ${other} on its own.`,
+    upholdSummary: `Uphold: ${other} didn't come`,
+    upholdEffect: applied
+      ? `${claimant}'s claim stands: ${other} keeps the penalty already applied, and nothing else changes. An owner or safety staff can take it back from ${other}'s member page.`
+      : `${claimant}'s claim stands: ${other} gets no new introductions or bookings for 14 days and is marked as less reliable. ${claimant}'s date pass, if one was paid, is refunded. An owner or safety staff can take the penalty back from ${other}'s member page.`,
+    liftEffect: applied
+      ? `Nobody is penalised: the penalty already applied to ${other} is taken back. A refund already made stays.`
+      : `Nobody is penalised: ${claimant}'s claim is turned down. A refund already made stays.`,
+  };
+}
+
 /** The event a report was raised from. */
 export type ReportedEvent = {
   event_id: string;

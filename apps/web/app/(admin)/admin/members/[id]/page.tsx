@@ -579,7 +579,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
           <ul>
             {history.map((entry) => (
               <li key={`${entry.at}-${entry.action}`} className="border-b border-hairline py-2 text-sm">
-                {auditWords(entry.action)} by {actor(entry)} · {formatDateTime(entry.at)}
+                {auditWords(entry.action, entry.meta)} by {actor(entry)} · {formatDateTime(entry.at)}
                 {auditNote(entry.meta) ? (
                   <span className="block break-words text-ink2">{auditNote(entry.meta)}</span>
                 ) : null}

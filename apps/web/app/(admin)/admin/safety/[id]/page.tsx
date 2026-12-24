@@ -21,6 +21,7 @@ import {
   eventStateWords,
   isOpen,
   mapsUrl,
+  noShowDecision,
   priorityWords,
   reportActions,
   reportReference,
@@ -249,6 +250,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
 
   const speaker = (senderId: string) =>
     senderId === reporter?.id ? name(reporter) : senderId === reported?.id ? name(reported) : "Someone";
+  const decision = noShowDecision(report);
   const notice = safetyNotice(done);
   const problem = safetyError(code);
   const profile = report.evidence.profile;
@@ -415,12 +417,13 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
         <Section id="turned-up" title="Who turned up">
           <p className="max-w-prose text-sm">
             {report.no_show?.outcome === "penalty"
-              ? "Nothing said the other person came, so the penalty was applied on its own."
+              ? decision.applied
               : report.no_show?.outcome === "upheld"
                 ? "Staff upheld the claim."
                 : report.no_show?.outcome === "lifted"
                   ? "Staff lifted the claim: nobody is penalised."
-                  : "They disagree about who came, so no penalty or refund has been applied on its own."}
+                  : "They disagree about who came, so no penalty or refund has been applied on its own."}{" "}
+            {report.no_show ? decision.claim : null}
           </p>
           <WhoTurnedUp
             report={report}
@@ -437,8 +440,8 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
               </p>
               <ReasonForm
                 id="uphold-note"
-                summary="Uphold: the other person didn't come"
-                effect={`${name(reported)} gets no new introductions or bookings for 14 days and is marked as less reliable. ${name(reporter)}'s date pass, if one was paid, is refunded. An owner or safety staff can take the penalty back from ${name(reported)}'s member page.`}
+                summary={decision.upholdSummary}
+                effect={decision.upholdEffect}
                 label="Note for the record"
                 confirm="Uphold the claim"
                 danger
@@ -448,7 +451,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
               <ReasonForm
                 id="lift-note"
                 summary="Lift: don't penalise anyone"
-                effect={`Nobody is penalised, and a penalty already applied to ${name(reported)} is taken back. A refund already made stays.`}
+                effect={decision.liftEffect}
                 label="Note for the record"
                 confirm="Lift the claim"
                 fields={{ report_id: report.id, decision: "lift" }}

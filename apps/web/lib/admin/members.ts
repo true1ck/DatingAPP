@@ -173,7 +173,10 @@ const actions: Record<string, string> = {
   profile_sent_to_safety: "Profile sent to the safety team",
 };
 
-export function auditWords(action: string): string {
+export function auditWords(action: string, meta?: AuditEntry["meta"]): string {
+  // One action covers two things: without a date, only the pause was lifted and
+  // the no-show still stands.
+  if (action === "penalty_lifted" && meta && !meta.date_id) return "Booking pause lifted";
   return Object.hasOwn(actions, action) ? actions[action]! : words(action);
 }
 
