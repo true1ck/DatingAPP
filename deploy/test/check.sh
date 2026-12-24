@@ -80,6 +80,29 @@ else
   problem "FLUTTER_VERSION in versions.lock differs from .github/workflows/mobile.yml"
 fi
 
+# The jobs that hold signing keys run only code named by a full commit, restore no
+# cache and keep no token; the only job that may write holds no key.
+release="$MILA_REPO/.github/workflows/mobile-release.yml"
+unsafe=
+! grep -E '^ *(- )?uses:' "$release" | grep -qvE '@[0-9a-f]{40}( |$)' || unsafe+=" an-action-not-named-by-commit"
+[ "$(grep -c 'uses: actions/checkout@' "$release")" = "$(grep -c 'persist-credentials: false' "$release")" ] ||
+  unsafe+=" a-checkout-keeps-its-token"
+! { grep -E 'actions/cache|^ *(pub-)?cache:' "$release" | grep -qv 'cache: false$'; } || unsafe+=" a-cache"
+! grep -q 'write-all' "$release" || unsafe+=" write-all"
+grep -q '^  contents: read$' "$release" || unsafe+=" no-read-only-default"
+unsafe+=$(awk '
+  function judge() { if (writes && keys) printf " %s-has-keys-and-can-write", job }
+  /^jobs:/ { jobs = 1; next }
+  jobs && /^  [A-Za-z0-9_-]+:$/ { judge(); job = $1; sub(/:$/, "", job); writes = keys = 0 }
+  jobs && /: write( |$)/ { writes = 1 }
+  jobs && (/secrets\./ || /^    environment:/) { keys = 1 }
+  END { judge() }' "$release")
+if [ -z "$unsafe" ]; then
+  passed "the release workflow keeps its signing keys apart"
+else
+  problem ".github/workflows/mobile-release.yml:$unsafe"
+fi
+
 if docker run --rm -v "$MILA_DEPLOY:/mnt:ro" -w /mnt "$SHELLCHECK_IMAGE" -x \
   mila lib/common.sh lib/setup.sh lib/database.sh lib/stack.sh lib/backup.sh lib/health.sh \
   lib/admin.sh test/check.sh test/e2e.sh test/run.sh test/shim/npx test/shim/docker; then
