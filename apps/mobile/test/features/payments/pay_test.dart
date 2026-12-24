@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/platform/platform.dart';
@@ -124,6 +126,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Time released'), findsOneWidget);
     expect(find.textContaining('5 to 7 working days'), findsOneWidget);
+  });
+
+  testWidgets('opened again after paying, says it is booked', (tester) async {
+    // As after a reload on the way back from the UPI app.
+    final t = app(date: bookedJson(paid: true));
+    await open(tester, t);
+    expect(find.text("You're booked."), findsWidgets);
+    expect(find.text("There's nothing to do here."), findsNothing);
+    expect(find.text('See your receipt'), findsOneWidget);
+    expect(t.payments.calls, isEmpty);
+  });
+
+  testWidgets('a wait that is stopped still looks for the booking', (
+    tester,
+  ) async {
+    final t = app();
+    final checkout = Completer<CheckoutResult>();
+    t.paymentSheet.pending = checkout;
+    await open(tester, t);
+    await tapPay(tester);
+    // The server has booked it while the checkout still spins.
+    t.dates.card = card(bookedJson(paid: true));
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text("You're booked."), findsWidgets);
+    expect(find.text('Pay ₹399'), findsNothing);
+    checkout.complete(const CheckoutResult(CheckoutOutcome.dismissed));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a closed checkout changes nothing', (tester) async {

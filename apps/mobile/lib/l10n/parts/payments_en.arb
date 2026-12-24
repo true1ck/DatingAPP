@@ -26,7 +26,7 @@
   },
   "paymentsLinePass": "Date pass",
   "paymentsTotal": "Total",
-  "paymentsRefundRule": "Refunded in full if you cancel more than 6 hours before, if {name} or the café cancels, or if {name} doesn't turn up. Not refunded if you cancel within 6 hours of the date.",
+  "paymentsRefundRule": "Refunded in full if you cancel more than 6 hours before, or if {name} or the café cancels. If {name} doesn't turn up, say so in your feedback: you're refunded if they don't dispute it. Not refunded if you cancel within 6 hours of the date.",
   "@paymentsRefundRule": {
     "placeholders": {
       "name": {
@@ -67,6 +67,7 @@
   "paymentsConfirming": "Confirming your payment…",
   "paymentsPaidTitle": "You're booked.",
   "paymentsPaidMessage": "Your receipt is with the date.",
+  "paymentsReceipt": "See your receipt",
   "paymentsPendingTitle": "Still confirming",
   "paymentsPendingMessage": "We'll tell you. You won't be charged twice.",
   "paymentsReleasedTitle": "Time released",

@@ -82,8 +82,12 @@ final class FakeLinks implements LinkSource {
 final class FakePaymentSheet implements PaymentSheet {
   CheckoutResult result = const CheckoutResult(CheckoutOutcome.finished);
 
+  /// Set to keep the checkout open until it is completed.
+  Completer<CheckoutResult>? pending;
+
   @override
-  Future<CheckoutResult> open(PaymentOrder order) async => result;
+  Future<CheckoutResult> open(PaymentOrder order) async =>
+      await pending?.future ?? result;
 }
 
 final class FakeSelfieCamera implements SelfieCamera {
