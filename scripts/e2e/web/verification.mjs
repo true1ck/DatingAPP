@@ -1,9 +1,10 @@
 // Identity checks by video call, through a browser: the queue, the selfie, a
-// pass, a fail, someone under age, and who may see any of it. Run with the
+// pass, a fail, someone under age, putting a mistake right, and who may see any of it. Run with the
 // local stack and the web app up: npm run e2e:web
 // SHOTS=<folder> also saves screenshots at 360, 768 and 1280 wide.
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright";
+import { functionEnv, until } from "../lib.mjs";
 import {
   check,
   cleanUp,
@@ -249,6 +250,75 @@ async function staleAndPlain(page, context, who) {
   await plain.context.close();
 }
 
+/** A typo made on the call is put right from the member's page. */
+async function correct(page, who) {
+  const open = async () => {
+    await page.goto(`${web}/admin/members/${who.id}?identity=1`);
+    await page.getByText("Correct a mistake", { exact: true }).click();
+    await page.getByLabel("What was wrong").fill("A typo made on the call.");
+  };
+  const save = () => page.getByRole("button", { name: "Save the correction" }).click();
+  await open();
+  await page.getByLabel("Date of birth on the ID").fill(bornYearsAgo(19));
+  await save();
+  await page.getByText("That date makes them under 21").waitFor();
+  check("a correction can't make someone under age", true);
+  const record = () => psql(`select p.birth_date::text || '|' || coalesce(d.legal_name, '')
+    from public.profiles p join public.private_details d on d.user_id = p.id where p.id = '${who.id}'`);
+  await open();
+  await page.getByLabel("Date of birth on the ID").fill("1996-04-03");
+  await save();
+  await page.waitForURL(/done=identity_corrected/);
+  check("a mistyped date is corrected with no name to type", record() === "1996-04-03|", record());
+  await open();
+  await page.getByLabel(/^Name on the ID/).fill("Oldest Corrected");
+  await save();
+  await page.waitForURL(/done=identity_corrected/);
+  check("and the name on the ID can be added",
+    record() === "1996-04-03|Oldest Corrected", record());
+}
+
+/** The owner lifts an under-age refusal made in error. */
+async function unblock(safetyPage, who) {
+  await safetyPage.goto(`${web}/admin/safety/bans`);
+  check("only the owner may lift an under-age block",
+    (await safetyPage.getByText("refused as under 21 by mistake").count()) === 0);
+  // The removal is what blocks the number, so it has to have run. The sign-in
+  // service can't load an account made straight in SQL until these are filled.
+  psql(`update auth.users set confirmation_token = '', recovery_token = '',
+          email_change_token_new = '', email_change = '', created_at = now(), updated_at = now()
+          where id = '${who.id}';
+        update public.access_changes set claimed_at = null where user_id = '${who.id}'`);
+  await fetch(`${env.API_URL}/functions/v1/member-access`, {
+    method: "POST",
+    headers: { "x-cron-secret": functionEnv().CRON_SECRET },
+  });
+  const blocks = () =>
+    Number(psql("select count(*) from public.blocked_phones where reason = 'underage'"));
+  const removed = await until(
+    () => psql(`select count(*) from public.private_details where user_id = '${who.id}'`) === "0", 30);
+  const before = blocks();
+  check("the refused account is gone and its number blocked", removed && before > 0, before);
+
+  const { context, page, blocked } = await visitor();
+  await signInWithLink(page, "owner@e2e.test");
+  const lift = async () => {
+    await page.goto(`${web}/admin/safety/bans`);
+    await page.getByText("Someone was refused as under 21 by mistake").click();
+    await page.getByLabel("Their mobile number").fill(who.phone);
+    await page.getByLabel("How you know it was a mistake").fill("Saw the passport on a call: they are 29.");
+    await page.getByRole("button", { name: "Lift the block" }).click();
+  };
+  await lift();
+  await page.waitForURL(/done=unblocked/);
+  check("the owner lifts the block", blocks() === before - 1, blocks());
+  await lift();
+  await page.getByText("That number has no under-age block.").waitFor();
+  check("and is told when there is none to lift", true);
+  check("unblocking: nothing blocked by the script policy", blocked.length === 0, blocked);
+  await context.close();
+}
+
 async function others(who) {
   for (const [email, label] of [["matcher@e2e.test", "a reviewer"], ["support@e2e.test", "support staff"]]) {
     const { context, page } = await visitor();
@@ -279,6 +349,7 @@ try {
   const staffId = await createStaff("safety@e2e.test", "safety");
   await createStaff("matcher@e2e.test", "reviewer");
   await createStaff("support@e2e.test", "support");
+  await createStaff("owner@e2e.test", "owner");
   const oldest = await waiting(OLDEST, 72);
   const young = await waiting(YOUNG, 5);
   const wrong = await waiting(WRONG, 2);
@@ -292,6 +363,8 @@ try {
   await underAge(page, young);
   await fail(page, wrong);
   await staleAndPlain(page, context, plain);
+  await correct(page, oldest);
+  await unblock(page, young);
   check("identity checks: nothing blocked by the script policy", blocked.length === 0, blocked);
   await context.close();
 } finally {

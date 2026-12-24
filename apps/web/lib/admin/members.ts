@@ -214,7 +214,7 @@ const messages: ErrorTable = {
   request_pending: "A copy is already being made. It will appear under data requests.",
   already_ordered: "Their data is already due to be erased.",
   dob_required: "Enter the date of birth on the ID.",
-  name_required: "Enter the name on the ID.",
+  name_required: "Enter the name as the ID has it.",
   name_digits: "A name has no numbers in it.",
   invalid_gender: "Choose what the ID says.",
   underage_dob: "That date makes them under 21. Send the profile to safety as under age instead.",

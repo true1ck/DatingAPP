@@ -173,12 +173,11 @@ async function Identity({ userId }: { userId: string }) {
         </div>
         <div>
           <label htmlFor="identity-name" className={fieldLabel}>
-            Name on the ID
+            Name on the ID (leave empty if none was recorded)
           </label>
           <input
             id="identity-name"
             name="legal_name"
-            required
             minLength={2}
             maxLength={100}
             pattern="[^0-9]*"

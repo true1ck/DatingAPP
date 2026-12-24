@@ -1,5 +1,5 @@
 begin;
-select plan(11);
+select plan(12);
 
 select set_config('t.safety', tests.create_staff('safety@t807.test', 'safety')::text, true);
 select set_config('t.support', tests.create_staff('support@t807.test', 'support')::text, true);
@@ -38,6 +38,16 @@ select is((select p.birth_date::text || ' ' || d.legal_name || ' ' || v.doc_gend
 select is((select meta -> 'changed' from public.audit_log where action = 'identity_corrected'
   and target_id = current_setting('t.member')),
   '["dob", "legal_name", "doc_gender"]'::jsonb, 'audited by field, without the values');
+
+-- A check by video call records no name: the date alone can still be put right.
+select tests.as_postgres();
+update public.private_details set legal_name = null
+where user_id = current_setting('t.member')::uuid;
+select tests.authenticate(current_setting('t.safety')::uuid);
+select lives_ok($$ select public.admin_identity_correct(current_setting('t.member')::uuid,
+  date '1996-04-04', '', 'woman', 'One digit of the date was wrong') $$,
+  'no name is asked for where none was recorded');
+select tests.as_postgres();
 
 insert into public.blocked_phones (phone_hash, reason, expires_at)
 values ('t807hash', 'underage', now() + interval '30 days'),

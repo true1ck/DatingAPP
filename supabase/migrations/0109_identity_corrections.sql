@@ -56,9 +56,9 @@ begin
   elsif v_dob is null or v_dob > v_today or v_dob < date '1900-01-01' then
     raise exception using errcode = 'P0001', message = 'dob_required',
       detail = 'Enter the date of birth on the ID.';
-  elsif v_name is null or char_length(v_name) not between 2 and 100 then
+  elsif v_name is not null and char_length(v_name) not between 2 and 100 then
     raise exception using errcode = 'P0001', message = 'name_required',
-      detail = 'Enter the name on the ID.';
+      detail = 'Enter the name as the ID has it.';
   elsif v_gender is not null and v_gender not in ('woman', 'man') then
     raise exception using errcode = 'P0001', message = 'invalid_gender',
       detail = 'Choose what the ID says.';
@@ -79,6 +79,8 @@ begin
       detail = 'No passed identity check to correct.';
   end if;
   select d.legal_name into v_old_name from public.private_details d where d.user_id = v_uid;
+  -- A video call records no name, and a blank one here leaves things as they are.
+  v_name := coalesce(v_name, v_old_name);
 
   if v_profile.birth_date is distinct from v_dob then v_changed := v_changed || 'dob'::text; end if;
   if v_old_name is distinct from v_name then v_changed := v_changed || 'legal_name'::text; end if;
@@ -91,8 +93,9 @@ begin
   update public.profiles p set birth_date = v_dob where p.id = v_uid;
   update public.private_details d set legal_name = v_name where d.user_id = v_uid;
   update public.verifications v set dob = v_dob, doc_gender = v_gender,
-    name_match = case when nullif(btrim(v_profile.first_name), '') is not null
-      then starts_with(lower(v_name), lower(btrim(v_profile.first_name))) end
+    name_match = case when v_name is not null and nullif(btrim(v_profile.first_name), '') is not null
+      then starts_with(lower(v_name), lower(btrim(v_profile.first_name)))
+      else v.name_match end
   where v.id = v_check.id;
   -- Which fields and why, not the values: the log outlives the account.
   perform public.audit('staff', 'identity_corrected', 'profile', v_uid::text,
