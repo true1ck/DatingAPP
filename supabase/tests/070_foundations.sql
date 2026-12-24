@@ -517,9 +517,9 @@ select public.drop_watch('2027-01-07 20:10+05:30');
 select is((select count(*)::int from public.ops_alerts), 0, 'a sent drop is not');
 
 select is((select string_agg(jobname, ',' order by jobname) from cron.job
-  where jobname in ('weekly-runs', 'drop-watch-review', 'drop-watch-sent', 'ops-alert',
+  where jobname in ('weekly-runs', 'drop-clock', 'drop-watch', 'ops-alert',
     'prune-cron-history')),
-  'drop-watch-review,drop-watch-sent,ops-alert,prune-cron-history,weekly-runs',
+  'drop-clock,drop-watch,ops-alert,prune-cron-history,weekly-runs',
   'the jobs are scheduled');
 
 ---------------------------------------------------------------------------

@@ -16,23 +16,9 @@ from mila_engine import api, run
 from mila_engine.config import Params, Settings
 from mila_engine.events import event_note, event_pairs
 from mila_engine.model import Member, Pool
-from mila_engine.run import main, next_drop_date, run_weekly
+from mila_engine.run import main, run_weekly
 
 IST = ZoneInfo("Asia/Kolkata")
-
-
-@pytest.mark.parametrize(
-    ("now", "drop"),
-    [
-        (datetime(2026, 12, 23, 23, 0, tzinfo=IST), date(2026, 12, 24)),  # Wednesday run
-        (datetime(2026, 12, 24, 19, 59, tzinfo=IST), date(2026, 12, 24)),
-        (datetime(2026, 12, 24, 20, 0, tzinfo=IST), date(2026, 12, 31)),
-        (datetime(2026, 12, 25, 9, 0, tzinfo=IST), date(2026, 12, 31)),
-        (datetime(2026, 12, 23, 20, 0, tzinfo=ZoneInfo("UTC")), date(2026, 12, 24)),
-    ],
-)
-def test_drop_date(now: datetime, drop: date) -> None:
-    assert next_drop_date(now) == drop
 
 
 def member(member_id: str, gender: str, wants: str) -> Member:
@@ -141,6 +127,8 @@ def test_a_run_is_recorded_first_and_marked_if_it_fails(
         monkeypatch.setattr(run, name, call)
 
     monkeypatch.setattr(run, "load_params", lambda conn: Params())
+    # The database says which day the round is for (public.weekly_drop_date).
+    monkeypatch.setattr(run, "drop_date", lambda conn, city, now: date(2026, 12, 24))
     step("start_run", "r1")
     step("load_weekly_pool")
     step("end_run")

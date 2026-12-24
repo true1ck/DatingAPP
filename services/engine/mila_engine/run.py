@@ -12,7 +12,7 @@ import logging
 import random
 import sys
 from collections.abc import Sequence
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -38,13 +38,10 @@ log = logging.getLogger("mila_engine")
 IST = ZoneInfo("Asia/Kolkata")
 
 
-def next_drop_date(now: datetime, weekday: int = 4, hour: int = 20) -> date:
-    """The coming drop (ISO weekday, Thursday by default), today's if not yet sent."""
-    local = now.astimezone(IST)
-    days = (weekday - local.isoweekday()) % 7
-    if days == 0 and local.hour >= hour:
-        days = 7
-    return local.date() + timedelta(days=days)
+def drop_date(conn: Connection, city: str, now: datetime) -> date:
+    """The date of the city's next weekly round, by the staff settings."""
+    day: date = rows(conn, "select public.weekly_drop_date(%s, %s) as day", (city, now))[0]["day"]
+    return day
 
 
 def note_writer(settings: Settings, params: Params) -> NoteWriter:
@@ -80,7 +77,7 @@ def run_weekly(
     if test and kind != "manual":
         raise ValueError("only a manual run can be a test run")
     params = load_params(conn)
-    week_start = next_drop_date(now or datetime.now(IST))
+    week_start = drop_date(conn, city, now or datetime.now(IST))
     # Held for the whole run: two at once would each count the week as empty.
     lock = f"mila-city:{city}"
     if not rows(conn, "select pg_try_advisory_lock(hashtext(%s)) as got", (lock,))[0]["got"]:

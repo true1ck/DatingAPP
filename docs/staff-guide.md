@@ -28,9 +28,11 @@ times at most, until someone takes it.
 
 ### Thursday
 
-The week's matching is made on Wednesday night. Under **Match review**, approve or hold every
-pair **before 19:30 on Thursday**. What nobody has looked at by then is held and not sent. What is
-approved goes out at 20:00. If no run has been made, an alert says so.
+Introductions go out on the day and at the time under Settings, Thursday at 20:00 unless the owner
+changes them. The week's matching is made the night before. Under **Match review**, approve or hold
+every pair **before the cut-off, 30 minutes before they go out** (19:30 on Thursday). What nobody
+has looked at by then is held and not sent. If no run has been made, an alert says so. A week that
+has had its introductions doesn't get a second round when the day or time is changed.
 
 ### The 15-minute clock
 

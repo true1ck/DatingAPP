@@ -30,7 +30,7 @@ import {
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
-import { formatClock, formatDate } from "@/lib/format";
+import { formatClock, formatDate, weekdayName } from "@/lib/format";
 import { reviewerRoles } from "@/lib/roles";
 import { getPublicConfig } from "@/lib/rpc/public";
 import { createClient } from "@/lib/supabase/server";
@@ -148,7 +148,9 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
   const median = medianScore(pairs);
   const week = detail?.run.week_start;
   const current = week ? canStillSend(week, new Date()) : false;
-  const dropTime = (await getPublicConfig())?.drop_time ?? "20:00";
+  const settings = await getPublicConfig();
+  const dropTime = settings?.drop_time ?? "20:00";
+  const dropDay = weekdayName(settings?.drop_weekday ?? 4);
   const confirmHref = link({ page: String(shown.page), confirm: "send" });
   const sendWarning = `${approved} approved ${approved === 1 ? "introduction goes" : "introductions go"} to members at once. This can't be undone.`;
   const elsewhere = awaitingReview(runs).filter((r) => r.id !== runId);
@@ -201,10 +203,10 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
         Extra run: another round now, for people approved or left over since. Test run: test members
         only; nothing reaches a real member.
       </p>
-      {/* The server's fixed Thursday times, said before there is a run to review. */}
+      {/* The times the server keeps, said before there is a run to review. */}
       <p className="max-w-prose text-sm">
-        Each Thursday, pairs still waiting for review at {formatClock("19:30")} India time are held and
-        not sent. Approved ones go out at {formatClock("20:00")}.
+        Each {dropDay}, pairs still waiting for review at {formatClock(holdTime(dropTime))} India
+        time are held and not sent. Approved ones go out at {formatClock(dropTime)}.
       </p>
       {message ? <ErrorNotice>{message}</ErrorNotice> : null}
       {notice ? <Notice>{notice}</Notice> : null}

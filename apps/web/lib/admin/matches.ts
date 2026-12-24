@@ -125,7 +125,7 @@ export function medianScore(pairs: { final: number | null }[]): number | null {
 
 /**
  * Unreviewed pairs are held half an hour before the drop
- * (supabase/migrations/0016_foundations.sql), so the warning names both times.
+ * (supabase/migrations/0145_drop_follows_settings.sql), so the warning names both times.
  */
 export function holdTime(dropTime: string): string {
   const [hour = 20, minute = 0] = dropTime.split(":").map(Number);
@@ -133,7 +133,7 @@ export function holdTime(dropTime: string): string {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
-/** A run can be sent until two days after its Thursday (`admin_send_drop`). */
+/** A run can be sent until two days after its drop day (`admin_send_drop`). */
 export function canStillSend(weekStart: string, now: Date): boolean {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(now);
   return Date.parse(today) - Date.parse(weekStart) <= 2 * 86_400_000;
