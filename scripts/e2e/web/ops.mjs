@@ -228,7 +228,8 @@ async function cancel(page, venueId) {
   const after = await page.getByRole("region", { name: /,/ }).innerText();
   check(
     "and afterwards says why it was cancelled and whose date was on it",
-    after.includes("The café is closed for repairs") && /by staff/.test(after) && /· booked/.test(after),
+    after.includes("The café is closed for repairs") && /by staff/.test(after) &&
+      after.includes("had booked, moved off; now picking another time") && !/· booked/.test(after),
     after,
   );
 
@@ -307,6 +308,8 @@ async function handPick(page) {
   const second = page.getByRole("region", { name: "Who should meet Anika?" });
   const listed = await second.innerText();
   check("each with who they want to meet", /wants women/.test(listed), listed);
+  const chosen = await second.locator("p").first().innerText();
+  check("and the first person's own wishes are said, not a gap", /wants /.test(chosen) && !/·\s*·/.test(chosen), chosen);
   check(
     "someone who couldn't meet them is not offered",
     (await second.getByRole("link", { name: /^Chitra/ }).count()) === 0 &&
