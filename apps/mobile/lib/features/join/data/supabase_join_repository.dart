@@ -18,7 +18,7 @@ final class SupabaseJoinRepository implements JoinRepository {
   Future<RedeemResult> redeemCode(String code, {bool moveCity = false}) =>
       _rpc.call(
         'redeem_code',
-        params: {'code': code, if (moveCity) 'move_city': true},
+        params: {'code': code, 'move_city': moveCity},
         parse: (data) => RedeemResult.fromJson(asJson(data)),
       );
 

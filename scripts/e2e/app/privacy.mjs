@@ -77,9 +77,12 @@ try {
     page.waitForEvent("download", { timeout: 30_000 }),
     tab.tap(/^Download$/),
   ]);
-  const copy = JSON.parse(await readFile(await download.path(), "utf8"));
-  check("and the file downloads, with her profile and her date",
-    copy.profile.first_name === "Asha" && copy.dates[0]?.venue === "Banyan Cafe",
+  // A page to read, with the same data inside it.
+  const text = await readFile(await download.path(), "utf8");
+  const copy = JSON.parse(text.match(/<script type="application\/json" id="data">(.*?)<\/script>/s)?.[1] ?? "{}");
+  check("and the file downloads as a page, with her profile and her date",
+    download.suggestedFilename() === "mila-data.html" && text.includes("<h2>Your profile</h2>") &&
+      copy.profile.first_name === "Asha" && copy.dates[0]?.venue === "Banyan Cafe",
     { name: download.suggestedFilename(), keys: Object.keys(copy) });
 
   // ---- Writing to the team ---------------------------------------------------
