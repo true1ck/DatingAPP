@@ -48,7 +48,7 @@ The client maps both to one `AppError(code, message, retryable)`. Never show an 
 **Any member RPC can return**: `not_signed_in`, `account_closed` (banned or deleted). RPCs marked *consented* add `consent_required`. RPCs marked with states add `under_review` (when `profile_submitted`) and `wrong_step`; on those three call `get_onboarding` and follow `next_route`. These are not repeated below.
 
 ### 1.4 Pictures
-The database returns **storage paths**, never URLs. The client calls Storage `createSignedUrls(paths, 3600)` on bucket `photos` with the member's own token, so storage policies decide again. Use transform `width: 720, quality: 75` for profile pictures and `width: 160` for thumbnails (a transform needs a signed URL per picture: `createSignedUrl(path, 3600, transform: …)`). Cache by path, not by URL (the path changes when a picture changes). A picture the caller may not see arrives as `{"locked": true, "path": null}`: draw a neutral tile with a lock. A blurred version of the picture is **not** supplied, because a blurred copy still leaks the face.
+The database returns **storage paths**, never URLs. The client calls Storage `createSignedUrls(paths, 3600)` on bucket `photos` with the member's own token, so storage policies decide again. A link lasts at most one hour: in production a longer `expiresIn` is refused with 400 `InvalidRequest`, so sign again when one has run out. (The photo links inside a data export are made by the server and last a day.) Use transform `width: 720, quality: 75` for profile pictures and `width: 160` for thumbnails (a transform needs a signed URL per picture: `createSignedUrl(path, 3600, transform: …)`). Cache by path, not by URL (the path changes when a picture changes). A picture the caller may not see arrives as `{"locked": true, "path": null}`: draw a neutral tile with a lock. A blurred version of the picture is **not** supplied, because a blurred copy still leaks the face.
 
 ## 2. Before sign-in
 
@@ -72,14 +72,14 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
 `code text, name text, timezone text, is_open bool, weekly_matching_open bool`.
 
 ### `check_code(code text)` [EXISTS] anon, authenticated
-→ `{"kind": "invite"|"partner"|"event", "city_code": string, "event_id": uuid?}`; `event_id` is set for `event` codes. Errors `code_invalid, code_used, code_expired, city_closed, rate_limited`. Checks only; redeeming happens after sign-in. An `event` code answers exactly `kind`, `city_code` and `event_id`: open `/events/{event_id}` for a signed-in member once the code is redeemed.
+→ `{"kind": "invite"|"partner"|"event", "city_code": string, "event_id": uuid?}`; `event_id` is set for `event` codes. Errors `code_invalid, code_used, code_expired, city_closed, rate_limited`. Checks only; redeeming happens after sign-in. POST only: any other method answers 405 `method_not_allowed`. An `event` code answers exactly `kind`, `city_code` and `event_id`: open `/events/{event_id}` for a signed-in member once the code is redeemed.
 
 Wrong codes are counted (only `code_invalid`): 30 per address in 15 minutes for `check_code`, 20 per member in an hour for `redeem_code`. After that the answer is HTTP **429** with the usual error body and `message: "rate_limited"`. The address is `X-Mila-Client-IP` when the proxy in front sends it, else the last entry of `X-Forwarded-For`; the production proxy must set it on requests to PostgREST and strip any a client sent.
 
 ### Phone sign-in (GoTrue) [EXISTS]
 - `POST /auth/v1/otp {"phone": "+91XXXXXXXXXX"}` (`signInWithOtp`). Only `+91[6-9]` followed by nine digits. The code is 6 digits, valid **10 minutes** on our servers; resend allowed after 30 s; 5 per hour per number.
 - `POST /auth/v1/verify` (`verifyOTP(type: sms)`). `auth-verify` sits in front of it at the same URL and locks a number or an email address after 5 wrong codes in 15 minutes: HTTP 429 `{"code": 429, "error_code": "over_request_rate_limit", "msg": "Too many wrong codes. Try again in 15 minutes."}`. That is GoTrue's own error shape, so `AuthException.statusCode == '429'` works unchanged. A right code clears the count. Wrong or expired code: 403 `otp_expired`. While the database can't be asked: 503.
-- Refusals when sending a code, all `{"code", "error_code": "unknown", "msg"}`: 403 `Sign-up is by invitation.` (a foreign or landline number, or an email address nobody invited), 403 (a banned or recently deleted number, or a change of number), 422, 429 (5 codes an hour for one number, or 30 an hour from one network address), 500 `sms_failed` (provider down), 503 (the day's limit for all texts). `msg` may be shown as it is, except `sms_failed`.
+- Refusals when sending a code, all `{"code", "error_code": "unknown", "msg"}`: 403 `Sign-up is by invitation.` (a foreign or landline number, or an email address nobody invited), 403 (a banned or recently deleted number, or a change of number), 422, 429 (5 codes an hour for one number, or 100 an hour from one network address), 500 `sms_failed` (provider down), 503 (the day's limit for texts). Part of the day's limit (30% by default) is kept for numbers that already have a confirmed account, so a new number can get 503 while a member still signs in. `msg` may be shown as it is, except `sms_failed`.
 - A new account is made only for an Indian mobile number or an invited email address (`before-user-created` hook). Sign-in by email is for staff and partners; the app offers none.
 - Session refresh is automatic. A 4xx on refresh means the session was revoked (ban, deletion): drop local data, go to `/welcome`.
 
@@ -284,6 +284,8 @@ Make the `id` on the phone and keep it in the outbox until the row returns. A he
 
 ### Realtime
 Channel per open conversation, Postgres changes on `public.messages` with `filter: conversation_id=eq.{id}`, events **INSERT and UPDATE** (a released message arrives as UPDATE, to both). Payload row: `id, conversation_id, sender_id, body, created_at`; it carries no `tip`, so after an event for a message from the other person, re-read with `get_messages` to get the warning. Merge by `id`, sort by `created_at, id`. Also subscribe to `public.introductions` and `public.dates`, unfiltered (RLS limits rows to the caller's), and treat any event there as "refetch", never as data. On reconnect or app resume always refetch: Realtime does not replay. DELETE events are not used. A stranger's subscription is accepted but receives nothing.
+
+Limits: 20 channels on one connection, so remove a channel when its screen closes. In production the server closes a connection after 30 minutes (the client library reconnects by itself; refetch then), and one network address may open 120 connections a minute and 600 in half an hour (HTTP 429 after that).
 
 ## 7. Safety and feedback [EXISTS]
 | RPC | Returns | Errors |
