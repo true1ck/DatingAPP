@@ -157,6 +157,8 @@ class _NotificationSettingsScreenState
           },
         ),
         if (_error case final error?) Problem(error),
+        if (permission != null && permission != PushPermission.granted)
+          Note(l10n.youTextsToo),
         Note(l10n.youAlwaysOn),
       ],
     );

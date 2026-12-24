@@ -287,6 +287,35 @@ void main() {
     });
   });
 
+  group('a device with no notifications', () {
+    for (final (status, words) in [
+      (
+        PushPermission.unavailable,
+        "This device can't show notifications from Mila. Without the phone "
+            'app, we text you about introductions, dates and messages.',
+      ),
+      (
+        PushPermission.notAsked,
+        'Notifications are off. While no phone of yours takes them, we text '
+            'you about introductions, dates and messages.',
+      ),
+    ]) {
+      testWidgets('is told it gets texts, and what turns them off ($status)', (
+        tester,
+      ) async {
+        final app = TestApp.member();
+        app.push.status = status;
+        await _open(tester, app, '/you/notifications');
+
+        expect(find.text(words), findsOneWidget);
+        expect(
+          find.text('The switches above cover those texts too.'),
+          findsOneWidget,
+        );
+      });
+    }
+  });
+
   group('notification settings', () {
     testWidgets('saves a choice, and puts it back if it fails', (tester) async {
       final app = TestApp.member();
