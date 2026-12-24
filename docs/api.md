@@ -414,7 +414,9 @@ No text says who it is about, and each kind is its own template (the runbook has
 | `action_needed` | `profile_changes`, `photo_rejected`, `prompt_rejected`, `paused_for_inactivity`, `event_spot`, `event_changed`, `picks_open`, `account_suspended`, `account_restored` | none | see below |
 
 The same words about the same thing go once: not while one is waiting to be sent and, except for a
-message from staff, not again within the hour. A waiting text whose matter is dealt with is dropped
+message from staff, not again within the hour. The thing is a date or a match, or for
+`action_needed` the kind of notice and its event (photos and answers taken down count as one), and a
+sent `action_needed` text covers a later notice only while what it was about is unread. A waiting text whose matter is dealt with is dropped
 (read in Updates, the time picked, the booking finished, the event called off). The acknowledgement
 of a support message is not texted. Settings and quiet hours apply. Critical notices go by text
 whenever a push can't arrive; `date_changed` carries `time`, the time that is off.
