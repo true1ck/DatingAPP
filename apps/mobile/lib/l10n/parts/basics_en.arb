@@ -59,6 +59,7 @@
   "basicsJob": "Job title",
   "basicsCompany": "Company",
   "basicsEducation": "Education",
+  "basicsInReview": "In review",
   "basicsCheckField": "Look at {field} above.",
   "@basicsCheckField": {"placeholders": {"field": {"type": "String"}}}
 }
