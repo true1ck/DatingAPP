@@ -4,12 +4,24 @@ import { inviteFix } from "./invite.ts";
 import { acknowledgedWords, canAcknowledge, missingSettings } from "./overview.ts";
 
 test("only owners and safety staff are offered an urgent alert to acknowledge", () => {
-  const urgent = { severity: "p0" };
+  const urgent = { severity: "p0", kind: "checkin_help" };
   assert.equal(canAcknowledge(urgent, ["owner"]), true);
   assert.equal(canAcknowledge(urgent, ["safety"]), true);
   assert.equal(canAcknowledge(urgent, ["support"]), false);
   assert.equal(canAcknowledge(urgent, ["analyst"]), false);
-  assert.equal(canAcknowledge({ severity: "warn" }, ["support"]), true);
+});
+
+test("an alert is offered only to a role that can act on it", () => {
+  const report = { severity: "warn", kind: "report_p1" };
+  assert.equal(canAcknowledge(report, ["safety"]), true);
+  assert.equal(canAcknowledge(report, ["support", "reviewer"]), false);
+  const message = { severity: "warn", kind: "support_safety" };
+  assert.equal(canAcknowledge(message, ["support"]), true);
+  assert.equal(canAcknowledge(message, ["reviewer"]), false);
+  const slots = { severity: "warn", kind: "slots_low" };
+  assert.equal(canAcknowledge(slots, ["reviewer"]), true);
+  assert.equal(canAcknowledge(slots, ["analyst"]), false);
+  assert.equal(canAcknowledge(slots, ["analyst", "support"]), true);
 });
 
 test("an acknowledged alert says who took it", () => {

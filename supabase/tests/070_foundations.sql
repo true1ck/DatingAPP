@@ -427,9 +427,9 @@ select throws_ok($$ select public.admin_ack_alert(gen_random_uuid()) $$, 'P0001'
   'unknown alert');
 select throws_ok(format($$ select public.admin_ack_alert(%L) $$, current_setting('t.p0')),
   'P0001', 'not_allowed', 'an analyst cannot quiet a P0');
-select lives_ok(format($$ select public.admin_ack_alert(%L) $$,
+select throws_ok(format($$ select public.admin_ack_alert(%L) $$,
   (select id from public.ops_alerts where dedupe_key = 'disk' and resolved_at is null)),
-  'but any staff member can acknowledge a warning');
+  'P0001', 'not_allowed', 'nor anything else: the role only reads');
 select tests.as_postgres();
 select set_config('t.oncall', tests.create_staff('sa@test.invalid', 'safety')::text, true);
 select tests.authenticate(current_setting('t.oncall')::uuid);
