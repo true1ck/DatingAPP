@@ -28,6 +28,32 @@ String byWhen(DateTime instant, DateTime now, AppLocalizations l10n) {
   };
 }
 
+/// Why another time has to be picked, or null when nothing fell through.
+String? releasedLine(DateCard date, AppLocalizations l10n) {
+  final released = date.released;
+  if (released == null) return null;
+  final name = date.other.firstName;
+  final at = dayTime(released.startsAt, l10n);
+  return switch (released.how) {
+    ReleasedHow.declined => l10n.datesTurnedDown(name, at),
+    ReleasedHow.tookBack => l10n.datesTookBack(name, at),
+    _ => l10n.datesHoldRanOut(at),
+  };
+}
+
+/// The same in a row of the list, with what to do about it.
+String? _releasedRow(DateCard date, AppLocalizations l10n) {
+  final released = date.released;
+  if (released == null) return null;
+  final name = date.other.firstName;
+  final at = dayTime(released.startsAt, l10n);
+  return switch (released.how) {
+    ReleasedHow.declined => l10n.datesRowTurnedDown(name, at),
+    ReleasedHow.tookBack => l10n.datesRowTookBack(name, at),
+    _ => null,
+  };
+}
+
 /// A time is still being chosen, held or paid for.
 bool isChoosing(DateCard date) => date.isBeingArranged;
 
@@ -112,6 +138,10 @@ String stepLine(DateCard date, DateTime now, AppLocalizations l10n) {
     DateStep.feedbackDue ||
     DateStep.completed when date.meetAgain => l10n.datesRowMeetAgain,
     DateStep.chooseSlot when off != null => l10n.datesRowWithdrawn(off),
+    DateStep.chooseSlot when _releasedRow(date, l10n) != null => _releasedRow(
+      date,
+      l10n,
+    )!,
     DateStep.noSlotsYet when off != null => l10n.datesRowWithdrawnWaiting(off),
     DateStep.chooseSlot => switch (date.bookBy) {
       final by? => l10n.datesRowChooseBy(byWhen(by, now, l10n)),

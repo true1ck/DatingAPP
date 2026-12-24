@@ -145,6 +145,8 @@ begin
   values (v_intro, '{}', now(), now() + interval '72 hours', a, a, a, a, a) returning id into v_date;
   update public.dates set status = 'booked', confirmed_at = now(), slot_id = v_slot
   where id = v_date;
+  -- Holding a time clears it, so it is set once the date is booked.
+  update public.dates set released_by = a where id = v_date;
   select id into v_chat from public.conversations where date_id = v_date;
   insert into public.messages (id, conversation_id, sender_id, body)
   values (gen_random_uuid(), v_chat, a, 'zel-says-hello') returning id into v_message;
@@ -234,6 +236,7 @@ insert into coverage values
   ('dates', 'held_by', 'member', 'dates'),
   ('dates', 'payer_id', 'member', 'payments'),
   ('dates', 'picked_by', 'member', 'dates'),
+  ('dates', 'released_by', 'member', 'excluded: kept only until another time is held'),
   ('devices', 'user_id', 'member', 'devices'),
   ('drop_views', 'user_id', 'member', 'excluded: which announcement was opened'),
   ('erased_blocks', 'blocker_id', 'member', 'excluded: names an erased account by a hash'),

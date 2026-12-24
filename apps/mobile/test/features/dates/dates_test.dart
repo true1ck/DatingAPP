@@ -579,6 +579,60 @@ void main() {
       expect(find.text("It's mutual."), findsNothing);
     });
 
+    for (final (how, words, row) in [
+      (
+        'declined',
+        "Ravi can't make Sun, 27 Dec, 5:00 PM.",
+        "Ravi can't make Sun, 27 Dec, 5:00 PM. Pick another.",
+      ),
+      (
+        'took_back',
+        'Ravi took back Sun, 27 Dec, 5:00 PM.',
+        'Ravi took back Sun, 27 Dec, 5:00 PM. Pick another.',
+      ),
+    ]) {
+      testWidgets('says which time was $how', (tester) async {
+        final date = cardJson(
+          'choose_slot',
+          more: {
+            'released': {
+              'starts_at': '2026-12-27T11:30:00+00:00',
+              'venue': 'Corner Cafe',
+              'how': how,
+            },
+          },
+        );
+        final t = app(date: date);
+        t.dates.list = dateList(upcoming: [date]);
+        await t.pump(tester);
+        await open(tester, t, '/dates');
+        expect(find.text(row), findsOneWidget);
+        await open(tester, t, '/dates/$dateId');
+        expect(find.text('Pick a new time'), findsOneWidget);
+        expect(find.text(words), findsOneWidget);
+        expect(find.text("It's mutual."), findsNothing);
+      });
+    }
+
+    testWidgets('a time lost to another date of yours says so', (tester) async {
+      final date = cardJson('choose_slot');
+      final t = app(date: date);
+      t.dates.dateOptions = DateOptions.fromJson({
+        'date': date,
+        'options': [
+          {...slotJson(), 'available': false, 'busy': true},
+          {...slotJson(), 'slot_id': 'slot-2', 'available': false},
+        ],
+      });
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(
+        find.textContaining('You have another date around then'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('No longer free'), findsOneWidget);
+    });
+
     testWidgets('a no-show they reported is not a date that happened', (
       tester,
     ) async {

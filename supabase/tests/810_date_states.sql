@@ -123,8 +123,11 @@ select is((pg_temp.card('mira', 'w') #>> '{withdrawn,starts_at}')::timestamptz,
   (select starts_at from public.venue_slots where id = pg_temp.t('w_slot')),
   'the card says which time is off');
 select is(pg_temp.card('mira', 'w') #>> '{withdrawn,venue}', 'Slot Cafe', 'and where');
-select set_config('t.when', (select public.format_when(starts_at) from public.venue_slots
+select set_config('t.when', (select public.format_day_when(starts_at) from public.venue_slots
   where id = pg_temp.t('w_slot')), true);
+-- The text waits out the night; this run may be at any hour.
+update public.notifications set scheduled_for = now()
+where user_id = pg_temp.t('mira') and kind = 'date_changed';
 -- What push-send is given for the text: mira has no phone that takes pushes.
 select is((select x #>> '{sms,variables,time}' from jsonb_array_elements(public.claim_push(500)) x
     where x ->> 'kind' = 'date_changed' and x ->> 'user_id' = current_setting('t.mira')),

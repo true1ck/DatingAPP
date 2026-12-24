@@ -105,6 +105,7 @@
   "introsPass": "Pass",
   "introsStatusWaiting": "You said yes. We'll tell you if it's mutual.",
   "introsStatusMutual": "It's mutual.",
+  "introsStatusPickAnother": "That time is off. Pick another.",
   "introsStatusFeedback": "How did your date go?",
   "introsStatusMeetAgain": "You both want to meet again.",
   "introsGiveFeedback": "Tell us how it went",

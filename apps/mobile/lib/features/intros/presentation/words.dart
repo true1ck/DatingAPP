@@ -56,6 +56,8 @@ String matchLine(DateCard? date, AppLocalizations l10n) => switch (date?.step) {
   DateStep.waitForOther => l10n.introsStatusWaitForOther,
   DateStep.pay => l10n.introsStatusPay,
   DateStep.waitForPayment => l10n.introsStatusWaitForPayment,
+  DateStep.chooseSlot when date?.released != null =>
+    l10n.introsStatusPickAnother,
   _ => l10n.introsStatusMutual,
 };
 

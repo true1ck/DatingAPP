@@ -231,15 +231,15 @@ the web app) hear by text only, so register these before inviting anyone: `waitl
 `action_needed` and `call_missed` (introductions, dates and messages).
 
 Some templates have variables. Register each under this name (MSG91: `##deadline##`,
-`##time##`, `##place##`); a time is such as "today 8:30 PM" or "Saturday 8:30 PM", and each
-value is at most 30 characters:
+`##time##`, `##place##`); a time is such as "today 8:30 PM", "tomorrow 8:30 PM" or, any other
+day, "Saturday 26 Dec 8:30 PM", and each value is at most 30 characters:
 
 | template | variable | what it is |
 | --- | --- | --- |
 | `booking_due` | `deadline` | by when a held date time has to be confirmed or paid for |
 | `date_answer` | `deadline` | by when to say how a date went |
 | `date_set` | `time`, `place` | when the confirmed date is, and the café |
-| `date_changed` | `time` | the date time a café can no longer host |
+| `date_changed` | `time` | a date time that is off: a café can't host it, or the other person turned it down |
 | `date_cancelled` | `time` | the date that was cancelled |
 
 Read the wording to register, then enter each id (setup also asks):

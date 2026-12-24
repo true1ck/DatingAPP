@@ -231,6 +231,7 @@ DateCard {"date_id": uuid, "intro_id": uuid, "other": Person, "status": date_sta
   "conversation_id": uuid?, "chat_open": bool, "unread": int,
   "cancelled_by": "me"|"other"|"venue"|"mila"|"lapsed"|"my_account"|"closed"|"unknown"|null,
   "withdrawn": {"starts_at": ts, "venue": string}?,
+  "released": {"starts_at": ts, "venue": string, "how": "declined"|"took_back"|"lapsed"}?,
   "meet_again": true|null,
   "missed": {"by": "them"|"me", "state": "asked"|"checking"|"confirmed"|"closed", "answer_by": ts?,
              "can_contest": bool}?,
@@ -242,6 +243,7 @@ Checkin {"due_at": ts, "answered_at": ts?, "answer": "all_good"|"left"|"need_hel
 
 - `cancelled_by`: `my_account`, the caller closed their account; `closed`, a block or report ended things before any time was agreed (call it a closed introduction, not a cancelled date); `unknown`, nobody is named (the other person closed their account, or a block or report ended a booked date).
 - `withdrawn`: the café took back the time the date had; set while another is being chosen, until a time is held.
+- `released`: the time that was held came free and nobody holds another: `declined` (the other said it didn't work), `took_back` (the other let go of their own pick) or `lapsed` (the hold ran out; both see it). Never shown to the one who let it go. A time that was turned down is not offered for the date again.
 - `missed` comes once the date is 3 h past, with `step: "no_show"`. `by: "them"`: the caller said the other didn't come (`checking` until decided, `closed` if staff found otherwise). `by: "me"`: said of the caller. `asked`: their side is awaited until `answer_by` (48 h) and `step` stays `feedback_due`; answer with `submit_feedback`. `checking`: they answered and staff are looking. `confirmed`: a no-show was applied; with `can_contest`, `submit_feedback` with `other_showed_up: true` disputes it. No penalty is applied before `answer_by` unless the two accounts disagree, which goes to staff.
 - `meet_again` is `true` once both said they would meet again.
 
@@ -260,7 +262,7 @@ Checkin {"due_at": ts, "answered_at": ts?, "answer": "all_good"|"left"|"need_hel
 | --- | --- | --- |
 | `get_dates()` | `{"upcoming": [DateCard], "past": [DateCard]}` (upcoming soonest first; past newest first, last 50; past dates with someone blocked, or ended by a serious report, are hidden unless money was paid) | |
 | `get_date(date_id uuid)` | `DateCard` | `not_found` |
-| `get_date_options(date_id uuid)` | `{"date": DateCard, "options": [Slot], "new_times_left": 0..2}` (0 to 2 options, by time). While one is held only that one has `available: true` | `not_found, not_open` |
+| `get_date_options(date_id uuid)` | `{"date": DateCard, "options": [Slot], "new_times_left": 0..2}` (0 to 2 options, by time). While one is held only that one has `available: true`. An option also has `busy: true` when the caller's own other date is why it can't be had | `not_found, not_open` |
 | `book_date(date_id uuid, slot_id uuid)` *consented*. Safe to repeat | `{"date": DateCard, "needs_payment": bool}`; `needs_payment` true only if the caller must pay now | `not_found, not_open, not_offered, slot_taken` (also: one of the two has another date within 3 h; show `details`), `hold_expired, other_slot_held, suspended` |
 | `release_slot(date_id uuid)` *consented*; holder lets go, or the other says "that time doesn't work". With nothing held it just returns the card. Money that arrives for a released time is refunded (`late_payment`), never booked. Ten releases a day for each member | `DateCard` | `not_found, not_open, release_limit` |
 | `request_new_times(date_id uuid)` *consented*; "neither time works", only while nobody holds a slot, twice per date; never offers a time already offered for this date | `{"date": DateCard, "options": [Slot]}` | `not_found, not_open, other_slot_held, no_more_offers, suspended` |
@@ -417,7 +419,8 @@ No text says who it is about, and each kind is its own template (the runbook has
 | --- | --- | --- | --- |
 | `intro_waiting` | `weekly_drop`, `event_match`; `intro_reminder` | none | once a day, and once for the reminder |
 | `message_waiting` | `new_message`; `staff_message`, `report_update` | none | chat: once a day a chat, and again after one dropped as read; on the day of the date see below. From staff: each time (one still waiting to go covers the next) |
-| `pick_time` | `intro_mutual`, `slots_ready`; `slot_released`, `booking_lapsed` | none | a match an hour; a time that fell through has its own |
+| `pick_time` | `intro_mutual`, `slots_ready`; `booking_lapsed` | none | a match an hour; a time that fell through has its own, each time |
+| `date_changed` | `slot_released` (also the fallback of a café's `date_changed` push) | `time` ("Saturday 26 Dec 11 AM") | every one; one still waiting takes the newest |
 | `booking_due` | `slot_held`, `payment_due` | `deadline` ("today 8 PM") | at once, also in quiet hours |
 | `date_set` | `date_booked`, `date_reminder` | `time`, `place` | the reminder two hours before also goes in quiet hours |
 | `date_answer` | `feedback_due`, `no_show_claim` | `deadline` | once each |

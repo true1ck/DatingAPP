@@ -114,8 +114,11 @@ select public.enqueue_notification(pg_temp.t('mira'), 'intro_mutual',
 select is(pg_temp.texts('mira', 'pick_time'), 2, 'each match that needs a time');
 select pg_temp.sent('mira');
 select public.enqueue_notification(pg_temp.t('mira'), 'slot_released',
-  jsonb_build_object('intro_id', pg_temp.t('i2'), 'name', 'Ravi'));
-select is(pg_temp.texts('mira', 'pick_time'), 3, 'and her time being turned down');
+  jsonb_build_object('intro_id', pg_temp.t('i2'), 'name', 'Ravi',
+    'time', 'Saturday 26 Dec 11 AM'));
+select is(pg_temp.last('mira', 'date_changed'),
+  'Mila: your date on Saturday 26 Dec 11 AM is off. Open Mila to pick a new time.',
+  'and her time being turned down, which time it was');
 
 ---------------------------------------------------------------------------
 -- The reminder says when it is and where
@@ -148,7 +151,7 @@ select is(public.text_when(now()), 'today ' || regexp_replace(public.format_when
   '^\S+ ', ''), 'today is said so');
 select is(public.text_when(now() + interval '1 day') like 'tomorrow %', true, 'and tomorrow');
 select is(public.text_when(now() + interval '9 days'),
-  public.format_when(now() + interval '9 days'), 'and a day further off by its name');
+  public.format_day_when(now() + interval '9 days'), 'and a day further off with its date');
 
 ---------------------------------------------------------------------------
 -- A call nobody answered

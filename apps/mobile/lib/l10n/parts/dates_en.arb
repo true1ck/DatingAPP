@@ -198,6 +198,59 @@
   },
   "datesNewTimes": "Here are other times.",
   "datesSlotGone": "No longer free",
+  "datesSlotBusy": "You have another date around then",
+  "datesTurnedDown": "{name} can't make {when}.",
+  "@datesTurnedDown": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesTookBack": "{name} took back {when}.",
+  "@datesTookBack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesHoldRanOut": "The hold on {when} ran out.",
+  "@datesHoldRanOut": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowTurnedDown": "{name} can't make {when}. Pick another.",
+  "@datesRowTurnedDown": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowTookBack": "{name} took back {when}. Pick another.",
+  "@datesRowTookBack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "datesTravelMine": "{minutes} min for you",
   "@datesTravelMine": {
     "placeholders": {

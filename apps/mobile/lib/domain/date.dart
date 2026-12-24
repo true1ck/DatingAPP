@@ -46,7 +46,8 @@ final class Slot {
       startsAt = asTime(json['starts_at']),
       durationMin = asInt(json['duration_min']),
       myTravelMinutes = asIntOrNull(json['my_travel_minutes']),
-      available = json['available'] == true;
+      available = json['available'] == true,
+      busy = json['busy'] == true;
 
   final String slotId;
   final Venue venue;
@@ -54,6 +55,9 @@ final class Slot {
   final int durationMin;
   final int? myTravelMinutes;
   final bool available;
+
+  /// The member has another date around then.
+  final bool busy;
 }
 
 enum DateStatus implements Wire {
@@ -219,6 +223,32 @@ final class WithdrawnTime {
   final String venue;
 }
 
+/// How the time that was held came to be free again.
+enum ReleasedHow implements Wire {
+  /// The other said it did not work.
+  declined,
+
+  /// The other took back their own pick.
+  tookBack,
+  lapsed,
+  unknown;
+
+  @override
+  String get wire => this == tookBack ? 'took_back' : name;
+}
+
+/// A time the other person let go, or that ran out, while another is chosen.
+final class ReleasedTime {
+  new fromJson(Json json)
+    : startsAt = asTime(json['starts_at']),
+      venue = json['venue'] as String? ?? '',
+      how = wire(ReleasedHow.values, json['how'], ReleasedHow.unknown);
+
+  final DateTime startsAt;
+  final String venue;
+  final ReleasedHow how;
+}
+
 /// Who did not come.
 enum MissedBy implements Wire {
   them,
@@ -286,6 +316,9 @@ final class DateCard {
       withdrawn = json['withdrawn'] == null
           ? null
           : WithdrawnTime.fromJson(asJson(json['withdrawn'])),
+      released = json['released'] == null
+          ? null
+          : ReleasedTime.fromJson(asJson(json['released'])),
       missed = json['missed'] == null
           ? null
           : Missed.fromJson(asJson(json['missed'])),
@@ -330,6 +363,7 @@ final class DateCard {
   final int unread;
   final CancelledBy? cancelledBy;
   final WithdrawnTime? withdrawn;
+  final ReleasedTime? released;
   final Missed? missed;
   final CancelPolicy cancelPolicy;
   final Checkin? checkin;

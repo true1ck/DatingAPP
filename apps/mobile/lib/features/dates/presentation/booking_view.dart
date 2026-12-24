@@ -117,12 +117,16 @@ class BookingView extends ConsumerWidget {
 
     switch (card.step) {
       case DateStep.chooseSlot:
-        // A café took the agreed time back: that comes first.
+        // A café took the agreed time back: that comes first. Then the time
+        // the other person let go, which is named.
         final off = card.withdrawn;
-        title = off == null ? l10n.datesMutualTitle : l10n.datesWithdrawnTitle;
-        subtitle = off == null
-            ? l10n.datesMutualSubtitle(name)
-            : l10n.datesWithdrawn(off.venue, dayTime(off.startsAt, l10n));
+        final gone = releasedLine(card, l10n);
+        title = off == null && gone == null
+            ? l10n.datesMutualTitle
+            : l10n.datesWithdrawnTitle;
+        subtitle = off != null
+            ? l10n.datesWithdrawn(off.venue, dayTime(off.startsAt, l10n))
+            : gone ?? l10n.datesMutualSubtitle(name);
         if (off != null) {
           if (card.payment?.refund case final refund?) {
             body.add(note(refundWords(refund, l10n)));
@@ -171,7 +175,9 @@ class BookingView extends ConsumerWidget {
                       start: dayTime(option.startsAt, l10n),
                       venue: venueLine(option.venue),
                       travelForMe: !option.available
-                          ? l10n.datesSlotGone
+                          ? (option.busy
+                                ? l10n.datesSlotBusy
+                                : l10n.datesSlotGone)
                           : switch (option.myTravelMinutes) {
                               final minutes? => l10n.datesTravelMine(minutes),
                               null => null,
@@ -303,7 +309,10 @@ class BookingView extends ConsumerWidget {
             off.venue,
             dayTime(off.startsAt, l10n),
           ),
-          null => l10n.datesNoSlotsMessage,
+          null => [
+            ?releasedLine(card, l10n),
+            l10n.datesNoSlotsMessage,
+          ].join(' '),
         };
         if (card.withdrawn != null) {
           if (card.payment?.refund case final refund?) {
