@@ -2820,6 +2820,9 @@ isOneToOne: false
 "is_date_participant":
 { Args: { "p_date_id": string }; Returns: boolean
                            },
+"is_name":
+{ Args: { "p_text": string }; Returns: boolean
+                           },
 "is_production":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
