@@ -232,6 +232,19 @@ class _AboutStepState extends ConsumerState<AboutStep> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final height = _height;
+    final shown = widget.editing ? ref.watch(shownBasicsProvider).value : null;
+    // Others see the earlier one until a reviewer has looked at the saved one.
+    String? waiting(
+      TextEditingController field,
+      String? saved,
+      String? Function(Basics shown) theirs,
+    ) =>
+        shown != null &&
+            saved != null &&
+            saved != theirs(shown) &&
+            field.text.trim() == saved
+        ? l10n.basicsInReview
+        : null;
     return BasicsFrame(
       step: basicsSteps,
       editing: widget.editing,
@@ -363,6 +376,7 @@ class _AboutStepState extends ConsumerState<AboutStep> {
           controller: _job,
           label: l10n.basicsJob,
           errorText: _refused == _job ? _refusal : null,
+          helperText: waiting(_job, widget.profile.jobTitle, (b) => b.jobTitle),
           maxLength: 60,
           textInputAction: TextInputAction.next,
           onChanged: _edited,
@@ -373,6 +387,11 @@ class _AboutStepState extends ConsumerState<AboutStep> {
           controller: _company,
           label: l10n.basicsCompany,
           errorText: _refused == _company ? _refusal : null,
+          helperText: waiting(
+            _company,
+            widget.profile.company,
+            (b) => b.company,
+          ),
           maxLength: 60,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
@@ -384,6 +403,11 @@ class _AboutStepState extends ConsumerState<AboutStep> {
           controller: _education,
           label: l10n.basicsEducation,
           errorText: _refused == _education ? _refusal : null,
+          helperText: waiting(
+            _education,
+            widget.profile.education,
+            (b) => b.education,
+          ),
           maxLength: 80,
           textInputAction: TextInputAction.done,
           onChanged: _edited,

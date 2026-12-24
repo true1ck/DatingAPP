@@ -6,9 +6,11 @@ import 'package:mila/core/errors.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/domain/config.dart';
 import 'package:mila/domain/join.dart';
+import 'package:mila/domain/profile.dart';
 import 'package:mila/ui/mila_ui.dart';
 
 import '../../support/app.dart';
+import '../../support/json.dart';
 import '../onboarding_support.dart';
 
 ProviderContainer _providers(WidgetTester tester) =>
@@ -16,12 +18,16 @@ ProviderContainer _providers(WidgetTester tester) =>
 
 Finder _button(String label) => find.widgetWithText(MilaButton, label);
 
-WaitlistEntry _entry(String band) => WaitlistEntry.fromJson({
+WaitlistEntry _entry(
+  String band, {
+  String gender = 'woman',
+  bool admitted = false,
+}) => WaitlistEntry.fromJson({
   'city_code': 'pune',
-  'gender': 'woman',
+  'gender': gender,
   'position_band': band,
   'joined_at': '2026-12-01T10:00:00+00:00',
-  'admitted': false,
+  'admitted': admitted,
 });
 
 TestApp _waiting() => appAt('phone_verified', '/join');
@@ -272,6 +278,57 @@ void main() {
       app.consent.failWith = const NetworkError();
       await tapOn(tester, find.text('News and offers'));
       expect(tester.widget<SwitchRow>(find.byType(SwitchRow)).value, isTrue);
+    });
+
+    testWidgets('a man put back in line after his check is told so', (
+      tester,
+    ) async {
+      // Let straight in as a woman, checked, then corrected: the basics done,
+      // the server sends him to wait his turn.
+      final app = appAt('id_verified', '/onboarding/basics')
+        ..join.entry = _entry('soon', gender: 'man');
+      OwnProfile his({String? intent}) => OwnProfile.fromJson(
+        profileJson(state: 'id_verified', gender: 'man', intent: intent),
+      );
+      app.profile.profile = his();
+      app.onboarding.onUpdate = (_) {
+        app.profile.profile = his(intent: 'serious');
+        app.onboarding.current = onboardingAt('id_verified', '/join');
+      };
+      await app.pump(tester);
+      expect(app.location, '/onboarding/basics/4');
+      await tapOn(tester, find.text('Something serious'));
+      await tapOn(tester, find.text('Next'));
+      expect(app.location, '/join');
+      final told = find.textContaining("You've passed your identity check");
+      expect(told, findsOneWidget);
+      expect(find.text('Soon'), findsOneWidget);
+      expect(find.textContaining('selfie'), findsNothing);
+
+      // The steps after the basics wait with him.
+      await goTo(tester, app, '/onboarding/interview/1');
+      expect(app.location, '/join');
+    });
+
+    testWidgets('and is not asked to verify again when his turn comes', (
+      tester,
+    ) async {
+      final app = appAt('interview_done', '/join')
+        ..join.entry = _entry('soon', gender: 'man', admitted: true);
+      await app.pump(tester);
+      expect(find.text("You're in."), findsOneWidget);
+      expect(
+        find.textContaining('carry on where you left off'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('selfie'), findsNothing);
+
+      app.onboarding.current = onboardingAt(
+        'interview_done',
+        '/onboarding/profile',
+      );
+      await tapOn(tester, _button('Continue'));
+      expect(app.location, '/onboarding/profile');
     });
 
     testWidgets('a failed load can be retried', (tester) async {

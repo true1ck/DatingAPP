@@ -129,6 +129,80 @@ try {
     ["web", "app", "app", "wait", "app", "web"]);
   await alike("the app, then the website", ["app", "web", "wait", "web", "app"]);
 
+  // Someone else's five for a number leave its owner's codes alone.
+  const owners = {};
+  for (const life of LIVES) {
+    psql("delete from public.sms_sends");
+    const who = await number(life);
+    const stranger = freshAddress();
+    const answers = [];
+    for (let i = 0; i < 6; i++) {
+      answers.push(await ask(who, "web", stranger));
+      await wait();
+    }
+    const before = await texts(who);
+    const owner = freshAddress();
+    answers.push(await ask(who, "app", owner));
+    await sleep(1500);
+    owners[life] = { answers, left: counted(who, owner), more: (await texts(who)) - before };
+  }
+  const answered = (life) => JSON.stringify([owners[life].answers, owners[life].left]);
+  check("another address's requests are answered and counted alike",
+    LIVES.every((life) => answered(life) === answered("member")), owners);
+  check("and don't use up the owner's code",
+    owners.member.more === 1 && owners.unknown.more === 1, owners);
+
+  // All of an IPv6 /64 is one address.
+  psql("delete from public.sms_sends");
+  const one = await number("unknown");
+  await ask(one, "app", "2001:db8:7:7::1");
+  await wait();
+  await ask(one, "app", "2001:db8:7:7:aaaa:bbbb:cccc:dddd");
+  await sleep(1500);
+  check("an IPv6 line counts as one address, whichever of its own it uses",
+    psql(`select count(*) from public.sms_sends
+          where ip_hash = '${hmac("ip:2001:db8:7:7::/64")}'`) === "2",
+    psql("select ip_hash, number_hash from public.sms_sends"));
+
+  // Only what a code request needs is passed on.
+  const extras = {
+    data: { note: "not for keeping" },
+    channel: "whatsapp",
+    code_challenge: "a".repeat(43),
+    code_challenge_method: "s256",
+  };
+  const withMore = {};
+  for (const life of LIVES) {
+    psql("delete from public.sms_sends");
+    const who = await number(life);
+    withMore[life] = await post("/functions/v1/auth-otp",
+      { phone: who.phone, create_user: true, ...extras },
+      { "x-forwarded-for": freshAddress() });
+    if (life === "unknown") {
+      check("what an asker adds is not kept with the account",
+        psql(`select count(*) from auth.users where phone = '${who.digits}'
+              and not coalesce(raw_user_meta_data ? 'note', false)`) === "1");
+    }
+  }
+  check("and changes no answer",
+    LIVES.every((life) => withMore[life] === withMore.member) && /^200 /.test(withMore.member),
+    withMore);
+  const long = await post("/functions/v1/auth-otp",
+    { phone: (await number("unknown")).phone, data: { note: "x".repeat(20_000) } });
+  check("a long request is refused", /^400 /.test(long), long);
+
+  const took = [];
+  for (const how of ["app", "web"]) {
+    psql("delete from public.sms_sends");
+    for (const life of LIVES) {
+      const who = await number(life);
+      const start = Date.now();
+      await ask(who, how, freshAddress());
+      took.push(Date.now() - start);
+    }
+  }
+  check("no request is answered in under a second", Math.min(...took) >= 1000, took);
+
   // An address that has used its hour, and then asks about a number.
   setting("sms_ip_hourly_cap", 2);
   const atLimit = {};

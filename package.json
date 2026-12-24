@@ -17,7 +17,7 @@
     "db:lint": "supabase db lint --schema public --level warning --fail-on warning",
     "db:types": "supabase gen types typescript --local --schema public > packages/db-types/src/database.types.ts",
     "functions:check": "deno check --config supabase/functions/deno.json supabase/functions/*/index.ts",
-    "functions:test": "deno test --config supabase/functions/deno.json supabase/functions/",
+    "functions:test": "deno test --config supabase/functions/deno.json --allow-env --allow-net supabase/functions/",
     "web:dev": "npm run dev --workspace apps/web",
     "web:lint": "npm run lint --workspace apps/web",
     "web:typecheck": "npm run typecheck --workspace apps/web",

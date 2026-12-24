@@ -1,7 +1,8 @@
 // Safety through a real local stack: a shared date link a signed-out friend can
 // open, a missed check-in that reaches the on-call phone through pg_cron, a call
 // for help, a report that the reported member cannot trace, a ban that stops
-// sign-in, an unban, feedback, and guessing codes. The stand-ins receive the
+// sign-in, an unban, feedback, an account closed as under age while a call for
+// help is open, and guessing codes. The stand-ins receive the
 // texts. Takes about three minutes. Run with the local stack up:
 // npm run e2e:safety
 import { randomUUID } from "node:crypto";
@@ -260,6 +261,65 @@ try {
   });
   check("so does he, and both learn it", his.body?.both_yes === true, his.body);
 
+  // ------------------------------------- under age, while a call for help is open
+  const tara = await member("Tara", "woman");
+  const vikram = await member("Vikram", "man");
+  psql(`insert into public.verifications (user_id, provider, provider_ref, status, dob,
+          completed_at, step)
+        values ('${tara.id}', 'manual', 'e2e-${tara.digits}', 'passed', '1996-02-03', now(),
+          'done')`);
+  const third = bookedDate(tara, vikram, 40);
+  psql(`update public.venue_slots set starts_at = now() - interval '20 minutes'
+          where id = (select slot_id from public.dates where id = '${third.date}')`);
+  await rpc(vikram, "send_message", {
+    id: randomUUID(),
+    conversation_id: third.conversation,
+    body: "Where are you?",
+  });
+  await rpc(vikram, "checkin", { date_id: third.date, answer: "need_help" });
+  const shut = await rpc(officer, "admin_close_underage", {
+    user_id: tara.id,
+    reason: "Said on a call that she is nineteen.",
+  });
+  check("she is closed as under age while his call is open", shut.status === 200, shut.body);
+  const reached = () =>
+    psql(`select count(*) from public.access_changes
+          where user_id = '${tara.id}' and action = 'erase_underage' and done_at is not null`) === "1";
+  check("which the functions carry out", await until(reached, 30),
+    psql(`select error from public.access_changes where user_id = '${tara.id}'`));
+  const renewed = await call("/auth/v1/token?grant_type=refresh_token", {
+    body: { refresh_token: tara.refreshToken },
+  });
+  check("she is out at once", renewed.status >= 400 &&
+    psql(`select (banned_until > now())::text from auth.users where id = '${tara.id}'`) === "true",
+    renewed.body);
+  const kept = () =>
+    psql(`select (select count(*) from public.date_checkins
+                  where date_id = '${third.date}' and user_id = '${vikram.id}'
+                    and escalated_at is not null and resolved_at is null)
+          || ' ' || (select count(*) from public.messages where sender_id = '${vikram.id}'
+                    and conversation_id = '${third.conversation}')`);
+  check("his call for help and his message are still there", kept() === "1 1", kept());
+  const open = (await rpc(officer, "admin_safety_queue")).body
+    .find((i) => i.item === "checkin" && i.reporter?.id === vikram.id);
+  check("and still in the officer's queue", Boolean(open), open);
+  await rpc(officer, "admin_checkin_resolve", {
+    checkin_id: open.id,
+    outcome: "safe",
+    note: "Spoke on the phone.",
+  });
+  // An hour can't be waited for.
+  psql(`update public.profiles set erasing_at = now() - interval '2 hours'
+          where id = '${tara.id}'`);
+  psql("select public.invoke_edge_function('hard-delete')");
+  const erased = await until(
+    () => psql(`select count(*) from auth.users where id = '${tara.id}'`) === "0", 60, 1000);
+  check("once it is dealt with, the nightly run erases her", erased,
+    psql("select status_code, content from net._http_response order by id desc limit 3"));
+  check("with his call for help on record",
+    psql(`select count(*) from public.audit_log where action = 'safety_incident_archived'
+          and meta ->> 'reason' = 'need_help' and created_at > now() - interval '5 minutes'`) !== "0");
+
   // ----------------------------------------------------------- guessing codes
   const guess = () => rpc(null, "check_code", { code: "ZZZZZZZZ" });
   const wrong = await guess();
@@ -276,7 +336,7 @@ try {
         update public.app_config set value = '${siteBefore}' where key = 'site_url';
         update public.app_config set value = '${paymentsBefore}' where key = 'payments_enabled';
         delete from public.rate_limits where bucket in ('code', 'redeem');
-        delete from public.blocked_phones where reason = 'banned';
+        delete from public.blocked_phones where reason in ('banned', 'underage');
         delete from public.ops_alerts where kind in
           ('checkin_missed', 'checkin_help', 'report_p0', 'report_p1', 'reported_has_dates');
         delete from public.reports where reporter_id in (${ids}) or reported_id in (${ids});

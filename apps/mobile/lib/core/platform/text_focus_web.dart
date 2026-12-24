@@ -40,6 +40,19 @@ bool _typingElsewhere(web.Element target) =>
     _isTextField(web.document.activeElement) &&
     target.closest('input, textarea') == null;
 
+/// Remembers the caret of the field [node] is in; run the result once it has
+/// the focus again. A field of one line selects all of itself when focused, and
+/// the next letter would replace what was typed.
+VoidCallback keptCaret(FocusNode node) {
+  final field = node.context?.findAncestorStateOfType<EditableTextState>();
+  final caret = field?.textEditingValue.selection;
+  return () {
+    if (field != null && field.mounted && (caret?.isValid ?? false)) {
+      field.widget.controller.selection = caret!;
+    }
+  };
+}
+
 void installTextFocusGuard() {
   // On `window`, so that these run before the engine's own listeners.
   web.window.addEventListener('mousedown', _keepOnMouseDown.toJS, true.toJS);
@@ -115,9 +128,15 @@ void _repair(web.Event event) {
   if (!(lost.$1 as JSObject).strictEquals(element! as JSObject).toDart) return;
   // Let go and take it again: the framework then opens a new connection, and
   // the engine listens to the element once more.
-  final node = lost.$2..unfocus();
+  final node = lost.$2;
+  final restoreCaret = keptCaret(node);
+  node.unfocus();
   SchedulerBinding.instance.addPostFrameCallback((_) {
-    if (node.context?.mounted ?? false) node.requestFocus();
+    if (!(node.context?.mounted ?? false)) return;
+    node.requestFocus();
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) => restoreCaret())
+      ..scheduleFrame();
   });
   SchedulerBinding.instance.scheduleFrame();
 }

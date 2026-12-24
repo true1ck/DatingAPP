@@ -121,6 +121,10 @@
 		# A code is asked for through the function that answers alike for every
 		# number when no account is wanted.
 		handle /auth/v1/otp {
+			# A sign-in form is a few hundred bytes, a captcha token a few thousand.
+			request_body {
+				max_size 16KB
+			}
 			rewrite * /functions/v1/auth-otp
 			import to_gateway
 		}

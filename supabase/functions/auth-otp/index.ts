@@ -34,6 +34,7 @@ const deps: OtpDeps = {
   hash: (value) => hmacHex(requireEnv("PHONE_HASH_SECRET"), `otp:${value}`),
   fetch,
   later: (work) => EdgeRuntime.waitUntil(work),
+  wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
 
 Deno.serve((req) => handleOtp(req, deps));

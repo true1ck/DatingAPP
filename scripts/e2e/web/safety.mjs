@@ -237,7 +237,7 @@ async function incidents(page, { ids }) {
   check(
     "the incident says who, where and what to do first",
     text.includes("Call Ravi now") && text.includes("4 Museum Road") &&
-      text.includes("I need help") && text.includes("Call 112"),
+      text.includes("Get help now") && text.includes("Call 112"),
     text,
   );
   await look(page, "safety-incident");

@@ -85,7 +85,7 @@ test("a closed report says what was decided in words", () => {
 
 test("help asked for before a date isn't described as during it", () => {
   const starts = "2026-12-24T13:00:00Z";
-  assert.match(helpWords("2026-12-24T12:10:00Z", starts), /before the date/);
+  assert.match(helpWords("2026-12-24T12:10:00Z", starts), /“Get help now” before the date/);
   assert.match(helpWords("2026-12-24T13:40:00Z", starts), /during the date/);
   assert.match(helpWords("2026-12-25T09:00:00Z", starts), /after the date/);
   assert.equal(startsWords(starts, new Date("2026-12-24T12:00:00Z")), "Starts");

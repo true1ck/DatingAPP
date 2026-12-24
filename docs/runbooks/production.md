@@ -74,9 +74,10 @@ Do these from top to bottom. `mila.example.in` stands for your domain.
     `/admin/verification`. When they have filled in their profile, approve it under
     `/admin/review`.
 15. Members can now invite friends (**You**, **Invites**), who skip the waiting list.
-16. Introductions are made by themselves on Wednesday at 23:00 India time, or when you press **Run
-    this week's matching** on `/admin/matches`. Review them there before 19:30 on Thursday; the
-    approved ones go out at 20:00.
+16. Introductions go out on the day and at the time set on `/admin/config`, Thursday at 20:00 India
+    time as they come. They are made by themselves from 21 hours before (Wednesday 23:00), or when
+    you press **Run this week's matching** on `/admin/matches`. Review them there until 30 minutes
+    before they go out (19:30); the approved ones go out at the set time.
 17. Before you invite people you don't know, go through section 12.
 
 ## 2. Prepare Ubuntu
@@ -270,15 +271,16 @@ under `/admin/config`:
 
 | Limit | Default | Why that figure |
 | --- | --- | --- |
-| `sms_daily_cap`: texts in a day | 500 | It is what bounds the bill: new numbers get at most their part of it, and no more than twice as many codes can be asked for in all. Members stay signed in, so most texts are sign-ups |
-| `sms_member_share_percent`: of those, kept for numbers that already have an account | 30 | Once 350 codes have been asked for in a day, only numbers with an account are texted, so a rush of new ones can't stop members signing in |
-| `sms_ip_hourly_cap`: texts to one network address in an hour | 100 | An event of 60 or 70 people on one Wi-Fi, some asking twice |
-| Codes to one number | 5 an hour | |
+| `sms_daily_cap`: texts in a day | 500 | It is what bounds the bill: new numbers get at most their part of it, and no more than twice as many texts go out in all. Members stay signed in, so most texts are sign-ups |
+| `sms_member_share_percent`: of those, kept for numbers that already have an account | 30 | Once 350 texts have gone out in a day, only numbers with an account are texted, so a rush of new ones can't stop members signing in |
+| `sms_ip_hourly_cap`: codes asked from one network address (an IPv6 /64) in an hour | 100 | An event of 60 or 70 people on one Wi-Fi, some asking twice |
+| Codes to one number | 5 an hour from one address, 15 in all | Nobody can use up a person's codes from one place, and no number is bombed |
 | Codes asked for, and typed, from one address (`deploy/compose.yml`) | 150 in five minutes, 30 at once | Stays above the hourly figure |
 
 Nobody who asks for a code is told whose number it is. A blocked number, and a new number once
 new numbers' part is used, are told a code was sent and get none; the code screens then say to try
-later or write to you. Every request counts towards the limits, texted or not.
+later or write to you. Every request counts against its number and its address, texted or not; only
+requests with a text to go count towards the day.
 
 You are warned (`sms_cap_near`, `sms_ip_near`) at half of the new numbers' part and half of one
 address's hour. `sms_newcomers_full` means new numbers are getting no text, `sms_cap_reached` that

@@ -97,6 +97,8 @@ expect "the account is read" 'GET /auth/v1/user * 200' GET /auth/v1/user
 expect "codes are asked for through the function" \
   'POST /functions/v1/auth-otp?redirect_to=x * 200' POST '/auth/v1/otp?redirect_to=x'
 expect "however the address is written" 'POST /functions/v1/auth-otp * 200' POST /AUTH/V1/%6Ftp
+head -c 20000 /dev/zero | tr '\0' x >"$work/long"
+expect "a code request is a short one" '* 413' POST /auth/v1/otp --data-binary "@$work/long"
 
 photo=photos/11111111-1111-4111-8111-111111111111/checked/a.jpg
 expect "one link is signed by the function" "POST /functions/v1/storage-sign/$photo * 200" \

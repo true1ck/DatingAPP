@@ -165,6 +165,13 @@ select is((select count(*)::int from public.ops_alerts where dedupe_key = 'payme
 ---------------------------------------------------------------------------
 -- Starting a payment
 ---------------------------------------------------------------------------
+-- On a date of its own: switching off confirms whatever is waiting to be paid for.
+select pg_temp.scene('off', 15);
+update public.app_config set value = 'false' where key = 'payments_enabled';
+select throws_ok(format('select public.start_date_payment(%L, %L)', pg_temp.t('off_m'),
+  pg_temp.t('off_d')), 'P0001', 'payments_unavailable', 'switched off');
+update public.app_config set value = 'true' where key = 'payments_enabled';
+
 select pg_temp.scene('a', 1);
 select is((select status::text from public.dates where id = pg_temp.t('a_d')),
   'pending_payment', 'both picked: he is asked to pay');
@@ -191,10 +198,6 @@ select is(pg_temp.card(pg_temp.t('a_m'), pg_temp.t('a_d')) #>> '{payment,status}
 select throws_ok(format($$insert into public.payments (user_id, date_id, purpose, amount_paise,
   status, idempotency_key) values (%L, %L, 'date_pass', 39900, 'created', 'x')$$,
   pg_temp.t('a_m'), pg_temp.t('a_d')), '23505', null, 'never two open payments for a date');
-update public.app_config set value = 'false' where key = 'payments_enabled';
-select throws_ok(format('select public.start_date_payment(%L, %L)', pg_temp.t('a_m'),
-  pg_temp.t('a_d')), 'P0001', 'payments_unavailable', 'switched off');
-update public.app_config set value = 'true' where key = 'payments_enabled';
 
 ---------------------------------------------------------------------------
 -- The money arrives

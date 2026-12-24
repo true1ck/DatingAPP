@@ -328,7 +328,7 @@ const messages: ErrorTable = {
   id_number: "Leave ID numbers out of the reason.",
   invalid_phone: "Enter an Indian mobile number.",
   not_blocked: "That number has no under-age block.",
-  still_removing: "That account is still being removed. Try again in a few minutes.",
+  still_removing: "That account isn't erased yet: it takes a few minutes, or waits for an open safety case about it to be closed.",
 };
 
 export function memberError(code: unknown): string | null {
@@ -347,7 +347,7 @@ const notices: Record<string, string> = {
   messaged: "Message sent.",
   identity_corrected: "Identity record corrected.",
   underage_closed:
-    "Closed as under age. They are texted, their number is refused for 90 days and the account is being erased. If it was a mistake, an owner can lift the block under Safety, then Bans and appeals.",
+    "Closed as under age. They are texted, their number is refused for 90 days and the account is being erased (after any open safety case about it is closed). If it was a mistake, an owner can lift the block under Safety, then Bans and appeals.",
   unblocked: "The block is lifted. They can sign up with that number again.",
   date_cancelled: "Date cancelled. Both people are told and refunded.",
   refunded: "Refund queued. It goes to the payment provider within a minute.",

@@ -186,5 +186,44 @@ select ok(public.payments_on(), 'a price turns it back on');
 select is((select status::text from public.dates where id = pg_temp.t('free_d')),
   'booked', 'what was booked free stays booked');
 
+---------------------------------------------------------------------------
+-- Payments switched off while a date waits to be paid for
+---------------------------------------------------------------------------
+select pg_temp.scene('off', 3);
+select set_config('t.pay',
+  pg_temp.order(pg_temp.t('off_m'), pg_temp.t('off_d'), 'order_846_off')::text, true);
+update public.app_config set value = '49900' where key = 'date_pass_price_paise';
+select is((select status::text from public.dates where id = pg_temp.t('off_d')),
+  'pending_payment', 'another price leaves it waiting to be paid for');
+
+select pg_temp.call(pg_temp.t('owner'),
+  $$ select public.admin_config_set('payments_enabled', 'false') $$);
+select is((select status::text from public.dates where id = pg_temp.t('off_d')),
+  'booked', 'the owner switches payments off: it is confirmed');
+select is((select count(*)::int from public.notifications
+  where user_id in (pg_temp.t('off_w'), pg_temp.t('off_m')) and kind = 'date_booked'), 2,
+  'and both are told');
+select public.record_payment_event('evt_846_off',
+  pg_temp.event('payment.captured', pg_temp.pay('order_846_off', 'pay_846_off')));
+select is((select string_agg(r.reason || '/' || r.amount_paise, ',') from public.refunds r
+  join public.payments p on p.id = r.payment_id where p.date_id = pg_temp.t('off_d')),
+  'late_payment/39900', 'money that still arrives for it is returned');
+
+---------------------------------------------------------------------------
+-- The keys go while a date waits to be paid for
+---------------------------------------------------------------------------
+select pg_temp.call(pg_temp.t('owner'),
+  $$ select public.admin_config_set('payments_enabled', 'true') $$);
+select pg_temp.scene('keys', 4);
+select is((select status::text from public.dates where id = pg_temp.t('keys_d')),
+  'pending_payment', 'switched on again, the next one is paid for');
+
+select public.report_payment_keys(false);
+select is((select status::text from public.dates where id = pg_temp.t('keys_d')),
+  'booked', 'the server has no keys, so nobody can pay: it is confirmed');
+select is((select count(*)::int from public.notifications
+  where user_id in (pg_temp.t('keys_w'), pg_temp.t('keys_m')) and kind = 'date_booked'), 2,
+  'and both are told');
+
 select * from finish();
 rollback;

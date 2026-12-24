@@ -402,7 +402,7 @@ const notices: Record<string, string> = {
   noshow_upheld: "Upheld. Both are told.",
   reopened: "Reopened. It's yours to decide again.",
   underage_closed:
-    "Closed as under age. They are texted, their number is refused for 90 days and the account is being erased. If it was a mistake, an owner can lift the block under Safety, then Bans and appeals.",
+    "Closed as under age. They are texted, their number is refused for 90 days and the account is being erased (after any open safety case about it is closed). If it was a mistake, an owner can lift the block under Safety, then Bans and appeals.",
   noshow_lifted: "Lifted. Nobody is penalised, and both are told.",
   event_cancelled: "Event cancelled. The guests and the host are told.",
   date_cancelled: "Date cancelled. Both people are told and refunded.",
@@ -507,7 +507,7 @@ const DATE_MS = 4 * 60 * 60 * 1000;
 
 /** When help was asked for, against the time of the date. */
 export function helpWords(openedAt: string, startsAt: string | null): string {
-  const said = "They pressed “I need help”";
+  const said = "They pressed “Get help now”";
   if (!startsAt) return `${said}.`;
   const after = new Date(openedAt).getTime() - new Date(startsAt).getTime();
   if (after < 0) return `${said} before the date's start time.`;
