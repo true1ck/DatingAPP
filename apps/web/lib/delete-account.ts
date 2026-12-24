@@ -9,17 +9,34 @@ export function indianMobile(typed: string): string | null {
 type AuthProblem = { status?: number | undefined; code?: string | undefined };
 
 /**
- * Why no code could be sent, or null to go on and ask for it. A number with no
- * account goes on too, so that nobody can learn who is a member here.
+ * Asks the sign-in function for a code without wanting an account. It answers
+ * every number alike, so false only ever means that nothing could be asked.
+ * Server side: the browser goes through /delete-account/code.
  */
-export function sendProblem(error: AuthProblem): string | null {
-  if (error.code === "otp_disabled") return null;
-  if (error.status === 429) return "Too many codes were asked for. Wait an hour, then try again.";
-  if (error.status === 403) {
-    return "We can't send a code to this number. Write to us and we'll sort it out.";
+export async function requestCode(
+  phone: string,
+  api: { url: string; key: string; headers: Record<string, string> },
+  send: typeof fetch = fetch,
+): Promise<boolean> {
+  try {
+    const response = await send(`${api.url}/functions/v1/auth-otp`, {
+      method: "POST",
+      headers: { ...api.headers, apikey: api.key, "content-type": "application/json" },
+      body: JSON.stringify({ phone, create_user: false }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return response.ok;
+  } catch {
+    return false;
   }
-  if (error.status === 503) return "Codes aren't available right now. Try again later.";
-  return "We couldn't send a code. Check your connection and try again.";
+}
+
+/** Why no code was asked for, or null to go on. Never depends on the number's account. */
+export function codeRequestProblem(status: number): string | null {
+  if (status === 200) return null;
+  if (status === 400) return "Enter a 10 digit Indian mobile number.";
+  if (status === 429) return "Too many tries. Wait a minute and try again.";
+  return "Codes aren't available right now. Try again later.";
 }
 
 export function verifyProblem(error: AuthProblem): string {

@@ -5,7 +5,12 @@
 
 import { createClient, FunctionsHttpError, type SupabaseClient } from "@supabase/supabase-js";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { deleteProblem, indianMobile, sendProblem, verifyProblem } from "@/lib/delete-account";
+import {
+  codeRequestProblem,
+  deleteProblem,
+  indianMobile,
+  verifyProblem,
+} from "@/lib/delete-account";
 import { formatDate } from "@/lib/format";
 import { button, input } from "./button";
 
@@ -70,11 +75,13 @@ export function DeleteAccount({ url, apiKey }: { url: string; apiKey: string }) 
     run(event, async () => {
       const phone = indianMobile(typed);
       if (!phone) return setProblem("Enter a 10 digit Indian mobile number.");
-      const { error } = await supabase().auth.signInWithOtp({
-        phone,
-        options: { shouldCreateUser: false },
+      // Through this site's server: it says the same for every number.
+      const { status } = await fetch("/delete-account/code", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ phone }),
       });
-      const why = error ? sendProblem(error) : null;
+      const why = codeRequestProblem(status);
       if (why) return setProblem(why);
       go({ name: "code", phone });
     });

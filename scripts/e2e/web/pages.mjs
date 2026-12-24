@@ -254,16 +254,29 @@ async function deleteAccount() {
   await alert.waitFor();
   check("a number that isn't one is refused", /10 digit/.test(await alert.innerText()), await alert.innerText());
 
-  // A number with no account is not told apart.
-  await number.fill(UNKNOWN.slice(2));
-  await send.click();
-  await step("Enter the code").waitFor();
-  check("a number with no account reads the same", (await alert.innerText()) === "", await alert.innerText());
-  await page.getByRole("button", { name: "Use another number" }).click();
-
-  await number.fill(`${LEAVER.slice(2, 7)} ${LEAVER.slice(7)}`);
-  await send.click();
-  await step("Enter the code").waitFor();
+  // A number with no account is not told apart, however soon it is asked again.
+  const toAuth = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/auth/v1/otp")) toAuth.push(request.url());
+  });
+  const again = page.getByRole("button", { name: "Use another number" });
+  const asked = async (digits) => {
+    await number.fill(digits);
+    const answered = page.waitForResponse((r) => r.url().endsWith("/delete-account/code"));
+    await send.click();
+    const response = await answered;
+    await step("Enter the code").waitFor();
+    return [response.status(), await response.text(), await alert.innerText()].join("|");
+  };
+  const stranger = [await asked(UNKNOWN.slice(2))];
+  await again.click();
+  stranger.push(await asked(UNKNOWN.slice(2)));
+  await again.click();
+  const member = [await asked(`${LEAVER.slice(2, 7)} ${LEAVER.slice(7)}`)];
+  await again.click();
+  member.push(await asked(LEAVER.slice(2)));
+  check("a number with no account reads the same", stranger.join() === member.join(), { stranger, member });
+  check("the browser never asks Auth for a code itself", toAuth.length === 0, toAuth);
   const code = page.getByLabel("Code from the text message");
   const sent = await smsCode(`+${LEAVER}`);
   await code.fill(sent === "000000" ? "111111" : "000000");

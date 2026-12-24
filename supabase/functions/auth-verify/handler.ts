@@ -13,6 +13,8 @@ export interface VerifyDeps {
   attempt(key: string, limit: number, windowSeconds: number): Promise<boolean>;
   settle(key: string, outcome: "success" | "unknown"): Promise<void>;
   emailLinkAllowed(tokenHash: string): Promise<boolean>;
+  /** Whether `code` is the one Auth sent to this number (digits only). */
+  codeMatches(phone: string, code: string): Promise<boolean>;
   /** Keeps numbers, addresses and IPs out of the database. */
   hash(value: string): Promise<string>;
   fetch: typeof fetch;
@@ -63,6 +65,29 @@ function authError(status: number, code: string, msg: string, extra = {}): Respo
 
 const unreadable = () => authError(400, "validation_failed", "That request couldn't be read.");
 
+/**
+ * Auth refuses a banned account before it looks at the code. Only someone who
+ * has the code it sent may learn that; anyone else is told what a wrong code is
+ * told, as for a number with no account.
+ */
+async function hideBan(
+  response: Response,
+  phone: string,
+  code: string,
+  deps: VerifyDeps,
+): Promise<Response> {
+  const text = await response.text();
+  const again = () => new Response(text, { status: response.status, headers: response.headers });
+  let errorCode: unknown;
+  try {
+    errorCode = JSON.parse(text)?.error_code;
+  } catch {
+    return again();
+  }
+  if (errorCode !== "user_banned" || await deps.codeMatches(phone, code)) return again();
+  return authError(403, "otp_expired", "Token has expired or is invalid");
+}
+
 interface Lock {
   key: string;
   limit: number;
@@ -86,7 +111,16 @@ async function linkLocks(req: Request, deps: VerifyDeps): Promise<Lock[]> {
 async function prepare(
   req: Request,
   deps: VerifyDeps,
-): Promise<{ locks: Lock[]; hash?: string; url: string; body?: string } | Response> {
+): Promise<
+  | {
+    locks: Lock[];
+    hash?: string;
+    url: string;
+    body?: string;
+    sms?: { phone: string; code: string };
+  }
+  | Response
+> {
   const incoming = new URL(req.url);
   const url = new URL(deps.authUrl);
   const redirectTo = incoming.searchParams.get("redirect_to");
@@ -116,6 +150,7 @@ async function prepare(
 
   const { token_hash: tokenHash, token, phone, email } = body as Record<string, string>;
   let locks: Lock[];
+  let sms: { phone: string; code: string } | undefined;
   if (tokenHash) {
     if (token || phone || email) return unreadable();
     locks = await linkLocks(req, deps);
@@ -124,6 +159,7 @@ async function prepare(
     const digits = phone.replace(/[\s+]/g, "");
     if (!/^\d{8,15}$/.test(digits)) return unreadable();
     body.phone = digits;
+    sms = { phone: digits, code: token ?? "" };
     locks = [{ key: `phone:${await deps.hash(digits)}`, limit: PER_ACCOUNT, clears: true }];
   } else if (email && !phone) {
     const address = email.trim().toLowerCase();
@@ -132,7 +168,7 @@ async function prepare(
   } else {
     return unreadable();
   }
-  return { locks, hash: tokenHash, url: url.href, body: JSON.stringify(body) };
+  return { locks, hash: tokenHash, url: url.href, body: JSON.stringify(body), sms };
 }
 
 /** Whether Auth accepted the code, refused it, or never judged it. */
@@ -192,6 +228,9 @@ export async function handleVerify(req: Request, deps: VerifyDeps): Promise<Resp
       for (const lock of request.locks) {
         await deps.settle(lock.key, result === "success" && lock.clears ? "success" : "unknown");
       }
+    }
+    if (request.sms && response.status === 403) {
+      response = await hideBan(response, request.sms.phone, request.sms.code, deps);
     }
     const reply = new Headers(cors);
     for (const name of ["content-type", "location", "x-supabase-api-version", "retry-after"]) {

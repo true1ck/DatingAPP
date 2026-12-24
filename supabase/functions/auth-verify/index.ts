@@ -20,6 +20,7 @@ const deps: VerifyDeps = {
     rpc("auth_attempt", { p_key: key, p_limit: limit, p_window_seconds: windowSeconds }),
   settle: (key, outcome) => rpc("auth_attempt_settle", { p_key: key, p_outcome: outcome }),
   emailLinkAllowed: (hash) => rpc("email_link_allowed", { p_token_hash: hash }),
+  codeMatches: (phone, code) => rpc("sign_in_code_matches", { p_phone: phone, p_code: code }),
   hash: (value) => hmacHex(requireEnv("PHONE_HASH_SECRET"), `verify:${value}`),
   fetch,
 };

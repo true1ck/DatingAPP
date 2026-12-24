@@ -22,6 +22,7 @@ function fake(answer: () => Response = () => new Response("{}", { status: 200 })
       return Promise.resolve();
     },
     emailLinkAllowed: (hash) => Promise.resolve(hash === HASH),
+    codeMatches: (_phone, typed) => Promise.resolve(typed === "123456"),
     hash: (value) => Promise.resolve(`#${value}`),
     fetch: ((url: string, init: RequestInit) => {
       sent.push({
@@ -176,4 +177,35 @@ Deno.test("with the database down nobody is let past the lock", async () => {
   const res = await handleVerify(post(code("919876543210")), t.deps);
   assertEquals(res.status, 503);
   assertEquals(t.sent.length, 0);
+});
+
+const banned = () =>
+  new Response(JSON.stringify({ code: 403, error_code: "user_banned", msg: "User is banned" }), {
+    status: 403,
+    headers: { "content-type": "application/json" },
+  });
+
+Deno.test("a ban is told only to someone who has the code", async () => {
+  const stranger = fake(() =>
+    new Response(
+      JSON.stringify({
+        code: 403,
+        error_code: "otp_expired",
+        msg: "Token has expired or is invalid",
+      }),
+      { status: 403, headers: { "content-type": "application/json" } },
+    )
+  );
+  const t = fake(banned);
+  const [a, b] = await Promise.all([
+    handleVerify(post(code("+919876543210")), t.deps),
+    handleVerify(post(code("+919800000001")), stranger.deps),
+  ]);
+  assertEquals([a.status, await a.json()], [b.status, await b.json()]);
+  // With the code that was sent, the account's state is its owner's to know.
+  const right = await handleVerify(
+    post({ type: "sms", phone: "919876543210", token: "123456" }),
+    t.deps,
+  );
+  assertEquals((await right.json()).error_code, "user_banned");
 });
