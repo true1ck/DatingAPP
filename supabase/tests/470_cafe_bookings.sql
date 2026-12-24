@@ -139,6 +139,21 @@ select is((select status::text || ' ' || coalesce(slot_id::text, 'no time')
   'the pair choose again');
 select ok((select cancelled_at is not null from public.venue_slots where id = pg_temp.t('slot')),
   'the time is off the list');
+
+-- Staff see why, who did it and whose date was on it.
+select set_config('t.history', pg_temp.ask('owner', format(
+  $$ select public.admin_slot_history(%L) $$, pg_temp.t('slot'))), true);
+select is(current_setting('t.history')::jsonb #>> '{cancellations,0,reason}',
+  'Closed for a private party', 'the café''s reason');
+select is(current_setting('t.history')::jsonb #>> '{cancellations,0,by}', 'host@cafe.test',
+  'and who at the café');
+select is((select string_agg(m ->> 'first_name', ' and ') from jsonb_array_elements(
+    current_setting('t.history')::jsonb #> '{dates,0,members}') m), 'Asha and Ravi',
+  'and whose date it was');
+select is(current_setting('t.history')::jsonb #>> '{dates,0,was}', 'booked',
+  'as it stood then');
+select is(pg_temp.ask('host', format($$ select public.admin_slot_history(%L) $$,
+  pg_temp.t('slot'))), 'not_allowed', 'the café is not staff');
 select is((select count(*)::int from public.notifications
   where kind = 'date_changed' and user_id in (pg_temp.t('asha'), pg_temp.t('ravi'))), 2,
   'both are told');
@@ -172,6 +187,34 @@ select matches((select body from public.notifications where kind = 'cafe_date_ca
     and payload ->> 'to_email' = 'books@corner.test'),
   '^The first date of two members at Corner on .* is cancelled\.',
   'a deleted account''s date is cancelled without names');
+
+
+---------------------------------------------------------------------------
+-- Closed for the holidays
+---------------------------------------------------------------------------
+with s as (
+  insert into public.venue_slots (venue_id, starts_at)
+  values (pg_temp.t('venue'), now() + interval '8 days'),
+         (pg_temp.t('venue'), now() + interval '9 days') returning id)
+select count(*) from s;
+select set_config('t.from', ((now() + interval '8 days') at time zone 'Asia/Kolkata')::date::text,
+  true);
+select set_config('t.to', ((now() + interval '9 days') at time zone 'Asia/Kolkata')::date::text,
+  true);
+select is(pg_temp.ask('host', format($$ select public.partner_days_close(%L, %L, 'Holiday') $$,
+  current_setting('t.to'), current_setting('t.from'))), 'invalid_days', 'days in order');
+select is(pg_temp.ask('rival', format($$ select public.partner_days_close(%L, %L,
+    'Closed for the holidays') ->> 'times' $$, current_setting('t.from'),
+  current_setting('t.to'))), '0', 'only its own times');
+select is(pg_temp.ask('host', format($$ select public.partner_days_close(%L, %L,
+    'Closed for the holidays') ->> 'times' $$, current_setting('t.from'),
+  current_setting('t.to'))), '2', 'both days go at once');
+select is((select count(*)::int from public.venue_slots where venue_id = pg_temp.t('venue')
+    and cancelled_at is null and (starts_at at time zone 'Asia/Kolkata')::date
+    between current_setting('t.from')::date and current_setting('t.to')::date), 0,
+  'and nothing is left on sale');
+select is((select count(*)::int from public.ops_alerts where dedupe_key like 'cafe_days:%'), 1,
+  'staff hear of it once');
 
 select * from finish();
 rollback;

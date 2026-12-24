@@ -284,6 +284,7 @@ insert into coverage values
   ('report_notes', 'staff_id', 'staff', null),
   ('staff_claims', 'staff_id', 'staff', null),
   ('support_requests', 'closed_by', 'staff', null),
+  ('moderation_escalations', 'staff_id', 'staff', null),
   ('data_requests', 'requested_by', 'staff', null);
 
 -- Columns that name a person without a foreign key.

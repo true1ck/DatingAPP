@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  holderWords,
+  noShowDecision,
   categoryWords,
   dateStateWords,
   dueWords,
@@ -84,4 +86,34 @@ test("help asked for before a date isn't described as during it", () => {
   assert.equal(startsWords(starts, new Date("2026-12-24T14:00:00Z")), "Started");
   assert.equal(outcomeWords("police"), "Police or emergency services called");
   assert.equal(outcomeWords(null), "Still open");
+});
+
+test("a no-show dispute is worded from the claimant's side, whoever raised it", () => {
+  const divya = { id: "d", first_name: "Divya" };
+  const rohit = { id: "r", first_name: "Rohit" };
+  // Rohit is penalised and raised the report; the claim is Divya's.
+  const said = noShowDecision({
+    reporter: rohit,
+    reported: divya,
+    no_show: { date_id: "x", claimant_id: "d", outcome: "penalty" },
+  });
+  assert.equal(said.claim, "Divya says Rohit didn't turn up.");
+  assert.equal(said.upholdSummary, "Uphold: Rohit didn't come");
+  assert.match(said.upholdEffect, /^Divya's claim stands: Rohit keeps the penalty/);
+  assert.match(said.liftEffect, /applied to Rohit is taken back/);
+
+  const fresh = noShowDecision({
+    reporter: divya,
+    reported: rohit,
+    no_show: { date_id: "x", claimant_id: "d", outcome: "disputed" },
+  });
+  assert.match(fresh.upholdEffect, /Rohit gets no new introductions.*Divya's date pass/s);
+  assert.doesNotMatch(fresh.liftEffect, /taken back/);
+});
+
+test("a report taken by a colleague says which one", () => {
+  const item = { id: "r1", assigned_to: "u2" };
+  assert.equal(holderWords(item, "u1", { r1: "sam@mila.test" }), "sam@mila.test is on it");
+  assert.equal(holderWords(item, "u2", {}), "You're on it");
+  assert.equal(holderWords(item, "u1", {}), "Someone is on it");
 });

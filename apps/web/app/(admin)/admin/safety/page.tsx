@@ -18,12 +18,13 @@ import {
   statusWords,
   telUrl,
   type SafetyItem,
+  holderWords,
 } from "@/lib/admin/safety";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { formatDateTime, waitingFor } from "@/lib/format";
 import { safetyRoles } from "@/lib/roles";
-import { getSafetyQueue } from "@/lib/rpc/safety";
+import { getSafetyHolders, getSafetyQueue } from "@/lib/rpc/safety";
 
 // The open count is in the title, so a tab in the background still shows it.
 export async function generateMetadata(): Promise<Metadata> {
@@ -34,7 +35,15 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const name = (person: { first_name: string | null } | null) => person?.first_name ?? "Unnamed";
 
-function Item({ item, viewer }: { item: SafetyItem; viewer: string }) {
+function Item({
+  item,
+  viewer,
+  holders,
+}: {
+  item: SafetyItem;
+  viewer: string;
+  holders: Record<string, string>;
+}) {
   const incident = item.item === "checkin";
   const open = isOpen(item);
   const href = incident ? `/admin/safety/checkin/${item.id}` : `/admin/safety/${item.id}`;
@@ -52,7 +61,7 @@ function Item({ item, viewer }: { item: SafetyItem; viewer: string }) {
         {!open ? <Badge>Answered late</Badge> : null}
         {open && item.assigned_to ? (
           <Badge tone="strong">
-            {item.assigned_to === viewer ? "You're on it" : "Someone is on it"}
+            {holderWords(item, viewer, holders)}
           </Badge>
         ) : null}
       </div>
@@ -117,6 +126,7 @@ export default async function SafetyPage({ searchParams }: PageProps<"/admin/saf
   const open = items.filter(isOpen);
   const late = open.filter((i) => i.overdue).length;
   const shown = inView(items, view);
+  const holders = await getSafetyHolders();
   const notice = safetyNotice(params.done);
 
   return (
@@ -160,7 +170,12 @@ export default async function SafetyPage({ searchParams }: PageProps<"/admin/saf
       ) : (
         <div className="border-t border-ink">
           {shown.map((item) => (
-            <Item key={`${item.item}-${item.id}`} item={item} viewer={viewer.userId} />
+            <Item
+              key={`${item.item}-${item.id}`}
+              item={item}
+              viewer={viewer.userId}
+              holders={holders}
+            />
           ))}
         </div>
       )}

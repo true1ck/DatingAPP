@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/action-form";
 import { button, input, textLink } from "@/components/button";
-import { Empty, ErrorNotice } from "@/components/notice";
+import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
 import { SubmitButton } from "@/components/submit-button";
@@ -12,11 +12,13 @@ import {
   decisionEffect,
   EDIT_QUEUE_LIMIT,
   editError,
+  flagCategories,
   flagWords,
   itemText,
   itemWords,
   strikeWords,
   type ContextMessage,
+  type ModerationExtra,
   type ModerationItem,
 } from "@/lib/admin/review";
 import { requireStaff } from "@/lib/auth";
@@ -24,7 +26,7 @@ import { rpcCode } from "@/lib/errors";
 import { formatDateTime, waitingFor, words } from "@/lib/format";
 import { hasRole, memberLookupRoles, reviewerRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
-import { moderate } from "./actions";
+import { moderate, queuedToSafety } from "./actions";
 
 export const metadata: Metadata = { title: "Edits and flags" };
 
@@ -57,12 +59,64 @@ function Context({
   );
 }
 
-export default async function EditsPage() {
+/** Hands a queued item to the safety team, with why. */
+function ToSafety({ item }: { item: ModerationItem }) {
+  const id = item.queue_id;
+  return (
+    <div className="max-w-xl">
+      <ActionForm action={queuedToSafety} summary="Send to safety" className="space-y-3">
+        <input type="hidden" name="queue_id" value={id} />
+        <p className="text-sm">
+          {item.item_type === "message" || item.item_type === "note"
+            ? "The words are not delivered, and the safety team decides about the person."
+            : "It stays unapproved and unshown, and the safety team decides about the person. They are not told."}
+        </p>
+        <div>
+          <label htmlFor={`category-${id}`} className="mb-1 block text-xs font-medium text-ink2">
+            What worries you
+          </label>
+          <select id={`category-${id}`} name="category" required defaultValue="" className={input}>
+            <option value="" disabled>
+              Choose one
+            </option>
+            {flagCategories.map((category) => (
+              <option key={category.value} value={category.value}>
+                {category.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor={`note-${id}`} className="mb-1 block text-xs font-medium text-ink2">
+            What you saw
+          </label>
+          <textarea
+            id={`note-${id}`}
+            name="note"
+            required
+            minLength={5}
+            maxLength={500}
+            className={`${input} min-h-20 side:min-h-20`}
+          />
+        </div>
+        <SubmitButton className={button.quiet}>Send to the safety team</SubmitButton>
+      </ActionForm>
+    </div>
+  );
+}
+
+export default async function EditsPage({ searchParams }: PageProps<"/admin/edits">) {
   const viewer = await requireStaff(reviewerRoles);
   const opens = hasRole(viewer.roles, memberLookupRoles);
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("admin_moderation_queue");
+  const [{ data, error }, more, query] = await Promise.all([
+    supabase.rpc("admin_moderation_queue"),
+    supabase.rpc("admin_moderation_extras"),
+    searchParams,
+  ]);
   if (error) return <ErrorNotice>{editError(rpcCode(error))}</ErrorNotice>;
+  if (more.error) return <ErrorNotice>{editError(rpcCode(more.error))}</ErrorNotice>;
+  const extras = more.data as unknown as Record<string, ModerationExtra>;
 
   const items = data as unknown as ModerationItem[];
   const urls = await signedPhotoUrls([
@@ -79,6 +133,7 @@ export default async function EditsPage() {
   return (
     <div className="space-y-6">
       <PageHead context={`${count} waiting, oldest first`} title="Edits and flags" />
+      {query.sent ? <Notice>Sent to the safety team.</Notice> : null}
       {items.length === 0 ? <Empty>Nothing is waiting.</Empty> : null}
 
       <div className={items.length > 0 ? "border-t border-ink" : ""}>
@@ -91,6 +146,8 @@ export default async function EditsPage() {
           const strikes = strikeWords(item);
           const face = item.main_photo_path ? urls.get(item.main_photo_path) : undefined;
           const who = [item.first_name, item.age].filter(Boolean).join(", ");
+          const extra = extras[item.queue_id];
+          const withSafety = extra?.safety === "open";
           return (
             <article
               key={item.queue_id}
@@ -131,6 +188,17 @@ export default async function EditsPage() {
                     messages={item.message_context}
                   />
                 ) : null}
+                {extra?.previous ? (
+                  <div className="max-w-prose border-l border-hairline pl-3 text-sm">
+                    <p className="text-xs text-ink2">
+                      Approved before: {extra.previous.question}
+                    </p>
+                    <p className="break-words whitespace-pre-wrap">{extra.previous.answer}</p>
+                  </div>
+                ) : null}
+                {extra?.question ? (
+                  <p className="text-xs font-medium text-ink2">{extra.question}</p>
+                ) : null}
                 {text ? (
                   <p className="max-w-prose font-serif text-[22px] leading-snug break-words whitespace-pre-wrap">
                     {text}
@@ -151,6 +219,13 @@ export default async function EditsPage() {
                 ) : null}
                 {effect ? <p className="max-w-prose text-xs text-ink2">{effect}</p> : null}
                 {strikes ? <p className="text-sm">{strikes}</p> : null}
+                {extra?.safety ? (
+                  <p className="text-sm font-medium">
+                    {withSafety
+                      ? "With the safety team. It can be approved once they have finished."
+                      : "The safety team has finished with this. Decide it now."}
+                  </p>
+                ) : null}
                 {visible ? null : (
                   <p className="text-sm text-danger">
                     This can&apos;t be shown here, so it can&apos;t be approved.
@@ -176,7 +251,7 @@ export default async function EditsPage() {
                     <SubmitButton
                       name="decision"
                       value="approve"
-                      disabled={!visible}
+                      disabled={!visible || withSafety}
                       className={button.quiet}
                     >
                       Approve
@@ -186,6 +261,7 @@ export default async function EditsPage() {
                     </SubmitButton>
                   </div>
                 </ActionForm>
+                {withSafety ? null : <ToSafety item={item} />}
               </div>
             </article>
           );

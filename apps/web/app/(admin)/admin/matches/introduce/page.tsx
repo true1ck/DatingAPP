@@ -14,12 +14,14 @@ import {
   nameQuery,
   partnersFor,
   peopleIn,
+  wantsWords,
   type MatchRun,
   type MiniProfile,
   type Partner,
   type RunSummary,
   type SwapCandidate,
   type Unmatched,
+  type Wants,
 } from "@/lib/admin/matches";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import { requireStaff } from "@/lib/auth";
@@ -57,19 +59,33 @@ function PersonRow({
   name,
   details,
   extra,
+  wants,
 }: {
   href: ReturnType<To>;
   name: string;
   details: string;
   extra?: string;
+  wants?: Wants;
 }) {
+  const row = (
+    <>
+      <span className="min-w-0 font-medium break-words">{name}</span>
+      <span className="text-sm text-ink2">{[details, wantsWords(wants)].filter(Boolean).join(" · ")}</span>
+      {wants?.problem ? <span className="w-full text-sm text-danger">{wants.problem}</span> : null}
+      {extra ? <span className="ml-auto text-sm text-ink2">{extra}</span> : null}
+    </>
+  );
+  const layout = "flex min-h-11 flex-wrap items-baseline gap-x-3 py-2";
   return (
     <li className="border-b border-hairline">
-      <Link href={href} className="flex min-h-11 flex-wrap items-baseline gap-x-3 py-2 hover:bg-soft">
-        <span className="font-medium">{name}</span>
-        <span className="text-sm text-ink2">{details}</span>
-        {extra ? <span className="ml-auto text-sm text-ink2">{extra}</span> : null}
-      </Link>
+      {wants?.problem ? (
+        // Not offered: the database would refuse them after the notes were written.
+        <div className={layout}>{row}</div>
+      ) : (
+        <Link href={href} className={`${layout} hover:bg-soft`}>
+          {row}
+        </Link>
+      )}
     </li>
   );
 }
@@ -81,12 +97,14 @@ function FindByName({
   found,
   city,
   choose,
+  wants,
 }: {
   hidden: Query;
   name: string | null;
   found: MiniProfile[] | null;
   city: string;
   choose: (id: string) => ReturnType<To>;
+  wants: Record<string, Wants>;
 }) {
   return (
     <div className="space-y-2">
@@ -128,6 +146,7 @@ function FindByName({
                     href={choose(member.id)}
                     name={member.first_name}
                     details={about(member)}
+                    wants={wants[member.id]}
                   />
                 ))}
               </ul>
@@ -226,6 +245,33 @@ export default async function IntroducePage({
     waiting = unmatched.data as unknown as Unmatched[];
   }
 
+  // Everyone this member could be introduced to, with or without a run.
+  let suggested: MiniProfile[] = [];
+  if (first && !second) {
+    const asked = await supabase.rpc("admin_hand_candidates", { user_id: first.id });
+    if (asked.error) return <ErrorNotice>{matchError(rpcCode(asked.error))}</ErrorNotice>;
+    const listed = new Set(partners.map((p) => p.member.id));
+    suggested = (asked.data as unknown as MiniProfile[]).filter((m) => !listed.has(m.id));
+  }
+  const shownIds = [
+    ...(second && first ? [first, second.member] : []),
+    ...partners.map((p) => p.member),
+    ...suggested,
+    ...(found ?? []),
+    ...waiting,
+    ...(first ? [] : people.map((p) => p.member)),
+  ].map((m) => m.id);
+  const told = await supabase.rpc("admin_match_wants", {
+    user_ids: [...new Set(shownIds)],
+    with_id: first?.id,
+  });
+  if (told.error) return <ErrorNotice>{matchError(rpcCode(told.error))}</ErrorNotice>;
+  const wants = told.data as unknown as Record<string, Wants>;
+  const problem = first && second ? wants[second.member.id]?.problem : null;
+  // Those who could meet first.
+  const fit = (id: string) => (wants[id]?.problem ? 1 : 0);
+  partners = [...partners].sort((a, b) => fit(a.member.id) - fit(b.member.id));
+
   const base: Query = { city: city.code, ...(runId ? { run: runId } : {}) };
   const to: To = (query) => ({ pathname: "/admin/matches/introduce", query: { ...base, ...query } });
   const urls =
@@ -308,6 +354,7 @@ export default async function IntroducePage({
             found={found}
             city={city.name}
             choose={(id) => to({ a: id })}
+            wants={wants}
           />
           {waiting.length > 0 ? (
             <>
@@ -319,6 +366,7 @@ export default async function IntroducePage({
                     href={to({ a: member.id })}
                     name={member.first_name}
                     details={[member.age, words(member.gender), member.area ?? "no area"].join(" · ")}
+                    wants={wants[member.id]}
                     extra={
                       member.last_intro_at
                         ? `last introduced ${formatDate(member.last_intro_at)}`
@@ -338,6 +386,7 @@ export default async function IntroducePage({
                   href={to({ a: person.member.id })}
                   name={person.member.first_name}
                   details={about(person.member)}
+                  wants={wants[person.member.id]}
                 />
               ))}
             </ul>
@@ -351,7 +400,7 @@ export default async function IntroducePage({
             Who should meet {first.first_name}?
           </h2>
           <p className="text-sm">
-            {first.first_name} · {about(first)} ·{" "}
+            {first.first_name} · {about(first)} · {wantsWords(wants[first.id])} ·{" "}
             <Link href={to({})} className={textLink}>
               Choose someone else
             </Link>
@@ -362,7 +411,24 @@ export default async function IntroducePage({
             found={found}
             city={city.name}
             choose={(id) => to({ a: first.id, b: id })}
+            wants={wants}
           />
+          {suggested.length > 0 ? (
+            <>
+              <p className={listName}>Could be introduced, longest without one first</p>
+              <ul aria-label="Could be introduced" className="border-t border-ink">
+                {suggested.map((member) => (
+                  <PersonRow
+                    key={member.id}
+                    href={to({ a: first.id, b: member.id })}
+                    name={member.first_name}
+                    details={about(member)}
+                    wants={wants[member.id]}
+                  />
+                ))}
+              </ul>
+            </>
+          ) : null}
           {partners.length > 0 ? <p className={listName}>From the run</p> : null}
           {partners.length > 0 ? (
             <ul aria-label="From the run" className="border-t border-ink">
@@ -373,6 +439,7 @@ export default async function IntroducePage({
                   name={partner.member.first_name}
                   details={about(partner.member)}
                   extra={scoreWords(partner)}
+                  wants={wants[partner.member.id]}
                 />
               ))}
             </ul>
@@ -391,10 +458,18 @@ export default async function IntroducePage({
               Choose someone else
             </Link>
           </p>
+          {problem ? <ErrorNotice>{problem} They can&apos;t be introduced.</ErrorNotice> : null}
           <div className="grid gap-6 border-t border-ink pt-3 wide:grid-cols-2">
-            <ProfileCard member={first} url={urls.get(first.photo_path ?? "")} />
-            <ProfileCard member={second.member} url={urls.get(second.member.photo_path ?? "")} />
+            <div className="space-y-2">
+              <ProfileCard member={first} url={urls.get(first.photo_path ?? "")} />
+              <p className="text-sm text-ink2">{wantsWords(wants[first.id])}</p>
+            </div>
+            <div className="space-y-2">
+              <ProfileCard member={second.member} url={urls.get(second.member.photo_path ?? "")} />
+              <p className="text-sm text-ink2">{wantsWords(wants[second.member.id])}</p>
+            </div>
           </div>
+          {problem ? null : (
           <ActionForm key={`${first.id}:${second.member.id}`} action={createIntro} className="max-w-xl">
             <input type="hidden" name="city" value={city.code} />
             <input type="hidden" name="run" value={runId ?? ""} />
@@ -420,6 +495,7 @@ export default async function IntroducePage({
             </label>
             <SubmitButton className={button.primary}>Send introduction</SubmitButton>
           </ActionForm>
+          )}
         </section>
       ) : null}
     </div>

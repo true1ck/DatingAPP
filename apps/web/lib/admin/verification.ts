@@ -155,6 +155,8 @@ export function readPass(data: FormData, today: string, minAge: number): Read {
     return { ok: false, code: "face_required", field: "face_matches" };
   }
   const name = text(data, "legal_name");
+  // An ID number typed here would be kept in full.
+  if (/\p{Nd}/u.test(name)) return { ok: false, code: "name_digits", field: "legal_name" };
   // Compared with what they give on their profile; anything else is left out.
   const gender = text(data, "doc_gender");
   return {
@@ -198,6 +200,9 @@ const messages: ErrorTable = {
   not_pending: "This check isn't waiting for a call any more. Someone else may have decided it.",
   not_allowed: "Your role can't do this, or it is your own check.",
   too_long: "Keep the note under 500 characters.",
+  name_digits: "A name has no digits. Never write an ID number there.",
+  id_number:
+    "That looks like a whole ID number. Leave it out: only the last four characters are kept.",
   already_claimed: "A colleague is calling this person. Take it over only if they aren't.",
   just_recorded: "A missed call was recorded a moment ago. Reload to see it.",
 };

@@ -33,6 +33,8 @@ export const adminSections = [
   { href: "/admin/data-requests", label: "Data requests", roles: privacy },
   { href: "/admin/config", label: "Settings", roles: ["owner"] },
   { href: "/admin/staff", label: "Staff", roles: ["owner"] },
+  // Each of them for their own account.
+  { href: "/admin/mfa", label: "Two-step sign-in", roles: anyRole },
 ] as const;
 
 export function hasRole(roles: readonly StaffRole[], allowed: readonly StaffRole[]): boolean {
@@ -70,4 +72,27 @@ export const eventRoles = events;
 
 export function adminMenu(roles: readonly StaffRole[]) {
   return adminSections.filter((section) => hasRole(roles, section.roles));
+}
+
+/** What `/no-access` says to someone signed in who opened the wrong half. */
+export function noAccess(viewer: { roles: readonly StaffRole[]; partner: boolean }): {
+  say: string;
+  home: { href: string; label: string } | null;
+} {
+  if (viewer.partner && viewer.roles.length === 0) {
+    return {
+      say: "This part is for Mila staff.",
+      home: { href: "/partner", label: "Go to your partner pages" },
+    };
+  }
+  if (viewer.roles.length > 0 && !viewer.partner) {
+    return {
+      say: "This part is for partners.",
+      home: { href: "/admin", label: "Go to the admin tool" },
+    };
+  }
+  return {
+    say: "This account isn't set up for the partner dashboard or the admin tool.",
+    home: null,
+  };
 }

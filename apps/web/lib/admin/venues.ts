@@ -297,3 +297,30 @@ export function cancelEffect(booked: number): string {
   const both = booked === 1 ? "Both people are" : "Everyone on them is";
   return `${plural(booked, "date")} ${booked === 1 ? "is" : "are"} on this time, booked or being booked. ${both} told, anything paid is refunded in full, and they're offered other times. Those dates don't come back to this one.`;
 }
+
+/** What `admin_slot_history` says about a time that was taken off sale. */
+export type SlotHistory = {
+  cancellations: {
+    at: string;
+    by_kind: string;
+    by: string | null;
+    reason: string | null;
+    dates_moved: number | null;
+  }[];
+  dates: {
+    date_id: string;
+    /** How far the date had got with this time. */
+    was: string;
+    members: { id: string; first_name: string | null }[];
+  }[];
+};
+
+export function cancelledBy(cancellation: { by_kind: string; by: string | null }): string {
+  const who = cancellation.by_kind === "partner" ? "the café" : "staff";
+  return cancellation.by ? `${who} (${cancellation.by})` : who;
+}
+
+export function heldWords(was: string): string {
+  if (was === "booked") return "booked";
+  return was === "pending_payment" ? "waiting for payment" : "being chosen";
+}

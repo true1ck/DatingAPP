@@ -152,3 +152,13 @@ test("the gender on the ID is sent only when it is one the profile can be compar
   assert.equal(args("other"), undefined);
   assert.match(verificationError("already_claimed")!, /colleague is calling/);
 });
+
+test("a name never carries a number to the database", () => {
+  assert.deepEqual(readPass(form({ ...good, legal_name: "Arvind 1234 5678 9012" }), today, 21), {
+    ok: false,
+    code: "name_digits",
+    field: "legal_name",
+  });
+  assert.equal(readPass(form({ ...good, legal_name: "अरविंद १२३४" }), today, 21).ok, false);
+  assert.match(verificationError("id_number")!, /last four/);
+});

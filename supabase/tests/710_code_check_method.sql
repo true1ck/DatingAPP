@@ -39,6 +39,29 @@ select is(public.check_code(current_setting('t.invite')) ->> 'kind', 'invite',
 select is(pg_temp.counted(), 1, 'and the wrong one is counted');
 
 ---------------------------------------------------------------------------
+-- A cancelled event's code says what was cancelled
+---------------------------------------------------------------------------
+with p as (
+  insert into public.partners (name, kind, city_code, contact_email)
+  values ('Run Club', 'run_club', 'blr', 'run@codes.test') returning id)
+select set_config('t.partner', id::text, true) from p;
+with e as (
+  insert into public.events (partner_id, city_code, title, starts_at, ends_at, capacity,
+    approved_at, cancelled_at)
+  values (current_setting('t.partner')::uuid, 'blr', 'Sunrise Run', now() + interval '1 day',
+    now() + interval '2 days', 10, now(), now()) returning id)
+select set_config('t.event', id::text, true) from e;
+insert into public.partner_codes (code, partner_id, event_id, is_active)
+values ('GONE1234', current_setting('t.partner')::uuid, current_setting('t.event')::uuid, false),
+       ('OFFNOW12', current_setting('t.partner')::uuid, null, false);
+select is(public.check_code('GONE1234') ->> 'message', 'code_expired',
+  'the answer the app reads is unchanged');
+select is(public.check_code('GONE1234') #>> '{cancelled_event,title}', 'Sunrise Run',
+  'and it says what was cancelled');
+select ok(not public.check_code('OFFNOW12') ? 'cancelled_event',
+  'a code switched off for another reason says nothing more');
+
+---------------------------------------------------------------------------
 -- Redeeming is a write from its first step
 ---------------------------------------------------------------------------
 create function pg_temp.read_only_redeem(p_code text) returns text language plpgsql as $$

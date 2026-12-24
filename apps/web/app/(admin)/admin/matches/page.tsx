@@ -57,7 +57,7 @@ function Where({ city, run, page }: { city: string; run?: string; page: number }
 function Fit({ name, score, parts }: { name: string; score: number | null; parts?: Record<string, number> }) {
   const detail = formatParts(parts);
   return (
-    <p className="text-xs text-ink2">
+    <p className="text-xs break-words text-ink2">
       Fit for {name}: {score ?? "not scored"}
       {detail ? ` (${detail})` : ""}
     </p>
@@ -345,7 +345,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
                     <Thumb url={urls.get(p.a.photo_path ?? "")} />
                     <Thumb url={urls.get(p.b.photo_path ?? "")} />
                   </span>
-                  <h2 className="min-w-0 flex-1 font-serif text-[24px] leading-tight">
+                  <h2 className="min-w-0 flex-1 font-serif text-[24px] leading-tight break-words">
                     {p.a.first_name} and {p.b.first_name} · {p.status}
                     <span
                       className={`block font-sans text-xs ${(p.final ?? 1) < 0.7 ? "text-accent-text" : "text-ink2"}`}
@@ -434,7 +434,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
                           <input type="hidden" name="intro_id" value={p.intro_id} />
                           <input type="hidden" name="keep_id" value={keep} />
                           <input type="hidden" name="swap_with" value={c.member.id} />
-                          <span className="min-w-0 flex-1 text-sm">
+                          <span className="min-w-0 flex-1 text-sm break-words">
                             {c.member.first_name}, {c.member.age} · {c.member.area ?? "no area"} ·
                             score {c.final}
                             {c.at_cap ? " · already at this week's limit" : ""}

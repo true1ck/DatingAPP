@@ -129,6 +129,8 @@ export function PassForm({ verificationId, today, minAge }: Props) {
           name="legal_name"
           maxLength={120}
           autoComplete="off"
+          pattern="[^0-9]*"
+          title="A name has no digits. Never write an ID number here."
           className={input}
         />
       </div>

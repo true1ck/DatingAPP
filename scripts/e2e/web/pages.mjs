@@ -124,6 +124,24 @@ async function publicPages() {
   const home = await page.getByRole("main").innerText();
   check("the home page names the open cities", /Open now in Bengaluru/.test(home), home);
   check("and says what it costs", /Free at present\./.test(home), home);
+  // With the date pass switched on, the legal texts say the price too.
+  const switched = psql(`select value from public.app_config where key = 'payments_enabled'`);
+  const keys = psql(`select value from public.app_config where key = 'payments_keys_present'`);
+  psql(`update public.app_config set value = 'true'
+        where key in ('payments_enabled', 'payments_keys_present')`);
+  try {
+    for (const path of ["/", "/terms", "/refunds"]) {
+      await page.goto(`${web}${path}`);
+      const text = await page.getByRole("main").innerText();
+      check(`${path} says the pass costs ₹399 and women aren't charged`,
+        /₹399/.test(text) && /[Ww]omen are not charged/.test(text) && !/free at present/i.test(text),
+        text.slice(0, 600));
+    }
+  } finally {
+    psql(`update public.app_config set value = '${switched}' where key = 'payments_enabled';
+          update public.app_config set value = '${keys}' where key = 'payments_keys_present'`);
+  }
+  await page.goto(`${web}/`);
   await page.getByRole("navigation", { name: "Legal" })
     .getByRole("link", { name: "For cafés and hosts" }).click();
   await page.waitForURL(/\/cafes$/);
@@ -254,16 +272,29 @@ async function deleteAccount() {
   await alert.waitFor();
   check("a number that isn't one is refused", /10 digit/.test(await alert.innerText()), await alert.innerText());
 
-  // A number with no account is not told apart.
-  await number.fill(UNKNOWN.slice(2));
-  await send.click();
-  await step("Enter the code").waitFor();
-  check("a number with no account reads the same", (await alert.innerText()) === "", await alert.innerText());
-  await page.getByRole("button", { name: "Use another number" }).click();
-
-  await number.fill(`${LEAVER.slice(2, 7)} ${LEAVER.slice(7)}`);
-  await send.click();
-  await step("Enter the code").waitFor();
+  // A number with no account is not told apart, however soon it is asked again.
+  const toAuth = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/auth/v1/otp")) toAuth.push(request.url());
+  });
+  const again = page.getByRole("button", { name: "Use another number" });
+  const asked = async (digits) => {
+    await number.fill(digits);
+    const answered = page.waitForResponse((r) => r.url().endsWith("/delete-account/code"));
+    await send.click();
+    const response = await answered;
+    await step("Enter the code").waitFor();
+    return [response.status(), await response.text(), await alert.innerText()].join("|");
+  };
+  const stranger = [await asked(UNKNOWN.slice(2))];
+  await again.click();
+  stranger.push(await asked(UNKNOWN.slice(2)));
+  await again.click();
+  const member = [await asked(`${LEAVER.slice(2, 7)} ${LEAVER.slice(7)}`)];
+  await again.click();
+  member.push(await asked(LEAVER.slice(2)));
+  check("a number with no account reads the same", stranger.join() === member.join(), { stranger, member });
+  check("the browser never asks Auth for a code itself", toAuth.length === 0, toAuth);
   const code = page.getByLabel("Code from the text message");
   const sent = await smsCode(`+${LEAVER}`);
   await code.fill(sent === "000000" ? "111111" : "000000");
@@ -308,7 +339,7 @@ async function owner() {
     "with every section",
     menu.join() ===
       "Overview,Safety,Identity checks,Support,Members,Waiting list,Payments,Match review,Profile review," +
-        "Edits and flags,Events,Venues,Partners,Numbers,Data requests,Settings,Staff",
+        "Edits and flags,Events,Venues,Partners,Numbers,Data requests,Settings,Staff,Two-step sign-in",
     menu,
   );
   const cookies = await context.cookies();
@@ -421,7 +452,7 @@ async function support() {
   const menu = await menuLinks(page);
   check(
     "support staff see the inbox, members, payments, numbers and data requests",
-    menu.join() === "Overview,Support,Members,Waiting list,Payments,Numbers,Data requests",
+    menu.join() === "Overview,Support,Members,Waiting list,Payments,Numbers,Data requests,Two-step sign-in",
     menu,
   );
   await look(page, "admin-overview-support");
@@ -438,6 +469,8 @@ async function support() {
       (await menuLinks(page)).length > 0, page.url());
   await page.goto(`${web}/partner`);
   check("and have no partner area", new URL(page.url()).pathname === "/no-access", page.url());
+  check("told it is for partners, with the way back",
+    (await page.getByRole("link", { name: "Go to the admin tool" }).count()) === 1, page.url());
   await context.close();
 }
 
@@ -451,6 +484,8 @@ async function partner() {
     const at = new URL(page.url()).pathname;
     check(`a partner can't open ${path}`, at === "/no-access", at);
   }
+  check("told it is for staff, with the way back",
+    (await page.getByRole("link", { name: "Go to your partner pages" }).count()) === 1, page.url());
   check("partner pages: nothing blocked by the script policy", blocked.length === 0, blocked);
   await context.close();
 }

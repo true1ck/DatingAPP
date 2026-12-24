@@ -7,7 +7,7 @@ import {
   canLift,
   noShowWords,
   paiseFrom,
-  refundable,
+  shownState,
   stateWords,
 } from "./members.ts";
 
@@ -18,13 +18,6 @@ test("rupees typed by a person become paise, or nothing", () => {
   for (const bad of ["", "0", "-5", "1,000", "39.999", "abc", "1e3"]) {
     assert.equal(paiseFrom(bad), null, bad);
   }
-});
-
-test("only captured money can be returned", () => {
-  assert.equal(refundable("captured"), true);
-  assert.equal(refundable("partially_refunded"), true);
-  assert.equal(refundable("refunded"), false);
-  assert.equal(refundable("created"), false);
 });
 
 test("states and history read as words", () => {
@@ -51,5 +44,16 @@ test("only a no-show that stands can be taken back", () => {
   assert.equal(canLift({ outcome: "disputed" }), false);
   assert.match(noShowWords("disputed"), /safety/);
   assert.equal(auditWords("penalty_lifted"), "No-show penalty taken back");
+  assert.equal(
+    auditWords("penalty_lifted", { note: "a", date_id: "d1" }),
+    "No-show penalty taken back",
+  );
+  assert.equal(auditWords("penalty_lifted", { note: "a", date_id: null }), "Booking pause lifted");
   assert.equal(auditWords("member_deletion_ordered"), "Account deletion ordered");
+});
+
+test("a suspended or refused member is not also called active", () => {
+  assert.equal(shownState({ state: "active" }), "Active");
+  assert.equal(shownState({ state: "active", suspended: true }), null);
+  assert.equal(shownState({ state: "rejected", refused: true }), null);
 });

@@ -15,23 +15,13 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
-// The counter behind the lock on wrong codes, under keys of its own. Its window
-// of 60 seconds counts the current and the previous minute.
-const attempt = (key: string, limit: number) =>
-  rpc<boolean>("auth_attempt", { p_key: key, p_limit: limit, p_window_seconds: 60 });
-
 const deps: OtpDeps = {
   // SUPABASE_URL is the gateway inside the network, which doesn't rewrite.
   authUrl: `${requireEnv("SUPABASE_URL")}/auth/v1/otp`,
-  mark: async (key) => {
-    await attempt(key, 1_000_000);
-  },
-  marked: async (key) => {
-    // A limit of one refuses a marked number. Otherwise the try is given back.
-    if (!(await attempt(key, 1))) return true;
-    await rpc("auth_attempt_settle", { p_key: key, p_outcome: "unknown" });
-    return false;
-  },
+  // The counter behind the lock on wrong codes, under keys of its own.
+  attempt: (key, limit, windowSeconds) =>
+    rpc("auth_attempt", { p_key: key, p_limit: limit, p_window_seconds: windowSeconds }),
+  giveBack: (key) => rpc("auth_attempt_settle", { p_key: key, p_outcome: "unknown" }),
   hash: (value) => hmacHex(requireEnv("PHONE_HASH_SECRET"), `otp:${value}`),
   fetch,
   later: (work) => EdgeRuntime.waitUntil(work),

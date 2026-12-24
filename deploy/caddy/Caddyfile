@@ -233,8 +233,18 @@
 		import no_traversal
 		redir /app /app/
 
-		# Each view of a code's page looks the code up.
+		# Each view of a code's page looks the code up, and /delete-account
+		# may ask for a text only now and then.
 		rate_limit {
+			zone delete_code {
+				match {
+					method POST
+					path /delete-account/code
+				}
+				key {client_ip}
+				events 10
+				window 1m
+			}
 			zone code_pages {
 				match {
 					path /i/* /p/* /e/*

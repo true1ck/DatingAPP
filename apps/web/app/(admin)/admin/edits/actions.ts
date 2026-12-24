@@ -25,3 +25,22 @@ export async function moderate(_: FormState, formData: FormData): Promise<FormSt
   revalidatePath("/admin/edits");
   redirect("/admin/edits");
 }
+
+/** For what approving or refusing can't put right: the safety team decides about the person. */
+export async function queuedToSafety(_: FormState, formData: FormData): Promise<FormState> {
+  await requireStaff(reviewerRoles);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_moderate_to_safety", {
+    queue_id: String(formData.get("queue_id")),
+    category: String(formData.get("category") ?? ""),
+    note: String(formData.get("note") ?? ""),
+  });
+  if (error) {
+    const code = rpcCode(error);
+    return code === "reason_required"
+      ? { error: "Say what you saw, in 5 to 500 characters.", fields: ["note"] }
+      : { error: editError(code)! };
+  }
+  revalidatePath("/admin/edits");
+  redirect("/admin/edits?sent=1");
+}

@@ -9,6 +9,7 @@ import { ReasonForm } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
 import { SupportThread } from "@/components/support-thread";
 import { dueWords, telUrl } from "@/lib/admin/safety";
+import { shownState } from "@/lib/admin/members";
 import {
   inSupportView,
   mayCloseUnanswered,
@@ -22,7 +23,7 @@ import {
 } from "@/lib/admin/support";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
-import { formatDateTime, waitingFor, words } from "@/lib/format";
+import { formatDateTime, waitingFor } from "@/lib/format";
 import { supportRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { claimMessage, closeMessage } from "./actions";
@@ -75,7 +76,7 @@ function Message({ item, view, viewer }: { item: SupportItem; view: SupportView;
           <Link href={`/admin/members/${member.id}`} className={textLink} aria-describedby={headingId}>
             Member page
           </Link>
-          <span className="text-ink2">{words(member.state)}</span>
+          <span className="text-ink2">{shownState(member)}</span>
           {member.phone_e164 ? (
             <a href={telUrl(member.phone_e164)} className={textLink}>
               {member.phone_e164}

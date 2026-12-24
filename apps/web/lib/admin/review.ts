@@ -48,6 +48,16 @@ export type ReviewProfile = {
   claim: Claim;
 };
 
+/** What `admin_moderation_extras` adds about a queued item. */
+export type ModerationExtra = {
+  /** The question a prompt answer is to. */
+  question: string | null;
+  /** What an edited answer said when it was last approved. */
+  previous: { question: string; answer: string } | null;
+  /** Whether the safety team has been asked, and if their report is still open. */
+  safety: "open" | "closed" | null;
+};
+
 export type ModerationItem = {
   queue_id: string;
   item_type: string;
@@ -89,6 +99,7 @@ export const PROFILE_QUEUE_LIMIT = 50;
 export const EDIT_QUEUE_LIMIT = 100;
 
 const messages: ErrorTable = {
+  not_allowed: "Your role can't do this.",
   need_3_photos: "Fewer than 3 photos are approved. Ask for changes instead.",
   need_3_prompts: "Fewer than 3 prompts are approved. Ask for changes instead.",
   reason_required: "Say what needs to change, in 5 to 500 characters.",

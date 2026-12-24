@@ -5,8 +5,8 @@ import { intentWords } from "@/lib/admin/review";
 /** A member as a reviewer compares them. */
 export function ProfileCard({ member, url }: { member: MiniProfile; url?: string }) {
   return (
-    <div className="space-y-3">
-      <h3 className="font-serif text-[24px] leading-tight">
+    <div className="min-w-0 space-y-3">
+      <h3 className="font-serif text-[24px] leading-tight break-words">
         {member.first_name}, {member.age} · {member.gender} · {member.area ?? "no area"}
       </h3>
       <p className="text-sm">

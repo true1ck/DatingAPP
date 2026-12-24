@@ -547,3 +547,8 @@ import_map = "./functions/deno.json"
 [functions.hard-delete]
 verify_jwt = false
 import_map = "./functions/deno.json"
+
+# Owners, from the web server only: not published by the front door.
+[functions.admin-unblock-phone]
+verify_jwt = false
+import_map = "./functions/deno.json"

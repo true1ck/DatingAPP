@@ -11,6 +11,7 @@ import { PageHead } from "@/components/page-head";
 import { labelText } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
 import {
+  holderWords,
   categoryWords,
   checkinOutcomes,
   dueWords,
@@ -32,7 +33,7 @@ import { rpcCode } from "@/lib/errors";
 import { formatDateTime, waitingFor, words } from "@/lib/format";
 import { safetyRoles } from "@/lib/roles";
 import { getPublicConfig } from "@/lib/rpc/public";
-import { getSafetyQueue } from "@/lib/rpc/safety";
+import { getSafetyHolders, getSafetyQueue } from "@/lib/rpc/safety";
 import { createClient } from "@/lib/supabase/server";
 import { claimIncident, resolveCheckin } from "../../actions";
 
@@ -125,6 +126,7 @@ export default async function IncidentPage({
   const open = isOpen(item);
   const emergency = config?.emergency_number || "112";
   const mine = item.assigned_to === viewer.userId;
+  const holders = await getSafetyHolders();
   const notice = safetyNotice(done);
   const problem = safetyError(code);
 
@@ -141,7 +143,7 @@ export default async function IncidentPage({
           {open && item.overdue ? <Badge tone="urgent">Past its time</Badge> : null}
           {!open ? <Badge>Answered late</Badge> : null}
           {item.assigned_to ? (
-            <Badge tone="strong">{mine ? "You're on it" : "Someone is on it"}</Badge>
+            <Badge tone="strong">{holderWords(item, viewer.userId, holders)}</Badge>
           ) : null}
           <span className="text-xs text-ink2">
             Opened {waitingFor(item.opened_at)} ago{open ? ` · ${dueWords(item.respond_by)}` : ""}

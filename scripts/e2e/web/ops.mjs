@@ -224,6 +224,14 @@ async function cancel(page, venueId) {
                       where s.id = '${slot}' and d.intro_id in (select id from public.introductions where a_id in ${MINE})`);
   check("the time is cancelled and the date is choosing again", state === "true,0,pending_slot,true", state);
 
+  await page.goto(`${web}/admin/venues/${venueId}?slot=${slot}#time`);
+  const after = await page.getByRole("region", { name: /,/ }).innerText();
+  check(
+    "and afterwards says why it was cancelled and whose date was on it",
+    after.includes("The café is closed for repairs") && /by staff/.test(after) && /· booked/.test(after),
+    after,
+  );
+
   // Closing a café is a tick box on the same page.
   await page.getByLabel("Open for dates").uncheck();
   await page.getByRole("button", { name: "Save changes" }).click();
@@ -286,6 +294,11 @@ async function twoPairs() {
 async function handPick(page) {
   reset();
   const people = await twoPairs();
+  // A long one-word name must wrap, not push the page sideways.
+  psql(`update public.profiles set first_name = 'Venkatanarasimharajuvaripeta' where id = '${people.Dev}'`);
+  await page.goto(`${web}/admin/matches?city=pnq`);
+  await look(page, "matches-long-name");
+  psql(`update public.profiles set first_name = 'Dev' where id = '${people.Dev}'`);
   await page.goto(`${web}/admin/matches?city=pnq`);
   await page.getByRole("link", { name: "Introduce by hand" }).click();
   await page.waitForURL(/introduce/);
@@ -293,6 +306,13 @@ async function handPick(page) {
   await page.waitForURL(/a=/);
   const second = page.getByRole("region", { name: "Who should meet Anika?" });
   const listed = await second.innerText();
+  check("each with who they want to meet", /wants women/.test(listed), listed);
+  check(
+    "someone who couldn't meet them is not offered",
+    (await second.getByRole("link", { name: /^Chitra/ }).count()) === 0 &&
+      /aren't looking to meet each other/.test(listed),
+    listed,
+  );
   check(
     "the second person is chosen from those not already paired with the first",
     /Dev[^]*score 0\.7/.test(listed) && /Chitra/.test(listed) && !/Bharat/.test(listed),
@@ -321,15 +341,17 @@ async function handPick(page) {
   const intro = psql(`select source || ',' || status from public.introductions where a_id = '${a}' and b_id = '${b}'`);
   check("the introduction is made and sent at once", intro === "manual,sent", intro);
 
-  // The database's own rules are shown in its words.
+  // The database's own rules are shown in its words, before anything is written.
   await page.goto(`${web}/admin/matches/introduce?city=pnq&a=${people.Anika}&b=${people.Chitra}`);
-  await page.getByLabel("Note Anika will see").fill("A note.");
-  await page.getByLabel("Note Chitra will see").fill("A note.");
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Send introduction" }).click();
-  await alert.waitFor();
-  const why = await alert.innerText();
+  const why = await page.getByRole("main").getByRole("alert").innerText();
   check("a pair that breaks a rule says which", /aren't looking to meet each other/.test(why), why);
+  check(
+    "and offers no notes to write",
+    (await page.getByRole("button", { name: "Send introduction" }).count()) === 0,
+    page.url(),
+  );
+  const compared = await page.getByRole("main").innerText();
+  check("with who each of them wants to meet", /wants men/.test(compared), compared);
   await page.goto(`${web}/admin/matches/introduce?city=pnq`);
   await page.getByLabel("Find any member by first name").fill("Chit");
   await page.getByRole("button", { name: "Find" }).click();
@@ -443,10 +465,18 @@ async function moderation(page) {
   await other.waitFor({ state: "detached" });
   const decided = psql(`select status from public.moderation_queue where item_id = '${ids.two}'`);
   check("rejecting keeps it hidden", held(ids.two) === "t" && decided === "rejected", decided);
-  await card("My cousin").getByLabel(/Reason/).fill("Asking for money");
-  await card("My cousin").getByRole("button", { name: "Reject" }).click();
+  const cousin = card("My cousin");
+  await cousin.getByText("Send to safety", { exact: true }).click();
+  await cousin.getByLabel("What worries you").selectOption("scam");
+  await cousin.getByLabel("What you saw").fill("Asking for money");
+  await cousin.getByRole("button", { name: "Send to the safety team" }).click();
+  await page.waitForURL(/sent=1/);
   await card("My cousin").waitFor({ state: "detached" });
-  check("rejecting a delivered message takes it out", held(ids.seen) === "t", held(ids.seen));
+  const reported = psql(`select r.context_type || ' ' || r.priority from public.reports r
+    join public.messages m on m.conversation_id = r.context_id
+    where m.id = '${ids.seen}' and r.reporter_id is null`);
+  check("a worrying message goes to the safety team", reported === "chat p1", reported);
+  check("and a delivered one is taken out of the chat", held(ids.seen) === "t", held(ids.seen));
 }
 
 // The engine for the test run: the same one the matching check starts.

@@ -1239,6 +1239,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"moderation_escalations": {
+                  Row: {
+                    "created_at": string,"queue_id": string,"report_id": string,"staff_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"queue_id": string,"report_id": string,"staff_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"queue_id"?: string,"report_id"?: string,"staff_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "moderation_escalations_queue_id_fkey"
+      columns: ["queue_id"]
+isOneToOne: true
+      referencedRelation: "moderation_queue"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_escalations_report_id_fkey"
+      columns: ["report_id"]
+isOneToOne: false
+      referencedRelation: "reports"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"moderation_queue": {
                   Row: {
                     "auto_labels": Json | null,"created_at": string,"decided_at": string | null,"decided_by": string | null,"id": string,"item_id": string,"item_type": string,"reason": string,"status": Database["public"]['Enums']["moderation_status"],"user_id": string | null
@@ -1797,6 +1823,32 @@ isOneToOne: false
       referencedColumns: ["code"]
     }
                   ]
+                },"prompt_previous": {
+                  Row: {
+                    "answer": string,"profile_prompt_id": string,"prompt_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer": string,"profile_prompt_id": string,"prompt_id": string
+                  }
+                  Update: {
+                    "answer"?: string,"profile_prompt_id"?: string,"prompt_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "prompt_previous_profile_prompt_id_fkey"
+      columns: ["profile_prompt_id"]
+isOneToOne: true
+      referencedRelation: "profile_prompts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prompt_previous_prompt_id_fkey"
+      columns: ["prompt_id"]
+isOneToOne: false
+      referencedRelation: "prompts"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"prompts": {
                   Row: {
                     "category": string,"id": string,"is_active": boolean,"question": string,"sort": number
@@ -2007,6 +2059,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"slot_withdrawals": {
+                  Row: {
+                    "date_id": string,"slot_id": string,"was": Database["public"]['Enums']["date_status"],"withdrawn_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "date_id": string,"slot_id": string,"was": Database["public"]['Enums']["date_status"],"withdrawn_at"?: string
+                  }
+                  Update: {
+                    "date_id"?: string,"slot_id"?: string,"was"?: Database["public"]['Enums']["date_status"],"withdrawn_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "slot_withdrawals_date_id_fkey"
+      columns: ["date_id"]
+isOneToOne: false
+      referencedRelation: "dates"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "slot_withdrawals_date_id_fkey"
+      columns: ["date_id"]
+isOneToOne: false
+      referencedRelation: "kpi_intros"
+      referencedColumns: ["date_id"]
+    },{
+      foreignKeyName: "slot_withdrawals_slot_id_fkey"
+      columns: ["slot_id"]
+isOneToOne: false
+      referencedRelation: "venue_slots"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"sms_sends": {
                   Row: {
                     "created_at": string,"id": string,"ip_hash": string | null,"member": boolean,"ok": boolean | null,"provider": string
@@ -2091,14 +2175,14 @@ isOneToOne: false
                   ]
                 },"support_requests": {
                   Row: {
-                    "close_note": string | null,"closed_at": string | null,"closed_by": string | null,"created_at": string,"id": string,"message": string,"reference": string,"replied_at": string | null,"respond_by": string | null,"status": string,"topic": string,"user_id": string | null
+                    "close_note": string | null,"closed_at": string | null,"closed_by": string | null,"created_at": string,"id": string,"message": string,"reference": string,"replied_at": string | null,"respond_by": string | null,"safety_matter": boolean,"status": string,"topic": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "close_note"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"id"?: string,"message": string,"reference": string,"replied_at"?: string | null,"respond_by"?: string | null,"status"?: string,"topic": string,"user_id"?: string | null
+                    "close_note"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"id"?: string,"message": string,"reference": string,"replied_at"?: string | null,"respond_by"?: string | null,"safety_matter"?: boolean,"status"?: string,"topic": string,"user_id"?: string | null
                   }
                   Update: {
-                    "close_note"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"id"?: string,"message"?: string,"reference"?: string,"replied_at"?: string | null,"respond_by"?: string | null,"status"?: string,"topic"?: string,"user_id"?: string | null
+                    "close_note"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"id"?: string,"message"?: string,"reference"?: string,"replied_at"?: string | null,"respond_by"?: string | null,"safety_matter"?: boolean,"status"?: string,"topic"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -2425,8 +2509,17 @@ isOneToOne: false
 "admin_flag_set":
 { Args: { "city_code": string,"enabled": boolean,"key": string }; Returns: Json
                            },
+"admin_hand_candidates":
+{ Args: { "user_id": string }; Returns: Json
+                           },
 "admin_home":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_identity":
+{ Args: { "user_id": string }; Returns: Json
+                           },
+"admin_identity_correct":
+{ Args: { "dob": string,"doc_gender": string,"legal_name": string,"reason": string,"user_id": string }; Returns: undefined
                            },
 "admin_incident":
 { Args: { "checkin_id": string }; Returns: Json
@@ -2443,7 +2536,13 @@ isOneToOne: false
 "admin_match_search":
 { Args: { "city_code": string,"q": string }; Returns: Json
                            },
+"admin_match_wants":
+{ Args: { "user_ids": (string)[],"with_id"?: string }; Returns: Json
+                           },
 "admin_member":
+{ Args: { "user_id": string }; Returns: Json
+                           },
+"admin_member_payments":
 { Args: { "user_id": string }; Returns: Json
                            },
 "admin_member_search":
@@ -2460,6 +2559,12 @@ isOneToOne: false
                            },
 "admin_moderate":
 { Args: { "decision": string,"queue_id": string,"reason"?: string }; Returns: undefined
+                           },
+"admin_moderate_to_safety":
+{ Args: { "category": string,"note": string,"queue_id": string }; Returns: Json
+                           },
+"admin_moderation_extras":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "admin_moderation_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -2533,6 +2638,9 @@ isOneToOne: false
 "admin_runs":
 { Args: { "city_code"?: string }; Returns: Json
                            },
+"admin_safety_holders":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "admin_safety_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -2541,6 +2649,9 @@ isOneToOne: false
                            },
 "admin_slot_cancel":
 { Args: { "reason": string,"slot_id": string }; Returns: Json
+                           },
+"admin_slot_history":
+{ Args: { "slot_id": string }; Returns: Json
                            },
 "admin_staff":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -3025,6 +3136,9 @@ isOneToOne: false
 "hold_unreviewed_pairs":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"holds_id_number":
+{ Args: { "p_text": string }; Returns: boolean
+                           },
 "hook_before_user_created":
 { Args: { "event": Json }; Returns: Json
                            },
@@ -3319,6 +3433,9 @@ isOneToOne: false
                            },
 "partner_dates":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"partner_days_close":
+{ Args: { "first_day": string,"last_day": string,"reason": string }; Returns: Json
                            },
 "partner_event_cancel":
 { Args: { "event_id": string,"reason": string }; Returns: undefined
@@ -3644,6 +3761,9 @@ isOneToOne: false
               "answer": string,"id": string,"position": number,"prompt_id": string
             }[]
                            },
+"sign_in_code_matches":
+{ Args: { "p_code": string,"p_phone": string }; Returns: boolean
+                           },
 "slot_bookable":
 { Args: { "p_intro_id": string,"p_slot_id": string }; Returns: boolean
                            },
@@ -3721,6 +3841,9 @@ isOneToOne: false
                            },
 "travel_minutes":
 { Args: { "p_from": string,"p_to": string }; Returns: number
+                           },
+"unblock_underage":
+{ Args: { "p_by": string,"p_phone": string,"p_phone_hash": string,"p_reason": string }; Returns: undefined
                            },
 "unblock_user":
 { Args: { "blocked_id": string }; Returns: undefined

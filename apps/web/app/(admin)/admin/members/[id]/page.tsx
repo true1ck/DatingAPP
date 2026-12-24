@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/badge";
-import { textLink } from "@/components/button";
+import { input, textLink } from "@/components/button";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
+import { RefundList } from "@/components/refund-list";
 import { IncidentSummary } from "@/components/incident-summary";
 import { CancelDateForm, ReasonForm, RefundForm } from "@/components/staff-forms";
 import { SupportThread } from "@/components/support-thread";
@@ -19,11 +20,13 @@ import {
   memberError,
   memberNotice,
   noShowWords,
-  refundable,
+  shownState,
   stateWords,
+  type IdentityRecord,
   type MemberDetail,
   type MemberReport,
 } from "@/lib/admin/members";
+import { paymentStateWords, type Payment } from "@/lib/admin/payments";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import { intentWords } from "@/lib/admin/review";
 import {
@@ -50,6 +53,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { eraseMember } from "../../data-requests/actions";
 import {
+  correctIdentity,
   banMember,
   deleteMember,
   liftPenalty,
@@ -129,11 +133,84 @@ function Reports({
   );
 }
 
+const fieldLabel = "mb-1 block text-xs font-medium text-ink2";
+
+async function Identity({ userId }: { userId: string }) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_identity", { user_id: userId });
+  if (error) return <ErrorNotice>{memberError(rpcCode(error))}</ErrorNotice>;
+  const record = data as unknown as IdentityRecord | null;
+  if (!record) return <p className="text-sm text-ink2">No passed identity check.</p>;
+  return (
+    <div className="max-w-xl space-y-3">
+      <p className="text-sm break-words">
+        Born {record.dob ? formatDate(record.dob) : "not recorded"} {record.dob?.slice(0, 4)} ·{" "}
+        {record.legal_name ?? "no name recorded"} ·{" "}
+        {record.doc_gender ? words(record.doc_gender) : "no gender on the ID"}
+        {record.doc_last4 ? ` · ID ending ${record.doc_last4}` : ""}
+      </p>
+      <ReasonForm
+        id="identity-note"
+        summary="Correct a mistake"
+        effect="For a typo made on the call, not a new document. It can't make someone under age. The change is logged."
+        label="What was wrong"
+        confirm="Save the correction"
+        fields={{ user_id: userId }}
+        action={correctIdentity}
+      >
+        <div>
+          <label htmlFor="identity-dob" className={fieldLabel}>
+            Date of birth on the ID
+          </label>
+          <input
+            id="identity-dob"
+            name="dob"
+            type="date"
+            required
+            defaultValue={record.dob ?? ""}
+            className={input}
+          />
+        </div>
+        <div>
+          <label htmlFor="identity-name" className={fieldLabel}>
+            Name on the ID (leave empty if none was recorded)
+          </label>
+          <input
+            id="identity-name"
+            name="legal_name"
+            minLength={2}
+            maxLength={100}
+            pattern="[^0-9]*"
+            title="A name, without numbers"
+            defaultValue={record.legal_name ?? ""}
+            className={input}
+          />
+        </div>
+        <div>
+          <label htmlFor="identity-gender" className={fieldLabel}>
+            Gender on the ID
+          </label>
+          <select
+            id="identity-gender"
+            name="doc_gender"
+            defaultValue={record.doc_gender ?? ""}
+            className={input}
+          >
+            <option value="">Neither, or not shown</option>
+            <option value="woman">Woman</option>
+            <option value="man">Man</option>
+          </select>
+        </div>
+      </ReasonForm>
+    </div>
+  );
+}
+
 export default async function MemberPage({ params, searchParams }: PageProps<"/admin/members/[id]">) {
   const viewer = await requireStaff(memberLookupRoles);
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const { done } = await searchParams;
+  const { done, identity } = await searchParams;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_member", { user_id: id });
   if (error) {
@@ -148,9 +225,14 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
   }
   const member = data as unknown as MemberDetail;
   const { profile, account, verification } = member;
+  // With each payment's refunds, so "where is my money" is answered from here.
+  const paid = await supabase.rpc("admin_member_payments", { user_id: id });
+  if (paid.error) throw new Error(`admin_member_payments failed: ${paid.error.code}`);
+  const payments = paid.data as unknown as Payment[];
 
   const safety = hasRole(viewer.roles, safetyRoles);
   const money = hasRole(viewer.roles, moneyRoles);
+  const seesAllSupport = hasRole(viewer.roles, ["owner", "support"]);
   const privacy = hasRole(viewer.roles, privacyRoles);
   // Who the storage policy lets see members' photos.
   const seesPhotos = hasRole(viewer.roles, ["owner", "reviewer", "safety"]);
@@ -207,7 +289,13 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
           Members
         </Link>
         <PageHead
-          context={[profile.city_code?.toUpperCase(), stateWords(account.state)].filter(Boolean).join(" · ")}
+          context={[
+            profile.city_code?.toUpperCase(),
+            // A ban is a state of its own; a suspension or refusal has its tag below.
+            shownState({ state: account.state, suspended, refused }),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
           title={title}
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -276,6 +364,21 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
           ]}
         />
       </Section>
+
+      {safety && !gone && !banned && verification?.status === "passed" ? (
+        <Section id="identity" title="Identity on record">
+          {identity === "1" ? (
+            <Identity userId={profile.id} />
+          ) : (
+            // Asked for, not shown with the page: every look is logged.
+            <p className="text-sm">
+              <Link href={`/admin/members/${profile.id}?identity=1#identity`} className={textLink}>
+                Show what the check recorded, or correct a mistake in it
+              </Link>
+            </p>
+          )}
+        </Section>
+      ) : null}
 
       <Section id="do" title="What you can do">
         {gone ? (
@@ -514,7 +617,14 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
 
       <Section id="support" title="Messages to support">
         {member.support.length === 0 ? (
-          nothing
+          seesAllSupport ? (
+            nothing
+          ) : (
+            <p className="text-sm text-ink2">
+              None that your role can see: messages about safety, and ones sent while they were
+              suspended or refused.
+            </p>
+          )
         ) : (
           <ul>
             {member.support.map((item) => (
@@ -535,18 +645,26 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
       </Section>
 
       <Section id="payments" title="Payments">
-        {member.payments.length === 0 ? (
+        {payments.length === 0 ? (
           nothing
         ) : (
           <ul key={round}>
-            {member.payments.map((payment) => (
+            {payments.map((payment) => (
               <li key={payment.payment_id} className="border-b border-hairline py-2 text-sm [&>details]:border-b-0">
                 <p>
-                  {rupees(payment.amount_paise)} · {words(payment.purpose)} · {words(payment.status)} ·{" "}
-                  {formatDateTime(payment.created_at)}
+                  {rupees(payment.amount_paise)} · {words(payment.purpose)} ·{" "}
+                  {paymentStateWords(payment)} · {formatDateTime(payment.created_at)}
                 </p>
-                {money && refundable(payment.status) ? (
-                  <RefundForm paymentId={payment.payment_id} paid={payment.amount_paise} fields={fields} />
+                <RefundList refunds={payment.refunds} />
+                {money && payment.refundable_paise > 0 ? (
+                  <RefundForm
+                    // Comes back folded and filled with what is left after a refund.
+                    key={payment.refundable_paise}
+                    paymentId={payment.payment_id}
+                    paid={payment.amount_paise}
+                    refundablePaise={payment.refundable_paise}
+                    fields={fields}
+                  />
                 ) : null}
               </li>
             ))}
@@ -566,7 +684,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
           <ul>
             {history.map((entry) => (
               <li key={`${entry.at}-${entry.action}`} className="border-b border-hairline py-2 text-sm">
-                {auditWords(entry.action)} by {actor(entry)} · {formatDateTime(entry.at)}
+                {auditWords(entry.action, entry.meta)} by {actor(entry)} · {formatDateTime(entry.at)}
                 {auditNote(entry.meta) ? (
                   <span className="block break-words text-ink2">{auditNote(entry.meta)}</span>
                 ) : null}

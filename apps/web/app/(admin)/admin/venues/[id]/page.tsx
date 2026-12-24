@@ -10,11 +10,14 @@ import {
   addDays,
   canCancel,
   cancelEffect,
+  cancelledBy,
+  heldWords,
   indianClock,
   indianDay,
   LOW_SUPPLY,
   slotDays,
   type SlotDay,
+  type SlotHistory,
   supplyByCity,
   venueError,
   venueNotice,
@@ -22,7 +25,7 @@ import {
 import { requireStaff } from "@/lib/auth";
 import { supabaseEnv } from "@/lib/env";
 import { rpcCode } from "@/lib/errors";
-import { formatDate, weekdayName } from "@/lib/format";
+import { formatDate, formatDateTime, weekdayName } from "@/lib/format";
 import { ownerOnly } from "@/lib/roles";
 import type { AdminPartner } from "@/lib/rpc/partners";
 import type { AdminSlot, AdminVenue } from "@/lib/rpc/venues";
@@ -178,7 +181,47 @@ function when(slot: AdminSlot) {
 }
 
 /** The chosen time: what is on it, and cancelling it after saying what that does. */
-function Chosen({ venueId, slot }: { venueId: string; slot: AdminSlot }) {
+/** Why a time came off sale, who took it off, and whose dates were on it. */
+function Cancelled({ history }: { history: SlotHistory }) {
+  if (history.cancellations.length === 0 && history.dates.length === 0) return null;
+  return (
+    <div className="space-y-2 text-sm">
+      {history.cancellations.map((c) => (
+        <p key={c.at} className="break-words">
+          Cancelled {formatDateTime(c.at)} by {cancelledBy(c)}
+          {c.reason ? `: “${c.reason}”` : "."}
+        </p>
+      ))}
+      {history.dates.length > 0 ? (
+        <ul aria-label="Dates that were on this time" className="border-l border-hairline pl-3">
+          {history.dates.map((date, i) => (
+            <li key={`${date.date_id}-${i}`}>
+              {date.members.map((m, j) => (
+                <span key={m.id}>
+                  {j > 0 ? " and " : ""}
+                  <Link href={`/admin/members/${m.id}`} className={textLink}>
+                    {m.first_name ?? "Unnamed"}
+                  </Link>
+                </span>
+              ))}{" "}
+              · {heldWords(date.was)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function Chosen({
+  venueId,
+  slot,
+  history,
+}: {
+  venueId: string;
+  slot: AdminSlot;
+  history: SlotHistory | null;
+}) {
   const back = `/admin/venues/${venueId}#times`;
   return (
     <section
@@ -192,6 +235,7 @@ function Chosen({ venueId, slot }: { venueId: string; slot: AdminSlot }) {
       <p className="text-sm text-ink2">
         {slot.duration_min} minutes · {slot.booked} of {slot.capacity} places taken
       </p>
+      {history ? <Cancelled history={history} /> : null}
       {slot.cancelled_at ? (
         <p className="text-sm">This time was cancelled. Adding it again brings it back.</p>
       ) : !canCancel(slot) ? (
@@ -368,6 +412,12 @@ export default async function VenuePage({
 
   const slots = times.data as unknown as AdminSlot[];
   const chosen = slots.find((s) => s.id === query.slot);
+  let history: SlotHistory | null = null;
+  if (chosen) {
+    const told = await supabase.rpc("admin_slot_history", { slot_id: chosen.id });
+    if (told.error) throw new Error(`admin_slot_history failed: ${rpcCode(told.error)}`);
+    history = told.data as unknown as SlotHistory;
+  }
   const upcoming = slots.some((s) => canCancel(s));
   const city = cities.data.find((c) => c.code === venue.city_code);
   const supply = supplyByCity(cities.data, venues).find((c) => c.code === venue.city_code);
@@ -415,7 +465,7 @@ export default async function VenuePage({
         <h2 id="times" className={heading}>
           Times
         </h2>
-        {chosen ? <Chosen venueId={venue.id} slot={chosen} /> : null}
+        {chosen ? <Chosen venueId={venue.id} slot={chosen} history={history} /> : null}
         <AddTimes venueId={venue.id} open={!upcoming} />
         {slots.length === 0 ? (
           <Empty>No times yet. Add some and matched pairs can book here.</Empty>

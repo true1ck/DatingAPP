@@ -2,8 +2,9 @@
 //
 // A request that doesn't want an account created (create_user: false), and any
 // request by email, gets the same answer at once, whoever it names: Auth is
-// asked afterwards. For the next minute or two a request that would create an
-// account for that number is answered the same way, and still passed on.
+// asked afterwards. For the next hour, as long as a number's allowance of codes
+// lasts, a request that would create an account for it is answered the same way,
+// and still passed on: otherwise what the quiet requests used up would show.
 //
 // Otherwise the member app, which asks with create_user true, gets Auth's own
 // answer.
@@ -12,15 +13,29 @@ import { corsHeaders } from "../_shared/http.ts";
 export interface OtpDeps {
   /** Auth's endpoint, reached directly and not through the proxy. */
   authUrl: string;
-  /** Notes that a number was asked about without an account being wanted. */
-  mark(key: string): Promise<void>;
-  /** Whether it was, in the last minute or two. */
-  marked(key: string): Promise<boolean>;
+  /** Counts a use of `key` unless `limit` were counted in the last window. */
+  attempt(key: string, limit: number, windowSeconds: number): Promise<boolean>;
+  /** Uncounts the use just counted. */
+  giveBack(key: string): Promise<void>;
   /** Keeps numbers out of the database. */
   hash(value: string): Promise<string>;
   fetch: typeof fetch;
   /** Lets work finish after the answer has gone. */
   later(work: Promise<unknown>): void;
+}
+
+/** How long a number stays marked: the window of its allowance of codes. */
+const MARK_SECONDS = 3600;
+
+/** Notes that a number was asked about without an account being wanted. */
+const mark = (key: string, deps: OtpDeps) => deps.attempt(key, 1_000_000, MARK_SECONDS);
+
+/** Whether it was, within MARK_SECONDS. */
+async function marked(key: string, deps: OtpDeps): Promise<boolean> {
+  // A limit of one refuses a marked number. Otherwise the try is given back.
+  if (!(await deps.attempt(key, 1, MARK_SECONDS))) return true;
+  await deps.giveBack(key);
+  return false;
 }
 
 /** Only these reach Auth, under exactly these names. */
@@ -102,9 +117,9 @@ export async function handleOtp(req: Request, deps: OtpDeps): Promise<Response> 
       if (!/^\d{8,15}$/.test(digits)) return unreadable();
       body.phone = digits;
       const key = `otp:${await deps.hash(digits)}`;
-      if (body.create_user === false) await deps.mark(key);
+      if (body.create_user === false) await mark(key, deps);
       // Never refused here: whoever asks about a number can't keep its codes away.
-      else quiet = await deps.marked(key);
+      else quiet = await marked(key, deps);
     }
 
     const url = new URL(deps.authUrl);

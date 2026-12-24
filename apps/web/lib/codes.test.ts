@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { inviteWords, normalizeCode, whenAndWhere } from "./codes.ts";
+import { inviteWords, normalizeCode, refusedCode, whenAndWhere } from "./codes.ts";
 
 test("tidies a typed or linked code", () => {
   assert.equal(normalizeCode("abcd-1234"), "ABCD1234");
@@ -33,4 +33,21 @@ test("says who invites and to what, naming no member", () => {
   for (const answer of [{ state: "invalid" }, { ...at, kind: "invite" }] as const) {
     assert.match(inviteWords(answer).description, /dating app/);
   }
+});
+
+test("a cancelled event's link says so, and other refusals stay alike", () => {
+  const cancelled = refusedCode({
+    message: "code_expired",
+    cancelled_event: { title: "Sunrise Run", starts_at: "2027-01-02T01:00:00Z" },
+  });
+  assert.deepEqual(cancelled, {
+    state: "cancelled",
+    title: "Sunrise Run",
+    startsAt: "2027-01-02T01:00:00Z",
+  });
+  assert.equal(inviteWords(cancelled).title, "This event was cancelled");
+  for (const message of ["code_expired", "code_invalid", "code_used", "city_closed"]) {
+    assert.deepEqual(refusedCode({ message }), { state: "invalid" });
+  }
+  assert.deepEqual(refusedCode({ message: "boom" }), { state: "unavailable" });
 });

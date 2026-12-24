@@ -16,13 +16,28 @@ function auth(body: { phone?: string; create_user?: boolean }): Response {
 }
 
 function fake(answer = auth) {
-  const marks = new Set<string>();
+  // The counter as the database keeps it, with a clock the test can move.
+  const counts: { key: string; at: number }[] = [];
+  const clock = { seconds: 0 };
+  const marks = {
+    get size() {
+      return new Set(counts.map((c) => c.key)).size;
+    },
+  };
   const sent: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
   const pending: Promise<unknown>[] = [];
   const deps: OtpDeps = {
     authUrl: "http://gateway/auth/v1/otp",
-    mark: (key) => Promise.resolve(void marks.add(key)),
-    marked: (key) => Promise.resolve(marks.has(key)),
+    attempt: (key, limit, windowSeconds) => {
+      const recent = counts.filter((c) => c.key === key && c.at >= clock.seconds - windowSeconds);
+      if (recent.length >= limit) return Promise.resolve(false);
+      counts.push({ key, at: clock.seconds });
+      return Promise.resolve(true);
+    },
+    giveBack: (key) => {
+      counts.splice(counts.findLastIndex((c) => c.key === key), 1);
+      return Promise.resolve();
+    },
     hash: (value) => Promise.resolve(`#${value}`),
     fetch: ((url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
@@ -31,7 +46,7 @@ function fake(answer = auth) {
     }) as typeof fetch,
     later: (work) => void pending.push(work),
   };
-  return { deps, sent, marks, pending };
+  return { deps, sent, marks, pending, clock };
 }
 
 const post = (body: unknown, headers: Record<string, string> = {}, query = "") =>
@@ -84,6 +99,23 @@ Deno.test("asking to create right afterwards can't tell the numbers apart", asyn
   assertEquals([results[0].status, results[0].text], [200, "{}"]);
   // Nobody's code is held back: Auth is still asked.
   assertEquals(t.sent.map((s) => s.body.create_user), [false, true, false, true]);
+});
+
+Deno.test("what quiet requests used up stays hidden for as long as it is used up", async () => {
+  // Five codes an hour: quiet requests use them up for a member only.
+  let used = 0;
+  const t = fake((body) => {
+    if (body.phone === MEMBER && ++used > 5) return new Response("{}", { status: 429 });
+    return auth(body);
+  });
+  for (const phone of [MEMBER, UNKNOWN]) {
+    for (let i = 0; i < 5; i++) await answer(t, { phone, create_user: false });
+  }
+  t.clock.seconds = 50 * 60;
+  assertEquals(
+    await answer(t, { phone: MEMBER, create_user: true }),
+    await answer(t, { phone: UNKNOWN, create_user: true }),
+  );
 });
 
 Deno.test("the member app gets Auth's own answers", async () => {
@@ -161,8 +193,7 @@ Deno.test("only the fields it knows go on, under exactly those names", async () 
 
 Deno.test("no database, no code; and nothing but POST", async () => {
   const t = fake();
-  t.deps.mark = () => Promise.reject(new Error("database: down"));
-  t.deps.marked = () => Promise.reject(new Error("database: down"));
+  t.deps.attempt = () => Promise.reject(new Error("database: down"));
   for (const create_user of [false, true]) {
     assertEquals((await answer(t, { phone: MEMBER, create_user })).status, 503);
   }

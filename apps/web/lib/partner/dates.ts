@@ -33,7 +33,32 @@ export function splitTimes(times: CafeTime[]): { booked: CafeTime[]; open: CafeT
   };
 }
 
+const zone = "Asia/Kolkata";
+const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: zone });
+
+/** The Indian date of a moment, as a date input writes it. */
+export function indianDate(at: Date | string): string {
+  return dayFormat.format(new Date(at));
+}
+
+/** The booked first dates of the next week, soonest first, and whether each is today. */
+export function comingTables(times: CafeTime[], now: Date = new Date()): (CafeTime & { today: boolean })[] {
+  const until = now.getTime() + 7 * 24 * 60 * 60 * 1000;
+  return splitTimes(times)
+    .booked.filter((t) => new Date(t.starts_at).getTime() < until)
+    .map((t) => ({ ...t, today: indianDate(t.starts_at) === indianDate(now) }));
+}
+
+/** What closing days did, from the counts `partner_days_close` returns. */
+export function closedWords(times: number, moved: number): string {
+  if (times === 0) return "There was nothing to take off on those days.";
+  const off = `${times} ${times === 1 ? "time is" : "times are"} off the list.`;
+  if (moved === 0) return `${off} Nobody was booked on them.`;
+  return `${off} ${moved === 1 ? "One date was" : `${moved} dates were`} on them: those people have been told and offered other times.`;
+}
+
 const errors: ErrorTable = {
+  invalid_days: "Choose the first and last day, from today on, at most 31 days.",
   not_found: "That time isn't there any more.",
   reason_required: "Say why, in 5 to 500 characters.",
   too_late: "That time has already started. Ring us instead.",

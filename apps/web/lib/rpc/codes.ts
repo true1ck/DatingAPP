@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { cache } from "react";
 import { visitorHeaders } from "@/lib/client-ip";
-import { BAD_CODE_ERRORS, normalizeCode, type CodeAnswer, type CodeKind } from "@/lib/codes";
+import { normalizeCode, refusedCode, type CodeAnswer, type CodeKind } from "@/lib/codes";
 import { onMilaHost } from "@/lib/env";
 import { createAnonymousClient } from "@/lib/supabase/anonymous";
 
@@ -15,9 +15,9 @@ async function ask(raw: string): Promise<CodeAnswer> {
   const client = createAnonymousClient(visitorHeaders(await headers(), onMilaHost()));
   const { data, error } = await client.rpc("check_code", { code });
   if (error) {
-    if (BAD_CODE_ERRORS.includes(error.message)) return { state: "invalid" };
-    console.error("check_code failed", { code: error.code });
-    return { state: "unavailable" };
+    const answer = refusedCode(error);
+    if (answer.state === "unavailable") console.error("check_code failed", { code: error.code });
+    return answer;
   }
   const found = data as unknown as {
     kind: CodeKind;

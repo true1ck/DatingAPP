@@ -9,16 +9,20 @@ import { CancelEventForm } from "@/components/cancel-event-form";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
+import { RefundList } from "@/components/refund-list";
 import { CancelDateForm, labelText, ReasonForm, RefundForm } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
+import { paymentStateWords, type Payment } from "@/lib/admin/payments";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import {
   categoryWords,
   dateStateWords,
   dueWords,
   eventStateWords,
+  holderWords,
   isOpen,
   mapsUrl,
+  noShowDecision,
   priorityWords,
   reportActions,
   reportReference,
@@ -28,7 +32,6 @@ import {
   statusWords,
   telUrl,
   type CheckinRow,
-  type DatePayment,
   type Feedback,
   type ReportDetail,
 } from "@/lib/admin/safety";
@@ -38,6 +41,7 @@ import { rpcCode } from "@/lib/errors";
 import { eventWhen } from "@/lib/events";
 import { formatDateTime, rupees, waitingFor, words } from "@/lib/format";
 import { hasRole, moneyRoles, ownerOnly, safetyRoles } from "@/lib/roles";
+import { getSafetyHolders } from "@/lib/rpc/safety";
 import { createClient } from "@/lib/supabase/server";
 import { claimReport, decideNoShow, reportAction, updateReport } from "../actions";
 
@@ -87,7 +91,7 @@ function Who({
 
 const priorities = ["p0", "p1", "p2"] as const;
 
-/** What one of the two paid for the date, and the way to give it back. */
+/** What one of the two paid for the date, what has gone back, and the way to give it back. */
 function Paid({
   person,
   payments,
@@ -95,23 +99,25 @@ function Paid({
   mayRefund,
 }: {
   person: { id: string; first_name: string | null };
-  payments: DatePayment[];
+  payments: Payment[];
   reportId: string;
   mayRefund: boolean;
 }) {
-  const own = payments.filter((p) => p.user_id === person.id);
+  const own = payments.filter((p) => p.user?.id === person.id);
   if (own.length === 0) return <p className="text-sm">{name(person)} paid nothing for this date.</p>;
   return (
     <>
       {own.map((payment) => (
         <div key={payment.payment_id} className="max-w-xl text-sm">
           <p>
-            {name(person)} paid {rupees(payment.amount_paise)} ({words(payment.status)};{" "}
+            {name(person)} paid {rupees(payment.amount_paise)} on {formatDateTime(payment.created_at)} (
+            {paymentStateWords(payment).toLowerCase()};{" "}
             {payment.refundable_paise > 0
               ? `${rupees(payment.refundable_paise)} can be refunded`
               : "nothing left to refund"}
             ).
           </p>
+          <RefundList refunds={payment.refunds} />
           {payment.refundable_paise === 0 ? null : mayRefund ? (
             <RefundForm
               paymentId={payment.payment_id}
@@ -133,11 +139,13 @@ function WhoTurnedUp({
   report,
   feedback,
   checkins,
+  payments,
   mayRefund,
 }: {
   report: ReportDetail;
   feedback: Feedback[];
   checkins: CheckinRow[];
+  payments: Payment[];
   mayRefund: boolean;
 }) {
   const people = [report.reporter, report.reported].filter((p) => p !== null);
@@ -167,7 +175,7 @@ function WhoTurnedUp({
             )}
             <Paid
               person={person}
-              payments={report.date_payments}
+              payments={payments}
               reportId={report.id}
               mayRefund={mayRefund}
             />
@@ -225,8 +233,27 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
     checkins = seen.data;
   }
 
+  // What each of the two actually paid for this date, with its refunds.
+  const datePayments: Payment[] = [];
+  if (date) {
+    for (const person of [reporter, reported]) {
+      if (!person) continue;
+      const paid = await supabase.rpc("admin_member_payments", { user_id: person.id });
+      if (paid.error) throw new Error(`admin_member_payments failed: ${paid.error.code}`);
+      datePayments.push(
+        ...(paid.data as unknown as Payment[]).filter(
+          (p) =>
+            p.date_id === date.date_id &&
+            ["captured", "partially_refunded", "refunded"].includes(p.status),
+        ),
+      );
+    }
+  }
+
   const speaker = (senderId: string) =>
     senderId === reporter?.id ? name(reporter) : senderId === reported?.id ? name(reported) : "Someone";
+  const decision = noShowDecision(report);
+  const holders = await getSafetyHolders();
   const notice = safetyNotice(done);
   const problem = safetyError(code);
   const profile = report.evidence.profile;
@@ -256,9 +283,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
             Opened {waitingFor(report.opened_at)} ago
             {open ? ` · ${dueWords(report.respond_by)}` : ""}
             {report.status === "in_review"
-              ? report.assigned_to === viewer.userId
-                ? " · you're on it"
-                : " · another staff member is on it"
+              ? ` · ${holderWords(report, viewer.userId, holders).replace(/^You/, "you")}`
               : ""}
           </span>
         </div>
@@ -333,7 +358,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
                 <Paid
                   key={person.id}
                   person={person}
-                  payments={report.date_payments}
+                  payments={datePayments}
                   reportId={report.id}
                   mayRefund={mayRefund}
                 />
@@ -393,17 +418,19 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
         <Section id="turned-up" title="Who turned up">
           <p className="max-w-prose text-sm">
             {report.no_show?.outcome === "penalty"
-              ? "Nothing said the other person came, so the penalty was applied on its own."
+              ? decision.applied
               : report.no_show?.outcome === "upheld"
                 ? "Staff upheld the claim."
                 : report.no_show?.outcome === "lifted"
                   ? "Staff lifted the claim: nobody is penalised."
-                  : "They disagree about who came, so no penalty or refund has been applied on its own."}
+                  : "They disagree about who came, so no penalty or refund has been applied on its own."}{" "}
+            {report.no_show ? decision.claim : null}
           </p>
           <WhoTurnedUp
             report={report}
             feedback={feedback}
             checkins={checkins}
+            payments={datePayments}
             mayRefund={mayRefund}
           />
           {deciding ? (
@@ -414,8 +441,8 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
               </p>
               <ReasonForm
                 id="uphold-note"
-                summary="Uphold: the other person didn't come"
-                effect={`${name(reported)} gets no new introductions or bookings for 14 days and is marked as less reliable. ${name(reporter)}'s date pass, if one was paid, is refunded. An owner or safety staff can take the penalty back from ${name(reported)}'s member page.`}
+                summary={decision.upholdSummary}
+                effect={decision.upholdEffect}
                 label="Note for the record"
                 confirm="Uphold the claim"
                 danger
@@ -425,7 +452,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
               <ReasonForm
                 id="lift-note"
                 summary="Lift: don't penalise anyone"
-                effect={`Nobody is penalised, and a penalty already applied to ${name(reported)} is taken back. A refund already made stays.`}
+                effect={decision.liftEffect}
                 label="Note for the record"
                 confirm="Lift the claim"
                 fields={{ report_id: report.id, decision: "lift" }}
