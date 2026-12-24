@@ -92,9 +92,16 @@ final class FakeJoinRepository extends Faked implements JoinRepository {
   Future<CodeInfo> checkCode(String code) =>
       answer('checkCode $code', () => need(codeInfo, 'codeInfo'));
 
+  /// What a plain use of a code is refused with; saying yes to the city
+  /// gets past it.
+  RuleError? otherCity;
+
   @override
-  Future<RedeemResult> redeemCode(String code) =>
-      answer('redeemCode $code', () => redeemed);
+  Future<RedeemResult> redeemCode(String code, {bool moveCity = false}) =>
+      answer('redeemCode $code${moveCity ? ' move' : ''}', () {
+        if (!moveCity && otherCity != null) throw otherCity!;
+        return redeemed;
+      });
 
   @override
   Future<WaitlistJoin> joinWaitlist({

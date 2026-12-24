@@ -15,11 +15,12 @@ final class SupabaseJoinRepository implements JoinRepository {
   );
 
   @override
-  Future<RedeemResult> redeemCode(String code) => _rpc.call(
-    'redeem_code',
-    params: {'code': code},
-    parse: (data) => RedeemResult.fromJson(asJson(data)),
-  );
+  Future<RedeemResult> redeemCode(String code, {bool moveCity = false}) =>
+      _rpc.call(
+        'redeem_code',
+        params: {'code': code, if (moveCity) 'move_city': true},
+        parse: (data) => RedeemResult.fromJson(asJson(data)),
+      );
 
   @override
   Future<WaitlistJoin> joinWaitlist({

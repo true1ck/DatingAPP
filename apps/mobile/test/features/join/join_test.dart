@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/app.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/session.dart';
+import 'package:mila/domain/config.dart';
 import 'package:mila/domain/join.dart';
 import 'package:mila/ui/mila_ui.dart';
 
@@ -188,6 +189,76 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('offers help, the policy and deleting the account', (
+      tester,
+    ) async {
+      final app = _waiting()..join.entry = _entry('soon');
+      await app.pump(tester);
+      expect(find.text('Privacy policy'), findsOneWidget);
+      expect(find.text('Delete my account'), findsOneWidget);
+      await tapOn(tester, find.text('Contact us'));
+      expect(app.router.state.uri.path, '/account/contact');
+    });
+
+    testWidgets('a city that has not opened is not shown as a queue', (
+      tester,
+    ) async {
+      final app = _waiting();
+      app.config.cityList = [
+        City.fromJson(const {'code': 'pune', 'name': 'Pune', 'is_open': false}),
+      ];
+      await app.pump(tester);
+      await tapOn(tester, find.text('Pune'));
+      expect(
+        find.textContaining("Mila hasn't opened in Pune yet."),
+        findsOneWidget,
+      );
+
+      app.join.entry = _entry('later');
+      app.join.joined = WaitlistJoin.fromJson(const {
+        'position_band': 'later',
+        'admitted': false,
+      });
+      await tapOn(tester, find.text('Woman'));
+      await tapOn(tester, _button('Join the waitlist'));
+      expect(find.text('Not open yet'), findsOneWidget);
+      expect(find.text('Later'), findsNothing);
+      expect(find.textContaining('a few at a time'), findsNothing);
+      expect(find.textContaining('skips the line'), findsNothing);
+    });
+
+    testWidgets('a code for another city is used only if they live there', (
+      tester,
+    ) async {
+      final app = _waiting()..join.entry = _entry('later');
+      app.join.otherCity = const RuleError(
+        'other_city',
+        message: "Mila isn't open in Pune yet. This code is for Bengaluru.",
+      );
+      await app.pump(tester);
+      await tester.enterText(find.byType(TextField), 'friend1');
+      await tester.pumpAndSettle();
+      await tapOn(tester, _button('Use code'));
+      expect(
+        find.textContaining('This code is for Bengaluru.'),
+        findsOneWidget,
+      );
+      await tapOn(tester, find.text('Not now'));
+      expect(app.join.calls.where((c) => c.startsWith('redeemCode')), [
+        'redeemCode FRIEND1',
+      ]);
+      expect(app.location, '/join');
+
+      app.onboarding.current = onboardingAt(
+        'phone_verified',
+        '/onboarding/verify',
+      );
+      await tapOn(tester, _button('Use code'));
+      await tapOn(tester, find.text('I live there'));
+      expect(app.join.calls, contains('redeemCode FRIEND1 move'));
+      expect(app.location, '/onboarding/verify');
     });
 
     testWidgets('news about events is a choice of its own', (tester) async {

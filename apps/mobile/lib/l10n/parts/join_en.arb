@@ -41,5 +41,15 @@
   "joinNewsTitle": "News about events",
   "joinNewsBody": "Occasional messages about events in your city. You can change this later.",
   "joinAdmittedTitle": "You're in.",
-  "joinAdmittedBody": "Next, we check that you are you. It takes a selfie and a short ID check."
+  "joinAdmittedBody": "Next, we check that you are you. It takes a selfie and a short ID check.",
+  "joinCityNotOpen": "Mila hasn't opened in {city} yet. Join the list and we'll tell you when it's your turn after we open there.",
+  "@joinCityNotOpen": {"placeholders": {"city": {"type": "String"}}},
+  "joinClosedTitle": "Not open yet",
+  "joinClosedWhy": "Mila hasn't opened in {city} yet. We'll send you a message when it's your turn after we do.",
+  "@joinClosedWhy": {"placeholders": {"city": {"type": "String"}}},
+  "joinOtherCityTitle": "This code is for another city",
+  "joinOtherCityBody": "{reason} Use it only if you live there: you'll join that city instead.",
+  "@joinOtherCityBody": {"placeholders": {"reason": {"type": "String"}}},
+  "joinOtherCityConfirm": "I live there",
+  "joinOtherCityDecline": "Not now"
 }

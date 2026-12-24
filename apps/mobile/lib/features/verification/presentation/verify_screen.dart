@@ -367,6 +367,25 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
           l10n.verificationHelp(config.supportEmail),
           style: type.small.copyWith(color: colors.ink2),
         ),
+      const SizedBox(height: 16),
+      // What someone who is not a member yet may need: there is no You tab.
+      MilaRowGroup(
+        children: [
+          MilaRow(
+            title: l10n.youContactTitle,
+            onTap: () => unawaited(context.push(Paths.earlyContact)),
+          ),
+          MilaRow(
+            title: l10n.youPolicy,
+            onTap: () => unawaited(context.push(Paths.legal('privacy'))),
+          ),
+          MilaRow(
+            title: l10n.youDeleteTitle,
+            danger: true,
+            onTap: () => unawaited(context.push(Paths.earlyDelete)),
+          ),
+        ],
+      ),
     ];
   }
 

@@ -87,7 +87,19 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
       _codeError = null;
     });
     try {
-      await ref.read(joinRepositoryProvider).redeemCode(code);
+      final join = ref.read(joinRepositoryProvider);
+      try {
+        await join.redeemCode(code);
+      } on RuleError catch (error) {
+        // A code for another city, while theirs is not open: it is used only
+        // if they say they live there.
+        if (error.code != 'other_city' || !mounted) rethrow;
+        // Nothing is on its way while they decide.
+        setState(() => _redeeming = false);
+        if (!await _confirmCity(error) || !mounted) return;
+        setState(() => _redeeming = true);
+        await join.redeemCode(code, moveCity: true);
+      }
       ref.read(signupErrorProvider.notifier).report(null);
       if (mounted) await goToNextStep(context, ref);
     } on AppError catch (error) {
@@ -95,6 +107,31 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
     } finally {
       if (mounted) setState(() => _redeeming = false);
     }
+  }
+
+  Future<bool> _confirmCity(RuleError error) async {
+    final l10n = AppLocalizations.of(context);
+    final yes = await showMilaSheet<bool>(
+      context,
+      closeLabel: l10n.coreClose,
+      builder: (context) => MilaSheet(
+        title: l10n.joinOtherCityTitle,
+        primaryAction: MilaButton(
+          label: l10n.joinOtherCityConfirm,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+        secondaryAction: MilaButton(
+          label: l10n.joinOtherCityDecline,
+          variant: MilaButtonVariant.text,
+          onPressed: () => Navigator.of(context).pop(false),
+        ),
+        child: Text(
+          l10n.joinOtherCityBody(errorText(error, l10n)),
+          style: context.type.body.copyWith(color: context.colors.ink2),
+        ),
+      ),
+    );
+    return yes ?? false;
   }
 
   Future<void> _moveOn() async {
@@ -211,6 +248,8 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
             ),
           body,
           if (!admitted && entry.hasValue) ..._more(context),
+          const SizedBox(height: 24),
+          ..._links(context),
         ],
       ),
     );
@@ -249,6 +288,14 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
               selected: _city == city.code,
               onTap: () => setState(() => _city = city.code),
             ),
+        if (cities.value?.where((c) => c.code == _city).firstOrNull
+            case final chosen? when !chosen.isOpen) ...[
+          const SizedBox(height: 8),
+          Text(
+            l10n.joinCityNotOpen(chosen.name),
+            style: context.type.small.copyWith(color: colors.ink2),
+          ),
+        ],
         const SizedBox(height: 24),
         Text(l10n.joinGenderLabel, style: label),
         for (final gender in Gender.values)
@@ -272,33 +319,43 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
     final cities = ref.watch(citiesProvider).value ?? const <City>[];
     final city = [
       for (final city in cities)
-        if (city.code == entry.cityCode) city.name,
+        if (city.code == entry.cityCode) city,
     ].firstOrNull;
+    // Nobody is let in, in turn or otherwise, until Mila opens there.
+    final closed = city != null && !city.isOpen;
+    final body = type.body.copyWith(color: colors.ink2);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
           city == null
               ? l10n.joinListedKicker
-              : l10n.joinListedKickerCity(city),
+              : l10n.joinListedKickerCity(city.name),
           style: type.label.copyWith(color: colors.ink2),
         ),
         const SizedBox(height: 8),
         Semantics(
           header: true,
-          child: Text(switch (entry.positionBand) {
-            WaitBand.soon => l10n.joinBandSoon,
-            WaitBand.weeks => l10n.joinBandWeeks,
-            WaitBand.later => l10n.joinBandLater,
-          }, style: type.displayXL.copyWith(color: colors.ink)),
+          child: Text(
+            closed
+                ? l10n.joinClosedTitle
+                : switch (entry.positionBand) {
+                    WaitBand.soon => l10n.joinBandSoon,
+                    WaitBand.weeks => l10n.joinBandWeeks,
+                    WaitBand.later => l10n.joinBandLater,
+                  },
+            style: type.displayXL.copyWith(color: colors.ink),
+          ),
         ),
-        const SizedBox(height: 12),
-        Text(l10n.joinListedWhy, style: type.body.copyWith(color: colors.ink2)),
         const SizedBox(height: 12),
         Text(
-          l10n.joinListedSkip,
-          style: type.body.copyWith(color: colors.ink2),
+          closed ? l10n.joinClosedWhy(city.name) : l10n.joinListedWhy,
+          style: body,
         ),
+        if (!closed) ...[
+          const SizedBox(height: 12),
+          Text(l10n.joinListedSkip, style: body),
+        ],
         const SizedBox(height: 12),
         MilaRow(
           title: l10n.youUpdatesTitle,
@@ -306,6 +363,25 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
         ),
       ],
     );
+  }
+
+  /// What someone who is not a member yet may need: there is no You tab.
+  List<Widget> _links(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    MilaRow row(String title, String path, {bool danger = false}) => MilaRow(
+      title: title,
+      danger: danger,
+      onTap: () => unawaited(context.push(path)),
+    );
+    return [
+      MilaRowGroup(
+        children: [
+          row(l10n.youContactTitle, Paths.earlyContact),
+          row(l10n.youPolicy, Paths.legal('privacy')),
+          row(l10n.youDeleteTitle, Paths.earlyDelete, danger: true),
+        ],
+      ),
+    ];
   }
 
   /// The invite field and the news switch, under both the form and the place

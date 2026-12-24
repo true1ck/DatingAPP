@@ -64,6 +64,17 @@ bool _enabled(WidgetTester tester, String label) =>
 
 void main() {
   group('by hand: a selfie, then a call', () {
+    testWidgets('offers help, the policy and deleting the account', (
+      tester,
+    ) async {
+      final app = _app();
+      await app.pump(tester);
+      expect(find.text('Contact us'), findsOneWidget);
+      expect(find.text('Privacy policy'), findsOneWidget);
+      await tapOn(tester, find.text('Delete my account'));
+      expect(app.router.state.uri.path, '/account/delete');
+    });
+
     testWidgets('a try is only used once there is a photo', (tester) async {
       final app = _app();
       await app.pump(tester);
