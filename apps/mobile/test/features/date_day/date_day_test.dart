@@ -263,6 +263,35 @@ void main() {
     expect(find.textContaining('Set an alarm for 5:45 PM.'), findsOneWidget);
   });
 
+  testWidgets('help the day before reaches Mila too', (tester) async {
+    final app = _app(now: DateTime.utc(2026, 12, 26, 9));
+    await _open(tester, app);
+    expect(find.textContaining('and tells Mila'), findsOneWidget);
+    await tester.tap(find.text('Get help now'));
+    await tester.pumpAndSettle();
+    expect(app.safety.calls, contains('checkin $dateId need_help'));
+    expect(find.textContaining('Mila has your alert.'), findsOneWidget);
+  });
+
+  testWidgets('long after a cancelled date, help is a call and a report', (
+    tester,
+  ) async {
+    final app = _app(
+      now: DateTime.utc(2026, 12, 29),
+      card: DateCard.fromJson(
+        dateCardJson(step: 'cancelled', status: 'cancelled'),
+      ),
+    );
+    await _open(tester, app);
+    expect(find.textContaining('and tells Mila'), findsNothing);
+    expect(find.textContaining('To tell us what happened'), findsOneWidget);
+    await tester.tap(find.text('Get help now'));
+    await tester.pumpAndSettle();
+    expect(app.safety.calls, isNot(contains('checkin $dateId need_help')));
+    expect(find.textContaining('Mila has not been told.'), findsOneWidget);
+    expect(find.text('Report or block Ravi'), findsOneWidget);
+  });
+
   testWidgets('a cancelled date keeps only help', (tester) async {
     final app = _app(
       card: DateCard.fromJson(

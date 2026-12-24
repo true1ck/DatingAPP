@@ -126,6 +126,16 @@
   "dateDayIveLeft": "I've left",
   "dateDayHelp": "Get help now",
   "dateDayHelpNote": "Get help now calls {number} and tells Mila.",
+  "dateDayHelpCallOnly": "Get help now calls {number}. To tell us what happened, use Report.",
+  "@dateDayHelpCallOnly": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayNotSent": "Mila has not been told. To tell us what happened, use Report.",
+  "dateDayReportPerson": "Report or block this person",
   "@dateDayHelpNote": {
     "placeholders": {
       "number": {

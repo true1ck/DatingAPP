@@ -452,9 +452,7 @@ void main() {
     expect(find.text('Your account is suspended.'), findsNothing);
   });
 
-  testWidgets('a suspension says what stops and how to appeal', (
-    tester,
-  ) async {
+  testWidgets('a suspension says what stops and how to appeal', (tester) async {
     final app = _app(
       week: _week(intros: [introJson()], suspended: true, onHold: true),
     );
