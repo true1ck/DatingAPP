@@ -12,7 +12,7 @@ import { inflateSync } from "node:zlib";
 import jsQR from "jsqr";
 import { chromium } from "playwright";
 import qrcode from "qrcode-generator";
-import { received } from "../lib.mjs";
+import { received, startFakes } from "../lib.mjs";
 import {
   check,
   cleanUp,
@@ -141,6 +141,9 @@ function cameraFile(text) {
   );
   return file;
 }
+
+// The invitations checked below are only recorded while the stand-ins are up.
+await startFakes();
 
 try {
   clean();
