@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { ActionForm } from "@/components/action-form";
 import { AutoRefresh } from "@/components/auto-refresh";
+import { CloseDaysForm } from "@/components/close-days-form";
 import { button, input } from "@/components/button";
 import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
+import { PlaceEvents } from "@/components/place-events";
 import { SubmitButton } from "@/components/submit-button";
 import { requirePartner } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
@@ -13,6 +15,7 @@ import {
   indianDate,
   onIt,
   splitTimes,
+  takeOffWords,
   timeWords,
   type CafeDates,
   type CafeTime,
@@ -38,10 +41,7 @@ function Times({ times, many }: { times: CafeTime[]; many: boolean }) {
           </div>
           <ActionForm action={cannotHost} summary="We can't host this">
             <input type="hidden" name="slot_id" value={time.slot_id} />
-            <p className="text-sm">
-              The time is taken off. Anyone on it is told, refunded what they paid and offered other
-              times.
-            </p>
+            <p className="text-sm">{takeOffWords(time)}</p>
             <div>
               <label htmlFor={`reason-${time.slot_id}`} className="mb-1 block text-xs font-medium text-ink2">
                 Why (only Mila&apos;s staff read this)
@@ -61,49 +61,6 @@ function Times({ times, many }: { times: CafeTime[]; many: boolean }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-const label = "mb-1 block text-xs font-medium text-ink2";
-
-/** For a holiday or a broken machine: one form for every time on those days. */
-function CloseDays({ today }: { today: string }) {
-  return (
-    <ActionForm action={closeDays} summary="Close a day or more" className="space-y-3">
-      <p className="text-sm">
-        Every time on those days is taken off. Anyone on one is told, refunded what they paid and
-        offered other times.
-      </p>
-      <div className="flex flex-wrap gap-3">
-        <div>
-          <label htmlFor="first-day" className={label}>
-            First day closed
-          </label>
-          <input id="first-day" name="first_day" type="date" required min={today} className={input} />
-        </div>
-        <div>
-          <label htmlFor="last-day" className={label}>
-            Last day closed (leave empty for one day)
-          </label>
-          <input id="last-day" name="last_day" type="date" min={today} className={input} />
-        </div>
-      </div>
-      <div>
-        <label htmlFor="close-reason" className={label}>
-          Why (only Mila&apos;s staff read this)
-        </label>
-        <textarea
-          id="close-reason"
-          name="reason"
-          required
-          minLength={5}
-          maxLength={500}
-          rows={2}
-          className={input}
-        />
-      </div>
-      <SubmitButton className={button.quiet}>Close these days</SubmitButton>
-    </ActionForm>
   );
 }
 
@@ -136,7 +93,9 @@ export default async function DatesPage({ searchParams }: PageProps<"/partner/da
               <span className="font-medium">{venue.menu ?? "not agreed yet. Write to us."}</span>
             </p>
           ))}
-          <CloseDays today={indianDate(new Date())} />
+          {/* For a holiday or a broken machine: one form for every time on those days. */}
+          <CloseDaysForm today={indianDate(new Date())} action={closeDays} />
+          <PlaceEvents />
           <section aria-labelledby="booked" className="space-y-2">
             <h2 id="booked" className={heading}>
               Tables to hold

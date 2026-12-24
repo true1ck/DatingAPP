@@ -5,11 +5,14 @@
 // the local stack and the web app up: npm run e2e:web
 // SHOTS=<folder> also saves screenshots at 360, 768 and 1280 wide.
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { INTERNAL_API, received, startFakes } from "../lib.mjs";
 import {
   as,
   check,
   cleanUp,
+  createPhoneUser,
   createStaff,
   finish,
   look,
@@ -24,7 +27,7 @@ import {
   web,
 } from "./lib.mjs";
 
-const PHONES = Array.from({ length: 7 }, (_, i) => `9198000000${61 + i}`);
+const PHONES = Array.from({ length: 9 }, (_, i) => `9198000000${61 + i}`);
 const CAFE = "E2E Lantern";
 const browser = await chromium.launch();
 
@@ -493,12 +496,118 @@ async function appeal(page, ids) {
   await page.waitForURL(/safety\/bans\?done=unsuspended/);
 }
 
+/**
+ * A reviewer sends a held message to safety; safety reads it, dismisses it by
+ * mistake, opens it again and closes the account as under age. The database
+ * calls the functions, which erase the account, refuse the number and text them.
+ */
+async function underAge(page, { venue }) {
+  const [vani, tarun] = [PHONES[7], PHONES[8]];
+  const ids = {};
+  for (const [phone, name, gender] of [[vani, "Vani", "woman"], [tarun, "Tarun", "man"]]) {
+    // Made by the sign-in service itself: it has to be able to delete them again.
+    ids[name] = await createPhoneUser(phone);
+    psql(`update public.profiles set first_name = '${name}', gender = '${gender}',
+            birth_date = date '1996-02-03', city_code = 'blr', onboarding_state = 'active'
+          where id = '${ids[name]}'`);
+  }
+  psql(`insert into public.verifications (user_id, provider, provider_ref, status, completed_at, step)
+        values ('${ids.Tarun}', 'manual', 'e2e-${ids.Tarun}', 'passed', now(), 'done')`);
+  const date = bookedDate(venue, ids.Vani, ids.Tarun, 30 * 60);
+  const chat = psql(`select id from public.conversations where date_id = '${date.id}'`);
+  const message = randomUUID();
+  psql(`insert into public.messages (id, conversation_id, sender_id, body, held)
+        values ('${message}', '${chat}', '${ids.Tarun}', 'I am only nineteen, do not tell.', true)`);
+  const queued = psql(`insert into public.moderation_queue (item_type, item_id, user_id, reason)
+    values ('message', '${message}', '${ids.Tarun}', 'chat_hold') returning id`).split("\n")[0];
+  const reviewer = await createStaff("second@e2e.test", "reviewer");
+  const report = JSON.parse(
+    as(reviewer, `public.admin_moderate_to_safety('${queued}', 'underage', 'Says he is nineteen.')`),
+  ).report_id;
+
+  await page.goto(`${web}/admin/safety`);
+  const item = page.getByRole("article").filter({ hasText: "Under age: Tarun" });
+  check("the queue says a reviewer sent it",
+    (await item.innerText()).includes("From a reviewer (second@e2e.test)"), await item.innerText());
+  await page.goto(`${web}/admin/safety/${report}`);
+  const text = await page.getByRole("main").innerText();
+  check("and the report names them and the person written to",
+    text.includes("What the reviewer wrote") && text.includes("second@e2e.test") &&
+      text.includes("Written to (not the one reported)") && /Vani/.test(text) &&
+      !text.includes("Someone ·") && !text.includes("Call the person who raised this"), text);
+  await look(page, "safety-from-reviewer");
+
+  await page.getByText("Dismiss this report").click();
+  await page.locator("#dismiss-note").fill("Pressed by mistake.");
+  await page.getByRole("button", { name: "Dismiss report" }).click();
+  await page.waitForURL(/done=dismiss/);
+  await page.getByText("Reopen this report").click();
+  await page.locator("#reopen-report-note").fill("I dismissed it by mistake.");
+  await page.getByRole("button", { name: "Reopen the report" }).click();
+  await page.waitForURL(/done=reopened/);
+  const status = () => psql(`select status from public.reports where id = '${report}'`);
+  check("a mistaken dismiss is opened again", status() === "in_review", status());
+
+  // What the database needs to call the functions, and a template for the text.
+  const secret = /^CRON_SECRET=(.*)$/m.exec(
+    readFileSync(new URL("../../../supabase/functions/.env", import.meta.url), "utf8"),
+  )[1];
+  await startFakes();
+  psql(`delete from vault.secrets where name in ('project_url', 'cron_secret');
+        select vault.create_secret('${INTERNAL_API}', 'project_url');
+        select vault.create_secret('${secret}', 'cron_secret');
+        update public.notification_templates set dlt_template_id = 'e2e-age'
+          where kind = 'account_closed_age'`);
+  try {
+    await page.getByText("Close the account as under age").click();
+    await page.locator("#underage-note").fill("Wrote that he is nineteen; confirmed on a call.");
+    await page.getByLabel(/^I have checked/).check();
+    await look(page, "safety-close-underage");
+    await page.getByRole("button", { name: "Close as under age" }).click();
+    await page.waitForURL(/done=underage_closed/);
+    check("safety closes the account from the report", status() === "actioned", status());
+
+    const gone = () => psql(`select count(*) from auth.users where id = '${ids.Tarun}'`) === "0";
+    let texted = false;
+    for (let i = 0; i < 90 && !(gone() && texted); i++) {
+      texted ||= (await received("sms")).some((m) => m.to === `+${tarun}`);
+      await sleep(1000);
+    }
+    check("the account is erased", gone(), psql(`select error from public.access_changes where user_id = '${ids.Tarun}'`));
+    check("he is texted", texted, null);
+    const blocked = psql(`select count(*) from public.blocked_phones
+      where reason = 'underage' and expires_at > now() + interval '89 days'`);
+    check("and the number is refused for 90 days", Number(blocked) >= 1, blocked);
+    // The result of a send is written a moment after the provider has it.
+    const kept = () => psql(`select count(*) from public.notifications
+      where kind = 'account_closed_age' and payload ? 'to_phone'`);
+    for (let i = 0; i < 20 && kept() !== "0"; i++) await sleep(500);
+    check("without keeping the number with the text", kept() === "0", kept());
+    const told = psql(`select count(*) from public.notifications
+      where user_id = '${ids.Vani}' and kind = 'date_cancelled' and payload ->> 'date_id' = '${date.id}'`);
+    check("and the other person hears the date is off", Number(told) >= 1, told);
+  } finally {
+    psql(`delete from vault.secrets where name in ('project_url', 'cron_secret');
+          delete from public.blocked_phones where reason = 'underage';
+          delete from public.notifications where kind = 'account_closed_age';
+          delete from public.reports where id = '${report}';
+          update public.notification_templates set dlt_template_id = null
+            where kind = 'account_closed_age'`);
+  }
+}
+
 async function staff() {
   const owner = await signedIn("owner@e2e.test");
   const page = owner.page;
   await page.goto(`${web}/admin/safety/bans`);
   const recent = await page.getByRole("main").innerText();
   check("an owner sees recent decisions", recent.includes("Ban lifted") && recent.includes("Banned"), recent);
+
+  await page.goto(`${web}/admin/mfa`);
+  const optional = await page.getByRole("main").innerText();
+  check("an optional second step says so, and can be left",
+    optional.includes("A second step is optional here") &&
+      (await page.getByRole("link", { name: "Back to the admin tool" }).count()) === 1, optional);
 
   await page.goto(`${web}/admin/staff`);
   await look(page, "staff");
@@ -583,6 +692,21 @@ async function secondStep() {
   await page.getByLabel("Six-digit code").fill(totp(secret));
   await page.getByRole("button", { name: "Verify" }).click();
   await page.waitForURL(/\/admin$/);
+
+  // A new phone: the authenticator can be taken off again, with its code.
+  await page.goto(`${web}/admin/mfa`);
+  await page.getByText("Replace or remove your authenticator").click();
+  await sleep(30_000 - (Date.now() % 30_000) + 1000);
+  await page.getByLabel("Six-digit code from the current one").fill(totp(secret));
+  await page.getByRole("button", { name: "Remove this authenticator" }).click();
+  await page.waitForURL(/removed=1/);
+  const left = psql(`select count(*) from auth.mfa_factors f join auth.users u on u.id = f.user_id
+                     where u.email = 'safety@e2e.test'`);
+  check("staff can remove their own authenticator", left === "0", left);
+  await page.getByRole("button", { name: "Set up an authenticator" }).waitFor();
+  await page.getByRole("link", { name: "Back to the admin tool" }).click();
+  await page.waitForURL(/\/admin$/);
+  check("and where it is optional there is a way back into the tool", true, null);
   await context.close();
 }
 
@@ -604,6 +728,7 @@ try {
   await reportToBan(officer.page, data, report);
   await noShow(officer.page, data);
   await appealAndMembers(officer.page, data);
+  await underAge(officer.page, data);
   check("safety pages: nothing blocked by the script policy", officer.blocked.length === 0, officer.blocked);
   await officer.context.close();
   await staff();

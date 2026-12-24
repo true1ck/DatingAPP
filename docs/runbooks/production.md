@@ -154,7 +154,7 @@ sudo mila config set FCM_SERVICE_ACCOUNT     # asks for the path of the .json fi
 ```
 
 **Other text messages.** Besides the sign-in code and the on-call alert, each of these needs its
-own template approved on the DLT platform: `account_erase_notice`, `action_needed`,
+own template approved on the DLT platform: `account_closed_age`, `account_erase_notice`, `action_needed`,
 `booking_due`, `checkin_due`, `checkin_followup`, `date_cancelled`, `date_changed`, `date_set`,
 `event_cancelled`, `intro_waiting`, `message_waiting`, `pick_time`, `profile_approved`,
 `verification_failed`, `verified`, `waitlist_admitted`. Until a template's id is set that text is

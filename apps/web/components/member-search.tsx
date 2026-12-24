@@ -51,7 +51,7 @@ export function MemberSearch({ label }: { label: string }) {
               {state.results.map((hit) => (
                 <li key={hit.id} className="flex flex-wrap items-center gap-2 border-b border-hairline py-2">
                   <Link href={`/admin/members/${hit.id}`} className={`${textLink} inline-flex min-h-11 items-center side:min-h-9`}>
-                    {[hit.first_name ?? "No name yet", hit.age].filter(Boolean).join(", ")}
+                    {[hit.first_name || "No name yet", hit.age].filter(Boolean).join(", ")}
                   </Link>
                   <span className="text-xs text-ink2">
                     {[hit.city_code?.toUpperCase(), stateWords(hit.state)].filter(Boolean).join(" · ")}

@@ -196,6 +196,27 @@ export async function correctIdentity(_: FormState, data: FormData): Promise<For
   done(data, "identity_corrected");
 }
 
+/** A verified account that is under age: closed and erased as the identity call would. */
+export async function closeUnderage(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(safetyRoles);
+  if (data.get("confirm") !== "yes") {
+    return { error: memberError("confirm_underage")!, fields: ["confirm"] };
+  }
+  const report = field(data, "report_id");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_close_underage", {
+    user_id: field(data, "user_id"),
+    reason: field(data, "note"),
+    dob: field(data, "dob") || undefined,
+    report_id: isUuid(report) ? report : undefined,
+  });
+  if (error) return failed(error);
+  // The account is erased within the minute: back to a page that will still be there.
+  const path = isUuid(report) ? `/admin/safety/${report}` : "/admin/members";
+  revalidatePath(path);
+  redirect(`${path}?done=underage_closed`);
+}
+
 /** Someone refused as under age by mistake: their number may sign up again. */
 export async function unblockUnderage(_: FormState, data: FormData): Promise<FormState> {
   await requireStaff(ownerOnly);

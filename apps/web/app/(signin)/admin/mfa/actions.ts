@@ -54,3 +54,22 @@ export async function secondFactor(previous: MfaState, formData: FormData): Prom
   if (error) return { enrol: previous.enrol, error: errorText(messages, error.code) };
   redirect("/admin");
 }
+
+/**
+ * Removes the signed-in person's own authenticator, after its current code. The
+ * sign-in service asks for a session that has passed the second step.
+ */
+export async function removeFactor(_: MfaState, formData: FormData): Promise<MfaState> {
+  const supabase = await staffClient();
+  const factorId = String(formData.get("factor_id") ?? "");
+  const checked = await supabase.auth.mfa.challengeAndVerify({
+    factorId,
+    code: String(formData.get("code") ?? "").replace(/\s/g, ""),
+  });
+  if (checked.error) return { error: errorText(messages, checked.error.code) };
+  const { error } = await supabase.auth.mfa.unenroll({ factorId });
+  if (error) return { error: errorText(messages, error.code) };
+  // The session says at once that it has no second step any more.
+  await supabase.auth.refreshSession();
+  redirect("/admin/mfa?removed=1");
+}

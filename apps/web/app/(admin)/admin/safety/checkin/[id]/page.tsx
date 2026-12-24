@@ -40,7 +40,7 @@ import { claimIncident, resolveCheckin } from "../../actions";
 export const metadata: Metadata = { title: "Incident" };
 
 const heading = "border-b border-ink pb-1 font-serif text-[28px] leading-tight";
-const name = (person: { first_name: string | null } | null) => person?.first_name ?? "Unnamed";
+const name = (person: { first_name: string | null } | null) => person?.first_name || "Unnamed";
 
 function answered(row: CheckinRow | undefined): string {
   return row?.answer

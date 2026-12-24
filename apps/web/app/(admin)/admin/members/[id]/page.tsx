@@ -9,13 +9,16 @@ import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
 import { RefundList } from "@/components/refund-list";
 import { IncidentSummary } from "@/components/incident-summary";
-import { CancelDateForm, ReasonForm, RefundForm } from "@/components/staff-forms";
+import { CancelDateForm, CloseUnderageForm, ReasonForm, RefundForm } from "@/components/staff-forms";
 import { SupportThread } from "@/components/support-thread";
 import {
+  actorWords,
   appShowsMessages,
   auditNote,
   auditWords,
+  cancelledWords,
   canLift,
+  entryDate,
   isBanned,
   memberError,
   memberNotice,
@@ -38,6 +41,7 @@ import {
 } from "@/lib/admin/safety";
 import type { StaffMember } from "@/lib/admin/staff";
 import { topicWords } from "@/lib/admin/support";
+import { indianDate } from "@/lib/admin/verification";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
@@ -67,7 +71,7 @@ import {
 
 export const metadata: Metadata = { title: "Member" };
 
-const name = (person: { first_name: string | null }) => person.first_name ?? "Unnamed";
+const name = (person: { first_name: string | null }) => person.first_name || "Unnamed";
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -252,12 +256,19 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
       }
     }
   }
-  const actor = (entry: MemberDetail["audit"][number]) =>
-    entry.actor_id === viewer.userId
-      ? "you"
-      : entry.actor_kind === "staff"
-        ? (emails.get(entry.actor_id ?? "") ?? "staff")
-        : entry.actor_kind;
+  // Under age is found on an account that has been checked. A deleted one can
+  // still be closed this way while it waits to be erased.
+  const closable =
+    safety && !banned && verification?.status === "passed" && (!gone || account.erase_after !== null);
+  let minAge = 21;
+  if (closable) {
+    const config = await supabase.rpc("get_public_config");
+    if (config.error) throw new Error(`get_public_config failed: ${config.error.code}`);
+    minAge = (config.data as { min_join_age: number }).min_join_age;
+  }
+  const underage = closable ? (
+    <CloseUnderageForm userId={profile.id} minAge={minAge} today={indianDate()} />
+  ) : null;
   const history = member.audit.filter((entry) => entry.action !== "member_viewed");
 
   const now = new Date().toISOString();
@@ -265,7 +276,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
     ["pending_slot", "pending_payment", "booked"].includes(date.status) &&
     (date.starts_at === null || new Date(date.starts_at) > new Date(now));
 
-  const title = [profile.first_name ?? "No name yet", profile.age].filter(Boolean).join(", ");
+  const title = [profile.first_name || "No name yet", profile.age].filter(Boolean).join(", ");
   const notice = memberNotice(done);
   // Remounts the forms after something was done, so they come back folded and empty.
   const round = member.audit[0]?.at ?? "none";
@@ -275,7 +286,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
     <ReasonForm
       id="export-note"
       summary="Make a copy of their data"
-      effect="For a request that reaches you outside the app. If they can sign in, the app tells them and they download it there. If they are banned or deleted, you download it under data requests and send it to them."
+      effect="For a request that reaches you outside the app. If they can sign in, the app tells them and they download it there. If they are banned or deleted, an owner downloads it under data requests and sends it to them."
       confirm="Make the copy"
       fields={fields}
       action={requestExport}
@@ -331,7 +342,8 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
             ["Email", account.email ?? "None"],
             ["Joined", formatDateTime(account.created_at)],
             ["Last active", account.last_active_at ? formatDateTime(account.last_active_at) : "Never"],
-            ["State", stateWords(account.state)],
+            // One answer: "Active" beside a Suspended tag reads as two.
+            ["State", suspended ? "Suspended" : refused ? "Profile refused" : stateWords(account.state)],
             [
               "Reliability",
               <>
@@ -384,8 +396,14 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
         {gone ? (
           <div className="max-w-xl">
             {/* They can't sign in to ask for it, so this is the only way to a copy. */}
-            <p className="text-sm">This account was deleted.</p>
+            <p className="text-sm">
+              This account was deleted. Who deleted it, and why, is under History.
+              {account.erase_after
+                ? ` Until it is erased on ${formatDate(account.erase_after)}, they can take it back by signing in.`
+                : ""}
+            </p>
             {privacy ? exportForm : null}
+            {underage}
           </div>
         ) : (
           <div key={round} className="max-w-xl">
@@ -451,7 +469,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
               <ReasonForm
                 id="delete-note"
                 summary="Delete their account"
-                effect="The same as if they had asked in the app: they are signed out now and erased after the waiting period. Use it when they ask and can't do it themselves."
+                effect={`The same as if they had asked in the app: they are signed out now and erased after ${account.deletion_days} days. Until then they can take it back by signing in again. Use it when they ask and can't do it themselves.`}
                 confirm="Delete the account"
                 danger
                 fields={fields}
@@ -469,6 +487,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
                 action={banMember}
               />
             ) : null}
+            {underage}
             {safety && banned ? (
               <ReasonForm
                 id="unban-note"
@@ -564,6 +583,9 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
                   · {words(date.status)}
                   {date.cancel_kind ? ` (${words(date.cancel_kind)})` : ""}
                 </p>
+                {cancelledWords(date) ? (
+                  <p className="break-words text-ink2">{cancelledWords(date)}</p>
+                ) : null}
                 {safety && cancellable(date) ? (
                   <CancelDateForm dateId={date.date_id} fields={fields} />
                 ) : null}
@@ -684,7 +706,9 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
           <ul>
             {history.map((entry) => (
               <li key={`${entry.at}-${entry.action}`} className="border-b border-hairline py-2 text-sm">
-                {auditWords(entry.action, entry.meta)} by {actor(entry)} · {formatDateTime(entry.at)}
+                {auditWords(entry.action, entry.meta)} {actorWords(entry, viewer.userId, emails)} ·{" "}
+                {formatDateTime(entry.at)}
+                {entryDate(entry) ? <span className="block break-words">{entryDate(entry)}</span> : null}
                 {auditNote(entry.meta) ? (
                   <span className="block break-words text-ink2">{auditNote(entry.meta)}</span>
                 ) : null}

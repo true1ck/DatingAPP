@@ -19,9 +19,19 @@ test("an alert is offered only to a role that can act on it", () => {
   assert.equal(canAcknowledge(message, ["support"]), true);
   assert.equal(canAcknowledge(message, ["reviewer"]), false);
   const slots = { severity: "warn", kind: "slots_low" };
-  assert.equal(canAcknowledge(slots, ["reviewer"]), true);
+  assert.equal(canAcknowledge(slots, ["reviewer"]), false);
+  assert.equal(canAcknowledge(slots, ["owner"]), true);
   assert.equal(canAcknowledge(slots, ["analyst"]), false);
-  assert.equal(canAcknowledge(slots, ["analyst", "support"]), true);
+  const run = { severity: "warn", kind: "match_run_missing" };
+  assert.equal(canAcknowledge(run, ["support"]), false);
+  assert.equal(canAcknowledge(run, ["safety"]), false);
+  assert.equal(canAcknowledge(run, ["reviewer"]), true);
+  const refund = { severity: "p0", kind: "refund_failed" };
+  assert.equal(canAcknowledge(refund, ["safety"]), false);
+  assert.equal(canAcknowledge(refund, ["support"]), true);
+  assert.equal(canAcknowledge({ severity: "p0", kind: "sms_cap_reached" }, ["safety"]), false);
+  assert.equal(canAcknowledge({ severity: "p0", kind: "something_new" }, ["safety"]), true);
+  assert.equal(canAcknowledge({ severity: "warn", kind: "something_new" }, ["safety"]), false);
 });
 
 test("an acknowledged alert says who took it", () => {

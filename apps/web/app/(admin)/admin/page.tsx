@@ -298,49 +298,53 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
 
       {view ? (
         <>
-          <h2 className="-mb-5 font-serif text-[28px]">Reviewing</h2>
-          <Figures
-            items={[
-              {
-                value: capped(view.profileQueue.length, PROFILE_QUEUE_LIMIT),
-                label: "profiles to review",
-                note: oldest(view.profileQueue[0]?.submitted_at),
-              },
-              {
-                value: capped(view.editQueue.length, EDIT_QUEUE_LIMIT),
-                label: "edits and flags",
-                note: oldest(view.editQueue[0]?.created_at),
-              },
-              { value: view.pairs, label: "pairs to review", urgent: view.pairs > 0 },
-              {
-                value: view.eventQueue.length,
-                label: "events to approve",
-                note: oldest(view.eventQueue[0]?.submitted_at),
-              },
-              { value: alerts.data.length, label: "open alerts" },
-            ]}
-          />
-          <p className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            <Link href="/admin/review" className={textLink}>
-              Review profiles
-            </Link>
-            <Link href="/admin/edits" className={textLink}>
-              Check edits and flags
-            </Link>
-            <Link
-              href={
-                view.unreviewed
-                  ? `/admin/matches?city=${view.unreviewed.city_code}&run=${view.unreviewed.id}`
-                  : "/admin/matches"
-              }
-              className={textLink}
-            >
-              Review matches
-            </Link>
-            <Link href="/admin/events" className={textLink}>
-              Approve events
-            </Link>
-          </p>
+          <section aria-labelledby="reviewing" className="space-y-3">
+            <h2 id="reviewing" className="font-serif text-[28px]">
+              Reviewing
+            </h2>
+            <Figures
+              items={[
+                {
+                  value: capped(view.profileQueue.length, PROFILE_QUEUE_LIMIT),
+                  label: "profiles to review",
+                  note: oldest(view.profileQueue[0]?.submitted_at),
+                },
+                {
+                  value: capped(view.editQueue.length, EDIT_QUEUE_LIMIT),
+                  label: "edits and flags",
+                  note: oldest(view.editQueue[0]?.created_at),
+                },
+                { value: view.pairs, label: "pairs to review", urgent: view.pairs > 0 },
+                {
+                  value: view.eventQueue.length,
+                  label: "events to approve",
+                  note: oldest(view.eventQueue[0]?.submitted_at),
+                },
+                { value: alerts.data.length, label: "open alerts" },
+              ]}
+            />
+            <p className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+              <Link href="/admin/review" className={textLink}>
+                Review profiles
+              </Link>
+              <Link href="/admin/edits" className={textLink}>
+                Check edits and flags
+              </Link>
+              <Link
+                href={
+                  view.unreviewed
+                    ? `/admin/matches?city=${view.unreviewed.city_code}&run=${view.unreviewed.id}`
+                    : "/admin/matches"
+                }
+                className={textLink}
+              >
+                Review matches
+              </Link>
+              <Link href="/admin/events" className={textLink}>
+                Approve events
+              </Link>
+            </p>
+          </section>
 
           <section aria-labelledby="runs">
             <h2 id="runs" className="mb-2 font-serif text-[28px]">

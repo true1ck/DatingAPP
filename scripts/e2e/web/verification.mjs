@@ -263,6 +263,9 @@ async function correct(page, who) {
   await save();
   await page.getByText("That date makes them under 21").waitFor();
   check("a correction can't make someone under age", true);
+  check("and there is a way to close the account for it, with its own tick",
+    (await page.getByText("Close the account as under age", { exact: true }).count()) === 1 &&
+      (await page.getByLabel(/^I have checked: they are under/).count()) === 1, null);
   const record = () => psql(`select p.birth_date::text || '|' || coalesce(d.legal_name, '')
     from public.profiles p join public.private_details d on d.user_id = p.id where p.id = '${who.id}'`);
   await open();

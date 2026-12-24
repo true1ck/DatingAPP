@@ -6,10 +6,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/action-form";
+import type { CloseState } from "@/components/close-days-form";
 import { requirePartner } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
-import { datesError } from "@/lib/partner/dates";
+import { closedWords, closingWords, datesError, type DaysHeld } from "@/lib/partner/dates";
 import { createClient } from "@/lib/supabase/server";
 
 export async function cannotHost(_: FormState, data: FormData): Promise<FormState> {
@@ -31,8 +32,11 @@ export async function cannotHost(_: FormState, data: FormData): Promise<FormStat
   redirect(`/partner/dates?done=${dates_moved > 0 ? "moved" : "removed"}`);
 }
 
-/** Shut for a holiday: every time on those days, with one reason. */
-export async function closeDays(_: FormState, data: FormData): Promise<FormState> {
+/**
+ * Shut for a holiday: every time on those days, with one reason. The first press
+ * answers with what those days hold; only a second, for the same, closes them.
+ */
+export async function closeDays(_: CloseState, data: FormData): Promise<CloseState> {
   await requirePartner();
   const first = String(data.get("first_day") ?? "");
   const last = String(data.get("last_day") ?? "") || first;
@@ -45,6 +49,15 @@ export async function closeDays(_: FormState, data: FormData): Promise<FormState
     return { error: datesError("reason_required")!, fields: ["reason"] };
   }
   const supabase = await createClient();
+  const looked = await supabase.rpc("partner_days_preview", { first_day: first, last_day: last });
+  if (looked.error) return { error: datesError(rpcCode(looked.error))! };
+  const held = looked.data as unknown as DaysHeld;
+  if (held.times === 0) return { error: closedWords(0, 0) };
+  const seen = [first, last, held.times, held.booked, held.being_booked].join("|");
+  // Only what was shown is closed: a booking made since gets shown first.
+  if (data.get("confirm") !== "yes" || data.get("seen") !== seen) {
+    return { preview: { lines: closingWords(held, first, last), seen } };
+  }
   const { data: result, error } = await supabase.rpc("partner_days_close", {
     first_day: first,
     last_day: last,

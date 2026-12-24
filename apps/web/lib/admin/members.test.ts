@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  actorWords,
   appShowsMessages,
   auditNote,
   auditWords,
+  cancelledWords,
   canLift,
+  entryDate,
   noShowWords,
   paiseFrom,
   shownState,
@@ -56,4 +59,26 @@ test("a suspended or refused member is not also called active", () => {
   assert.equal(shownState({ state: "active" }), "Active");
   assert.equal(shownState({ state: "active", suspended: true }), null);
   assert.equal(shownState({ state: "rejected", refused: true }), null);
+});
+
+test("the history says who copied, deleted and cancelled, and which date", () => {
+  const none = new Map<string, string>();
+  assert.equal(actorWords({ actor_id: "s", actor_kind: "staff", by: "s@x.test" }, "me", none), "by s@x.test");
+  assert.equal(actorWords({ actor_id: "me", actor_kind: "staff", by: "me@x.test" }, "me", none), "by you");
+  assert.equal(actorWords({ actor_id: "s", actor_kind: "staff" }, "me", none), "by staff");
+  assert.equal(actorWords({ actor_id: null, actor_kind: "system" }, "me", none), "automatically");
+  for (const action of ["export_made", "export_downloaded", "account_deleted", "date_cancelled"]) {
+    assert.notEqual(auditWords(action), action.replaceAll("_", " "), action);
+  }
+  assert.match(
+    entryDate({ date: { starts_at: "2027-01-02T13:30:00Z", venue_name: "Chai", with: { id: "r", first_name: "Ravi" } } })!,
+    /at Chai with Ravi$/,
+  );
+  assert.equal(entryDate({}), null);
+  assert.equal(
+    cancelledWords({ cancelled_by: null, cancel_note: "Wrong cafe" }),
+    "Staff cancelled it: Wrong cafe",
+  );
+  assert.equal(cancelledWords({ cancelled_by: { id: "r", first_name: "Ravi" }, cancel_note: null }), "Cancelled by Ravi.");
+  assert.equal(cancelledWords({ cancelled_by: null, cancel_note: null }), null);
 });

@@ -5,6 +5,7 @@ import {
   addDays,
   canCancel,
   cancelEffect,
+  heldWords,
   fieldProblems,
   indianClock,
   indianDay,
@@ -212,4 +213,15 @@ test("takes who to tell about bookings, and says which part is wrong", () => {
   const bad = venueFields(form({ ...base, contact_email: "nobody", contact_phone: "call me" }));
   assert.deepEqual(bad.wrong, ["contact_email", "contact_phone"]);
   assert.equal(fieldProblems(bad.wrong).length, 2);
+});
+
+test("a date that was on a cancelled time is never worded as still having it", () => {
+  const moved = { was: "booked", status: "pending_slot", starts_at: null, venue_name: null };
+  assert.equal(heldWords(moved), "had booked, moved off; now picking another time");
+  const again = { was: "booked", status: "booked", starts_at: "2027-01-02T13:30:00Z", venue_name: "Chai" };
+  assert.match(heldWords(again), /^had booked, moved off; now booked for .* at Chai$/);
+  assert.equal(
+    heldWords({ was: "pending_payment", status: "cancelled", starts_at: null, venue_name: null }),
+    "was paying for it, moved off; the date was called off afterwards",
+  );
 });

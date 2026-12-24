@@ -200,11 +200,11 @@ function Cancelled({ history }: { history: SlotHistory }) {
                 <span key={m.id}>
                   {j > 0 ? " and " : ""}
                   <Link href={`/admin/members/${m.id}`} className={textLink}>
-                    {m.first_name ?? "Unnamed"}
+                    {m.first_name || "Unnamed"}
                   </Link>
                 </span>
               ))}{" "}
-              · {heldWords(date.was)}
+              · {heldWords(date)}
             </li>
           ))}
         </ul>

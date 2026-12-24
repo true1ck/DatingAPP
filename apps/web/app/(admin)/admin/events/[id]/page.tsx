@@ -110,7 +110,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ad
                   <tr key={guest.user_id}>
                     <td data-label="Member">
                       <Link href={`/admin/members/${guest.user_id}`} className={textLink}>
-                        {guest.first_name ?? "Unnamed"}
+                        {guest.first_name || "Unnamed"}
                       </Link>
                       {[guest.age, guest.gender].filter(Boolean).length > 0
                         ? `, ${[guest.age, guest.gender].filter(Boolean).join(", ")}`

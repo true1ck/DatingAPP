@@ -5,8 +5,10 @@ import { button, input, textLink } from "@/components/button";
 import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
+import { getSentToSafety, SentToSafetyList } from "@/components/sent-to-safety";
 import { SubmitButton } from "@/components/submit-button";
 import { signedPhotoUrls } from "@/lib/admin/photos";
+import { safetyOutcome } from "@/lib/admin/sent-to-safety";
 import {
   aboutTheMember,
   decisionEffect,
@@ -117,6 +119,7 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
   if (error) return <ErrorNotice>{editError(rpcCode(error))}</ErrorNotice>;
   if (more.error) return <ErrorNotice>{editError(rpcCode(more.error))}</ErrorNotice>;
   const extras = more.data as unknown as Record<string, ModerationExtra>;
+  const sent = await getSentToSafety();
 
   const items = data as unknown as ModerationItem[];
   const urls = await signedPhotoUrls([
@@ -148,6 +151,7 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
           const who = [item.first_name, item.age].filter(Boolean).join(", ");
           const extra = extras[item.queue_id];
           const withSafety = extra?.safety === "open";
+          const decidedBySafety = sent.find((s) => s.queue_ids.includes(item.queue_id) && !s.open);
           return (
             <article
               key={item.queue_id}
@@ -184,7 +188,7 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
                 {item.message_context?.length ? (
                   <Context
                     sender={item.first_name}
-                    other={item.other_first_name ?? "The other person"}
+                    other={item.other_first_name || "The other person"}
                     messages={item.message_context}
                   />
                 ) : null}
@@ -223,7 +227,7 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
                   <p className="text-sm font-medium">
                     {withSafety
                       ? "With the safety team. It can be approved once they have finished."
-                      : "The safety team has finished with this. Decide it now."}
+                      : `The safety team has finished with this${decidedBySafety ? ` (${safetyOutcome(decidedBySafety).toLowerCase()})` : ""}. Decide it now.`}
                   </p>
                 ) : null}
                 {visible ? null : (
@@ -267,6 +271,7 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
           );
         })}
       </div>
+      <SentToSafetyList items={sent} />
     </div>
   );
 }

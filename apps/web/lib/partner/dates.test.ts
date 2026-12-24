@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   closedWords,
+  closingWords,
   comingTables,
   datesError,
   datesNotice,
   onIt,
   splitTimes,
+  takeOffWords,
   timeWords,
   type CafeTime,
 } from "./dates.ts";
@@ -55,4 +57,15 @@ test("says what closing days did", () => {
   assert.equal(closedWords(1, 0), "1 time is off the list. Nobody was booked on them.");
   assert.match(closedWords(14, 2), /^14 times are off the list\. 2 dates were on them/);
   assert.match(datesError("invalid_days")!, /31 days/);
+});
+
+test("says what closing days or a time will do, before it is done", () => {
+  const lines = closingWords({ times: 4, booked: 2, being_booked: 1 }, "2027-01-02", "2027-01-03");
+  assert.equal(lines[0], "This takes off 4 times: Saturday 2 January to Sunday 3 January.");
+  assert.match(lines[1]!, /^2 booked dates will be cancelled/);
+  assert.match(lines[2]!, /^1 date still being booked/);
+  assert.match(lines[3]!, /can't undo/);
+  assert.equal(closingWords({ times: 1, booked: 0, being_booked: 0 }, "2027-01-02", "2027-01-02").length, 3);
+  assert.match(takeOffWords(time([["Asha", "Ravi"]], 1)), /1 booked date and 1 date still being booked.*can't undo/);
+  assert.match(takeOffWords(time([])), /^Nobody is on this time/);
 });

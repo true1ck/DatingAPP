@@ -145,7 +145,7 @@ const unanswered = (appeal: RestrictedMember["appeals"][number]) =>
 function Restricted({ member }: { member: RestrictedMember }) {
   const id = `member-${member.user_id}`;
   const { badge, tone } = held[member.status];
-  const who = member.first_name ?? "Unnamed";
+  const who = member.first_name || "Unnamed";
   return (
     <article aria-labelledby={id} className="space-y-2 border-b border-hairline py-4">
       <div className="flex flex-wrap items-center gap-2">

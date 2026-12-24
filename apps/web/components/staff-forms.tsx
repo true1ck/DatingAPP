@@ -2,7 +2,7 @@
 // reason is typed.
 
 import type { ReactNode } from "react";
-import { cancelDate, refundPayment } from "@/app/(admin)/admin/members/actions";
+import { cancelDate, closeUnderage, refundPayment } from "@/app/(admin)/admin/members/actions";
 import { ActionForm, type FormState } from "@/components/action-form";
 import { button, input } from "@/components/button";
 import { SubmitButton } from "@/components/submit-button";
@@ -81,6 +81,44 @@ export function CancelDateForm({ dateId, fields }: { dateId: string; fields: Fie
       fields={{ ...fields, date_id: dateId }}
       action={cancelDate}
     />
+  );
+}
+
+/** What the identity call does about someone under age, for an account already checked. */
+export function CloseUnderageForm({
+  userId,
+  reportId,
+  minAge,
+  today,
+}: {
+  userId: string;
+  reportId?: string;
+  minAge: number;
+  /** As the date input writes it. */
+  today: string;
+}) {
+  return (
+    <ReasonForm
+      id="underage-note"
+      summary="Close the account as under age"
+      effect={`For someone under ${minAge}. Dates to come are cancelled and both people refunded, they are signed out and texted, their number is refused for 90 days, and the account, with its photos, answers and messages, is erased within minutes. Messages already kept with a report stay. It can't be undone.`}
+      label="How you know (only staff see it; no ID numbers)"
+      confirm="Close as under age"
+      danger
+      fields={{ user_id: userId, ...(reportId ? { report_id: reportId } : {}) }}
+      action={closeUnderage}
+    >
+      <div>
+        <label htmlFor="underage-dob" className={labelText}>
+          Their date of birth, if you have seen it on an ID
+        </label>
+        <input id="underage-dob" name="dob" type="date" max={today} className={`${input} max-w-60`} />
+      </div>
+      <label className="flex min-h-11 items-center gap-3 text-sm side:min-h-9">
+        <input type="checkbox" name="confirm" value="yes" required className="size-5 shrink-0 accent-ink" />
+        I have checked: they are under {minAge}
+      </label>
+    </ReasonForm>
   );
 }
 
