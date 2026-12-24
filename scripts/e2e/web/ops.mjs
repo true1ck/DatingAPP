@@ -451,10 +451,18 @@ async function moderation(page) {
   await other.waitFor({ state: "detached" });
   const decided = psql(`select status from public.moderation_queue where item_id = '${ids.two}'`);
   check("rejecting keeps it hidden", held(ids.two) === "t" && decided === "rejected", decided);
-  await card("My cousin").getByLabel(/Reason/).fill("Asking for money");
-  await card("My cousin").getByRole("button", { name: "Reject" }).click();
+  const cousin = card("My cousin");
+  await cousin.getByText("Send to safety", { exact: true }).click();
+  await cousin.getByLabel("What worries you").selectOption("scam");
+  await cousin.getByLabel("What you saw").fill("Asking for money");
+  await cousin.getByRole("button", { name: "Send to the safety team" }).click();
+  await page.waitForURL(/sent=1/);
   await card("My cousin").waitFor({ state: "detached" });
-  check("rejecting a delivered message takes it out", held(ids.seen) === "t", held(ids.seen));
+  const reported = psql(`select r.context_type || ' ' || r.priority from public.reports r
+    join public.messages m on m.conversation_id = r.context_id
+    where m.id = '${ids.seen}' and r.reporter_id is null`);
+  check("a worrying message goes to the safety team", reported === "chat p1", reported);
+  check("and a delivered one is taken out of the chat", held(ids.seen) === "t", held(ids.seen));
 }
 
 // The engine for the test run: the same one the matching check starts.

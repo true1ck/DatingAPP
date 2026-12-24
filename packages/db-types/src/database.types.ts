@@ -1183,6 +1183,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"moderation_escalations": {
+                  Row: {
+                    "created_at": string,"queue_id": string,"report_id": string,"staff_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"queue_id": string,"report_id": string,"staff_id"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"queue_id"?: string,"report_id"?: string,"staff_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "moderation_escalations_queue_id_fkey"
+      columns: ["queue_id"]
+isOneToOne: true
+      referencedRelation: "moderation_queue"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_escalations_report_id_fkey"
+      columns: ["report_id"]
+isOneToOne: false
+      referencedRelation: "reports"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"moderation_queue": {
                   Row: {
                     "auto_labels": Json | null,"created_at": string,"decided_at": string | null,"decided_by": string | null,"id": string,"item_id": string,"item_type": string,"reason": string,"status": Database["public"]['Enums']["moderation_status"],"user_id": string | null
@@ -1733,6 +1759,32 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "cities"
       referencedColumns: ["code"]
+    }
+                  ]
+                },"prompt_previous": {
+                  Row: {
+                    "answer": string,"profile_prompt_id": string,"prompt_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "answer": string,"profile_prompt_id": string,"prompt_id": string
+                  }
+                  Update: {
+                    "answer"?: string,"profile_prompt_id"?: string,"prompt_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "prompt_previous_profile_prompt_id_fkey"
+      columns: ["profile_prompt_id"]
+isOneToOne: true
+      referencedRelation: "profile_prompts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "prompt_previous_prompt_id_fkey"
+      columns: ["prompt_id"]
+isOneToOne: false
+      referencedRelation: "prompts"
+      referencedColumns: ["id"]
     }
                   ]
                 },"prompts": {
@@ -2433,6 +2485,12 @@ isOneToOne: false
                            },
 "admin_moderate":
 { Args: { "decision": string,"queue_id": string,"reason"?: string }; Returns: undefined
+                           },
+"admin_moderate_to_safety":
+{ Args: { "category": string,"note": string,"queue_id": string }; Returns: Json
+                           },
+"admin_moderation_extras":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "admin_moderation_queue":
 { Args: Record<PropertyKey, never>; Returns: Json
