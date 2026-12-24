@@ -8,8 +8,14 @@ export interface SendSmsDeps {
   isPhoneBlocked(phoneE164: string): Promise<boolean>;
   /** Counts one send; false once the member is over 5 an hour. */
   consumeOtpQuota(userId: string): Promise<boolean>;
-  /** Takes one send from the day's allowance and the address's hourly one. */
-  reserve(ipAddress: string | null): Promise<{ id?: string; refused?: "daily_cap" | "ip_limit" }>;
+  /**
+   * Takes one send from the day's allowance and the address's hourly one. Part
+   * of the day's is kept for numbers that already have an account.
+   */
+  reserve(
+    ipAddress: string | null,
+    userId: string,
+  ): Promise<{ id?: string; refused?: "daily_cap" | "ip_limit" }>;
   /** How it went, for the failure watch. */
   report(id: string, ok: boolean): Promise<void>;
   sendOtp(phoneE164: string, otp: string): Promise<void>;
@@ -66,7 +72,7 @@ export async function handleSendSms(req: Request, deps: SendSmsDeps): Promise<Re
     if (!(await deps.consumeOtpQuota(userId))) {
       return hookError(429, "Too many codes requested. Try again in an hour.");
     }
-    const slot = await deps.reserve(payload.metadata?.ip_address || null);
+    const slot = await deps.reserve(payload.metadata?.ip_address || null, userId);
     if (slot.refused === "ip_limit") {
       return hookError(429, "Too many codes requested from this network. Try again later.");
     }

@@ -32,3 +32,10 @@ test("a matching run that failed leads to its city's review page", () => {
     assert.equal(link(kind, {}, "reviewer"), null);
   }
 });
+
+test("an alert about sign-in texts leads the owner to the limits", () => {
+  for (const kind of ["sms_cap_near", "sms_cap_reached", "sms_newcomers_full", "sms_ip_near"]) {
+    assert.equal(link(kind, {}, "owner"), "/admin/config");
+    assert.equal(link(kind, {}, "safety"), null);
+  }
+});

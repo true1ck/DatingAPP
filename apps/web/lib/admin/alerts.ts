@@ -56,6 +56,11 @@ export function alertLink(
         : null;
     case "erasure_held":
       return may(safetyRoles) ? { href: "/admin/safety", label: "Open safety" } : null;
+    case "sms_cap_near":
+    case "sms_cap_reached":
+    case "sms_newcomers_full":
+    case "sms_ip_near":
+      return may(ownerOnly) ? { href: "/admin/config", label: "Open settings" } : null;
     case "captured_not_booked":
       return may(moneyRoles) ? { href: paymentsPath("all"), label: "Open payments" } : null;
     case "review_late":

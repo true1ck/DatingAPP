@@ -71,7 +71,13 @@ services:
       GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
       # Per-client limits do nothing unless Auth is told which header Caddy sets.
       GOTRUE_RATE_LIMIT_HEADER: X-Mila-Client-IP
-      GOTRUE_RATE_LIMIT_SMS_SENT: "600"
+      # Asking for a code and typing it, per address over five minutes (30 at
+      # once): an event's worth of people can share one Wi-Fi.
+      GOTRUE_RATE_LIMIT_OTP: "150"
+      GOTRUE_RATE_LIMIT_VERIFY: "150"
+      # Auth keeps one count of texts for everybody, taken before it knows whether
+      # one may be sent. It is set out of the way: the database holds the limits.
+      GOTRUE_RATE_LIMIT_SMS_SENT: "100000"
       GOTRUE_RATE_LIMIT_EMAIL_SENT: "100"
       GOTRUE_SMS_OTP_EXP: "600"
       GOTRUE_SMS_OTP_LENGTH: "6"

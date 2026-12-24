@@ -1947,14 +1947,14 @@ isOneToOne: false
                   ]
                 },"sms_sends": {
                   Row: {
-                    "created_at": string,"id": string,"ip_hash": string | null,"ok": boolean | null,"provider": string
+                    "created_at": string,"id": string,"ip_hash": string | null,"member": boolean,"ok": boolean | null,"provider": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"ip_hash"?: string | null,"ok"?: boolean | null,"provider": string
+                    "created_at"?: string,"id"?: string,"ip_hash"?: string | null,"member"?: boolean,"ok"?: boolean | null,"provider": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"ip_hash"?: string | null,"ok"?: boolean | null,"provider"?: string
+                    "created_at"?: string,"id"?: string,"ip_hash"?: string | null,"member"?: boolean,"ok"?: boolean | null,"provider"?: string
                   }
                   Relationships: [
                     
@@ -3113,6 +3113,9 @@ isOneToOne: false
 "mark_selfies_deleted":
 { Args: { "p_ids": (string)[] }; Returns: undefined
                            },
+"match_run_watch":
+{ Args: { "p_now"?: string }; Returns: number
+                           },
 "matching_excluded_pairs":
 { Args: { "p_city": string,"p_week_start"?: string }; Returns: {
               "a_id": string,"b_id": string
@@ -3565,7 +3568,7 @@ isOneToOne: false
 { Args: { "p_slot_id": string }; Returns: boolean
                            },
 "sms_reserve":
-{ Args: { "p_ip_hash"?: string,"p_provider": string }; Returns: Json
+{ Args: { "p_ip_hash"?: string,"p_provider": string,"p_user_id"?: string }; Returns: Json
                            },
 "sms_result":
 { Args: { "p_id": string,"p_ok": boolean }; Returns: undefined
