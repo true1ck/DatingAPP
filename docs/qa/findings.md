@@ -63,6 +63,38 @@ same one), 25 medium, 30 low. All were fixed or answered, with the exceptions un
 | The staff dispute form named the wrong person for the penalty | Fixed |
 | Terms and refund pages said dates were free while the app charged | The pages follow the payment settings |
 
+## Round 3
+
+65 findings from four fresh testers (two members, staff and a café, and someone installing the server from
+the written guide): 2 blockers, 8 high, 25 medium, 30 low. Two more security reviewers found nothing
+critical or high, 5 medium and 2 low.
+
+| What a person saw | Now |
+|---|---|
+| The guide's step for opening a city left it closed | Fixed |
+| A mistyped setup answer was saved and never asked again | Fixed |
+| Setup never asked for mail settings, so the owner could not sign in | Fixed |
+| A mistyped setting could stop sign-in for everyone | Fixed |
+| A support-role account could copy any member's data | Fixed: owner only |
+| A failed identity check showed "You're verified" with no way to retake it | In progress |
+| Members without the app missed texts after an earlier one | In progress |
+| Someone accused of not turning up was penalised without being told | In progress |
+| Two yeses to "meet again": only the second person heard | In progress |
+| A declined date time could go untexted | In progress |
+
+Staff, café and installing findings are fixed. The two member testers' findings are being fixed.
+
+Security: the sign-in code screens could reveal whether a number had an account or was blocked, one side
+of a match could cause repeated texts to the other, and text changed while a reviewer was reading it could
+be approved unread. All fixed. One change in behaviour: `sms_daily_cap` now bounds texts to new numbers;
+existing members' codes can take the day's total to twice the limit.
+
+## Where this stands (24 December)
+
+- Rounds 1 and 2 are done. Round 3 is tested; its member-app fixes are still to be merged.
+- Next: round 4 with fresh testers and the live scan (ZAP, Schemathesis) against a local copy, then
+  further rounds until one finds nothing serious. The app is not called production ready before that.
+
 ## Still open
 
 - Legal text: company details are blank, and the terms, refund and privacy wording needs a lawyer. The
@@ -73,4 +105,6 @@ same one), 25 medium, 30 low. All were fixed or answered, with the exceptions un
 - A meeting that only happened at an event cannot be reported after the other person blocks you.
 - After a block that follows a date, the feedback form calls the other person "A member".
 - Text messages carry no link.
+- A café is told about another partner's event at its place, not asked.
+- A lost staff authenticator needs another owner, or the runbook step.
 - The web app fetches fallback fonts for other scripts from Google; the privacy notice says so.
