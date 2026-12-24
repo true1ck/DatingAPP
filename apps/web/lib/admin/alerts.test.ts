@@ -39,3 +39,10 @@ test("an alert about sign-in texts leads the owner to the limits", () => {
     assert.equal(link(kind, {}, "safety"), null);
   }
 });
+
+test("a café that can't host leads the owner to that time", () => {
+  const context = { venue_id: "v", slot_id: "s" };
+  assert.equal(link("cafe_cannot_host", context, "owner"), "/admin/venues/v?slot=s#time");
+  assert.equal(link("cafe_cannot_host", context, "safety"), null);
+  assert.equal(link("cafe_cannot_host", {}, "owner"), null);
+});

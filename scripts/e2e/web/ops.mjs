@@ -224,6 +224,14 @@ async function cancel(page, venueId) {
                       where s.id = '${slot}' and d.intro_id in (select id from public.introductions where a_id in ${MINE})`);
   check("the time is cancelled and the date is choosing again", state === "true,0,pending_slot,true", state);
 
+  await page.goto(`${web}/admin/venues/${venueId}?slot=${slot}#time`);
+  const after = await page.getByRole("region", { name: /,/ }).innerText();
+  check(
+    "and afterwards says why it was cancelled and whose date was on it",
+    after.includes("The café is closed for repairs") && /by staff/.test(after) && /· booked/.test(after),
+    after,
+  );
+
   // Closing a café is a tick box on the same page.
   await page.getByLabel("Open for dates").uncheck();
   await page.getByRole("button", { name: "Save changes" }).click();

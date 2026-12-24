@@ -23,6 +23,8 @@ export function alertLink(
     partner_id?: unknown;
     payment_id?: unknown;
     city_code?: unknown;
+    venue_id?: unknown;
+    slot_id?: unknown;
   };
   const may = (allowed: readonly StaffRole[]) => hasRole([...roles], allowed);
   if (may(safetyRoles)) {
@@ -41,6 +43,15 @@ export function alertLink(
     const view =
       alert.kind === "refund_retrying" || alert.kind === "refund_mismatch" ? "all" : "problem";
     return { href: paymentsPath(view), label: "Open payments" };
+  }
+  if (alert.kind === "cafe_cannot_host" && typeof context.venue_id === "string") {
+    // The time's own panel has the café's reason and whose dates were on it.
+    return may(ownerOnly) && typeof context.slot_id === "string"
+      ? {
+          href: `/admin/venues/${context.venue_id}?slot=${context.slot_id}#time`,
+          label: "See what was cancelled",
+        }
+      : null;
   }
   switch (alert.kind) {
     case "mfa_locked":

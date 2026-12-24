@@ -1945,6 +1945,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"slot_withdrawals": {
+                  Row: {
+                    "date_id": string,"slot_id": string,"was": Database["public"]['Enums']["date_status"],"withdrawn_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "date_id": string,"slot_id": string,"was": Database["public"]['Enums']["date_status"],"withdrawn_at"?: string
+                  }
+                  Update: {
+                    "date_id"?: string,"slot_id"?: string,"was"?: Database["public"]['Enums']["date_status"],"withdrawn_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "slot_withdrawals_date_id_fkey"
+      columns: ["date_id"]
+isOneToOne: false
+      referencedRelation: "dates"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "slot_withdrawals_date_id_fkey"
+      columns: ["date_id"]
+isOneToOne: false
+      referencedRelation: "kpi_intros"
+      referencedColumns: ["date_id"]
+    },{
+      foreignKeyName: "slot_withdrawals_slot_id_fkey"
+      columns: ["slot_id"]
+isOneToOne: false
+      referencedRelation: "venue_slots"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"sms_sends": {
                   Row: {
                     "created_at": string,"id": string,"ip_hash": string | null,"member": boolean,"ok": boolean | null,"provider": string
@@ -2482,6 +2514,9 @@ isOneToOne: false
                            },
 "admin_slot_cancel":
 { Args: { "reason": string,"slot_id": string }; Returns: Json
+                           },
+"admin_slot_history":
+{ Args: { "slot_id": string }; Returns: Json
                            },
 "admin_staff":
 { Args: Record<PropertyKey, never>; Returns: Json
