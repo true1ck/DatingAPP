@@ -11,7 +11,7 @@
   "consentWhyTitle": "Why",
   "consentWhyBody": "To check you are who you say you are, choose introductions for you, arrange dates, take payment and keep members safe.",
   "consentWhoTitle": "Who helps us",
-  "consentWhoBody": "Hosting in Mumbai (Supabase), SMS (MSG91), identity and photo checks, payments (Razorpay) and error reports (Sentry).",
+  "consentWhoBody": "Hosting in Mumbai (Supabase), SMS (MSG91), identity and photo checks, payments (Razorpay) and error reports (Sentry). In a browser, some fonts load from Google.",
   "consentAbroadBody": "Some processing happens outside India: your written answers are sent to OpenAI to compare them, and interview answers and prompts to Anthropic to write introduction notes.",
   "consentKeepTitle": "How long",
   "consentKeepBody": "If you delete your account it is hidden at once and erased after 30 days. After 12 months without use we erase it, with 48 hours' notice. Payment records and security logs are kept as long as the law requires, without your profile.",
