@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adminMenu, hasRole, reviewerRoles, staffDetour, type StaffRole } from "./roles.ts";
+import {
+  adminMenu,
+  hasRole,
+  privacyRoles,
+  reviewerRoles,
+  staffDetour,
+  supportRoles,
+  type StaffRole,
+} from "./roles.ts";
 
 const menu = (...roles: StaffRole[]) => adminMenu(roles).map((s) => s.href);
 
@@ -13,6 +21,7 @@ test("an owner sees everything, safety first", () => {
     "/admin/verification",
     "/admin/support",
     "/admin/members",
+    "/admin/waitlist",
     "/admin/payments",
     ...review,
     "/admin/events",
@@ -31,6 +40,7 @@ test("other staff see only what they may open", () => {
     "/admin",
     "/admin/safety",
     "/admin/verification",
+    "/admin/support",
     "/admin/members",
     "/admin/events",
     "/admin/numbers",
@@ -39,6 +49,7 @@ test("other staff see only what they may open", () => {
     "/admin",
     "/admin/support",
     "/admin/members",
+    "/admin/waitlist",
     "/admin/payments",
     "/admin/numbers",
     "/admin/data-requests",
@@ -62,4 +73,10 @@ test("a staff session that has ended is sent to sign in, not to the second step"
   );
   assert.equal(staffDetour({ ...viewer, roles: [] }), "/no-access");
   assert.equal(staffDetour({ ...viewer, roles: ["analyst"] }, reviewerRoles), "/admin?denied=1");
+});
+
+test("safety staff work the support inbox, but not requests about data", () => {
+  assert.equal(hasRole(["safety"], supportRoles), true);
+  assert.equal(hasRole(["safety"], privacyRoles), false);
+  assert.equal(hasRole(["support"], privacyRoles), true);
 });

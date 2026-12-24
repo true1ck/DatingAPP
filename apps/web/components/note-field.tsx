@@ -37,11 +37,14 @@ export function NoteField({ label, maxLength, defaultValue = "", warnUnsaved, ..
     };
     const form = field.form;
     form?.addEventListener("submit", onSubmit);
+    // A save that was turned down leaves the edit unsaved.
+    form?.addEventListener("mila:refused", onInput);
     field.addEventListener("input", onInput);
     window.addEventListener("beforeunload", onUnload);
     document.addEventListener("click", onClick, true);
     return () => {
       form?.removeEventListener("submit", onSubmit);
+      form?.removeEventListener("mila:refused", onInput);
       field.removeEventListener("input", onInput);
       window.removeEventListener("beforeunload", onUnload);
       document.removeEventListener("click", onClick, true);

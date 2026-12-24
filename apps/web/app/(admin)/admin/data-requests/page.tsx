@@ -16,7 +16,7 @@ import {
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime, words } from "@/lib/format";
-import { hasRole, ownerOnly, supportRoles } from "@/lib/roles";
+import { hasRole, ownerOnly, privacyRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { eraseMember } from "./actions";
 
@@ -68,7 +68,7 @@ function Scheduled({ item, owner }: { item: Deletion; owner: boolean }) {
 export default async function DataRequestsPage({
   searchParams,
 }: PageProps<"/admin/data-requests">) {
-  const viewer = await requireStaff(supportRoles);
+  const viewer = await requireStaff(privacyRoles);
   const { done } = await searchParams;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_data_requests");

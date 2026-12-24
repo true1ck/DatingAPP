@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { visitorHeaders } from "@/lib/client-ip";
 import { contentSecurityPolicy } from "@/lib/csp";
 import { onMilaHost, sessionCookieOptions, siteUrl, supabaseEnv } from "@/lib/env";
-import { isProtectedPath, usesSession } from "@/lib/paths";
+import { isProtectedPath, isStaffAction, usesSession } from "@/lib/paths";
 
 // Gives every page its script policy, and keeps the session fresh where one is
 // used. Deciding what someone may see is done in the pages and actions.
@@ -44,7 +44,8 @@ export async function proxy(request: NextRequest) {
     // Verifies the token and refreshes it if it has expired.
     const { data } = await supabase.auth.getClaims();
 
-    if (!data && isProtectedPath(pathname)) {
+    const staffAction = isStaffAction(pathname, request.method, request.headers);
+    if (!data && isProtectedPath(pathname) && !staffAction) {
       const redirect = NextResponse.redirect(new URL("/login", request.url));
       for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
       response = redirect;
