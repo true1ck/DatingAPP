@@ -216,7 +216,9 @@ services:
       context: ${MILA_REPO}/services/engine
       additional_contexts:
         python:3.12-slim: docker-image://${PYTHON_IMAGE}
-    mem_limit: 1g
+    # A weekly run compares everyone in a city with everyone else, so it needs
+    # memory with the square of their number: about 2.5 GB for 5,000.
+    mem_limit: ${ENGINE_MEM_LIMIT:-4g}
     environment:
       DATABASE_URL: postgresql://${ENGINE_DB_USER:-mila_engine}:${ENGINE_DB_PASSWORD}@db:5432/postgres
       ENGINE_SECRET: ${ENGINE_SECRET}
