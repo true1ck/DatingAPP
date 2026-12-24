@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { button, textLink } from "@/components/button";
-import { formatClock, weekdayName } from "@/lib/format";
+import { downloads } from "@/lib/downloads";
+import { formatClock, rupees, weekdayName } from "@/lib/format";
+import { legalValues } from "@/lib/legal-values";
 import { getOpenCities, getPublicConfig } from "@/lib/rpc/public";
 
 export default async function Home() {
@@ -10,6 +12,14 @@ export default async function Home() {
   const hours = config?.intro_window_hours ?? 48;
   const age = config?.min_join_age ?? 21;
   const where = cities?.length ? new Intl.ListFormat("en-IN").format(cities) : null;
+  // The waitlist is in the app, so it is offered only when there is an app to get.
+  const appOut = Object.values(downloads(config?.store_url, process.env)).some(Boolean);
+  const email = config?.support_email || legalValues.SUPPORT_EMAIL;
+  const price = !config
+    ? null
+    : config.date_pass.enabled
+      ? `Joining is free. A first date takes a date pass of ${rupees(config.date_pass.price_paise)}, shown to you before you pay.`
+      : "Free at present.";
 
   const steps = [
     {
@@ -52,6 +62,7 @@ export default async function Home() {
             How we keep it safe
           </Link>
         </div>
+        {price ? <p className="mt-4 text-sm text-ink2">{price}</p> : null}
       </section>
 
       <section aria-labelledby="how">
@@ -100,7 +111,24 @@ export default async function Home() {
             Where we are
           </h2>
           <p className="mt-2">
-            Open now in {where}. Somewhere else? Join the waitlist in the app.
+            Open now in {where}. Somewhere else?{" "}
+            {appOut ? (
+              "Join the waitlist in the app."
+            ) : (
+              <>
+                The app isn&apos;t out yet.{" "}
+                {email ? (
+                  <a href={`mailto:${email}`} className={textLink}>
+                    Write to us
+                  </a>
+                ) : (
+                  <Link href="/contact" className={textLink}>
+                    Write to us
+                  </Link>
+                )}{" "}
+                and we&apos;ll tell you when it is.
+              </>
+            )}
           </p>
         </section>
       ) : null}

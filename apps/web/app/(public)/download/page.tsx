@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { button } from "@/components/button";
+import { button, textLink } from "@/components/button";
 import { CopyButton } from "@/components/copy-button";
 import { normalizeCode } from "@/lib/codes";
 import { downloads } from "@/lib/downloads";
 import { fileSize } from "@/lib/format";
+import { legalValues } from "@/lib/legal-values";
 import { getPublicConfig } from "@/lib/rpc/public";
 
 export const metadata: Metadata = { title: "Get the app" };
@@ -16,6 +17,7 @@ export default async function DownloadPage({ searchParams }: PageProps<"/downloa
   const { play, apk, appStore, web } = downloads(config?.store_url, process.env);
   const android = play || apk;
   const iphone = appStore || web;
+  const email = config?.support_email || legalValues.SUPPORT_EMAIL;
 
   return (
     <div className="max-w-2xl space-y-10">
@@ -40,6 +42,15 @@ export default async function DownloadPage({ searchParams }: PageProps<"/downloa
       {!android && !iphone ? (
         <p className="border-y border-t-ink border-b-hairline py-6">
           The app isn&apos;t available to download yet.
+          {email ? (
+            <>
+              {" "}
+              <a href={`mailto:${email}`} className={textLink}>
+                Write to us
+              </a>{" "}
+              and we&apos;ll tell you when it is.
+            </>
+          ) : null}
         </p>
       ) : null}
 

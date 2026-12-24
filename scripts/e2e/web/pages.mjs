@@ -95,6 +95,7 @@ async function publicPages() {
     ["child-safety", "/child-safety"],
     ["contact", "/contact"],
     ["download", "/download"],
+    ["cafes", "/cafes"],
     ["verified", "/verified"],
     ["intro-link", `/intro/${SOME_ID}`],
     ["date-link", `/d/${SOME_ID}`],
@@ -122,6 +123,15 @@ async function publicPages() {
   await page.goto(`${web}/`);
   const home = await page.getByRole("main").innerText();
   check("the home page names the open cities", /Open now in Bengaluru/.test(home), home);
+  check("and says what it costs", /Free at present\./.test(home), home);
+  await page.getByRole("navigation", { name: "Legal" })
+    .getByRole("link", { name: "For cafés and hosts" }).click();
+  await page.waitForURL(/\/cafes$/);
+  const forHosts = await page.getByRole("main").innerText();
+  check("a café can find how to take part and whom to write to",
+    /both first names, the time/.test(forHosts) &&
+      (await page.getByRole("main").getByRole("link", { name: /^(Write to|Contact) us$/ }).count()) === 1,
+    forHosts);
 
   // Public pages follow the phone's theme; check the dark one too.
   const dark = await visitor({ colorScheme: "dark" });
@@ -195,7 +205,7 @@ async function publicPages() {
   const sitemap = await (await page.request.get(`${web}/sitemap.xml`)).text();
   check(
     "the sitemap lists the public pages",
-    ["privacy", "terms", "refunds", "community-rules", "delete-account"].every((page) =>
+    ["privacy", "terms", "refunds", "community-rules", "delete-account", "cafes"].every((page) =>
       sitemap.includes(`/${page}</loc>`),
     ),
     sitemap,
