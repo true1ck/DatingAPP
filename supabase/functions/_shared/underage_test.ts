@@ -44,7 +44,7 @@ Deno.test("closed, then files, then the same erasure as any account's", async ()
   assertEquals(t.calls.includes("delete"), false);
 });
 
-Deno.test("while a safety case holds it, nothing of the account is removed", async () => {
+Deno.test("while it is held, nothing of the account is removed", async () => {
   const t = fake({ erasable: false });
   await eraseUnderage(t.db, "u1");
   assertEquals(t.calls, ["record_underage", "ban"]);
