@@ -327,7 +327,9 @@ cmd_restore() {
   if ! internal_mode; then install_timers; fi
   step "Backup of the restored install"
   # The install is up: a destination this machine doesn't have yet must not
-  # make the restore look failed.
+  # make the restore look failed. The backup is a command of its own, so the
+  # lock held for the restore is let go first.
+  exec 9>&-
   "$MILA_DEPLOY/mila" backup --dump ||
     warn "the backup did not work: see above, then run: sudo mila backup --dump"
   say "Restored. Run: mila doctor"

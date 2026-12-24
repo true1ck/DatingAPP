@@ -213,6 +213,30 @@ a_missing_backup_disk_is_not_replaced() {
   prepare_repository "$work/disk/copies" BACKUP_OFFSITE
 }
 
+# Docker, the database and restic stood in for, up to the backup at the end.
+a_restore_can_back_up_what_it_restored() {
+  fresh
+  CFG[MILA_MODE]=internal
+  CFG[BACKUP_LOCAL]="$work/restored"
+  mkdir -p "$work/restored" "$work/child"
+  : >"$work/restored/config"
+  id() { echo 0; }
+  fetch_snapshot() { mkdir -p "$3/mila/meta" && : >"$3/mila/meta/manifest"; }
+  make_directories() { mkdir -p "$MILA_DATA/state"; }
+  local stub
+  for stub in compose lay_out_snapshot row_counts confirm apply_database replay_erasure_list start_stack; do
+    eval "$stub() { :; }"
+  done
+  # The backup as a command of its own: it needs the lock for itself.
+  printf '#!/bin/sh\nflock -n "%s" true && : >"%s"\n' "$MILA_DATA/state/backup.lock" "$work/child/done" \
+    >"$work/child/mila"
+  chmod +x "$work/child/mila"
+  MILA_DEPLOY="$work/child"
+  rm -f "$work/child/done"
+  cmd_restore
+  [ -f "$work/child/done" ]
+}
+
 restic_makes_no_folder() {
   fresh
   docker() { : >"$work/docker-ran"; }
@@ -316,6 +340,7 @@ run "setup asks for the mail server" mail_is_asked_for
 run "config set keeps the old value if Mila would not start" config_set_keeps_the_old_value_if_mila_would_not_start
 run "config set clears what the database holds" config_set_clears_what_the_database_holds
 run "a missing backup disk is not replaced" a_missing_backup_disk_is_not_replaced
+run "a restore can back up what it restored" a_restore_can_back_up_what_it_restored
 run "a backup never makes its folder by accident" restic_makes_no_folder
 run "the off-site folder is on another disk" a_folder_on_the_same_disk_is_not_off_site
 run "doctor names a missing certificate" doctor_names_a_missing_certificate
