@@ -76,6 +76,8 @@ test("a cancelled date is never shown as still on", () => {
 test("a closed report says what was decided in words", () => {
   assert.equal(resolutionWords("dismiss: Nothing to act on."), "Dismissed: Nothing to act on.");
   assert.equal(resolutionWords("no_show lift: Both came."), "No-show claim lifted: Both came.");
+  // Support is given the decision without the note.
+  assert.equal(resolutionWords("suspend"), "Suspended");
   assert.equal(resolutionWords("Closed by the ban: see R-1"), "Closed by the ban: see R-1");
   assert.equal(resolutionWords("constructor: x"), "constructor: x");
 });

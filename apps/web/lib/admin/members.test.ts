@@ -82,3 +82,17 @@ test("the history says who copied, deleted and cancelled, and which date", () =>
   assert.equal(cancelledWords({ cancelled_by: { id: "r", first_name: "Ravi" }, cancel_note: null }), "Cancelled by Ravi.");
   assert.equal(cancelledWords({ cancelled_by: null, cancel_note: null }), null);
 });
+
+test("a date with an account since erased still reads as one", () => {
+  const meta = { cancel_kind: "account", status: "cancelled" };
+  assert.match(auditWords("date_with_closed_account", meta), /other person's account was closed/);
+  assert.equal(auditWords("date_with_closed_account", { status: "completed" }), "A date with an account since erased");
+  assert.match(
+    entryDate({ date: { starts_at: "2027-01-02T13:30:00Z", venue_name: "Chai" } })!,
+    /at Chai$/,
+  );
+  assert.equal(
+    cancelledWords({ cancelled_by: null, cancel_note: null, closed_account: "other" }),
+    "The other person's account was closed.",
+  );
+});

@@ -103,15 +103,20 @@ function Reports({
   title,
   reports,
   linked,
+  withheld,
 }: {
   title: string;
   reports: MemberReport[];
   linked: boolean;
+  /** What to say instead, to a role that isn't told. */
+  withheld?: string;
 }) {
   return (
     <div className="space-y-1">
       <h3 className="text-xs font-medium text-ink2">{title}</h3>
-      {reports.length === 0 ? (
+      {withheld ? (
+        <p className="text-sm text-ink2">{withheld}</p>
+      ) : reports.length === 0 ? (
         nothing
       ) : (
         <ul>
@@ -357,8 +362,13 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
             ...(refused && account.review_note
               ? ([["Why refused", account.review_note]] as [string, ReactNode][])
               : []),
-            ...(account.suspend_reason
-              ? ([[banned ? "Why banned" : "Why suspended", account.suspend_reason]] as [string, ReactNode][])
+            ...(account.suspend_reason || (!safety && (suspended || banned))
+              ? ([
+                  [
+                    banned ? "Why banned" : "Why suspended",
+                    account.suspend_reason ?? "The safety team has this. Ask them.",
+                  ],
+                ] as [string, ReactNode][])
               : []),
             [
               "Identity check",
@@ -625,7 +635,13 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
 
       <Section id="incidents" title="Calls for help and missed check-ins">
         {member.incidents.length === 0 ? (
-          nothing
+          safety ? (
+            nothing
+          ) : (
+            <p className="text-sm text-ink2">
+              None of their own. What others asked about a date is for the safety team.
+            </p>
+          )
         ) : (
           <ul>
             {member.incidents.map((incident) => (
@@ -696,7 +712,12 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
 
       <Section id="reports" title="Reports">
         <Reports title="About them" reports={member.reports_about} linked={safety} />
-        <Reports title="Raised by them" reports={member.reports_by} linked={safety} />
+        <Reports
+          title="Raised by them"
+          reports={member.reports_by}
+          linked={safety}
+          withheld={safety ? undefined : "Only the safety team sees what a member has reported."}
+        />
       </Section>
 
       <Section id="history" title="History">

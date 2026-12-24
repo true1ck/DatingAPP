@@ -446,8 +446,12 @@ const decisions: Record<string, string> = {
   "no_show lift": "No-show claim lifted",
 };
 
-/** A stored "decision: note" as a sentence. */
+/**
+ * A stored "decision: note" as a sentence. Staff who don't work safety are given
+ * the decision alone.
+ */
 export function resolutionWords(resolution: string): string {
+  if (Object.hasOwn(decisions, resolution)) return decisions[resolution]!;
   const at = resolution.indexOf(": ");
   const decision = resolution.slice(0, at);
   return at > 0 && Object.hasOwn(decisions, decision)
