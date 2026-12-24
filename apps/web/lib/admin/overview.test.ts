@@ -57,3 +57,9 @@ test("an invitation stopped by an unset address says where to set it", () => {
   assert.equal(inviteFix("site_url_missing")?.href, "/admin/config/site_url");
   assert.equal(inviteFix("already_member"), undefined);
 });
+
+test("late identity calls are for those who make them", () => {
+  const calls = { severity: "warn", kind: "calls_late" };
+  assert.equal(canAcknowledge(calls, ["safety"]), true);
+  assert.equal(canAcknowledge(calls, ["reviewer"]), false);
+});

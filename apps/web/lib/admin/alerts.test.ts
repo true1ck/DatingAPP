@@ -61,3 +61,10 @@ test("a closed day with an event on it opens the event for those who decide", ()
   assert.equal(alertLink(alert, ["reviewer"])?.href, "/admin/events/e1");
   assert.equal(alertLink(alert, ["support"]), null);
 });
+
+test("late identity calls lead to the call list, never to a reviewer", () => {
+  const alert = { kind: "calls_late", context: {} };
+  assert.equal(alertLink(alert, ["safety"])?.href, "/admin/verification");
+  assert.equal(alertLink(alert, ["owner"])?.href, "/admin/verification");
+  assert.equal(alertLink(alert, ["reviewer"]), null);
+});

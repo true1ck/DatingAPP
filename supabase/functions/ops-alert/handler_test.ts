@@ -1,5 +1,6 @@
-import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
+import { assert, assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import { channelsFromEnv } from "./channels.ts";
+import { alertTitle } from "./titles.ts";
 import { type Alert, type Channels, handleOpsAlert } from "./handler.ts";
 
 const p0: Alert = { id: "a1", kind: "sos", severity: "p0", text: "Someone needs help" };
@@ -96,6 +97,22 @@ Deno.test("sends Slack-style JSON, a template with no free text, and an email", 
   assertStringIncludes(String(calls[0].body.text), "[P0] Someone needs help");
   assertEquals(calls[1].body.recipients, [{ mobiles: "910000000009", kind: "sos" }]);
   assertEquals(calls[3].body.to, ["oncall@example.test"]);
+});
+
+Deno.test("a subject and a text say what the alert is, not its code", async () => {
+  const { calls, fetchFn } = recordingFetch();
+  const channels = channelsFromEnv((n) => real[n as keyof typeof real], fetchFn);
+  const late: Alert = { id: "a3", kind: "review_late", severity: "warn", text: "Waiting." };
+  await channels.sms!(late);
+  await channels.email!(late);
+  assertEquals(calls[0].body.recipients, [{ mobiles: "910000000009", kind: "reviews are late" }]);
+  assertEquals(calls[2].body.subject, "[WARN] Mila alert: reviews are late");
+  // One not listed still reads as words; each listed fits a registered text.
+  assertEquals(alertTitle("something_new"), "something new");
+  for (const kind of ["reported_has_dates", "sms_ip_near", "cron_stale", "access_change"]) {
+    assert(alertTitle(kind).length <= 30, kind);
+    assert(!alertTitle(kind).includes("_"), kind);
+  }
 });
 
 Deno.test("leaves out channels that are not configured", () => {

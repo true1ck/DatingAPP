@@ -86,6 +86,10 @@ export function alertLink(
       return may(moneyRoles) ? { href: paymentsPath("all"), label: "Open payments" } : null;
     case "review_late":
       return may(reviewerRoles) ? { href: "/admin/review", label: "Review profiles" } : null;
+    case "calls_late":
+      return may(safetyRoles)
+        ? { href: "/admin/verification", label: "Open identity checks" }
+        : null;
     case "match_run_failed":
     case "match_run_missing":
     case "match_run_slow":

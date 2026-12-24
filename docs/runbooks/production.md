@@ -249,7 +249,8 @@ db "select kind, body from public.notification_templates where channel = 'sms' o
 sudo mila config set SMS_TEMPLATE_CHECKIN_DUE    # SMS_TEMPLATE_<KIND>, one for each
 ```
 
-The alert template (`MSG91_ALERT_TEMPLATE_ID`) has one variable, `kind`.
+The alert template (`MSG91_ALERT_TEMPLATE_ID`) has one variable, `kind`, filled with a few words
+(30 characters at most) saying what the alert is.
 
 **Identity checks.** By default a new member takes a live selfie and then waits for a video call
 from your staff, who record the result on the staff site under `/admin/verification`; someone has
