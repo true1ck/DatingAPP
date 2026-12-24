@@ -55,6 +55,14 @@ export type ModerationItem = {
   reason: string;
   created_at: string;
   first_name: string;
+  age: number | null;
+  city_code: string | null;
+  /** Their first photo, to tell two people of one name apart. */
+  main_photo_path: string | null;
+  /** Chat messages only: who it was written to. */
+  other_first_name: string | null;
+  /** Messages of theirs a reviewer refused in the last 30 days. */
+  refused_30d: number;
   job_title: string | null;
   company: string | null;
   education: string | null;
@@ -136,6 +144,15 @@ export function decisionEffect(item: ModerationItem): string | null {
   return item.reason === "chat_hold"
     ? "Not delivered yet. Approve delivers it; reject means it is never seen. The sender isn't told either way, and a third refusal in 30 days goes to the safety team."
     : "Already delivered. Approve leaves it in the chat; reject takes it out. A third refusal in 30 days goes to the safety team.";
+}
+
+/** How close a sender is to the safety team, said beside their message. */
+export function strikeWords(item: Pick<ModerationItem, "item_type" | "refused_30d">): string | null {
+  if (item.item_type !== "message") return null;
+  const n = item.refused_30d;
+  if (n === 0) return "None of their messages has been refused in the last 30 days.";
+  const said = `${n} of their messages ${n === 1 ? "has" : "have"} been refused in the last 30 days.`;
+  return n >= 2 ? `${said} Rejecting this one sends them to the safety team.` : said;
 }
 
 /** Why something is in front of a reviewer, in words. */

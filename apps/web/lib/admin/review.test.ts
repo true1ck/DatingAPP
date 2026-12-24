@@ -12,6 +12,7 @@ import {
   photoWords,
   READY_REASONS,
   reviewError,
+  strikeWords,
   type ModerationItem,
 } from "./review.ts";
 
@@ -58,6 +59,11 @@ const queued = (item_type: string, fields: Partial<ModerationItem>): ModerationI
   reason: "note_check",
   created_at: "2026-12-23T10:00:00Z",
   first_name: "Asha",
+  age: 28,
+  city_code: "blr",
+  main_photo_path: null,
+  other_first_name: null,
+  refused_30d: 0,
   job_title: null,
   company: null,
   education: null,
@@ -131,4 +137,11 @@ test("says whose profile was decided, and by whom", () => {
 test("puts what someone is looking for in words", () => {
   assert.equal(intentWords("marriage_1_2y"), "Marriage in a year or two");
   assert.equal(intentWords(null), "Not said");
+});
+
+test("says how many of their messages were already refused", () => {
+  assert.match(strikeWords(queued("message", {}))!, /^None/);
+  assert.match(strikeWords(queued("message", { refused_30d: 1 }))!, /^1 of their messages has/);
+  assert.match(strikeWords(queued("message", { refused_30d: 2 }))!, /safety team/);
+  assert.equal(strikeWords(queued("note", { refused_30d: 2 })), null);
 });
