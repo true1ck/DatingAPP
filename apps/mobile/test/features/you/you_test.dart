@@ -479,6 +479,30 @@ void main() {
       );
     });
 
+    testWidgets('a copy that becomes ready appears by itself', (tester) async {
+      final app = TestApp.member();
+      app.account.export = ExportStatus.fromJson(const {
+        'request_id': 'export-1',
+        'status': 'processing',
+      });
+      await _open(tester, app, '/you/privacy');
+      expect(find.text('Download'), findsNothing);
+
+      app.account.export = ExportStatus.fromJson(const {
+        'request_id': 'export-1',
+        'status': 'done',
+        'expires_at': '2026-12-30T10:00:00+00:00',
+      });
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Download'), findsOneWidget);
+      // Nothing more to wait for, so it stops asking.
+      final asked = app.account.calls.where((c) => c == 'exportStatus').length;
+      await tester.pump(const Duration(seconds: 30));
+      expect(app.account.calls.where((c) => c == 'exportStatus').length, asked);
+    });
+
     testWidgets('a ready copy is downloaded', (tester) async {
       final app = TestApp.member();
       app.account.export = ExportStatus.fromJson(const {
