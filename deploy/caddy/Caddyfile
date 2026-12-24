@@ -151,9 +151,27 @@
 			import to_gateway
 		}
 
+		# Links to private files are signed by a function that lets none last
+		# more than an hour.
+		@sign {
+			path /storage/v1/object/sign /storage/v1/object/sign/*
+			not method GET HEAD OPTIONS
+		}
+		handle @sign {
+			route {
+				uri strip_prefix /storage/v1/object/sign
+				rewrite * /functions/v1/storage-sign{uri}
+				import to_gateway
+			}
+		}
+
 		# There is no image resizer: a request for a smaller copy gets the
 		# original, which the phone already scaled before upload.
-		handle /storage/v1/render/image/* {
+		@smaller {
+			path /storage/v1/render/image/*
+			method GET HEAD OPTIONS
+		}
+		handle @smaller {
 			uri replace /storage/v1/render/image/ /storage/v1/object/
 			import to_gateway
 		}
