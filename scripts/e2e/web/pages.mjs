@@ -112,6 +112,13 @@ async function publicPages() {
   check("public pages set no cookies", (await context.cookies()).length === 0, await context.cookies());
   check("public pages: nothing blocked by the script policy", blocked.length === 0, blocked);
 
+  await page.goto(`${web}/privacy`);
+  const weights = await page.locator(".prose h3").evaluateAll((all) =>
+    all.map((h) => Number(getComputedStyle(h).fontWeight)),
+  );
+  check("the privacy notice's subheadings look like headings",
+    weights.length > 0 && weights.every((w) => w >= 600), weights);
+
   await page.goto(`${web}/`);
   const home = await page.getByRole("main").innerText();
   check("the home page names the open cities", /Open now in Bengaluru/.test(home), home);
@@ -132,8 +139,19 @@ async function publicPages() {
   const main = () => page.getByRole("main").innerText();
   const good = await main();
   check("a good code is shown with its city", good.includes("E2ECODE1") && /Bengaluru/.test(good), good);
-  const open = await page.getByRole("link", { name: "Open the app" }).getAttribute("href");
-  check("and opens the app", open === "mila:///i/E2ECODE1", open);
+  const open = await page.getByRole("link", { name: "I have the app: open it" }).getAttribute("href");
+  check("and opens the app for someone who has it", open === "mila:///i/E2ECODE1", open);
+  check("a stranger is told what Mila is and who is asking",
+    /dating app/.test(good) && good.includes("E2E Cafe invites you"), good);
+  const preview = await page.locator('meta[property="og:title"]').getAttribute("content");
+  check("and so is the link's preview", preview === "E2E Cafe invites you to Mila", preview);
+  await page.goto(`${web}/e/E2EEVENT1`);
+  const invite = await main();
+  check("an event code names the event, the day and the place",
+    invite.includes("E2E Morning Run") && /\d{1,2}:\d{2} [AP]M · /.test(invite), invite);
+  await page.getByRole("link", { name: "Get the app" }).click();
+  await page.waitForURL(/\/download\?code=E2EEVENT1/);
+  check("the code is carried to the download page", (await main()).includes("E2EEVENT1"), await main());
 
   const answers = [];
   for (const code of ["NOSUCHCODE", "E2ECODE2", "%3Cscript%3E"]) {
@@ -152,11 +170,11 @@ async function publicPages() {
     policy,
   );
   check("and can't be framed", first.headers()["x-frame-options"] === "DENY", first.headers());
-  const invite = (await page.request.get(`${web}/i/E2ECODE1`)).headers();
+  const headers = (await page.request.get(`${web}/i/E2ECODE1`)).headers();
   check(
     "a code stays out of referrers and search",
-    invite["referrer-policy"] === "no-referrer" && /noindex/.test(invite["x-robots-tag"] ?? ""),
-    invite,
+    headers["referrer-policy"] === "no-referrer" && /noindex/.test(headers["x-robots-tag"] ?? ""),
+    headers,
   );
 
   await page.goto(`${web}/`);
@@ -469,7 +487,14 @@ async function secondFactor() {
 // A fresh stack has no city open; codes only work in an open one.
 const wasOpen = psql("select is_open from public.cities where code = 'blr'");
 
+// The event and its place don't go with their partner.
+const dropEvent = () =>
+  psql(`delete from public.partner_codes where code = 'E2EEVENT1';
+        delete from public.events where title = 'E2E Morning Run';
+        delete from public.venues where name = 'E2E Web Corner';`);
+
 try {
+  dropEvent();
   cleanUp([...PHONES, LEAVER, UNKNOWN]);
   psql("update public.cities set is_open = true where code = 'blr'");
   psql(`insert into public.ops_alerts (kind, severity, dedupe_key, text)
@@ -487,7 +512,24 @@ try {
         insert into public.partner_codes (code, partner_id, is_active)
         select c.code, p.id, c.active
         from public.partners p, (values ('E2ECODE1', true), ('E2ECODE2', false)) as c(code, active)
-        where p.contact_email = 'cafe@e2e.test';`);
+        where p.contact_email = 'cafe@e2e.test';
+        update public.partners set vetted_at = now(), vetting = '{"video_call": true,
+          "two_references": true, "venue_permission": true, "code_of_conduct": true}'
+        where contact_email = 'cafe@e2e.test';
+        with v as (
+          insert into public.venues (name, city_code, area_id, address)
+          select 'E2E Web Corner', 'blr', a.id, '1 Test Road' from public.areas a
+          where a.city_code = 'blr' order by a.name limit 1
+          returning id),
+        e as (
+          insert into public.events (partner_id, city_code, venue_id, title, starts_at, ends_at,
+            capacity, submitted_at, approved_at)
+          select p.id, 'blr', v.id, 'E2E Morning Run', now() + interval '3 days',
+            now() + interval '3 days 2 hours', 10, now(), now()
+          from public.partners p, v where p.contact_email = 'cafe@e2e.test'
+          returning id, partner_id)
+        insert into public.partner_codes (code, partner_id, event_id)
+        select 'E2EEVENT1', partner_id, id from e;`);
   await submittedProfile(PHONES[0], "Nandita");
   const pair = await proposedPair(PHONES.slice(1, 3));
   // Edits are from people already in: an approved member with photos.
@@ -518,6 +560,7 @@ try {
   await secondFactor();
 } finally {
   await browser.close();
+  dropEvent();
   cleanUp([...PHONES, LEAVER, UNKNOWN]);
   psql(`update public.cities set is_open = ${wasOpen === "t"} where code = 'blr'`);
 }

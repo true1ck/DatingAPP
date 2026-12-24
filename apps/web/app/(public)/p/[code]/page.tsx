@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import { InviteLanding } from "@/components/invite-landing";
+import { InviteLanding, inviteMetadata } from "@/components/invite-landing";
 
-export const metadata: Metadata = { title: "Invite", robots: { index: false } };
+export async function generateMetadata({ params }: PageProps<"/p/[code]">): Promise<Metadata> {
+  return inviteMetadata((await params).code);
+}
 
 export default async function Page({ params }: PageProps<"/p/[code]">) {
   return <InviteLanding raw={(await params).code} prefix="p" />;
