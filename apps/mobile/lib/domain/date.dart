@@ -221,6 +221,23 @@ final class DateCard {
       feedbackGiven = json['feedback_given'] == true,
       createdAt = asTime(json['created_at']);
 
+  /// Met, missed or cancelled: nothing more happens with it.
+  bool get isOver =>
+      step == DateStep.completed ||
+      step == DateStep.noShow ||
+      step == DateStep.cancelled;
+
+  /// Still to be arranged: no time, café or payment is settled.
+  bool get isBeingArranged => switch (step) {
+    DateStep.chooseSlot ||
+    DateStep.waitForOther ||
+    DateStep.confirmSlot ||
+    DateStep.pay ||
+    DateStep.waitForPayment ||
+    DateStep.noSlotsYet => true,
+    _ => false,
+  };
+
   final String dateId;
   final String introId;
   final Person other;

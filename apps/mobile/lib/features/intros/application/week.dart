@@ -13,6 +13,7 @@ import 'package:mila/core/errors.dart';
 import 'package:mila/core/logger.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/core/stale.dart';
+import 'package:mila/data/dates_revision.dart';
 import 'package:mila/data/providers.dart';
 
 final weekProvider = AsyncNotifierProvider<WeekNotifier, WeekIntros>(
@@ -200,6 +201,29 @@ class OpenedDropNotifier extends Notifier<String?> {
 
   // ignore: use_setters_to_change_properties, reads as an event at the caller.
   void open(String runId) => state = runId;
+}
+
+/// The dates behind the mutual introductions, by introduction. An introduction
+/// stays "mutual" for good, so what to offer for one comes from its date.
+final FutureProvider<Map<String, DateCard>> introDatesProvider =
+    FutureProvider.autoDispose<Map<String, DateCard>>((ref) async {
+      ref.watch(datesRevisionProvider);
+      final repository = ref.watch(datesRepositoryProvider);
+      final changes = repository.changes().listen(
+        (_) => ref.read(datesRevisionProvider.notifier).bump(),
+        onError: (Object error) => logError('date changes', error),
+      );
+      ref.onDispose(() => unawaited(changes.cancel()));
+      final list = await repository.dates();
+      return {
+        for (final date in [...list.upcoming, ...list.past]) date.introId: date,
+      };
+    });
+
+extension MatchedDates on Map<String, DateCard> {
+  /// Whether there is still something to do about [intro].
+  bool stillOn(Intro intro) =>
+      intro.isLive && !(this[intro.introId]?.isOver ?? false);
 }
 
 /// Another person's profile. The key changes when what may be seen can have

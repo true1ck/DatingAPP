@@ -9,6 +9,7 @@ import '../../support/app.dart';
 import '../../support/devices.dart';
 import '../../support/json.dart';
 import '../../support/surfaces.dart';
+import '../dates/cards.dart';
 
 Json _week({
   List<Object>? intros,
@@ -259,6 +260,7 @@ void main() {
     final app = _app(
       week: _week(intros: [introJson(status: 'waiting')]),
     );
+    app.dates.list = dateList(upcoming: [cardJson('choose_slot')]);
     await app.pump(tester);
     expect(find.text('Pick a time'), findsNothing);
 
@@ -274,6 +276,57 @@ void main() {
     expect(app.location, '/dates/book/$introId');
   });
 
+  testWidgets('a booked date is shown, not offered for booking again', (
+    tester,
+  ) async {
+    final app = _app(
+      week: _week(intros: [introJson(status: 'mutual')]),
+    );
+    app.dates.list = dateList(upcoming: [bookedJson()]);
+    await app.pump(tester);
+
+    expect(find.text('Pick a time'), findsNothing);
+    expect(find.text("It's mutual. Your date is booked."), findsOneWidget);
+    await tester.tap(find.text('See your date'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/dates/$dateId');
+  });
+
+  for (final (step, row) in [
+    ('cancelled', 'Ravi · date cancelled'),
+    ('completed', 'Ravi · date over'),
+    ('no_show', 'Ravi · date over'),
+  ]) {
+    testWidgets('a date that is $step leaves the introductions', (
+      tester,
+    ) async {
+      final app = _app(
+        week: _week(intros: [introJson(status: 'mutual')]),
+      );
+      final date = cardJson(step, status: step);
+      app.dates
+        ..list = dateList(past: [date])
+        ..card = card(date);
+      await app.pump(tester);
+
+      expect(find.text('Pick a time'), findsNothing);
+      expect(find.text(row), findsOneWidget);
+
+      // Where the old button led, and old notifications still do.
+      app.router.go('/dates/book/$introId');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Update Mila'), findsNothing);
+      expect(find.text('Coffee with Ravi'), findsWidgets);
+
+      app.router.go('/intros/$introId');
+      await tester.pumpAndSettle();
+      expect(find.text('Pick a time'), findsNothing);
+      await tester.tap(find.text('See your date'));
+      await tester.pumpAndSettle();
+      expect(app.location, '/dates/$dateId');
+    });
+  }
+
   testWidgets('between drops it gives the date and last week', (tester) async {
     final app = _app(
       week: _week(intros: [introJson(status: 'expired')]),
@@ -284,6 +337,9 @@ void main() {
     expect(find.text('Thursday, 8 PM.'), findsOneWidget);
     expect(find.text("In 6 days. We'll send a notification."), findsOneWidget);
     expect(find.text('Ravi · time ran out'), findsOneWidget);
+    // Not "last week": this one may have lapsed minutes ago.
+    expect(find.text('Recent introductions'), findsOneWidget);
+    expect(find.text('Last week'), findsNothing);
     await tester.ensureVisible(find.text('Your profile'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Your profile'));

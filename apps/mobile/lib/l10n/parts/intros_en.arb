@@ -75,6 +75,26 @@
     }
   },
   "introsPickTime": "Pick a time",
+  "introsSeeDate": "See your date",
+  "introsStatusBooked": "It's mutual. Your date is booked.",
+  "introsStatusCancelled": "The date was cancelled.",
+  "introsStatusMet": "Your date is over.",
+  "introsPastCancelled": "{name} · date cancelled",
+  "@introsPastCancelled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsPastMet": "{name} · date over",
+  "@introsPastMet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "introsPass": "Pass",
   "introsStatusWaiting": "You said yes. We'll tell you if it's mutual.",
   "introsStatusMutual": "It's mutual.",
@@ -121,7 +141,7 @@
   },
   "introsWillNotify": "We'll send a notification.",
   "introsCheckBack": "Check back then.",
-  "introsRecent": "Last week",
+  "introsRecent": "Recent introductions",
   "introsPastPassed": "{name} · you passed",
   "@introsPastPassed": {
     "placeholders": {

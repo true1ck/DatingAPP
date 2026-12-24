@@ -4,6 +4,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:mila/app/links.dart';
 import 'package:mila/core/formats.dart';
 import 'package:mila/core/photo_urls.dart';
 import 'package:mila/data/providers.dart';
@@ -41,6 +42,28 @@ int daysUntil(DateTime then, DateTime now) {
   final days = day(then).difference(day(now)).inDays;
   return days < 0 ? 0 : days;
 }
+
+/// Where a mutual yes stands. [date] is null until it has been read.
+String matchLine(DateCard? date, AppLocalizations l10n) => switch (date?.step) {
+  DateStep.booked ||
+  DateStep.today ||
+  DateStep.feedbackDue => l10n.introsStatusBooked,
+  DateStep.cancelled => l10n.introsStatusCancelled,
+  DateStep.completed || DateStep.noShow => l10n.introsStatusMet,
+  _ => l10n.introsStatusMutual,
+};
+
+/// What to do about a mutual yes.
+String matchAction(DateCard? date, AppLocalizations l10n) =>
+    date != null && date.isBeingArranged
+    ? l10n.introsPickTime
+    : l10n.introsSeeDate;
+
+/// Where that leads: arranging by introduction, the rest by date.
+String matchPath(String introId, DateCard? date) =>
+    date == null || date.isBeingArranged
+    ? Paths.book(introId)
+    : Paths.date(date.dateId);
 
 String passReasonLabel(PassReason reason, AppLocalizations l10n) =>
     switch (reason) {

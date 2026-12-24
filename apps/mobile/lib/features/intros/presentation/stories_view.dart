@@ -16,9 +16,12 @@ import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
 
 class StoriesView extends ConsumerStatefulWidget {
-  const new({required this.intros, super.key});
+  const new({required this.intros, this.dates = const {}, super.key});
 
   final List<Intro> intros;
+
+  /// The dates of the mutual ones, by introduction.
+  final Map<String, DateCard> dates;
 
   @override
   ConsumerState<StoriesView> createState() => _StoriesViewState();
@@ -36,6 +39,7 @@ class _StoriesViewState extends ConsumerState<StoriesView> {
   IntroCard _card(AppLocalizations l10n, Intro intro, int index) {
     final name = intro.other.firstName;
     final count = widget.intros.length;
+    final date = widget.dates[intro.introId];
     return IntroCard(
       name: name,
       age: intro.other.age,
@@ -50,12 +54,12 @@ class _StoriesViewState extends ConsumerState<StoriesView> {
           : null,
       status: switch (intro.status) {
         IntroStatus.waiting => l10n.introsStatusWaiting,
-        IntroStatus.mutual => l10n.introsStatusMutual,
+        IntroStatus.mutual => matchLine(date, l10n),
         _ => null,
       },
       canPass: intro.status == IntroStatus.open,
       profileLabel: intro.status == IntroStatus.mutual
-          ? l10n.introsPickTime
+          ? matchAction(date, l10n)
           : l10n.introsSeeProfile(name),
       retryLabel: l10n.coreRetry,
     );
@@ -97,7 +101,7 @@ class _StoriesViewState extends ConsumerState<StoriesView> {
         final intro = intros[index];
         context.go(
           intro.status == IntroStatus.mutual
-              ? Paths.book(intro.introId)
+              ? matchPath(intro.introId, widget.dates[intro.introId])
               : Paths.intro(intro.introId),
         );
       },

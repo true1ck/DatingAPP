@@ -4,6 +4,7 @@ library;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mila/core/error_text.dart';
+import 'package:mila/data/providers.dart';
 import 'package:mila/features/intros/application/week.dart';
 import 'package:mila/features/intros/presentation/reveal_view.dart';
 import 'package:mila/features/intros/presentation/stories_view.dart';
@@ -50,11 +51,15 @@ class IntrosScreen extends ConsumerWidget {
       }
     }
 
+    // Only a mutual yes has a date, so nothing else waits for them to be read.
+    final dates = data.intros.any((intro) => intro.status == IntroStatus.mutual)
+        ? ref.watch(introDatesProvider).value ?? const <String, DateCard>{}
+        : const <String, DateCard>{};
     final live = [
       for (final intro in data.intros)
-        if (intro.isLive) intro,
+        if (dates.stillOn(intro)) intro,
     ];
-    if (live.isNotEmpty) return StoriesView(intros: live);
-    return WaitingView(week: data, stale: stale);
+    if (live.isNotEmpty) return StoriesView(intros: live, dates: dates);
+    return WaitingView(week: data, dates: dates, stale: stale);
   }
 }
