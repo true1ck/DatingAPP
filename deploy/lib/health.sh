@@ -253,9 +253,7 @@ doctor_legal() {
 # the SMS vendor, stored in the database.
 doctor_sms_templates() {
   local missing
-  [ -n "$(container_of db)" ] || return 0
-  missing=$(sql_value "select string_agg(upper(kind), ', ' order by kind) from public.notification_templates
-    where channel = 'sms' and coalesce(dlt_template_id, '') = ''" 2>/dev/null) || return 0
+  missing=$(sms_templates_missing)
   if [ -n "$missing" ]; then
     note "notification SMS: no DLT id for $missing: those texts are not sent (mila config set SMS_TEMPLATE_<kind>)"
   fi
@@ -384,7 +382,7 @@ doctor_database_calls() {
   open=$(sql_value "select count(*) from public.ops_alerts
     where resolved_at is null and acked_at is null" 2>/dev/null) || return 0
   if [ "$open" != 0 ]; then
-    note "$open alert(s) not acknowledged: see the ops_alerts table"
+    note "$open alert(s) not acknowledged: read them and press Acknowledge on $(cfg SITE_URL)/admin"
   fi
 }
 
@@ -443,6 +441,10 @@ cmd_doctor() {
   fi
   if [ "${1:-}" = --alert ]; then send_alert=1; fi
 
+  if stopped_on_purpose; then
+    fail "Mila is stopped (sudo mila down), so nothing was checked: start it with sudo mila up"
+    return 1
+  fi
   check_release
   # The website's own name needs its certificate too.
   if [ "$(cfg MILA_MODE)" != tunnel ] && ! proxy_serves "$(cfg MILA_DOMAIN)"; then fail "$PROXY_WRONG"; fi
@@ -505,6 +507,9 @@ cmd_doctor() {
   fi
   [ "$DOCTOR_FAILED" = 0 ]
 }
+
+# Stopped with `mila down` and not started since.
+stopped_on_purpose() { [ -e "$MILA_DATA/state/stopped" ] && [ -z "$(container_of db)" ]; }
 
 # A sign-in mail Auth could not send in the last hour: whoever asked was told it
 # was on its way.

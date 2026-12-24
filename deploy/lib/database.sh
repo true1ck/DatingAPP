@@ -226,4 +226,11 @@ apply_database() {
   sql_value "select pg_notify('pgrst', 'reload schema')" >/dev/null
 }
 
+# The kinds of text message with no template id yet, which are not sent.
+sms_templates_missing() {
+  [ -n "$(container_of db)" ] || return 0
+  sql_value "select string_agg(upper(kind), ', ' order by kind) from public.notification_templates
+    where channel = 'sms' and coalesce(dlt_template_id, '') = ''" 2>/dev/null || true
+}
+
 cmd_migrate() { apply_database; }

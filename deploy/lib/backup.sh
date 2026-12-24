@@ -267,6 +267,8 @@ cmd_restore() {
   done
   [ "$(id -u)" = 0 ] || die "run with sudo"
   [ -f "$MILA_ENV_FILE" ] || recover_settings "$from"
+  # On a new PC: linked before anything here says "mila up".
+  internal_mode || install_command
   repo=${from:-$(cfg BACKUP_LOCAL)}
   if [[ $repo != s3:* && ! -f $repo/config ]]; then repo=$(cfg BACKUP_OFFSITE); fi
   [ -n "$repo" ] || die "no backup found: pass --from"

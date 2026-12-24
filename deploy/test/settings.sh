@@ -2,7 +2,7 @@
 # What `mila` does with what a person types, and with what goes wrong on the day:
 # the real functions, with Docker and the database stood in for. Needs only bash.
 #   deploy/test/settings.sh
-# shellcheck disable=SC2329,SC2030,SC2031,SC2034,SC2317,SC1112  # stand-ins, and each case in a subshell of its own
+# shellcheck disable=SC2329,SC2030,SC2031,SC2034,SC2317,SC1112,SC2088  # stand-ins, each case in a subshell, a ~ as typed
 set -euo pipefail
 
 MILA_DEPLOY=$(cd "$(dirname "$0")/.." && pwd)
@@ -331,6 +331,78 @@ old_images_are_removed() {
   is "$(cat "$work/removed")" ''
 }
 
+# The messages say "run sudo mila setup", so the command is there by then.
+setup_links_the_command_before_anything_can_stop_it() {
+  fresh
+  id() { echo 0; }
+  ln() { echo "$*" >>"$work/linked"; }
+  check_host() { die "no Docker here"; }
+  : >"$work/linked"
+  local said
+  said=$( (cmd_setup) 2>&1) && exit 1
+  holds "$said" "sudo mila setup"
+  holds "$(cat "$work/linked")" "$MILA_DEPLOY/mila /usr/local/bin/mila"
+  # A test install leaves the machine's command alone.
+  : >"$work/linked"
+  said=$( (cmd_setup --internal-tls) 2>&1) && exit 1
+  is "$(cat "$work/linked")" ''
+}
+
+a_path_from_home_is_understood() {
+  fresh
+  HOME="$work/home" SUDO_USER=''
+  mkdir -p "$HOME"
+  printf '{"type": "service_account", "private_key": "x"}' >"$HOME/key.json"
+  is "$(service_account_value '~/key.json')" "$(service_account_value "$HOME/key.json")"
+  ask_service_account >"$work/said" <<<$'~/nope.json\n~/key.json'
+  holds "$(cat "$work/said")" "There is no file at $HOME/nope.json"
+  is "$(saved FCM_SERVICE_ACCOUNT)" "$(service_account_value "$HOME/key.json")"
+  printf 'something else' >"$HOME/other.json"
+  holds "$(service_account_refusal '~/other.json')" "not a Firebase service account"
+}
+
+# What introduces a set of questions is said only when one of them follows.
+only_questions_that_follow_are_introduced() {
+  fresh
+  local key kind
+  for key in "${LEGAL_SETTINGS[@]}"; do CFG["$key"]=someone@example.in; done
+  is "$(ask_legal '' <<<'')" ''
+  CFG[LEGAL_HOSTING]=''
+  holds "$(ask_legal '' <<<'our server')" "privacy and terms pages"
+
+  CFG[MILA_DOMAIN]=mila.example.in CFG[MILA_MODE]=public CFG[OWNER_EMAIL]=owner@example.in
+  CFG[PRIVACY_NAME]=Asha CFG[GRIEVANCE_NAME]=Bala CFG[MSG91_AUTH_KEY]=abcdefgh12345678
+  for kind in $SMS_KINDS; do CFG["SMS_TEMPLATE_${kind^^}"]=template123; done
+  local said
+  said=$(printf '\n%.0s' {1..40} | ask_questions '')
+  [[ $said != *"DLT template"* ]] || { echo "introduced templates it did not ask for: $said"; exit 1; }
+  CFG[SMS_TEMPLATE_DATE_SET]=''
+  said=$(printf '\n%.0s' {1..40} | ask_questions '')
+  holds "$said" "DLT template"
+}
+
+the_next_steps_are_those_left() {
+  fresh
+  CFG[MILA_MODE]=tunnel CFG[MILA_DOMAIN]=mila.example.in CFG[SITE_URL]=https://mila.example.in
+  CFG[OWNER_EMAIL]=owner@example.in CFG[SMTP_HOST]=smtp.example.in CFG[SMTP_ADMIN_EMAIL]=mila@example.in
+  CFG[MSG91_AUTH_KEY]=abcdefgh12345678
+  local answer=f unnamed='DATE_SET, VERIFIED' said
+  db_psql() { cat >/dev/null && echo "$answer"; }
+  sms_templates_missing() { echo "$unnamed"; }
+  said=$(next_steps)
+  local line
+  for line in Cloudflare 'Sign in:' authenticator 'DATE_SET, VERIFIED' SMS_TEMPLATE_ 'Add a café' \
+    'Open your city' 'sudo mila doctor'; do
+    holds "$said" "$line"
+  done
+  answer=t unnamed=''
+  said=$(next_steps)
+  for line in Cloudflare 'Sign in:' authenticator SMS_TEMPLATE_ 'Add a café' 'Open your city'; do
+    [[ $said != *"$line"* ]] || { echo "'$line' is listed although done: $said"; exit 1; }
+  done
+  holds "$said" 'sudo mila doctor'
+}
+
 # Members with no push hear by text only, so none of them is left for later.
 the_runbook_asks_for_every_text_before_inviting() {
   local asked kind
@@ -411,6 +483,66 @@ health_raises_mail_that_did_not_go() {
   holds "$(cat "$work/cleared")" mail
 }
 
+a_stopped_install_is_said_to_be_stopped() {
+  fresh
+  : >"$MILA_DATA/state/stopped"
+  MILA_VERSION=abc
+  container_of() { :; }
+  compose() { :; }
+  local said
+  said=$(cmd_doctor) && exit 1
+  holds "$said" "Mila is stopped"
+  holds "$said" "sudo mila up"
+  is "$(grep -c . <<<"$said")" 1
+  holds "$(cmd_status)" "Mila is stopped"
+  # Started again by some other road: it is looked at as usual.
+  container_of() { echo running; }
+  stopped_on_purpose && exit 1
+  :
+}
+
+open_alerts_are_sent_to_the_staff_site() {
+  fresh
+  CFG[SITE_URL]=https://mila.example.in
+  db_psql() { echo '0 0'; }
+  sql_value() { echo 2; }
+  holds "$(doctor_database_calls)" "https://mila.example.in/admin"
+}
+
+# A clone of a release branch, as /opt/mila is.
+an_update_says_when_it_changes_nothing() {
+  fresh
+  id() { echo 0; }
+  local origin="$work/releases/origin" said
+  rm -rf "$work/releases"
+  g() { git -c user.name=test -c user.email=test@mila.test "$@"; }
+  g init -q -b main "$origin"
+  g -C "$origin" commit -q --allow-empty -m one
+  g clone -q "$origin" "$work/releases/clone"
+  MILA_REPO="$work/releases/clone"
+  MILA_VERSION=$(g -C "$MILA_REPO" rev-parse --short=12 HEAD)
+  cmd_backup() {
+    echo "backup taken"
+    exit 7
+  }
+  said=$(cmd_update 2>&1)
+  holds "$said" "already up to date"
+  g -C "$MILA_REPO" remote set-url origin "$work/releases/gone"
+  said=$( (cmd_update) 2>&1) && exit 1
+  holds "$said" "could not get the release"
+  holds "$said" "Nothing was changed"
+  said=$( (cmd_update v9.9) 2>&1) && exit 1
+  holds "$said" "could not get the release 'v9.9'"
+  g -C "$MILA_REPO" remote set-url origin "$origin"
+  said=$( (cmd_update v9.9) 2>&1) && exit 1
+  holds "$said" "there is no release 'v9.9'"
+  # With something new it goes on, to the backup first.
+  g -C "$origin" commit -q --allow-empty -m two
+  said=$( (cmd_update) 2>&1) && exit 1
+  holds "$said" "backup taken"
+  is "$(g -C "$MILA_REPO" rev-parse --short=12 HEAD)" "$MILA_VERSION"
+}
+
 run "typed values are checked, and tidied" values_are_checked
 run "setup's own values pass its checks" own_values_pass
 run "a bad answer is asked again" a_bad_answer_is_asked_again
@@ -429,9 +561,16 @@ run "doctor looks for an open city" doctor_looks_for_an_open_city
 run "a test number can be added after seeding" a_test_number_can_be_added_after_seeding
 run "seeding keeps a code given by hand" seeding_keeps_a_code_given_by_hand
 run "old releases' images are removed" old_images_are_removed
+run "the mila command is there before setup can stop" setup_links_the_command_before_anything_can_stop_it
+run "a path from home is understood" a_path_from_home_is_understood
+run "only questions that follow are introduced" only_questions_that_follow_are_introduced
+run "the next steps are those still to do" the_next_steps_are_those_left
 run "the runbook asks for every text before inviting" the_runbook_asks_for_every_text_before_inviting
 run "receipts name the business setup asked for" receipts_name_the_business_setup_asked_for
 run "doctor tries the sign-in mail" doctor_tries_the_sign_in_mail
 run "health raises a sign-in mail that did not go" health_raises_mail_that_did_not_go
+run "a stopped install is said to be stopped" a_stopped_install_is_said_to_be_stopped
+run "open alerts are read on the staff site" open_alerts_are_sent_to_the_staff_site
+run "an update says when it changes nothing" an_update_says_when_it_changes_nothing
 
 exit $failed

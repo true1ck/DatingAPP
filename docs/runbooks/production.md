@@ -184,8 +184,9 @@ private test that nobody else will use, `sudo mila setup --allow-legal-blanks` p
 they are, says so loudly, and `mila doctor` fails until they are filled. Don't use `'` in any
 answer (write `’`).
 
-It is safe to run again; secrets and answers are kept, and a question you skipped is not asked
-again. If it stops half way (a lost connection, say), run it again. To change the domain or the mode, edit
+It is safe to run again (`sudo mila setup` from then on); secrets and answers are kept, and a
+question you skipped is not asked again. If it stops half way (a lost connection, say), run it
+again. To change the domain or the mode, edit
 `/etc/mila/.env` (`MILA_DOMAIN`, `MILA_API_DOMAIN`, `MILA_MODE`, `TUNNEL_TOKEN`) and run
 `sudo mila setup`. Don't change the domain once an app is published.
 
@@ -445,8 +446,9 @@ Check monthly, and apply security fixes within a week.
 sudo mila update          # or: sudo mila update <tag>
 ```
 
-It backs up, fetches the new release, builds, applies new database migrations, restarts one
-service at a time and runs `doctor`. It then removes the images of releases older than the one
+If there is nothing new, or the release can't be fetched, it says so and changes nothing.
+Otherwise it backs up, builds, applies new database migrations, restarts one service at a time and
+runs `doctor`. It then removes the images of releases older than the one
 before. If that fails it goes back to the previous release. Database
 migrations are not undone: if the old release then misbehaves, restore the backup taken just
 before (`mila restore --list`). Don't edit files in `/opt/mila`; `update` refuses if you have.
@@ -460,7 +462,7 @@ release.
 | --- | --- |
 | `sudo mila status` | what is running, waiting migrations |
 | `sudo mila logs <service> -f` | follow a service: `functions`, `auth`, `web`, `engine`, `db`, `caddy`, `cloudflared` |
-| `sudo mila down`, `sudo mila up` | stop and start everything |
+| `sudo mila down`, `sudo mila up` | stop and start everything (`status` and `doctor` say when it is stopped) |
 | `sudo mila studio on` | database browser on the PC only; from your computer `ssh -L 3001:localhost:3001 <pc>`, then `http://localhost:3001`. It has full access: `mila studio off` when done |
 | `sudo mila doctor` | check the whole install |
 

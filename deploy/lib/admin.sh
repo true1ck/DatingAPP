@@ -310,7 +310,7 @@ read_setting() {
     if [ "$key" = FCM_SERVICE_ACCOUNT ]; then
       [ -n "$value" ] || return 0
       if CLEANED=$(service_account_value "$value"); then return 0; fi
-      WRONG="that is not a Firebase service account (give the full path of the .json file)"
+      WRONG=$(service_account_refusal "$value")
     elif clean_setting "$key" "$value" && check_place "$key" "$CLEANED"; then
       return 0
     fi
@@ -331,6 +331,8 @@ cmd_config_apply() {
   esac
   compose_up
   apply_app_config
+  # Everything runs again, so the health check watches it again.
+  rm -f "$MILA_DATA/state/stopped"
 }
 
 run_config_apply() { "$MILA_DEPLOY/mila" config-apply "$1"; }
