@@ -198,7 +198,7 @@ function Restricted({ member }: { member: RestrictedMember }) {
           <ReasonForm
             id={`unsuspend-${member.user_id}`}
             summary="Lift the suspension"
-            effect="They can be introduced, book and write again."
+            effect="They can be introduced, book and write again, and are told. Dates cancelled while they were suspended stay cancelled."
             confirm="Lift suspension"
             fields={{ user_id: member.user_id, back: "bans" }}
             action={unsuspendMember}

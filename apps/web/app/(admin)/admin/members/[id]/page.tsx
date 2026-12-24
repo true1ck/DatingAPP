@@ -302,7 +302,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
               <ReasonForm
                 id="unsuspend-note"
                 summary="Lift the suspension"
-                effect="They can be introduced, book and write again."
+                effect="They can be introduced, book and write again, and are told. Dates cancelled while they were suspended stay cancelled."
                 confirm="Lift suspension"
                 fields={fields}
                 action={unsuspendMember}
