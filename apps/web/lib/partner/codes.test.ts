@@ -16,6 +16,19 @@ test("takes a word, a limit and a name", () => {
   assert.deepEqual(read.problems, []);
 });
 
+test("takes an empty form as \"make one up\"", () => {
+  assert.deepEqual(codeFromForm(form({})), {
+    code: null,
+    event_id: null,
+    max_uses: null,
+    label: null,
+    wrong: [],
+    problems: [],
+  });
+  assert.equal(codeFromForm(form({ code: "run club-1", max_uses: "20" })).code, "RUNCLUB1");
+  assert.deepEqual(codeFromForm(form({ code: "ab!", max_uses: "0" })).wrong, ["code", "max_uses"]);
+});
+
 test("says only what is wrong", () => {
   const word = codeFromForm(form({ code: "कापी" }));
   assert.deepEqual([word.wrong, word.problems.length], [["code"], 1]);
