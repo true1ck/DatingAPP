@@ -73,6 +73,24 @@ export function paymentStatusWords(status: string): string {
   );
 }
 
+/**
+ * How a payment stands once every refund that has been made counts, not only the
+ * ones the provider has confirmed.
+ */
+export function paymentStateWords(
+  payment: Pick<Payment, "status" | "amount_paise" | "refunds">,
+): string {
+  const made = payment.refunds.filter((r) => r.status !== "failed");
+  if (made.length === 0 || !["captured", "partially_refunded"].includes(payment.status)) {
+    return paymentStatusWords(payment.status);
+  }
+  const all = made.reduce((sum, r) => sum + r.amount_paise, 0) >= payment.amount_paise;
+  if (made.some((r) => r.status !== "processed")) {
+    return all ? "Refund on its way" : "Part refund on its way";
+  }
+  return all ? "Refunded" : "Partly refunded";
+}
+
 export function refundReasonWords(reason: string): string {
   return known(
     {

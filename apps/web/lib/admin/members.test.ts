@@ -7,7 +7,6 @@ import {
   canLift,
   noShowWords,
   paiseFrom,
-  refundable,
   stateWords,
 } from "./members.ts";
 
@@ -18,13 +17,6 @@ test("rupees typed by a person become paise, or nothing", () => {
   for (const bad of ["", "0", "-5", "1,000", "39.999", "abc", "1e3"]) {
     assert.equal(paiseFrom(bad), null, bad);
   }
-});
-
-test("only captured money can be returned", () => {
-  assert.equal(refundable("captured"), true);
-  assert.equal(refundable("partially_refunded"), true);
-  assert.equal(refundable("refunded"), false);
-  assert.equal(refundable("created"), false);
 });
 
 test("states and history read as words", () => {

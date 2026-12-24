@@ -7,6 +7,7 @@ import { textLink } from "@/components/button";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
+import { RefundList } from "@/components/refund-list";
 import { IncidentSummary } from "@/components/incident-summary";
 import { CancelDateForm, ReasonForm, RefundForm } from "@/components/staff-forms";
 import { SupportThread } from "@/components/support-thread";
@@ -19,11 +20,11 @@ import {
   memberError,
   memberNotice,
   noShowWords,
-  refundable,
   stateWords,
   type MemberDetail,
   type MemberReport,
 } from "@/lib/admin/members";
+import { paymentStateWords, type Payment } from "@/lib/admin/payments";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import { intentWords } from "@/lib/admin/review";
 import {
@@ -148,6 +149,10 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
   }
   const member = data as unknown as MemberDetail;
   const { profile, account, verification } = member;
+  // With each payment's refunds, so "where is my money" is answered from here.
+  const paid = await supabase.rpc("admin_member_payments", { user_id: id });
+  if (paid.error) throw new Error(`admin_member_payments failed: ${paid.error.code}`);
+  const payments = paid.data as unknown as Payment[];
 
   const safety = hasRole(viewer.roles, safetyRoles);
   const money = hasRole(viewer.roles, moneyRoles);
@@ -535,18 +540,26 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
       </Section>
 
       <Section id="payments" title="Payments">
-        {member.payments.length === 0 ? (
+        {payments.length === 0 ? (
           nothing
         ) : (
           <ul key={round}>
-            {member.payments.map((payment) => (
+            {payments.map((payment) => (
               <li key={payment.payment_id} className="border-b border-hairline py-2 text-sm [&>details]:border-b-0">
                 <p>
-                  {rupees(payment.amount_paise)} · {words(payment.purpose)} · {words(payment.status)} ·{" "}
-                  {formatDateTime(payment.created_at)}
+                  {rupees(payment.amount_paise)} · {words(payment.purpose)} ·{" "}
+                  {paymentStateWords(payment)} · {formatDateTime(payment.created_at)}
                 </p>
-                {money && refundable(payment.status) ? (
-                  <RefundForm paymentId={payment.payment_id} paid={payment.amount_paise} fields={fields} />
+                <RefundList refunds={payment.refunds} />
+                {money && payment.refundable_paise > 0 ? (
+                  <RefundForm
+                    // Comes back folded and filled with what is left after a refund.
+                    key={payment.refundable_paise}
+                    paymentId={payment.payment_id}
+                    paid={payment.amount_paise}
+                    refundablePaise={payment.refundable_paise}
+                    fields={fields}
+                  />
                 ) : null}
               </li>
             ))}

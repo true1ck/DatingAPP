@@ -9,8 +9,10 @@ import { CancelEventForm } from "@/components/cancel-event-form";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
+import { RefundList } from "@/components/refund-list";
 import { CancelDateForm, labelText, ReasonForm, RefundForm } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
+import { paymentStateWords, type Payment } from "@/lib/admin/payments";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import {
   categoryWords,
@@ -28,7 +30,6 @@ import {
   statusWords,
   telUrl,
   type CheckinRow,
-  type DatePayment,
   type Feedback,
   type ReportDetail,
 } from "@/lib/admin/safety";
@@ -87,7 +88,7 @@ function Who({
 
 const priorities = ["p0", "p1", "p2"] as const;
 
-/** What one of the two paid for the date, and the way to give it back. */
+/** What one of the two paid for the date, what has gone back, and the way to give it back. */
 function Paid({
   person,
   payments,
@@ -95,23 +96,25 @@ function Paid({
   mayRefund,
 }: {
   person: { id: string; first_name: string | null };
-  payments: DatePayment[];
+  payments: Payment[];
   reportId: string;
   mayRefund: boolean;
 }) {
-  const own = payments.filter((p) => p.user_id === person.id);
+  const own = payments.filter((p) => p.user?.id === person.id);
   if (own.length === 0) return <p className="text-sm">{name(person)} paid nothing for this date.</p>;
   return (
     <>
       {own.map((payment) => (
         <div key={payment.payment_id} className="max-w-xl text-sm">
           <p>
-            {name(person)} paid {rupees(payment.amount_paise)} ({words(payment.status)};{" "}
+            {name(person)} paid {rupees(payment.amount_paise)} on {formatDateTime(payment.created_at)} (
+            {paymentStateWords(payment).toLowerCase()};{" "}
             {payment.refundable_paise > 0
               ? `${rupees(payment.refundable_paise)} can be refunded`
               : "nothing left to refund"}
             ).
           </p>
+          <RefundList refunds={payment.refunds} />
           {payment.refundable_paise === 0 ? null : mayRefund ? (
             <RefundForm
               paymentId={payment.payment_id}
@@ -133,11 +136,13 @@ function WhoTurnedUp({
   report,
   feedback,
   checkins,
+  payments,
   mayRefund,
 }: {
   report: ReportDetail;
   feedback: Feedback[];
   checkins: CheckinRow[];
+  payments: Payment[];
   mayRefund: boolean;
 }) {
   const people = [report.reporter, report.reported].filter((p) => p !== null);
@@ -167,7 +172,7 @@ function WhoTurnedUp({
             )}
             <Paid
               person={person}
-              payments={report.date_payments}
+              payments={payments}
               reportId={report.id}
               mayRefund={mayRefund}
             />
@@ -223,6 +228,23 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
     if (seen.error) throw new Error(`date_checkins failed: ${seen.error.code}`);
     feedback = said.data;
     checkins = seen.data;
+  }
+
+  // What each of the two actually paid for this date, with its refunds.
+  const datePayments: Payment[] = [];
+  if (date) {
+    for (const person of [reporter, reported]) {
+      if (!person) continue;
+      const paid = await supabase.rpc("admin_member_payments", { user_id: person.id });
+      if (paid.error) throw new Error(`admin_member_payments failed: ${paid.error.code}`);
+      datePayments.push(
+        ...(paid.data as unknown as Payment[]).filter(
+          (p) =>
+            p.date_id === date.date_id &&
+            ["captured", "partially_refunded", "refunded"].includes(p.status),
+        ),
+      );
+    }
   }
 
   const speaker = (senderId: string) =>
@@ -333,7 +355,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
                 <Paid
                   key={person.id}
                   person={person}
-                  payments={report.date_payments}
+                  payments={datePayments}
                   reportId={report.id}
                   mayRefund={mayRefund}
                 />
@@ -404,6 +426,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
             report={report}
             feedback={feedback}
             checkins={checkins}
+            payments={datePayments}
             mayRefund={mayRefund}
           />
           {deciding ? (

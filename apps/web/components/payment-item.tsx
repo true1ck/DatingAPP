@@ -1,8 +1,7 @@
 import Link from "next/link";
 import {
-  paymentStatusWords,
+  paymentStateWords,
   problemWords,
-  refundReasonWords,
   refundState,
   type Payment,
   type PaymentView,
@@ -10,6 +9,7 @@ import {
 import { formatDateTime, rupees, words } from "@/lib/format";
 import { Badge } from "./badge";
 import { textLink } from "./button";
+import { RefundList } from "./refund-list";
 import { RefundForm } from "./staff-forms";
 
 /** One payment with its refunds. Used by the list and by the search. */
@@ -26,8 +26,8 @@ export function PaymentItem({ payment, view }: { payment: Payment; view: Payment
   return (
     <article aria-labelledby={headingId} className="border-b border-hairline py-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={payment.status === "captured" ? "strong" : "quiet"}>
-          {paymentStatusWords(payment.status)}
+        <Badge tone={paymentStateWords(payment) === "Paid" ? "strong" : "quiet"}>
+          {paymentStateWords(payment)}
         </Badge>
         {troubled ? <Badge tone="urgent">Needs attention</Badge> : null}
       </div>
@@ -55,21 +55,7 @@ export function PaymentItem({ payment, view }: { payment: Payment; view: Payment
       {payment.problem ? (
         <p className="mt-1 max-w-prose text-sm text-danger">{problemWords(payment.problem)}</p>
       ) : null}
-      {payment.refunds.length > 0 ? (
-        <ul className="mt-2 border-l border-hairline pl-3 text-sm" aria-label="Refunds">
-          {payment.refunds.map((refund) => {
-            const state = refundState(refund);
-            return (
-              <li key={refund.refund_id} className="py-1">
-                <span className="tabular-nums">{rupees(refund.amount_paise)}</span> refund,{" "}
-                {refundReasonWords(refund.reason)}, {formatDateTime(refund.created_at)}:{" "}
-                <span className={state.trouble ? "font-medium text-danger" : ""}>{state.text}</span>
-                {refund.note ? <span className="block break-words text-ink2">{refund.note}</span> : null}
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+      <RefundList refunds={payment.refunds} />
       {payment.refundable_paise > 0 ? (
         <div className="mt-2 max-w-xl [&>details]:border-b-0">
           <RefundForm

@@ -49,30 +49,31 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/p
       {notice ? <Notice>{notice}</Notice> : null}
       {passOn ? null : <Notice>The date pass is switched off, so nobody is being charged.</Notice>}
 
-      <PaymentSearch />
-
-      <nav aria-label="Show" className="flex flex-wrap gap-2">
-        {paymentViews.map((tab) => (
-          <Link
-            key={tab.key}
-            href={paymentsPath(tab.key)}
-            aria-current={tab.key === view ? "page" : undefined}
-            className={tab.key === view ? button.primary : button.quiet}
-          >
-            {tab.label}
-          </Link>
-        ))}
-      </nav>
-
-      {payments.length === 0 ? (
-        <Empty>No payments here.</Empty>
-      ) : (
-        <div className="border-t border-ink">
-          {payments.map((payment) => (
-            <PaymentItem key={payment.payment_id} payment={payment} view={view} />
+      {/* A search is put away again by changing list or by doing something. */}
+      <PaymentSearch key={`${view}:${String(params.done ?? "")}`}>
+        <nav aria-label="Show" className="flex flex-wrap gap-2">
+          {paymentViews.map((tab) => (
+            <Link
+              key={tab.key}
+              href={paymentsPath(tab.key)}
+              aria-current={tab.key === view ? "page" : undefined}
+              className={tab.key === view ? button.primary : button.quiet}
+            >
+              {tab.label}
+            </Link>
           ))}
-        </div>
-      )}
+        </nav>
+
+        {payments.length === 0 ? (
+          <Empty>No payments here.</Empty>
+        ) : (
+          <div className="border-t border-ink">
+            {payments.map((payment) => (
+              <PaymentItem key={payment.payment_id} payment={payment} view={view} />
+            ))}
+          </div>
+        )}
+      </PaymentSearch>
     </div>
   );
 }

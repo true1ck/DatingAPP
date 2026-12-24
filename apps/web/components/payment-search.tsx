@@ -1,14 +1,27 @@
 "use client";
 
-import { startTransition, useActionState, type FormEvent } from "react";
+import { startTransition, useActionState, useState, type FormEvent, type ReactNode } from "react";
 import { searchPayments, type PaymentSearchState } from "@/app/(admin)/admin/payments/actions";
 import { PAYMENT_LIMIT } from "@/lib/admin/payments";
 import { button, input } from "./button";
 import { PaymentItem } from "./payment-item";
 import { SubmitButton } from "./submit-button";
 
-/** Finds a payment. What is typed may be a phone number, so it is posted. */
-export function PaymentSearch() {
+/**
+ * Finds a payment. What is typed may be a phone number, so it is posted. The
+ * full list (`children`) makes way for what was found, so the two never read as
+ * one.
+ */
+export function PaymentSearch({ children }: { children: ReactNode }) {
+  const [round, setRound] = useState(0);
+  return (
+    <Search key={round} clear={() => setRound(round + 1)}>
+      {children}
+    </Search>
+  );
+}
+
+function Search({ clear, children }: { clear: () => void; children: ReactNode }) {
   const [state, send, pending] = useActionState<PaymentSearchState, FormData>(searchPayments, {});
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -42,11 +55,16 @@ export function PaymentSearch() {
       <div aria-live="polite" aria-busy={pending || undefined}>
         {state.found ? (
           <section aria-label="Found payments" className="space-y-2">
-            <p className="text-sm">
-              {state.found.length === 0
-                ? "No payment matches."
-                : `${state.found.length >= PAYMENT_LIMIT ? "The newest " : ""}${state.found.length} found.`}
-            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <p className="text-sm">
+                {state.found.length === 0
+                  ? "No payment matches."
+                  : `${state.found.length >= PAYMENT_LIMIT ? "The newest " : ""}${state.found.length} found.`}
+              </p>
+              <button type="button" className={button.quiet} onClick={clear}>
+                Show all payments
+              </button>
+            </div>
             {state.found.length > 0 ? (
               <div className="border-t border-ink">
                 {state.found.map((payment) => (
@@ -57,6 +75,8 @@ export function PaymentSearch() {
           </section>
         ) : null}
       </div>
+
+      {state.found ? null : children}
     </div>
   );
 }

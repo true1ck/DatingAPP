@@ -2384,6 +2384,9 @@ isOneToOne: false
 "admin_member":
 { Args: { "user_id": string }; Returns: Json
                            },
+"admin_member_payments":
+{ Args: { "user_id": string }; Returns: Json
+                           },
 "admin_member_search":
 { Args: { "q": string }; Returns: Json
                            },
@@ -3564,6 +3567,9 @@ isOneToOne: false
                            },
 "settle_run":
 { Args: { "p_run_id": string }; Returns: undefined
+                           },
+"sign_in_code_matches":
+{ Args: { "p_code": string,"p_phone": string }; Returns: boolean
                            },
 "slot_bookable":
 { Args: { "p_intro_id": string,"p_slot_id": string }; Returns: boolean

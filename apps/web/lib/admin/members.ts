@@ -146,11 +146,6 @@ export function appShowsMessages(state: string): boolean {
   return state === "approved" || state === "active" || state === "paused";
 }
 
-/** Money can be returned on these. */
-export function refundable(status: string): boolean {
-  return status === "captured" || status === "partially_refunded";
-}
-
 /** Rupees typed by a person, in paise. Null for anything that isn't an amount. */
 export function paiseFrom(text: string): number | null {
   const match = /^\s*₹?\s*(\d{1,6})(?:\.(\d{1,2}))?\s*$/.exec(text);

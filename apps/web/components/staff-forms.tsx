@@ -92,8 +92,7 @@ export function RefundForm({
 }: {
   paymentId: string;
   paid: number;
-  /** Left out where the page doesn't know what was already returned. */
-  refundablePaise?: number;
+  refundablePaise: number;
   fields: Fields;
 }) {
   const id = `refund-${paymentId}`;
@@ -101,11 +100,7 @@ export function RefundForm({
     <ReasonForm
       id={`${id}-note`}
       summary="Refund this payment"
-      effect={
-        refundablePaise === undefined
-          ? `They paid ${rupees(paid)}. You can't return more than what hasn't been returned already.`
-          : `They paid ${rupees(paid)}; ${rupees(refundablePaise)} can still be returned.`
-      }
+      effect={`They paid ${rupees(paid)}; ${rupees(refundablePaise)} can still be returned.`}
       confirm="Refund"
       danger
       fields={{ ...fields, payment_id: paymentId }}
@@ -120,7 +115,7 @@ export function RefundForm({
           name="amount"
           inputMode="decimal"
           required
-          defaultValue={(refundablePaise ?? paid) / 100}
+          defaultValue={refundablePaise / 100}
           className={`${input} max-w-40`}
         />
       </div>

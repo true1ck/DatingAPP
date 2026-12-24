@@ -86,6 +86,12 @@ async function lists(page) {
     hits.includes("₹199 from Halved") && !hits.includes("from Payer") && !page.url().includes("order_"),
     [hits, page.url()],
   );
+  check(
+    "what was found stands alone, without the full list under it",
+    (await page.getByRole("article").count()) === 1,
+    await page.getByRole("article").allInnerTexts(),
+  );
+  await page.getByRole("button", { name: "Show all payments" }).click();
 
   await page.getByRole("link", { name: "Needs attention", exact: true }).click();
   await page.waitForURL(/show=problem/);
