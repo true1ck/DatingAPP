@@ -13,6 +13,7 @@ import 'package:mila/core/formats.dart';
 import 'package:mila/core/logger.dart';
 import 'package:mila/core/notifications.dart';
 import 'package:mila/core/session.dart';
+import 'package:mila/core/stale.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/features/you/application/you.dart';
 import 'package:mila/features/you/presentation/you_page.dart';
@@ -20,7 +21,10 @@ import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
 
 class UpdatesScreen extends ConsumerWidget {
-  const new({super.key});
+  const new({this.backTo = Paths.you, super.key});
+
+  /// Where back goes when the page was opened by its address.
+  final String backTo;
 
   Future<void> _refresh(WidgetRef ref) async {
     ref.invalidate(updatesProvider);
@@ -47,7 +51,12 @@ class UpdatesScreen extends ConsumerWidget {
       router.go(Paths.root);
       return;
     }
-    router.go(locationForNotification(item.route));
+    final location = locationForNotification(item.route);
+    // Events have no live feed: read them again for what this is about.
+    if (location.startsWith('${Paths.events}/')) {
+      ref.read(listsStaleProvider.notifier).mark();
+    }
+    router.go(location);
   }
 
   @override
@@ -56,6 +65,7 @@ class UpdatesScreen extends ConsumerWidget {
     final value = ref.watch(updatesProvider);
     return YouPage(
       title: l10n.youUpdatesTitle,
+      backTo: backTo,
       onRefresh: () => _refresh(ref),
       children: [
         Loaded<Updates>(

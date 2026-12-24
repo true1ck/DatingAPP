@@ -291,4 +291,57 @@ void main() {
     );
     expect(step, (to: null, remember: null));
   });
+
+  test("an event's link opens the event for members, the code for others", () {
+    expect(_go(member, '/e/MEET1'), '/e/MEET1');
+    expect(_go(out, '/e/MEET1'), '/join?code=MEET1');
+    expect(_go(_at('phone_verified', '/join'), '/e/MEET1'), '/join?code=MEET1');
+
+    // A cold start: who it is comes after the link.
+    final loading = redirect(
+      gate: AppGate.open,
+      session: const SessionLoading('u'),
+      uri: Uri.parse('/e/MEET1'),
+    );
+    expect(loading, (to: '/loading', remember: '/e/MEET1'));
+    expect(_go(member, '/loading', remembered: loading.remember), '/e/MEET1');
+    expect(
+      _go(out, '/loading', remembered: loading.remember),
+      '/join?code=MEET1',
+    );
+  });
+
+  test('updates are open to anyone on the way to joining', () {
+    for (final joining in [
+      _at('phone_verified', '/join'),
+      _at('phone_verified', '/onboarding/verify'),
+      _at('profile_submitted', '/onboarding/review'),
+      _at('rejected', '/onboarding/review'),
+    ]) {
+      expect(_go(joining, '/updates'), '/updates');
+      // A push or an older link names the members' place for the same list.
+      expect(_go(joining, '/you/updates'), '/updates');
+    }
+    expect(_go(member, '/updates'), '/you/updates');
+    expect(_go(out, '/updates'), '/welcome');
+    expect(_go(_at('banned', '/blocked'), '/updates'), '/blocked');
+    expect(_go(_at('deleted', '/restore'), '/you/updates'), '/restore');
+
+    // A tap on a push that started the app.
+    final loading = redirect(
+      gate: AppGate.open,
+      session: const SessionLoading('u'),
+      uri: Uri.parse('/you/updates'),
+    );
+    final waiting = _at('phone_verified', '/onboarding/verify');
+    expect(
+      redirect(
+        gate: AppGate.open,
+        session: waiting,
+        uri: Uri.parse('/loading'),
+        remembered: loading.remember,
+      ),
+      (to: '/updates', remember: null),
+    );
+  });
 }

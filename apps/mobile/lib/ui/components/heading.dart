@@ -36,7 +36,7 @@ class MilaHeading extends StatelessWidget {
           ),
         Semantics(
           header: true,
-          child: Text(
+          child: _WholeWords(
             title,
             style: (large ? type.display : type.headline).copyWith(
               color: colors.ink,
@@ -51,4 +51,37 @@ class MilaHeading extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Text that never breaks inside a word: when the longest one is wider than the
+/// column, as large text can make it, all of it is set a little smaller.
+class _WholeWords extends StatelessWidget {
+  const new(this.text, {required this.style});
+
+  final String text;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.merge(style),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final widest = painter.minIntrinsicWidth;
+      painter.dispose();
+      final room = constraints.maxWidth;
+      // A touch under the exact ratio: letter spacing does not shrink with it.
+      return Text(
+        text,
+        style: widest <= room
+            ? style
+            : style.copyWith(fontSize: style.fontSize! * room / widest * 0.97),
+      );
+    },
+  );
 }

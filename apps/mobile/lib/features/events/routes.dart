@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' show MaterialPage;
 import 'package:mila/app/links.dart';
+import 'package:mila/features/events/presentation/event_link_screen.dart';
 import 'package:mila/features/events/presentation/event_screens.dart';
 import 'package:mila/features/events/presentation/picks_screen.dart';
 import 'package:mila/features/events/presentation/ticket_screen.dart';
@@ -45,5 +46,11 @@ List<RouteBase> eventsRoutes() => [
         ],
       ),
     ],
+  ),
+  // An event's link: in this tab from the start, so that the tabs are not
+  // built twice on the way to the event.
+  GoRoute(
+    path: '/e/:code',
+    builder: (context, state) => EventLinkScreen(state.pathParameters['code']!),
   ),
 ];

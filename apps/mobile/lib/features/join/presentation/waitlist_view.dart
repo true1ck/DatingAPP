@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/config.dart';
@@ -297,6 +298,11 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
         Text(
           l10n.joinListedSkip,
           style: type.body.copyWith(color: colors.ink2),
+        ),
+        const SizedBox(height: 12),
+        MilaRow(
+          title: l10n.youUpdatesTitle,
+          onTap: () => unawaited(context.push(Paths.earlyUpdates)),
         ),
       ],
     );

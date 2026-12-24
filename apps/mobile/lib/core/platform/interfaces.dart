@@ -77,7 +77,7 @@ final class Reminder {
   final String body;
   final String route;
 
-  /// Android channel: `introductions` or `dates`.
+  /// Android channel: `introductions`, `dates` or `safety`.
   final String channel;
 
   /// Shared with the server's push for the same thing, so only one shows.

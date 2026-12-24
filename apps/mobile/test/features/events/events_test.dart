@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/platform/platform.dart';
 import 'package:mila/domain/event.dart';
+import 'package:mila/domain/join.dart';
 import 'package:mila/domain/json.dart';
 import 'package:mila/features/events/application/events_providers.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -97,6 +99,54 @@ bool _enabled(WidgetTester tester, String label) => tester
     .enabled;
 
 void main() {
+  group("an event's link", () {
+    Uri link() => Uri.parse('https://site.test/e/MEET1');
+
+    testWidgets('opens the event its code is for', (tester) async {
+      final app = _app();
+      app.join.codeInfo = CodeInfo.fromJson(const {
+        'kind': 'event',
+        'city_code': 'blr',
+        'event_id': eventId,
+      });
+      await app.pump(tester);
+      app.links.opened.add(link());
+      await tester.pumpAndSettle();
+      expect(app.join.calls, contains('checkCode MEET1'));
+      expect(app.location, _detail);
+    });
+
+    testWidgets('leaves the list when the code no longer works', (
+      tester,
+    ) async {
+      final app = _app();
+      app.join.failWith = const RuleError('code_expired');
+      await app.pump(tester);
+      app.links.opened.add(link());
+      await tester.pumpAndSettle();
+      expect(app.location, '/events');
+    });
+  });
+
+  testWidgets('a push about an open event reads it again', (tester) async {
+    final t = _app();
+    await _open(tester, t, _detail);
+    final asked = t.events.calls.length;
+
+    t.push.messages.add(
+      const PushMessage(
+        kind: 'event_changed',
+        route: _detail,
+        title: 'An event has moved',
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(t.events.calls.length, greaterThan(asked));
+    // Already looking at it, so nothing pops up over it.
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
   group('the list', () {
     testWidgets('puts tickets first and opens them', (tester) async {
       final t = _app(

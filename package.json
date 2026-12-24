@@ -35,7 +35,8 @@
     "e2e:privacy": "node scripts/e2e/privacy.mjs",
     "e2e:ops": "node scripts/e2e/ops.mjs",
     "e2e:verification": "node scripts/e2e/verification.mjs",
-    "e2e:app-onboarding": "node scripts/e2e/app/onboarding.mjs"
+    "e2e:app-onboarding": "node scripts/e2e/app/onboarding.mjs",
+    "e2e:app": "node scripts/e2e/app/surface.mjs && node scripts/e2e/app/onboarding.mjs && node scripts/e2e/app/mutual_yes.mjs && node scripts/e2e/app/book_and_chat.mjs && node scripts/e2e/app/events.mjs && node scripts/e2e/app/safety_and_you.mjs && node scripts/e2e/app/privacy.mjs && node scripts/e2e/app/journey.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

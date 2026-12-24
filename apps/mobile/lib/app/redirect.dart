@@ -37,17 +37,40 @@ Redirect redirect({
     return (to: path == Paths.loading ? null : Paths.loading, remember: wanted);
   }
 
-  if (remembered != null && _allowed(session, Uri.parse(remembered))) {
+  // An event's link is for members; anyone else gets its code, to join with.
+  // The list of updates is under You for a member and on its own before that.
+  final member = _isMember(session);
+  final joining = _isJoining(session);
+  if (!member) {
+    if (_codeOfEventLink(uri) case final code?) {
+      return (to: Paths.joinWith(code), remember: remembered);
+    }
+  }
+  if (joining && path == Paths.updates) {
     return (
-      to: remembered == uri.toString() ? null : remembered,
-      remember: null,
+      to: Paths.earlyUpdates,
+      remember: remembered == Paths.updates ? null : remembered,
     );
+  }
+  if (member && path == Paths.earlyUpdates) {
+    return (to: Paths.updates, remember: null);
+  }
+  var kept = remembered;
+  if (kept != null && !member) {
+    if (_codeOfEventLink(Uri.parse(kept)) case final code?) {
+      kept = Paths.joinWith(code);
+    } else if (joining && kept == Paths.updates) {
+      kept = Paths.earlyUpdates;
+    }
+  }
+
+  if (kept != null && _allowed(session, Uri.parse(kept))) {
+    return (to: kept == uri.toString() ? null : kept, remember: null);
   }
 
   // Membership is the last step: a link that is not possible now never will be.
-  final member = _isMember(session);
   if (_allowed(session, uri)) {
-    return (to: null, remember: member ? null : remembered);
+    return (to: null, remember: member ? null : kept);
   }
 
   // A member's preferences live under You.
@@ -62,16 +85,34 @@ Redirect redirect({
 bool _isAlwaysOpen(String path) =>
     path.startsWith('/legal/') || path == Paths.gallery;
 
-bool _isContent(String path) => const [
-  Paths.join,
-  Paths.intros,
-  Paths.dates,
-  Paths.events,
-  Paths.you,
-].any((root) => path == root || path.startsWith('$root/'));
+bool _isContent(String path) =>
+    path.startsWith('/e/') ||
+    const [
+      Paths.join,
+      Paths.intros,
+      Paths.dates,
+      Paths.events,
+      Paths.you,
+    ].any((root) => path == root || path.startsWith('$root/'));
+
+String? _codeOfEventLink(Uri uri) => switch (uri.pathSegments) {
+  ['e', final code] => code,
+  _ => null,
+};
 
 bool _isMember(Session session) =>
     session is SignedIn && session.onboarding.nextRoute == Paths.intros;
+
+/// Signed in and on the way to joining: there can be news (a missed call, a
+/// decision), and the server answers. Not for a closed or outdated session.
+bool _isJoining(Session session) =>
+    session is SignedIn &&
+    !_isMember(session) &&
+    !const {
+      Paths.blocked,
+      Paths.restore,
+      Paths.update,
+    }.contains(_target(session));
 
 /// Where the member belongs when the current path is not possible.
 String _home(Session session) => switch (session) {
@@ -138,6 +179,7 @@ bool _allowed(Session session, Uri uri) {
       final target = _target(session);
       if (target == Paths.intros) {
         return path == '/report' ||
+            _codeOfEventLink(uri) != null ||
             const [
               Paths.intros,
               Paths.dates,
@@ -146,6 +188,7 @@ bool _allowed(Session session, Uri uri) {
             ].any((root) => path == root || path.startsWith('$root/'));
       }
       if (path == target) return true;
+      if (path == Paths.earlyUpdates) return _isJoining(session);
       // While a profile is being reviewed the server refuses edits.
       if (onboarding.state == OnboardingState.profileSubmitted) {
         return path == Paths.preview;

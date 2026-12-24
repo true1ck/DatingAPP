@@ -151,6 +151,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             title: l10n.reviewSeeProfile,
             onTap: () => context.push(Paths.preview),
           ),
+          MilaRow(
+            title: l10n.youUpdatesTitle,
+            onTap: () => unawaited(context.push(Paths.earlyUpdates)),
+          ),
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: MilaButton(

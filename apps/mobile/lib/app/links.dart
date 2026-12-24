@@ -62,6 +62,7 @@ abstract final class Paths {
   static String feedback(String dateId) => '/dates/$dateId/feedback';
 
   static const events = '/events';
+  static String eventLink(String code) => '/e/$code';
   static String event(String eventId) => '/events/$eventId';
   static String ticket(String eventId) => '/events/$eventId/ticket';
   static String picks(String eventId) => '/events/$eventId/picks';
@@ -76,6 +77,9 @@ abstract final class Paths {
   static const answers = '/you/answers';
   static const invites = '/you/invites';
   static const updates = '/you/updates';
+
+  /// The same list for someone signed in and still joining, who has no You tab.
+  static const earlyUpdates = '/updates';
   static const notificationSettings = '/you/notifications';
   static const receipts = '/you/receipts';
   static const privacy = '/you/privacy';
@@ -113,11 +117,7 @@ final _id = RegExp(r'^[0-9a-fA-F-]{8,64}$');
 
 /// The in-app path for a link that opened the app, or null to ignore it. Only
 /// [linkHost] and the `mila` scheme are accepted.
-String? locationForLink(
-  Uri uri, {
-  required String linkHost,
-  required bool member,
-}) {
+String? locationForLink(Uri uri, {required String linkHost}) {
   final List<String> segments;
   if (uri.scheme == 'mila') {
     // In `mila://intro/x` the first part is parsed as the host.
@@ -142,8 +142,8 @@ String? locationForLink(
     ['intros'] => Paths.intros,
     ['dates'] => Paths.dates,
     ['i' || 'p', final code] when _code.hasMatch(code) => Paths.joinWith(code),
-    ['e', final code] when _code.hasMatch(code) =>
-      member ? Paths.events : Paths.joinWith(code),
+    // The redirect sends anyone who isn't a member yet to the code instead.
+    ['e', final code] when _code.hasMatch(code) => Paths.eventLink(code),
     ['intro', final id] when _id.hasMatch(id) => Paths.intro(id),
     ['d', final id] when _id.hasMatch(id) => Paths.date(id),
     // Coming back from the ID check proves nothing; the screen reads it.

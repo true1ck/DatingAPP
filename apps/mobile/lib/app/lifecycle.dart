@@ -16,6 +16,7 @@ import 'package:mila/core/logger.dart';
 import 'package:mila/core/notifications.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/session.dart';
+import 'package:mila/core/stale.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/features/chat/application/outbox.dart';
 import 'package:mila/l10n/app_localizations.dart';
@@ -130,7 +131,6 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
     final location = locationForLink(
       uri,
       linkHost: ref.read(envProvider).linkHost,
-      member: _isMember(ref.read(sessionProvider)),
     );
     if (location != null) _go(location);
   }
@@ -144,7 +144,16 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
       if (mounted) _go(Paths.root);
       return;
     }
+    _readEventsAgain(message);
     _go(locationForNotification(message.route));
+  }
+
+  /// Events have no live feed: a push about one is how a screen already open
+  /// learns that it changed.
+  void _readEventsAgain(PushMessage message) {
+    if (message.route?.startsWith('${Paths.events}/') ?? false) {
+      ref.read(listsStaleProvider.notifier).mark();
+    }
   }
 
   Future<void> _markRead(String id) async {
@@ -158,6 +167,7 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
   Future<void> _receivedPush(PushMessage message) async {
     if (onboardingPushKinds.contains(message.kind)) await _refreshSession();
     if (!mounted) return;
+    _readEventsAgain(message);
     if (_isMember(ref.read(sessionProvider))) {
       unawaited(ref.read(badgesProvider.notifier).refresh());
     }

@@ -26,10 +26,14 @@ enum WaitBand implements Wire {
 final class CodeInfo {
   new fromJson(Json json)
     : kind = wire(CodeKind.values, json['kind'], CodeKind.unknown),
-      cityCode = json['city_code'] as String?;
+      cityCode = json['city_code'] as String?,
+      eventId = json['event_id'] as String?;
 
   final CodeKind kind;
   final String? cityCode;
+
+  /// The event an `event` code is for.
+  final String? eventId;
 }
 
 /// `redeem_code`.

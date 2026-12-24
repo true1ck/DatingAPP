@@ -62,9 +62,13 @@ async function passwordSignIn(credentials) {
   return session.body;
 }
 
-/** A member whose phone, basics and consent are done, in [state]. */
-export async function createMember({ name, gender, state }) {
-  const phone = `9100${String(randomInt(1e8)).padStart(8, "0")}`;
+/**
+ * A member whose phone, basics and consent are done, in [state]. The number is
+ * in the never-issued test range unless [prefix] says otherwise; a member who
+ * signs in by code through the screens needs one the SMS hook will send to.
+ */
+export async function createMember({ name, gender, state, prefix = "9100" }) {
+  const phone = `${prefix}${String(randomInt(1e8)).padStart(8, "0")}`;
   const password = `Pw-${randomBytes(12).toString("hex")}`;
   const id = await createUser({ phone, password, phone_confirm: true });
   psql(`update public.cities set is_open = true, weekly_matching_open = true where code = 'blr';
@@ -76,7 +80,14 @@ export async function createMember({ name, gender, state }) {
         where id = ${quote(id)};
         insert into public.consents (user_id, purpose, notice_version, granted)
         values (${quote(id)}, 'core_service', public.cfg('consent_notice_version') #>> '{}', true);`);
-  return { id, name, session: await passwordSignIn({ phone, password }) };
+  return { id, name, phone, session: await passwordSignIn({ phone, password }) };
+}
+
+/** A café: for test members unless [test] is false. Returns its id. */
+export function createVenue(name, { test = true } = {}) {
+  return psql(`insert into public.venues (name, city_code, area_id, address, is_test)
+    select ${quote(name)}, 'blr', id, '4 Museum Road', ${test} from public.areas
+    where city_code = 'blr' order by name limit 1 returning id`).split("\n")[0];
 }
 
 export async function createReviewer() {

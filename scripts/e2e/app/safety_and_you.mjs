@@ -7,9 +7,7 @@
 //       --dart-define=SUPABASE_URL=<API_URL> --dart-define=SUPABASE_PUBLISHABLE_KEY=<PUBLISHABLE_KEY>
 //   node scripts/e2e/app/safety_and_you.mjs
 //
-// Export, deletion and support belong to the data and support package. Where
-// the server lacks them, their screens are driven with stand-in answers shaped
-// as in docs/api.md, and reported as such.
+// The data copy, support messages and deleting the account are in privacy.mjs.
 //
 // SHOTS=<folder> keeps screenshots. WEB_DIR points at another build.
 import { mkdirSync } from "node:fs";
@@ -38,12 +36,6 @@ async function until(name, test, timeout = 45_000) {
 
 const first = (sql) => psql(sql).split("\n")[0];
 const count = (from) => Number(psql(`select count(*) from ${from}`));
-const field = (page) => page.locator("textarea, input[type=text]").last();
-const type = async (page, text) => {
-  await field(page).click();
-  await field(page).pressSequentially(text, { delay: 5 });
-  await sleep(300);
-};
 const toggle = (page, name) => page.getByRole("switch", { name }).first().click();
 // The answers of a question are a radio group, one group per question.
 const answers = (page, name) => page.getByRole("radio", { name, exact: true });
@@ -247,87 +239,6 @@ try {
     where user_id = '${asha.id}' and purpose = 'analytics' order by created_at desc, id desc limit 1`) === "t");
   check("a consent is given", true);
   await shot(page, "18-privacy");
-
-  // ---- What the server may not have yet --------------------------------------
-  const has = (name) => psql(`select to_regprocedure('${name}') is not null`) === "t";
-  if (!has("public.contact_support(text,text)")) {
-    const sent = {};
-    let exportState = null;
-    let deletes = 0;
-    const json = (route, body, status = 200) => route.fulfill({
-      status, contentType: "application/json", body: JSON.stringify(body),
-      headers: { "access-control-allow-origin": "*" },
-    });
-    const stand = async (path, answer) => {
-      await page.context().route(`${env.API_URL}${path}`, (route) => {
-        const request = route.request();
-        if (request.method() === "OPTIONS") {
-          return route.fulfill({
-            status: 204,
-            headers: {
-              "access-control-allow-origin": "*",
-              "access-control-allow-headers": "*",
-              "access-control-allow-methods": "POST, GET, OPTIONS",
-            },
-          });
-        }
-        (sent[path] ??= []).push(request.postDataJSON());
-        return answer(route);
-      });
-    };
-    await stand("/rest/v1/rpc/get_export", (route) => json(route, exportState));
-    await stand("/functions/v1/export-my-data", (route) => {
-      exportState = { request_id: "7d0f8f4e-0000-4000-8000-000000000001", status: "done",
-        requested_at: new Date().toISOString(), expires_at: new Date(Date.now() + 6 * 864e5).toISOString() };
-      return json(route, { request_id: exportState.request_id, status: "pending" });
-    });
-    await stand("/functions/v1/export-download", (route) => json(route, { url: `${app.url}/__blank` }));
-    await stand("/rest/v1/rpc/contact_support", (route) => json(route, { reference: "S-1A2B3C4D" }));
-    await stand("/functions/v1/delete-my-account", (route) => {
-      deletes += 1;
-      return deletes === 1
-        ? json(route, { error: { code: "active_date_soon", message: "You have a date soon.", retryable: false } }, 409)
-        : json(route, { hard_delete_on: "2027-01-22" });
-    });
-
-    await at("/you/privacy", "News and offers");
-    await page.mouse.wheel(0, 2000);
-    await press(page, "Request my data");
-    await see(page, /Your copy is ready/);
-    await shot(page, "20-stub-export-ready");
-    await press(page, "Download", { exact: true });
-    await until("the download page", () => page.url().endsWith("/__blank"));
-    check("stand-in: export and download follow the contract",
-      sent["/functions/v1/export-download"][0].request_id === exportState.request_id, sent);
-
-    await at("/you/help/contact", "Send message");
-    await said(page, "Help with the app").click();
-    await type(page, "A message from the browser check.");
-    await press(page, "Send message");
-    await see(page, /S-1A2B3C4D/);
-    check("stand-in: support gives a reference",
-      sent["/rest/v1/rpc/contact_support"][0].topic === "help", sent);
-    await shot(page, "21-stub-contact-sent");
-
-    await at("/you/privacy/delete", /erased after 30 days/);
-    await shot(page, "22-delete");
-    await type(page, "DELETE");
-    await press(page, "Delete my account");
-    await see(page, "You have a date soon. Deleting now cancels it.");
-    await shot(page, "23-stub-delete-date-soon");
-    await press(page, "Delete and cancel my date");
-    await see(page, "Your account is closed.");
-    await shot(page, "24-stub-deleted");
-    const bodies = sent["/functions/v1/delete-my-account"];
-    check("stand-in: deletion asks again for a near date, as the contract says",
-      JSON.stringify(bodies) === JSON.stringify([
-        { confirm: "DELETE", even_with_date: false }, { confirm: "DELETE", even_with_date: true },
-      ]), bodies);
-    await press(page, "Done", { exact: true });
-    await until("sign-out", () => page.url().endsWith("/welcome"));
-    check("closing the account signs out", true);
-    for (const path of Object.keys(sent)) await page.context().unroute(`${env.API_URL}${path}`);
-  }
 
   // ---- Other shapes -----------------------------------------------------------
   psql(`update public.venue_slots set starts_at = date_trunc('minute', now()) + interval '10 minutes'

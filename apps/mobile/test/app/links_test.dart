@@ -6,15 +6,15 @@ import 'package:mila/domain/safety.dart';
 
 const _id = '00000000-0000-4000-8000-000000000004';
 
-String? _link(String uri, {bool member = false}) =>
-    locationForLink(Uri.parse(uri), linkHost: 'site.test', member: member);
+String? _link(String uri) =>
+    locationForLink(Uri.parse(uri), linkHost: 'site.test');
 
 void main() {
   group('links that open the app', () {
     for (final (uri, location) in [
       ('https://site.test/i/ABC123', '/join?code=ABC123'),
       ('https://site.test/p/CAFE-1', '/join?code=CAFE-1'),
-      ('https://site.test/e/MEET1', '/join?code=MEET1'),
+      ('https://site.test/e/MEET1', '/e/MEET1'),
       ('https://site.test/intro/$_id', '/intros/$_id'),
       ('https://site.test/d/$_id', '/dates/$_id'),
       ('https://site.test/verified', '/onboarding/verify'),
@@ -27,7 +27,7 @@ void main() {
       ('mila:///join?code=bad%20code', '/join'),
       ('mila:///i/ABC123', '/join?code=ABC123'),
       ('mila:///p/CAFE-1', '/join?code=CAFE-1'),
-      ('mila:///e/MEET1', '/join?code=MEET1'),
+      ('mila:///e/MEET1', '/e/MEET1'),
       ('mila:///intros', '/intros'),
       ('mila:///d/$_id', '/dates/$_id'),
       ('mila:///dates', '/dates'),
@@ -42,13 +42,9 @@ void main() {
       test('$uri -> $location', () => expect(_link(uri), location));
     }
 
-    test('a member opening an event link goes to events', () {
-      expect(_link('https://site.test/e/MEET1', member: true), '/events');
-    });
-
     test('nothing but the scheme without a link host', () {
       final uri = Uri.parse('https://site.test/i/ABC123');
-      expect(locationForLink(uri, linkHost: '', member: false), isNull);
+      expect(locationForLink(uri, linkHost: ''), isNull);
     });
   });
 

@@ -62,7 +62,7 @@ final class Caller {
 
 /// A new member with a confirmed phone, signed in. Remove it afterwards.
 final class Member {
-  new _(this.id, this.caller);
+  new _(this.id, this.caller, this.phone, this._password);
 
   static Future<Member> create() async {
     final random = Random.secure();
@@ -86,7 +86,7 @@ final class Member {
         phone: phone,
         password: password,
       );
-      return Member._(created.user!.id, caller);
+      return Member._(created.user!.id, caller, phone, password);
     } finally {
       await admin.dispose();
     }
@@ -95,7 +95,15 @@ final class Member {
   final String id;
   final Caller caller;
 
+  /// Without the `+`.
+  final String phone;
+  final String _password;
+
   Rpc get rpc => caller.rpc;
+
+  /// A new session, after the server has ended the old one.
+  Future<void> signInAgain() =>
+      caller.client.auth.signInWithPassword(phone: phone, password: _password);
 
   Future<void> remove() async {
     await caller.close();
