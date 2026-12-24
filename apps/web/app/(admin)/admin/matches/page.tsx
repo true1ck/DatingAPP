@@ -14,6 +14,7 @@ import {
   BULK_APPROVE_SCORE,
   canStillSend,
   formatParts,
+  holdPassed,
   holdTime,
   isTestRun,
   matchError,
@@ -201,7 +202,9 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
       <p className="max-w-prose text-xs text-ink2">
         {thisWeek.run_id
           ? `The run for ${formatDate(thisWeek.week_start)} ${statusOf(thisWeek.run_id) === "running" ? "is being made" : "has been made"}. `
-          : `No run yet for ${formatDate(thisWeek.week_start)}. `}
+          : runId && tests.has(runId)
+            ? `No run for members yet for ${formatDate(thisWeek.week_start)}; the one shown is a test run. `
+            : `No run yet for ${formatDate(thisWeek.week_start)}. `}
         Extra run: another round now, for people approved or left over since. Test run: test members
         only; nothing reaches a real member.
       </p>
@@ -289,9 +292,10 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
           ) : null}
           {current && waiting > 0 && week ? (
             <Notice>
-              {waiting} {waiting === 1 ? "pair is" : "pairs are"} still waiting for review. Any left
-              at {formatClock(holdTime(dropTime))} on {formatDate(week)} are held and not sent;
-              approved ones go out at {formatClock(dropTime)}.
+              {waiting} {waiting === 1 ? "pair is" : "pairs are"} still waiting for review.{" "}
+              {holdPassed(week, dropTime, new Date())
+                ? "The cut-off has passed for this run, so nothing holds or sends it by itself: approve what should go and use Send approved now."
+                : `Any left at ${formatClock(holdTime(dropTime))} on ${formatDate(week)} are held and not sent; approved ones go out at ${formatClock(dropTime)}.`}
             </Notice>
           ) : null}
           <Figures

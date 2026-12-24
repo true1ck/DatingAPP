@@ -156,6 +156,12 @@ export function holdTime(dropTime: string): string {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
+/** Whether the moment unreviewed pairs are held has gone by for that drop day. */
+export function holdPassed(dropDay: string, dropTime: string, now: Date): boolean {
+  const drop = Date.parse(`${dropDay}T${dropTime.slice(0, 5)}:00+05:30`);
+  return now.getTime() >= drop - 30 * 60_000;
+}
+
 /** A run can be sent until two days after its drop day (`admin_send_drop`). */
 export function canStillSend(weekStart: string, now: Date): boolean {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(now);
