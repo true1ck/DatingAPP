@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mila/core/env.dart';
 import 'package:mila/core/logger.dart';
 import 'package:mila/core/platform/back_web.dart';
+import 'package:mila/core/platform/camera_frame.dart';
 import 'package:mila/core/platform/interfaces.dart';
 import 'package:mila/core/platform/shared.dart';
 import 'package:mila/core/platform/text_focus_web.dart';
@@ -271,49 +272,18 @@ class _CameraDialogState extends State<_CameraDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => Dialog(
-    clipBehavior: Clip.antiAlias,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text(
-                widget.labels.title,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            AspectRatio(
-              aspectRatio: 3 / 4,
-              child: HtmlElementView.fromTagName(
-                tagName: 'video',
-                onElementCreated: _attach,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(widget.labels.cancel),
-                  ),
-                  FilledButton(
-                    onPressed: _take,
-                    child: Text(widget.labels.capture),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+  Widget build(BuildContext context) => CameraFrame(
+    title: widget.labels.title,
+    preview: HtmlElementView.fromTagName(
+      tagName: 'video',
+      onElementCreated: _attach,
     ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(widget.labels.cancel),
+      ),
+      FilledButton(onPressed: _take, child: Text(widget.labels.capture)),
+    ],
   );
 }
