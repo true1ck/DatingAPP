@@ -269,6 +269,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
         .reduce((sum, p) => sum + p.refundable_paise, 0)
     : undefined;
   const decision = noShowDecision(report, claimantRefundable);
+  const withWrittenTo = report.other_dates.some((d) => d.with.id === writtenTo?.id);
   const holders = await getSafetyHolders();
   const notice = safetyNotice(done, refunded);
   const problem = safetyError(code);
@@ -457,12 +458,16 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
       ) : null}
 
       {report.other_dates.length > 0 && reported ? (
-        <Section id="upcoming" title={`${name(reported)}'s dates still to come`}>
+        <Section
+          id="upcoming"
+          // Where nobody raised it, one of these may be with the person it was written to.
+          title={`${name(reported)}'s ${withWrittenTo ? "dates" : "other dates"} to come`}
+        >
           <p className="max-w-prose text-sm">
-            These are still on. Decide whether each should go ahead.
-            {writtenTo && report.other_dates.some((d) => d.with.id === writtenTo.id)
-              ? ` One is with ${name(writtenTo)}, whom these messages were written to.`
-              : ""}
+            {withWrittenTo
+              ? `These are still on, and one is with ${name(writtenTo)}, whom these messages were written to.`
+              : "These are with other people and are still on."}{" "}
+            Decide whether each should go ahead.
           </p>
           <ul>
             {report.other_dates.map((other) => (

@@ -110,7 +110,7 @@ export function CloseUnderageForm({
     >
       <div>
         <label htmlFor="underage-dob" className={labelText}>
-          Date of birth on the ID, if you have seen it
+          Their date of birth, if you have seen it on an ID
         </label>
         <input id="underage-dob" name="dob" type="date" max={today} className={`${input} max-w-60`} />
       </div>

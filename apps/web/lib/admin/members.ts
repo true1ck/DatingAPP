@@ -269,7 +269,7 @@ const messages: ErrorTable = {
   name_digits: "A name has no numbers in it.",
   invalid_gender: "Choose what the ID says.",
   underage_dob:
-    "That date makes them under age. To close the account for that, use “Close the account as under age” under What you can do.",
+    "That date makes them under 21. To close the account for that, use “Close the account as under age” under What you can do.",
   confirm_underage: "Tick the box to say they are under age.",
   not_underage: "That date of birth makes them old enough. Check it before closing anything.",
   not_verified: "They haven't passed an identity check. Record their age on that call instead.",
