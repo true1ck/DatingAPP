@@ -157,7 +157,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Please look at it again.');
     await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
-    expect(app.account.calls, contains('contactSupport help'));
+    expect(app.account.calls, contains('contactSupport appeal'));
     expect(find.textContaining('S-0001'), findsOneWidget);
   });
 

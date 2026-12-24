@@ -3,6 +3,8 @@ library;
 
 import 'package:go_router/go_router.dart';
 import 'package:mila/app/links.dart';
+import 'package:mila/domain/account.dart';
+import 'package:mila/domain/json.dart';
 import 'package:mila/features/you/presentation/blocked_screen.dart';
 import 'package:mila/features/you/presentation/contact_screen.dart';
 import 'package:mila/features/you/presentation/delete_screen.dart';
@@ -75,7 +77,7 @@ List<RouteBase> youRoutes({required List<RouteBase> children}) => [
           GoRoute(
             path: 'contact',
             parentNavigatorKey: rootNavigatorKey,
-            builder: (context, state) => const ContactScreen(),
+            builder: (context, state) => ContactScreen(about: _about(state)),
           ),
           GoRoute(
             path: 'messages',
@@ -109,7 +111,8 @@ List<RouteBase> earlyUpdatesRoutes() => [
 List<RouteBase> earlySupportRoutes() => [
   GoRoute(
     path: Paths.earlyContact,
-    builder: (context, state) => const ContactScreen(early: true),
+    builder: (context, state) =>
+        ContactScreen(early: true, about: _about(state)),
   ),
   GoRoute(
     path: Paths.earlyMessages,
@@ -133,3 +136,6 @@ List<RouteBase> earlyDeleteRoutes() => [
     builder: (context, state) => const DeleteAccountScreen(backTo: Paths.root),
   ),
 ];
+
+SupportTopic? _about(GoRouterState state) =>
+    wireOrNull(SupportTopic.values, state.uri.queryParameters['topic']);

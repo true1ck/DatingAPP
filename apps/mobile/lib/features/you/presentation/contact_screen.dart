@@ -18,10 +18,13 @@ const _min = 10;
 const _max = 2000;
 
 class ContactScreen extends ConsumerStatefulWidget {
-  const new({this.early = false, super.key});
+  const new({this.early = false, this.about, super.key});
 
   /// For someone still joining, who has no You tab.
   final bool early;
+
+  /// Chosen already, when the member came here about one thing.
+  final SupportTopic? about;
 
   @override
   ConsumerState<ContactScreen> createState() => _ContactScreenState();
@@ -29,7 +32,7 @@ class ContactScreen extends ConsumerStatefulWidget {
 
 class _ContactScreenState extends ConsumerState<ContactScreen> {
   final _message = TextEditingController();
-  SupportTopic? _topic;
+  late SupportTopic? _topic = widget.about;
   bool _sending = false;
   AppError? _error;
   String? _reference;
@@ -122,17 +125,27 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
           const SizedBox(height: 16),
         ],
         for (final value in SupportTopic.values)
-          RadioRow(
-            title: switch (value) {
-              SupportTopic.help => l10n.youTopicHelp,
-              SupportTopic.payment => l10n.youTopicPayment,
-              SupportTopic.safety => l10n.youTopicSafety,
-              SupportTopic.grievance => l10n.youTopicGrievance,
-              SupportTopic.privacy => l10n.youTopicPrivacy,
-            },
-            selected: value == topic,
-            onTap: _sending ? null : () => setState(() => _topic = value),
-          ),
+          if (value != SupportTopic.appeal || widget.about == value)
+            RadioRow(
+              title: switch (value) {
+                SupportTopic.help => l10n.youTopicHelp,
+                SupportTopic.payment => l10n.youTopicPayment,
+                SupportTopic.safety => l10n.youTopicSafety,
+                SupportTopic.grievance => l10n.youTopicGrievance,
+                SupportTopic.privacy => l10n.youTopicPrivacy,
+                SupportTopic.appeal => l10n.youTopicAppeal,
+              },
+              selected: value == topic,
+              onTap: _sending ? null : () => setState(() => _topic = value),
+            ),
+        // How long the server gives staff to answer.
+        if (topic != null) ...[
+          const SizedBox(height: 12),
+          Note(switch (topic) {
+            SupportTopic.safety || SupportTopic.grievance => l10n.youReplyDay,
+            _ => l10n.youReplyDays,
+          }),
+        ],
         const SizedBox(height: 20),
         MilaField(
           controller: _message,

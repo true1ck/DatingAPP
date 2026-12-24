@@ -23,6 +23,7 @@ String _topic(AppLocalizations l10n, SupportTopic? topic) => switch (topic) {
   SupportTopic.safety => l10n.youTopicSafety,
   SupportTopic.grievance => l10n.youTopicGrievance,
   SupportTopic.privacy => l10n.youTopicPrivacy,
+  SupportTopic.appeal => l10n.youTopicAppeal,
   SupportTopic.help || null => l10n.youTopicHelp,
 };
 

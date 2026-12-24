@@ -391,6 +391,9 @@
   "youTopicSafety": "Safety",
   "youTopicGrievance": "A complaint",
   "youTopicPrivacy": "Privacy and my data",
+  "youTopicAppeal": "Appeal a decision",
+  "youReplyDay": "We reply within 24 hours.",
+  "youReplyDays": "We reply within 3 days.",
   "youMessage": "Your message",
   "youMessageHint": "At least {count} characters.",
   "@youMessageHint": {

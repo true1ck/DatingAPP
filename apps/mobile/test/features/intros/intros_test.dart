@@ -5,6 +5,7 @@ import 'package:mila/core/errors.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/domain/json.dart';
+import 'package:mila/ui/mila_ui.dart';
 
 import '../../support/app.dart';
 import '../../support/devices.dart';
@@ -526,6 +527,12 @@ void main() {
     await tester.tap(find.text('Write to us to appeal'));
     await tester.pumpAndSettle();
     expect(app.location, '/you/help/contact');
+    // It opens on the appeal, and says when an answer is due.
+    final appeal = tester.widget<RadioRow>(
+      find.widgetWithText(RadioRow, 'Appeal a decision'),
+    );
+    expect(appeal.selected, isTrue);
+    expect(find.text('We reply within 3 days.'), findsOneWidget);
   });
 
   testWidgets('a failure can be tried again', (tester) async {

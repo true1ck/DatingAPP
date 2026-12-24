@@ -527,8 +527,11 @@ void main() {
       await _open(tester, app, '/you/help/contact');
       expect(_enabled(tester, 'Send message'), isFalse);
 
+      // An appeal is offered only where there is something to appeal.
+      expect(find.text('Appeal a decision'), findsNothing);
       await _tap(tester, find.text('Safety'));
       expect(find.text('Call 112'), findsOneWidget);
+      expect(find.text('We reply within 24 hours.'), findsOneWidget);
       await _show(tester, find.byType(EditableText));
       await tester.enterText(find.byType(EditableText), 'Something happened.');
       await tester.pumpAndSettle();

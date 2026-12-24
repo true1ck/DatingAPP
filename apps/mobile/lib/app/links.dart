@@ -98,6 +98,9 @@ abstract final class Paths {
   static const help = '/you/help';
   static const contact = '/you/help/contact';
 
+  /// The same, about a decision the member wants looked at again.
+  static const appeal = '$contact?topic=appeal';
+
   /// What the member has written to Mila, and one thread of it.
   static const messages = '/you/help/messages';
   static String message(String reference) => '$messages/$reference';

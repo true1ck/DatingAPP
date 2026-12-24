@@ -66,7 +66,7 @@ class OnHoldView extends ConsumerWidget {
       footer: MilaButton(
         label: suspended ? l10n.introsAppeal : l10n.introsContactSupport,
         variant: MilaButtonVariant.outline,
-        onPressed: () => context.go(Paths.contact),
+        onPressed: () => context.go(suspended ? Paths.appeal : Paths.contact),
       ),
     );
   }

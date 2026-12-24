@@ -64,7 +64,10 @@ enum SupportTopic implements Wire {
   payment,
   safety,
   grievance,
-  privacy;
+  privacy,
+
+  /// Offered only where a decision can be appealed, such as a suspension.
+  appeal;
 
   @override
   String get wire => name;

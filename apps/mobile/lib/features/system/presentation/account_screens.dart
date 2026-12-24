@@ -49,7 +49,7 @@ class _BlockedScreenState extends ConsumerState<BlockedScreen> {
     final result = await Result.guard(
       () => ref
           .read(accountRepositoryProvider)
-          .contactSupport(SupportTopic.help, text),
+          .contactSupport(SupportTopic.appeal, text),
     );
     if (!mounted) return;
     setState(() {
