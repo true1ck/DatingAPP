@@ -9,6 +9,7 @@ import 'package:mila/core/rpc.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/domain/config.dart';
 import 'package:mila/domain/consent.dart';
+import 'package:mila/domain/date.dart';
 import 'package:mila/domain/onboarding.dart';
 import 'package:mila/domain/profile.dart';
 import 'package:mila/ui/adaptive/rail.dart';
@@ -54,6 +55,42 @@ void main() {
       contains('register push-token-0123456789 android 1.0.0'),
     );
   });
+
+  for (final (now, answered, shown) in [
+    // Due 45 minutes after the start, which is at 5 PM on the 27th in India.
+    (DateTime.utc(2026, 12, 27, 12, 20), false, true),
+    (DateTime.utc(2026, 12, 27, 12, 20), true, false),
+    (DateTime.utc(2026, 12, 27, 12), false, false),
+    (DateTime.utc(2026, 12, 28, 1), false, false),
+  ]) {
+    testWidgets('a check-in due at $now (answered: $answered) leads', (
+      tester,
+    ) async {
+      final app = TestApp.member()..now = now;
+      app.dates.list = DateList.fromJson({
+        'upcoming': [
+          {
+            ...dateCardJson(step: 'today'),
+            'checkin': {
+              'due_at': '2026-12-27T12:15:00+00:00',
+              'answered_at': answered ? '2026-12-27T12:16:00+00:00' : null,
+              'answer': answered ? 'all_good' : null,
+            },
+          },
+        ],
+        'past': <Object>[],
+      });
+      await app.pump(tester);
+      final banner = find.text('Are you okay? Check in now');
+      expect(banner, shown ? findsOneWidget : findsNothing);
+      if (shown) {
+        await tester.tap(banner);
+        await tester.pumpAndSettle();
+        expect(app.location, '/dates/$dateId/today');
+        expect(banner, findsNothing);
+      }
+    });
+  }
 
   testWidgets('a wide window gets a rail instead', (tester) async {
     final app = TestApp.member();

@@ -7,10 +7,12 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/clock.dart';
 import 'package:mila/core/error_text.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/formats.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/features/intros/application/week.dart';
@@ -138,6 +140,15 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
         ],
       );
     }
+    if (week.pausedUntil case final until?) {
+      return MilaHeading(
+        title: l10n.introsMissedTitle,
+        subtitle: l10n.introsMissedMessage(
+          DateFormat('EEEE d MMMM', l10n.localeName).format(toIst(until)),
+        ),
+        large: true,
+      );
+    }
     if (!week.matchingOpen) {
       final city = ref.watch(cityNameProvider).value;
       return MilaHeading(
@@ -212,7 +223,9 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
         title: date.step == DateStep.cancelled
             ? l10n.introsPastCancelled(name)
             : l10n.introsPastMet(name),
-        subtitle: l10n.introsSeeDate,
+        subtitle: date.meetAgain
+            ? l10n.introsStatusMeetAgain
+            : l10n.introsSeeDate,
         onTap: () => context.go(Paths.date(date.dateId)),
       );
     }

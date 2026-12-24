@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/domain/config.dart';
+import 'package:mila/domain/date.dart';
 import 'package:mila/domain/json.dart';
 import 'package:mila/domain/payment.dart';
 
@@ -109,6 +110,31 @@ void main() {
 
   group('choosing a time', () {
     final choosing = cardJson('choose_slot');
+
+    for (final (left, words, offered) in [
+      (1, 'You can ask for other times once more.', true),
+      (
+        0,
+        "You've asked for other times twice. Pick one of these, or cancel.",
+        false,
+      ),
+    ]) {
+      testWidgets('with $left changes left says so', (tester) async {
+        final t = app(date: choosing);
+        t.dates.dateOptions = DateOptions.fromJson({
+          'date': choosing,
+          'options': [slotJson()],
+          'new_times_left': left,
+        });
+        await t.pump(tester);
+        await open(tester, t, '/dates/$dateId');
+        expect(find.text(words), findsOneWidget);
+        expect(
+          find.text('Neither time works'),
+          offered ? findsOneWidget : findsNothing,
+        );
+      });
+    }
 
     testWidgets('offers the times with travel and holds the chosen one', (
       tester,
@@ -469,7 +495,7 @@ void main() {
       final t = app(date: bookedJson());
       await t.pump(tester);
       await open(tester, t, '/dates/$dateId/cancel');
-      expect(find.text("We'll tell Ravi you can't make it."), findsOneWidget);
+      expect(find.textContaining('This ends your match'), findsOneWidget);
       expect(money, findsNothing);
       await tap(tester, 'Keep it');
       expect(t.location, '/dates/$dateId');
@@ -591,6 +617,77 @@ void main() {
       expect(find.text('This date was marked as missed.'), findsOneWidget);
       await tap(tester, 'Tell us what happened');
       expect(t.location, '/dates/$dateId/feedback');
+    });
+
+    testWidgets('a member said not to have come is asked for their side', (
+      tester,
+    ) async {
+      final date = past({
+        'step': 'feedback_due',
+        'missed': {
+          'by': 'me',
+          'state': 'asked',
+          'can_contest': true,
+          // Tomorrow at 2:30 PM in India, by the test's clock.
+          'answer_by': '2026-12-24T09:00:00+00:00',
+        },
+      });
+      final t = app(date: date);
+      t.dates.list = dateList(upcoming: [date]);
+      await t.pump(tester);
+      await open(tester, t, '/dates');
+      expect(find.text('Tell us your side'), findsOneWidget);
+      await open(tester, t, '/dates/$dateId');
+      expect(
+        find.text(
+          "Ravi told us you didn't make it. "
+          'Tell us your side by tomorrow, 2:30 PM.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('This date was marked as missed.'), findsNothing);
+      // One way to answer, not two.
+      expect(find.text('Tell us what happened'), findsNothing);
+      await tap(tester, 'How did it go with Ravi?');
+      expect(t.location, '/dates/$dateId/feedback');
+    });
+
+    testWidgets('one who answered sees that it is being checked', (
+      tester,
+    ) async {
+      final date = past({
+        'status': 'completed',
+        'step': 'no_show',
+        'feedback_given': true,
+        'missed': {'by': 'me', 'state': 'checking', 'can_contest': false},
+      });
+      final t = app(date: date);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(
+        find.text("We've got your side and we're checking."),
+        findsOneWidget,
+      );
+      expect(find.text('This date was marked as missed.'), findsNothing);
+    });
+
+    testWidgets('both wanting to meet again is shown to both', (tester) async {
+      final date = past({
+        'status': 'completed',
+        'step': 'completed',
+        'feedback_given': true,
+        'meet_again': true,
+      });
+      final t = app(date: date);
+      t.dates.list = dateList(past: [date]);
+      await t.pump(tester);
+      await open(tester, t, '/dates');
+      expect(find.text('You both want to meet again'), findsOneWidget);
+      await open(tester, t, '/dates/$dateId');
+      expect(
+        find.text('You both want to meet again. Your chat stays open longer.'),
+        findsOneWidget,
+      );
     });
 
     for (final (by, words) in [

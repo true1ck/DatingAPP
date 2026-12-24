@@ -239,6 +239,8 @@
   },
   "datesChooseTime": "Choose this time",
   "datesNeither": "Neither time works",
+  "datesLastChange": "You can ask for other times once more.",
+  "datesNoMoreChanges": "You've asked for other times twice. Pick one of these, or cancel.",
   "datesWaitingTitle": "We've asked {name} to confirm",
   "@datesWaitingTitle": {
     "placeholders": {
@@ -383,6 +385,29 @@
   },
   "datesMissedConfirmedThem": "They didn't come. We're sorry.",
   "datesMissedClosed": "We looked into this date. Thank you for telling us.",
+  "datesMissedCheckingMine": "We've got your side and we're checking.",
+  "datesMissedAsked": "{name} told us you didn't make it. Tell us your side by {when}.",
+  "@datesMissedAsked": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesMissedAskedNow": "{name} told us you didn't make it. Tell us your side.",
+  "@datesMissedAskedNow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowAsked": "Tell us your side",
+  "datesRowMeetAgain": "You both want to meet again",
+  "datesMeetAgain": "You both want to meet again. Your chat stays open longer.",
   "datesContest": "Tell us what happened",
   "datesContestHint": "If you were there, say so.",
   "datesCancelledByMe": "You cancelled this date.",
@@ -497,7 +522,7 @@
       }
     }
   },
-  "datesCancelTell": "We'll tell {name} you can't make it.",
+  "datesCancelTell": "We'll tell {name} you can't make it. This ends your match: you can't choose another time later.",
   "@datesCancelTell": {
     "placeholders": {
       "name": {

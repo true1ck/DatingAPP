@@ -146,6 +146,8 @@ class BookingView extends ConsumerWidget {
           );
         }
         if (state.newTimes) body.add(note(l10n.datesNewTimes));
+        // Said before it is used up, not after.
+        final left = options.value?.newTimesLeft;
         if (options.value == null) {
           body.add(
             options.hasError
@@ -210,7 +212,12 @@ class BookingView extends ConsumerWidget {
               ? null
               : () => unawaited(book(selected)),
         );
-        if (!state.noMoreTimes) {
+        if (left == 1 && slots.isNotEmpty) {
+          body.add(note(l10n.datesLastChange));
+        } else if (left == 0 && slots.isNotEmpty) {
+          body.add(note(l10n.datesNoMoreChanges));
+        }
+        if (!state.noMoreTimes && left != 0) {
           secondary = button(
             l10n.datesNeither,
             () => unawaited(controller.requestNewTimes()),

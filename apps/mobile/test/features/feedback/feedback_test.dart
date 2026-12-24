@@ -131,6 +131,30 @@ void main() {
     );
   });
 
+  testWidgets('one said not to have come is asked, then told it was taken', (
+    tester,
+  ) async {
+    final app = _app(
+      card: DateCard.fromJson({
+        ...dateCardJson(step: 'feedback_due', status: 'completed'),
+        'missed': {'by': 'me', 'state': 'asked', 'can_contest': true},
+      }),
+    );
+    await _open(tester, app);
+    expect(
+      find.text(
+        "Ravi told us you didn't make this date. If you were there, say so.",
+      ),
+      findsOneWidget,
+    );
+
+    await _answer(tester, safe: true);
+    await _tap(tester, find.text('Send'));
+
+    expect(find.text("We've got your side."), findsOneWidget);
+    expect(find.textContaining('Thank you'), findsNothing);
+  });
+
   testWidgets('a refusal keeps the answers', (tester) async {
     final app = _app();
     await _open(tester, app);

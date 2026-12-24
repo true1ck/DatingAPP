@@ -184,9 +184,49 @@ List<Reminder> planReminders({
   return reminders;
 }
 
-/// Unread counts for the tab bar and the updates row.
+/// A date whose check-in waits for an answer, which the app puts in front of
+/// the member whatever they opened it for.
+final class CheckinDue {
+  const new({required this.dateId, required this.from, required this.until});
+
+  final String dateId;
+  final DateTime from;
+
+  /// Staff have taken it up long before this.
+  final DateTime until;
+
+  bool at(DateTime now) => !now.isBefore(from) && now.isBefore(until);
+
+  /// The first of [dates] still to be checked in on.
+  static CheckinDue? of(DateList dates, DateTime now) {
+    for (final date in dates.upcoming) {
+      final checkin = date.checkin;
+      final start = date.slot?.startsAt;
+      if (date.status != DateStatus.booked ||
+          start == null ||
+          checkin == null ||
+          checkin.answeredAt != null) {
+        continue;
+      }
+      final until = start.add(const Duration(hours: 12));
+      if (now.isBefore(until)) {
+        return CheckinDue(
+          dateId: date.dateId,
+          from: checkin.dueAt,
+          until: until,
+        );
+      }
+    }
+    return null;
+  }
+}
+
+/// Unread counts for the tab bar and the updates row, and a check-in that
+/// waits.
 final class Badges {
-  const new({this.dates = 0, this.updates = 0});
+  const new({this.dates = 0, this.updates = 0, this.checkin});
+
+  final CheckinDue? checkin;
 
   final int dates;
 
@@ -211,13 +251,19 @@ class BadgesNotifier extends Notifier<Badges> {
     try {
       final dates = await ref.read(datesRepositoryProvider).dates();
       if (read != _reads) return;
-      state = Badges(dates: dates.unread, updates: state.updates);
+      final checkin = CheckinDue.of(dates, ref.read(clockProvider)());
+      state = Badges(
+        dates: dates.unread,
+        updates: state.updates,
+        checkin: checkin,
+      );
       await _remind(dates, read);
       final updates = await ref.read(accountRepositoryProvider).notifications();
       if (read != _reads) return;
       state = Badges(
         dates: dates.unread,
         updates: updates.where((n) => !n.read).length,
+        checkin: checkin,
       );
     } on AppError catch (error) {
       logError('badges', error);

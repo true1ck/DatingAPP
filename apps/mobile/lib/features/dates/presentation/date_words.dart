@@ -68,7 +68,19 @@ String missedStatus(DateCard date, AppLocalizations l10n) {
           ? l10n.datesMissedConfirmedThem
           : l10n.datesMissedConfirmed(other.firstName),
     (MissedBy.them, MissedState.closed) => l10n.datesMissedClosed,
+    (MissedBy.me, MissedState.checking) => l10n.datesMissedCheckingMine,
     _ => l10n.datesStatusNoShow,
+  };
+}
+
+/// What a member said not to have come is asked, with the time they have.
+String? askedLine(DateCard date, DateTime now, AppLocalizations l10n) {
+  final missed = date.missed;
+  if (missed == null || missed.state != MissedState.asked) return null;
+  final name = date.other.firstName;
+  return switch (missed.answerBy) {
+    final by? => l10n.datesMissedAsked(name, byWhen(by, now, l10n)),
+    null => l10n.datesMissedAskedNow(name),
   };
 }
 
@@ -81,6 +93,7 @@ String _missedLine(DateCard date, AppLocalizations l10n) {
           ? l10n.datesRowMissedThem
           : l10n.datesRowMissed(other.firstName),
     (MissedBy.them, MissedState.closed) => l10n.datesRowMissedClosed,
+    (MissedBy.me, MissedState.checking) => l10n.datesRowMissedChecking,
     _ => l10n.datesRowNoShow,
   };
 }
@@ -94,6 +107,10 @@ String stepLine(DateCard date, DateTime now, AppLocalizations l10n) {
     null => null,
   };
   return switch (date.step) {
+    DateStep.feedbackDue when date.missed?.state == MissedState.asked =>
+      l10n.datesRowAsked,
+    DateStep.feedbackDue ||
+    DateStep.completed when date.meetAgain => l10n.datesRowMeetAgain,
     DateStep.chooseSlot when off != null => l10n.datesRowWithdrawn(off),
     DateStep.noSlotsYet when off != null => l10n.datesRowWithdrawnWaiting(off),
     DateStep.chooseSlot => switch (date.bookBy) {

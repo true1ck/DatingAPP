@@ -231,6 +231,8 @@ enum MissedBy implements Wire {
 
 /// What became of saying so.
 enum MissedState implements Wire {
+  /// Said of the member, and their side is awaited.
+  asked,
   checking,
   confirmed,
 
@@ -247,10 +249,14 @@ final class Missed {
   new fromJson(Json json)
     : by = wire(MissedBy.values, json['by'], MissedBy.unknown),
       state = wire(MissedState.values, json['state'], MissedState.unknown),
-      canContest = json['can_contest'] == true;
+      canContest = json['can_contest'] == true,
+      answerBy = asTimeOrNull(json['answer_by']);
 
   final MissedBy by;
   final MissedState state;
+
+  /// Until when an `asked` member can give their side.
+  final DateTime? answerBy;
 
   /// The member can still say they were there, in their feedback.
   final bool canContest;
@@ -288,6 +294,7 @@ final class DateCard {
           ? null
           : Checkin.fromJson(asJson(json['checkin'])),
       feedbackGiven = json['feedback_given'] == true,
+      meetAgain = json['meet_again'] == true,
       createdAt = asTime(json['created_at']);
 
   /// Met, missed or cancelled: nothing more happens with it.
@@ -327,6 +334,9 @@ final class DateCard {
   final CancelPolicy cancelPolicy;
   final Checkin? checkin;
   final bool feedbackGiven;
+
+  /// Both said they would meet again.
+  final bool meetAgain;
   final DateTime createdAt;
 }
 
@@ -347,10 +357,14 @@ final class DateList {
 final class DateOptions {
   new fromJson(Json json)
     : date = DateCard.fromJson(asJson(json['date'])),
-      options = asList(json['options'], Slot.fromJson);
+      options = asList(json['options'], Slot.fromJson),
+      newTimesLeft = asIntOrNull(json['new_times_left']);
 
   final DateCard date;
   final List<Slot> options;
+
+  /// How often other times may still be asked for.
+  final int? newTimesLeft;
 }
 
 /// `book_date`.

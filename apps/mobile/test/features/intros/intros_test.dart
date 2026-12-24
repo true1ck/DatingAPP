@@ -381,6 +381,36 @@ void main() {
     });
   }
 
+  testWidgets('the day after, the card asks how it went', (tester) async {
+    final app = _app(
+      week: _week(intros: [introJson(status: 'mutual')]),
+    );
+    final date = cardJson('feedback_due', status: 'booked');
+    app.dates
+      ..list = dateList(upcoming: [date])
+      ..card = card(date);
+    await app.pump(tester);
+
+    expect(find.text('How did your date go?'), findsOneWidget);
+    expect(find.textContaining('Your date is booked'), findsNothing);
+    await tester.tap(find.text('Tell us how it went'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/dates/$dateId/feedback');
+  });
+
+  testWidgets('after a missed date the pause is said, not the next drop', (
+    tester,
+  ) async {
+    final app = _app(
+      week: {..._week(), 'paused_until': '2027-01-07T09:00:00+00:00'},
+    );
+    await app.pump(tester);
+
+    expect(find.text('New introductions are paused'), findsOneWidget);
+    expect(find.textContaining('Until Thursday 7 January'), findsOneWidget);
+    expect(find.text('Next introductions'), findsNothing);
+  });
+
   for (final (step, row) in [
     ('cancelled', 'Ravi · date cancelled'),
     ('completed', 'Ravi · date over'),

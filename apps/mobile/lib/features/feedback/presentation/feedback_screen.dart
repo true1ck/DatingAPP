@@ -236,6 +236,8 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   Widget _form(BuildContext context, AppLocalizations l10n, DateCard date) {
     final name = date.other.firstName;
     final slot = date.slot!;
+    // Said not to have come: the question is put to them as that.
+    final asked = date.missed?.state == MissedState.asked;
     final colors = context.colors;
     final type = context.type;
     final online = ref.watch(connectivityProvider);
@@ -249,6 +251,16 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 8),
+          if (asked) ...[
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                l10n.feedbackAsked(name),
+                style: type.bodyStrong.copyWith(color: colors.ink),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
           MilaHeading(
             kicker: l10n.feedbackKicker(
               slot.venue.name,
@@ -393,6 +405,10 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           ),
         ],
       );
+    }
+    // Whatever they answered about a claim that they didn't come.
+    if (date.missed?.by == MissedBy.me) {
+      return _note(l10n.feedbackSideTitle, message: l10n.feedbackSideMessage);
     }
     if (result.bothYes) {
       return _note(

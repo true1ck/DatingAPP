@@ -12,6 +12,8 @@
       }
     }
   },
+  "appCheckinTitle": "Are you okay? Check in now",
+  "appCheckinHint": "Your date is waiting for your check-in.",
   "appOpen": "Open",
   "appNotConfigured": "No Supabase project configured. Start with a file from config/."
 }

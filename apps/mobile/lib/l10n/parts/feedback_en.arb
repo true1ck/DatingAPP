@@ -1,4 +1,8 @@
 {
+  "feedbackAsked": "{name} told us you didn't make this date. If you were there, say so.",
+  "@feedbackAsked": {"placeholders": {"name": {"type": "String"}}},
+  "feedbackSideTitle": "We've got your side.",
+  "feedbackSideMessage": "We're checking what happened. Nothing changes while we do.",
   "feedbackTitle": "How did it go?",
   "feedbackBack": "Back",
   "feedbackDone": "Done",

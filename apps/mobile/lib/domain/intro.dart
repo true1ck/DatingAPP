@@ -160,6 +160,7 @@ final class WeekIntros {
       // A server without `on_hold` said "on hold" with `suspended`.
       onHold = json['on_hold'] == true || json['suspended'] == true,
       suspended = json.containsKey('on_hold') && json['suspended'] == true,
+      pausedUntil = asTimeOrNull(json['paused_until']),
       lastDrop = json['last_drop'] == null
           ? null
           : LastDrop.fromJson(asJson(json['last_drop'])),
@@ -183,6 +184,9 @@ final class WeekIntros {
 
   /// Staff have suspended the account.
   final bool suspended;
+
+  /// After a missed date: no new introductions until then.
+  final DateTime? pausedUntil;
   final LastDrop? lastDrop;
 
   /// Set until `mark_drop_seen`; drives the reveal once.

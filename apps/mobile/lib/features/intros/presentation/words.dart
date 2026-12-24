@@ -45,10 +45,12 @@ int daysUntil(DateTime then, DateTime now) {
 
 /// Where a mutual yes stands. [date] is null until it has been read.
 String matchLine(DateCard? date, AppLocalizations l10n) => switch (date?.step) {
-  DateStep.booked ||
-  DateStep.today ||
-  DateStep.feedbackDue => l10n.introsStatusBooked,
+  DateStep.booked || DateStep.today => l10n.introsStatusBooked,
+  // It has happened: no longer "booked".
+  DateStep.feedbackDue => l10n.introsStatusFeedback,
   DateStep.cancelled => l10n.introsStatusCancelled,
+  DateStep.completed ||
+  DateStep.noShow when date?.meetAgain ?? false => l10n.introsStatusMeetAgain,
   DateStep.completed || DateStep.noShow => l10n.introsStatusMet,
   DateStep.confirmSlot => l10n.introsStatusConfirm,
   DateStep.waitForOther => l10n.introsStatusWaitForOther,
@@ -63,14 +65,17 @@ String matchAction(DateCard? date, AppLocalizations l10n) =>
       null || DateStep.chooseSlot => l10n.introsPickTime,
       DateStep.confirmSlot => l10n.introsConfirmTime,
       DateStep.pay => l10n.introsPay,
+      DateStep.feedbackDue => l10n.introsGiveFeedback,
       _ => l10n.introsSeeDate,
     };
 
 /// Where that leads: arranging by introduction, the rest by date.
-String matchPath(String introId, DateCard? date) =>
-    date == null || date.isBeingArranged
-    ? Paths.book(introId)
-    : Paths.date(date.dateId);
+String matchPath(String introId, DateCard? date) => switch (date) {
+  null => Paths.book(introId),
+  _ when date.isBeingArranged => Paths.book(introId),
+  _ when date.step == DateStep.feedbackDue => Paths.feedback(date.dateId),
+  _ => Paths.date(date.dateId),
+};
 
 /// A name as a button can carry it: its first word, and null when even that
 /// is long enough to be broken across lines there.

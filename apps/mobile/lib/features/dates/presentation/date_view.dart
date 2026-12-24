@@ -43,6 +43,13 @@ class DateView extends ConsumerWidget {
 
     final status = switch (card.step) {
       DateStep.today => l10n.datesStatusToday,
+      DateStep.feedbackDue when card.missed != null => askedLine(
+        card,
+        now,
+        l10n,
+      ),
+      DateStep.feedbackDue ||
+      DateStep.completed when card.meetAgain => l10n.datesMeetAgain,
       DateStep.completed => l10n.datesStatusCompleted,
       DateStep.noShow => missedStatus(card, l10n),
       DateStep.cancelled => switch (card.cancelledBy) {
@@ -124,8 +131,10 @@ class DateView extends ConsumerWidget {
                   subtitle: l10n.datesFeedbackHint,
                   onTap: () => context.go(Paths.feedback(id)),
                 ),
-              // Marked as not having come: they may say they were there.
-              if (card.missed?.canContest ?? false)
+              // Marked as not having come: they may say they were there. One
+              // still asked has the row above.
+              if (card.step != DateStep.feedbackDue &&
+                  (card.missed?.canContest ?? false))
                 MilaRow(
                   title: l10n.datesContest,
                   subtitle: l10n.datesContestHint,

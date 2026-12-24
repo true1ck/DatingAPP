@@ -125,7 +125,8 @@ List<RouteBase> appRoutes({required bool dev}) => [
   ...earlyDeleteRoutes(),
   ...earlySupportRoutes(),
   StatefulShellRoute.indexedStack(
-    builder: (context, state, shell) => AppShell(shell: shell),
+    builder: (context, state, shell) =>
+        AppShell(shell: shell, location: state.uri.path),
     branches: [
       StatefulShellBranch(routes: introsRoutes()),
       StatefulShellBranch(
