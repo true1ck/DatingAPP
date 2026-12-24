@@ -223,7 +223,7 @@ const notices: Record<string, string> = {
   passed: "Passed. Their identity is verified and they can carry on in the app.",
   failed: "Failed. The app tells them the check didn't pass, and they can try again.",
   removed:
-    "Under age. Their account is closed and is being erased, and their number is blocked for 90 days.",
+    "Under age. Their account is closed and is being erased, and their number is blocked for 90 days. If the date was a mistake, an owner can lift the block under Safety, then Bans and appeals.",
 };
 
 export function verificationNotice(code: unknown): string | null {

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  actionEffect,
+  canReopen,
   holderWords,
+  raisedWords,
   noShowDecision,
   categoryWords,
   dateStateWords,
@@ -116,4 +119,46 @@ test("a report taken by a colleague says which one", () => {
   assert.equal(holderWords(item, "u1", { r1: "sam@mila.test" }), "sam@mila.test is on it");
   assert.equal(holderWords(item, "u2", {}), "You're on it");
   assert.equal(holderWords(item, "u1", {}), "Someone is on it");
+});
+
+test("a report a reviewer sent is not called automatic", () => {
+  const staff = { by: "reviewer@x.test", at: "2026-12-24T10:00:00Z" };
+  assert.equal(raisedWords({ reporter: null, raised_by_staff: staff }), "From a reviewer (reviewer@x.test)");
+  assert.equal(raisedWords({ reporter: null, raised_by_staff: null }), "Raised automatically");
+  assert.equal(
+    raisedWords({ reporter: { id: "a", first_name: "", phone_e164: null }, raised_by_staff: null }),
+    "From Unnamed",
+  );
+});
+
+test("a decision doesn't promise to tell someone who isn't there, and says it can be reopened", () => {
+  const [dismiss, warn] = reportActions;
+  const staff = { reporter: null, raised_by_staff: { by: "r@x.test", at: "" } };
+  assert.match(actionEffect(dismiss, staff), /reviewer sees that you dismissed it.*reopen/);
+  assert.doesNotMatch(actionEffect(warn, staff), /person who raised it/);
+  assert.match(actionEffect(dismiss, { reporter: { id: "a", first_name: "A", phone_e164: null } }), /is told we reviewed it.*reopen/);
+});
+
+test("a closed report can be reopened unless money or an erasure followed it", () => {
+  const reported = { id: "a", first_name: "A", open_reports: 0 };
+  assert.equal(canReopen({ status: "dismissed", resolution: "dismiss: x", reported }), true);
+  assert.equal(canReopen({ status: "actioned", resolution: "warn: x", reported }), true);
+  assert.equal(canReopen({ status: "actioned", resolution: "no_show uphold: x", reported }), false);
+  assert.equal(canReopen({ status: "actioned", resolution: "underage: x", reported }), false);
+  assert.equal(canReopen({ status: "open", resolution: null, reported }), false);
+  assert.equal(canReopen({ status: "dismissed", resolution: "dismiss: x", reported: null }), false);
+  assert.equal(resolutionWords("underage: Said she is 19"), "Closed as under age: Said she is 19");
+});
+
+test("upholding a claim says what money moves, and no more", () => {
+  const people = {
+    reporter: { id: "z", first_name: "Zoya" },
+    reported: { id: "r", first_name: "Rahul" },
+    no_show: { date_id: "d", claimant_id: "z", outcome: "disputed" as const },
+  };
+  assert.match(noShowDecision(people, 0).upholdEffect, /nothing is paid back/);
+  assert.match(noShowDecision(people, 39900).upholdEffect, /date pass \(₹399\) is refunded/);
+  assert.equal(safetyNotice("noshow_upheld", "0"), "Upheld. Both are told. No money is refunded by this: what each paid is shown below.");
+  assert.match(safetyNotice("noshow_upheld", "39900")!, /₹399 of the date pass is being refunded/);
+  assert.equal(safetyNotice("noshow_upheld", "<b>"), "Upheld. Both are told.");
 });

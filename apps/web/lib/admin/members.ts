@@ -1,6 +1,6 @@
 /** Shapes returned by the member RPCs (supabase/migrations/0022_safety.sql). */
 import { errorText, type ErrorTable } from "../errors.ts";
-import { words } from "../format.ts";
+import { formatDateTime, words } from "../format.ts";
 import type { IncidentRecord, Person, Priority } from "./safety.ts";
 import type { SupportItem } from "./support.ts";
 
@@ -20,6 +20,10 @@ export type AuditEntry = {
   actor_kind: string;
   actor_id: string | null;
   meta: Record<string, unknown> | null;
+  /** The staff member's address, on entries someone may have to answer for. */
+  by?: string;
+  /** On a cancelled date: which one. */
+  date?: { starts_at?: string; venue_name?: string; with: Person };
 };
 
 export type MemberDetail = {
@@ -53,6 +57,8 @@ export type MemberDetail = {
     review_note: string | null;
     /** Set once an erasure is on its way. */
     erase_after: string | null;
+    /** How long a deleted account waits before it is erased. */
+    deletion_days: number;
   };
   verification: {
     status: string;
@@ -67,6 +73,11 @@ export type MemberDetail = {
     starts_at: string | null;
     venue_name: string | null;
     cancel_kind: string | null;
+    cancelled_at: string | null;
+    /** The member who cancelled it, where one did. */
+    cancelled_by: Person | null;
+    /** What staff wrote when they cancelled it. */
+    cancel_note: string | null;
     with: Person;
   }[];
   payments: {
@@ -181,6 +192,15 @@ const actions: Record<string, string> = {
   profile_sent_to_safety: "Profile sent to the safety team",
   identity_viewed: "Identity details opened",
   identity_corrected: "Identity record corrected",
+  account_deleted: "Account deleted in the app",
+  account_restored: "Deletion taken back",
+  account_erased_for_inactivity: "Closed for not being used",
+  date_cancelled: "Date cancelled",
+  export_made: "Copy of their data made",
+  export_failed: "Copy of their data could not be made",
+  export_downloaded: "Copy of their data downloaded",
+  closed_as_underage: "Closed as under age",
+  underage_refused: "Number refused as under age",
 };
 
 export function auditWords(action: string, meta?: AuditEntry["meta"]): string {
@@ -188,6 +208,37 @@ export function auditWords(action: string, meta?: AuditEntry["meta"]): string {
   // the no-show still stands.
   if (action === "penalty_lifted" && meta && !meta.date_id) return "Booking pause lifted";
   return Object.hasOwn(actions, action) ? actions[action]! : words(action);
+}
+
+/** Who did an entry of the history. `emails` is what the viewer may know of other staff. */
+export function actorWords(
+  entry: Pick<AuditEntry, "actor_id" | "actor_kind" | "by">,
+  viewerId: string,
+  emails: ReadonlyMap<string, string>,
+): string {
+  if (entry.actor_id === viewerId) return "by you";
+  if (entry.actor_kind === "staff") {
+    return `by ${entry.by ?? emails.get(entry.actor_id ?? "") ?? "staff"}`;
+  }
+  if (entry.actor_kind === "member") return "by them";
+  return entry.actor_kind === "system" ? "automatically" : `by ${entry.actor_kind}`;
+}
+
+/** Which date an entry is about, or null. */
+export function entryDate(entry: Pick<AuditEntry, "date">): string | null {
+  const date = entry.date;
+  if (!date) return null;
+  const when = date.starts_at ? formatDateTime(date.starts_at) : "a date with no time yet";
+  const where = date.venue_name ? ` at ${date.venue_name}` : "";
+  return `${when}${where} with ${date.with.first_name || "Unnamed"}`;
+}
+
+/** Who cancelled a date and what was written, where either is known. */
+export function cancelledWords(
+  date: Pick<MemberDetail["dates"][number], "cancelled_by" | "cancel_note">,
+): string | null {
+  if (date.cancel_note) return `Staff cancelled it: ${date.cancel_note}`;
+  return date.cancelled_by ? `Cancelled by ${date.cancelled_by.first_name || "Unnamed"}.` : null;
 }
 
 /** The reason, note or message recorded with a decision, if any. */
@@ -217,7 +268,13 @@ const messages: ErrorTable = {
   name_required: "Enter the name as the ID has it.",
   name_digits: "A name has no numbers in it.",
   invalid_gender: "Choose what the ID says.",
-  underage_dob: "That date makes them under 21. Send the profile to safety as under age instead.",
+  underage_dob:
+    "That date makes them under age. To close the account for that, use “Close the account as under age” under What you can do.",
+  confirm_underage: "Tick the box to say they are under age.",
+  not_underage: "That date of birth makes them old enough. Check it before closing anything.",
+  not_verified: "They haven't passed an identity check. Record their age on that call instead.",
+  banned: "This account is banned, which already keeps them out.",
+  already_closed: "Someone has already closed that report. Reload the page.",
   no_change: "That is what the record already says.",
   id_number: "Leave ID numbers out of the reason.",
   invalid_phone: "Enter an Indian mobile number.",
@@ -240,6 +297,8 @@ const notices: Record<string, string> = {
   lifted: "Lifted. They are told.",
   messaged: "Message sent.",
   identity_corrected: "Identity record corrected.",
+  underage_closed:
+    "Closed as under age. They are texted, their number is refused for 90 days and the account is being erased. If it was a mistake, an owner can lift the block under Safety, then Bans and appeals.",
   unblocked: "The block is lifted. They can sign up with that number again.",
   date_cancelled: "Date cancelled. Both people are told and refunded.",
   refunded: "Refund queued. It goes to the payment provider within a minute.",

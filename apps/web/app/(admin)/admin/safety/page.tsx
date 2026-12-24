@@ -13,6 +13,7 @@ import {
   priorityWords,
   queueView,
   queueViews,
+  raisedWords,
   safetyError,
   safetyNotice,
   statusWords,
@@ -33,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: open > 0 ? `(${open}) Safety` : "Safety" };
 }
 
-const name = (person: { first_name: string | null } | null) => person?.first_name ?? "Unnamed";
+const name = (person: { first_name: string | null } | null) => person?.first_name || "Unnamed";
 
 function Item({
   item,
@@ -86,7 +87,7 @@ function Item({
           </p>
           {incident ? null : (
             <p className="text-sm">
-              {item.reporter ? `From ${name(item.reporter)}` : "Raised automatically"}
+              {raisedWords(item)}
               {item.reported
                 ? ` about ${name(item.reported)} (${item.reported.open_reports} open)`
                 : ""}

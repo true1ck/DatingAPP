@@ -225,6 +225,9 @@ begin
     select jsonb_agg(x.item order by x.at desc) from (
       select s.at, jsonb_build_object(
         'report_id', r.id, 'user_id', r.reported_id,
+        -- The held items the decision is about, for the page that lists them.
+        'queue_ids', (select coalesce(jsonb_agg(e.queue_id), '[]'::jsonb)
+                      from public.moderation_escalations e where e.report_id = r.id),
         'first_name', nullif(btrim(p.first_name), ''), 'category', r.category,
         'sent_at', s.at,
         'sent_by', (select u.email from auth.users u where u.id = s.staff_id),

@@ -57,6 +57,9 @@ select set_config('t.scam', pg_temp.call('reviewer', format(
   pg_temp.t('queued')))::jsonb ->> 'report_id', true);
 select is(pg_temp.report(pg_temp.t('scam')) #>> '{raised_by_staff,by}', 'reviewer@t832.test',
   'raised by a reviewer, not automatically');
+select is((select x #>> '{queue_ids,0}' from jsonb_array_elements(pg_temp.sent()) x
+  where x ->> 'report_id' = current_setting('t.scam')), current_setting('t.queued'),
+  'listed with the item it came from');
 select is(pg_temp.report(pg_temp.t('scam')) #>> '{other_person,first_name}', 'Asha',
   'the one the message was written to is named');
 select is(pg_temp.report(pg_temp.t('scam')) #>> '{other_person,phone_e164}', '+919800008321',

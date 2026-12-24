@@ -3,9 +3,9 @@ import Link from "next/link";
 import { Badge } from "@/components/badge";
 import { textLink } from "@/components/button";
 import { MemberSearch } from "@/components/member-search";
-import { Empty, ErrorNotice } from "@/components/notice";
+import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
-import { memberError, stateWords, type MembersByState } from "@/lib/admin/members";
+import { memberError, memberNotice, stateWords, type MembersByState } from "@/lib/admin/members";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { formatDate } from "@/lib/format";
@@ -16,7 +16,9 @@ export const metadata: Metadata = { title: "Members" };
 
 export default async function MembersPage({ searchParams }: PageProps<"/admin/members">) {
   await requireStaff(memberLookupRoles);
-  const { state } = await searchParams;
+  const { state, done } = await searchParams;
+  // Said here when the member's own page is gone.
+  const notice = memberNotice(done);
   const asked = typeof state === "string" && state ? state : undefined;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_members_by_state", { state: asked });
@@ -27,6 +29,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
   return (
     <div className="space-y-6">
       <PageHead context="Find one person, or see who has got how far" title="Members" />
+      {notice ? <Notice>{notice}</Notice> : null}
       <MemberSearch label="Phone number, first name or id" />
 
       <section aria-labelledby="states" className="space-y-3">
@@ -54,7 +57,7 @@ export default async function MembersPage({ searchParams }: PageProps<"/admin/me
               {listed.members.map((member) => (
                 <li key={member.id} className="border-b border-hairline py-2 text-sm">
                   <Link href={`/admin/members/${member.id}`} className={textLink}>
-                    {member.first_name ?? "No name yet"}
+                    {member.first_name || "No name yet"}
                   </Link>{" "}
                   · {member.phone_e164 ?? "no phone"}
                   {member.city_code ? ` · ${member.city_code.toUpperCase()}` : ""} · joined{" "}

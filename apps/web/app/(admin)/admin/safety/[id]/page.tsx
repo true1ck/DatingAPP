@@ -10,11 +10,13 @@ import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
 import { RefundList } from "@/components/refund-list";
-import { CancelDateForm, labelText, ReasonForm, RefundForm } from "@/components/staff-forms";
+import { CancelDateForm, CloseUnderageForm, labelText, ReasonForm, RefundForm } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
 import { paymentStateWords, type Payment } from "@/lib/admin/payments";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import {
+  actionEffect,
+  canReopen,
   categoryWords,
   dateStateWords,
   dueWords,
@@ -35,6 +37,7 @@ import {
   type Feedback,
   type ReportDetail,
 } from "@/lib/admin/safety";
+import { indianDate } from "@/lib/admin/verification";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
@@ -43,11 +46,11 @@ import { formatDateTime, rupees, waitingFor, words } from "@/lib/format";
 import { hasRole, moneyRoles, ownerOnly, safetyRoles } from "@/lib/roles";
 import { getSafetyHolders } from "@/lib/rpc/safety";
 import { createClient } from "@/lib/supabase/server";
-import { claimReport, decideNoShow, reportAction, updateReport } from "../actions";
+import { claimReport, decideNoShow, reopenReport, reportAction, updateReport } from "../actions";
 
 export const metadata: Metadata = { title: "Report" };
 
-const name = (person: { first_name: string | null } | null) => person?.first_name ?? "Unnamed";
+const name = (person: { first_name: string | null } | null) => person?.first_name || "Unnamed";
 
 function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -63,10 +66,13 @@ function Section({ id, title, children }: { id: string; title: string; children:
 function Who({
   title,
   person,
+  absent = "That account is gone.",
   children,
 }: {
   title: string;
   person: { id: string; first_name: string | null } | null;
+  /** What to say when there is nobody to name. */
+  absent?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -83,7 +89,7 @@ function Who({
           </p>
         </>
       ) : (
-        <p className="text-sm">{title === "Raised by" ? "Raised automatically." : "That account is gone."}</p>
+        <p className="text-sm break-words">{absent}</p>
       )}
     </div>
   );
@@ -190,7 +196,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
   const viewer = await requireStaff(safetyRoles);
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const { done, error: code } = await searchParams;
+  const { done, error: code, refunded } = await searchParams;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_report", { report_id: id });
   if (error) {
@@ -250,16 +256,40 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
     }
   }
 
-  const speaker = (senderId: string) =>
-    senderId === reporter?.id ? name(reporter) : senderId === reported?.id ? name(reported) : "Someone";
-  const decision = noShowDecision(report);
+  // For a report no member made: whom the messages or the note were written to.
+  const writtenTo = report.other_person ?? null;
+  const staffRaised = report.raised_by_staff ?? null;
+  const speaker = (senderId: string) => {
+    const who = [reporter, reported, writtenTo].find((person) => person?.id === senderId);
+    return who ? name(who) : "Someone";
+  };
+  const claimantRefundable = dispute && date
+    ? datePayments
+        .filter((p) => p.user?.id === report.no_show?.claimant_id)
+        .reduce((sum, p) => sum + p.refundable_paise, 0)
+    : undefined;
+  const decision = noShowDecision(report, claimantRefundable);
   const holders = await getSafetyHolders();
-  const notice = safetyNotice(done);
+  const notice = safetyNotice(done, refunded);
   const problem = safetyError(code);
   const profile = report.evidence.profile;
   const about = [profile.age, profile.gender, profile.city_code?.toUpperCase()].filter(Boolean);
   const work = [profile.job_title, profile.company, profile.education].filter(Boolean);
   const mayRefund = hasRole(viewer.roles, moneyRoles);
+  let closeAsUnderage: ReactNode = null;
+  if (open && reported) {
+    const config = await supabase.rpc("get_public_config");
+    if (config.error) throw new Error(`get_public_config failed: ${config.error.code}`);
+    closeAsUnderage = (
+      <CloseUnderageForm
+        userId={reported.id}
+        reportId={report.id}
+        minAge={(config.data as { min_join_age: number }).min_join_age}
+        today={indianDate()}
+      />
+    );
+  }
+  const underageFirst = report.category === "underage";
   const toRefund = report.date_payments.some((p) => p.refundable_paise > 0);
   const paidBy = [reporter, reported].filter((person) => person !== null);
 
@@ -295,8 +325,12 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
 
       {open && report.priority === "p0" ? (
         <p className="border-y border-t-danger border-b-hairline py-3 text-sm font-medium text-danger">
-          Urgent. Call the person who raised this. Never contact the other person first. If someone
-          is in danger, call 112.
+          {reporter
+            ? "Urgent. Call the person who raised this. Never contact the other person first."
+            : staffRaised
+              ? "Urgent. A reviewer raised this, so there is no member to ring back: read what they wrote and decide now."
+              : "Urgent. Nobody raised this by hand: read what is kept below and decide now."}{" "}
+          If someone is in danger, call 112.
         </p>
       ) : null}
 
@@ -305,6 +339,11 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
           {reporter?.phone_e164 ? (
             <a href={telUrl(reporter.phone_e164)} className={button.primary}>
               Call {name(reporter)} {reporter.phone_e164}
+            </a>
+          ) : null}
+          {writtenTo?.phone_e164 ? (
+            <a href={telUrl(writtenTo.phone_e164)} className={button.quiet}>
+              Call {name(writtenTo)} {writtenTo.phone_e164}
             </a>
           ) : null}
           {report.status === "open" ? (
@@ -319,7 +358,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
         </div>
       ) : null}
 
-      <Section id="said" title="What they said">
+      <Section id="said" title={staffRaised ? "What the reviewer wrote" : "What they said"}>
         <p className="max-w-prose break-words whitespace-pre-wrap">
           {report.details ?? "No description was written."}
         </p>
@@ -327,7 +366,27 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
 
       <Section id="people" title="People">
         <div className="grid gap-4 wide:grid-cols-2">
-          <Who title="Raised by" person={reporter}>
+          <Who
+            title="Raised by"
+            person={reporter}
+            absent={
+              staffRaised ? (
+                <>
+                  A reviewer:{" "}
+                  {staffRaised.by ? (
+                    <a href={`mailto:${staffRaised.by}`} className={textLink}>
+                      {staffRaised.by}
+                    </a>
+                  ) : (
+                    "no longer staff"
+                  )}
+                  , {formatDateTime(staffRaised.at)}. Ask them what they saw.
+                </>
+              ) : (
+                "Raised automatically."
+              )
+            }
+          >
             {reporter?.phone_e164 ? <p className="text-sm">{reporter.phone_e164}</p> : null}
           </Who>
           <Who title="About" person={reported}>
@@ -335,6 +394,11 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
               {reported?.open_reports} open report{reported?.open_reports === 1 ? "" : "s"} about them
             </p>
           </Who>
+          {writtenTo ? (
+            <Who title="Written to (not the one reported)" person={writtenTo}>
+              {writtenTo.phone_e164 ? <p className="text-sm">{writtenTo.phone_e164}</p> : null}
+            </Who>
+          ) : null}
         </div>
       </Section>
 
@@ -393,9 +457,12 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
       ) : null}
 
       {report.other_dates.length > 0 && reported ? (
-        <Section id="upcoming" title={`${name(reported)}'s other dates to come`}>
+        <Section id="upcoming" title={`${name(reported)}'s dates still to come`}>
           <p className="max-w-prose text-sm">
-            These are with other people and are still on. Decide whether each should go ahead.
+            These are still on. Decide whether each should go ahead.
+            {writtenTo && report.other_dates.some((d) => d.with.id === writtenTo.id)
+              ? ` One is with ${name(writtenTo)}, whom these messages were written to.`
+              : ""}
           </p>
           <ul>
             {report.other_dates.map((other) => (
@@ -615,6 +682,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
                     : ""}
               </p>
               <div className="max-w-xl">
+                {underageFirst ? closeAsUnderage : null}
                 {reportActions
                   .filter((a) => a.action === "dismiss" || reported)
                   .map((a) => (
@@ -622,7 +690,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
                       key={a.action}
                       id={`${a.action}-note`}
                       summary={a.heading}
-                      effect={a.effect}
+                      effect={actionEffect(a, report)}
                       label="Note for the record"
                       confirm={a.confirm}
                       danger={a.action === "suspend" || a.action === "ban"}
@@ -630,21 +698,37 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
                       action={reportAction}
                     />
                   ))}
+                {underageFirst ? null : closeAsUnderage}
               </div>
             </>
           ) : (
-            <p>
-              {statusWords(report.status)}.
-              {report.resolution ? (
-                <span className="block break-words">{resolutionWords(report.resolution)}</span>
+            <>
+              <p>
+                {statusWords(report.status)}.
+                {report.resolution ? (
+                  <span className="block break-words">{resolutionWords(report.resolution)}</span>
+                ) : null}
+                {report.closed ? (
+                  <span className="block text-sm text-ink2">
+                    By {report.closed.by ?? "a former staff member"},{" "}
+                    {formatDateTime(report.closed.at)}.
+                  </span>
+                ) : null}
+              </p>
+              {canReopen(report) ? (
+                <div className="max-w-xl">
+                  <ReasonForm
+                    id="reopen-report-note"
+                    summary="Reopen this report"
+                    effect="It goes back to the queue as yours, for a new decision. A warning already sent stays sent; a suspension or ban stays until you lift it on their member page."
+                    label="Why"
+                    confirm="Reopen the report"
+                    fields={{ report_id: report.id }}
+                    action={reopenReport}
+                  />
+                </div>
               ) : null}
-              {report.closed ? (
-                <span className="block text-sm text-ink2">
-                  By {report.closed.by ?? "a former staff member"},{" "}
-                  {formatDateTime(report.closed.at)}.
-                </span>
-              ) : null}
-            </p>
+            </>
           )}
         </Section>
       </div>

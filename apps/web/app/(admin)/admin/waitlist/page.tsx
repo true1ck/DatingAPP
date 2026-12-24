@@ -86,7 +86,7 @@ export default async function WaitlistPage({ searchParams }: PageProps<"/admin/w
                   <>
                     {" · "}
                     <Link href={`/admin/members/${person.user_id}`} className={textLink}>
-                      {person.first_name ?? "Their account"}
+                      {person.first_name || "Their account"}
                     </Link>
                   </>
                 ) : null}

@@ -105,7 +105,7 @@ export async function decideNoShow(_: FormState, data: FormData): Promise<FormSt
   const id = uuidField(data, "report_id");
   const decision = field(data, "decision") === "lift" ? "lift" : "uphold";
   const supabase = await createClient();
-  const { error } = await supabase.rpc("admin_no_show_decide", {
+  const { data: decided, error } = await supabase.rpc("admin_no_show_decide", {
     report_id: id,
     decision,
     note: field(data, "note"),
@@ -113,5 +113,23 @@ export async function decideNoShow(_: FormState, data: FormData): Promise<FormSt
   if (error) return { error: safetyError(rpcCode(error))! };
   const path = `/admin/safety/${id}`;
   revalidatePath(path);
-  redirect(`${path}?done=${decision === "lift" ? "noshow_lifted" : "noshow_upheld"}`);
+  if (decision === "lift") redirect(`${path}?done=noshow_lifted`);
+  // What the database says went back, so that nobody is told of money that isn't coming.
+  const { refunded_paise } = decided as unknown as { refunded_paise: number };
+  redirect(`${path}?done=noshow_upheld&refunded=${Number(refunded_paise)}`);
+}
+
+/** Takes a closed report up again: a decision pressed by mistake. */
+export async function reopenReport(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(safetyRoles);
+  const id = uuidField(data, "report_id");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_report_reopen", {
+    report_id: id,
+    note: field(data, "note"),
+  });
+  if (error) return { error: safetyError(rpcCode(error))! };
+  const path = `/admin/safety/${id}`;
+  revalidatePath(path);
+  redirect(`${path}?done=reopened`);
 }
