@@ -142,6 +142,8 @@ const specs: Record<string, Spec> = {
   inactivity_erase_months: int(6, 36),
   intro_note_max_chars: int(40, 500),
   intro_window_hours: int(12, 168),
+  legal_entity_address: text("text", "empty", "Up to 400 characters, or nothing."),
+  legal_entity_name: text("text", "empty", "Up to 160 characters, or nothing."),
   maintenance: { kind: "bool" },
   maintenance_message: text("textarea", "null", "Up to 300 characters, or nothing."),
   matching_age_range: {
@@ -239,6 +241,8 @@ const groups: { title: string; keys: string[] }[] = [
       "payment_hold_minutes",
       "gst_rate_bps",
       "gstin",
+      "legal_entity_name",
+      "legal_entity_address",
     ],
   },
   {
@@ -321,6 +325,8 @@ const capitals: Readonly<Record<string, string>> = {
   api: "API",
   gst: "GST",
   gstin: "GSTIN",
+  legal_entity_name: "Business name on receipts",
+  legal_entity_address: "Business address on receipts",
   ip: "IP",
   sms: "SMS",
   url: "URL",

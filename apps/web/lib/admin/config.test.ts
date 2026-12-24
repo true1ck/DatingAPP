@@ -130,3 +130,13 @@ test("settings are grouped, found by their words and none is left out", () => {
   assert.equal(settingName("sms_ip_hourly_cap"), "SMS IP hourly cap");
   assert.equal(flagName("pass_via_iap"), "Date pass through in-app purchase");
 });
+
+test("the seller printed on receipts is typed as text, under Money", () => {
+  for (const key of ["legal_entity_name", "legal_entity_address"]) {
+    assert.equal(specFor(key).kind, specFor("gstin").kind);
+  }
+  const rows = ["legal_entity_name", "legal_entity_address"].map((key) => ({
+    key, description: "", value: "", editable: true,
+  }));
+  assert.deepEqual(groupSettings(rows, "").map((g) => g.title), ["Money"]);
+});
