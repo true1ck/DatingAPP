@@ -42,6 +42,10 @@ class _InvitesScreenState extends ConsumerState<InvitesScreen> {
   }
 
   Future<void> _create() async {
+    if (_making) return;
+    // Long enough that the second tap of a double tap finds the button busy,
+    // however quickly the server answers.
+    final pause = Future<void>.delayed(const Duration(seconds: 1));
     setState(() {
       _making = true;
       _copied = false;
@@ -53,11 +57,14 @@ class _InvitesScreenState extends ConsumerState<InvitesScreen> {
     ref
       ..invalidate(invitesProvider)
       ..invalidate(meProvider);
-    setState(() {
-      _making = false;
-      if (result case Failed(:final error)) _error = error;
-    });
-    if (result case Ok(:final value)) await _share(value.code);
+    switch (result) {
+      case Failed(:final error):
+        setState(() => _error = error);
+      case Ok(:final value):
+        await _share(value.code);
+    }
+    await pause;
+    if (mounted) setState(() => _making = false);
   }
 
   @override
@@ -68,11 +75,14 @@ class _InvitesScreenState extends ConsumerState<InvitesScreen> {
     return YouPage(
       title: l10n.youInvitesTitle,
       subtitle: left == null ? null : l10n.youInvitesLeft(left),
-      footer: MilaButton(
-        label: l10n.youInvite,
-        loading: _making,
-        onPressed: (left ?? 0) > 0 ? () => unawaited(_create()) : null,
-      ),
+      // With none left there is nothing to press: the line above says so.
+      footer: left == 0 && !_making
+          ? null
+          : MilaButton(
+              label: l10n.youInvite,
+              loading: _making,
+              onPressed: (left ?? 0) > 0 ? () => unawaited(_create()) : null,
+            ),
       children: [
         if (_copied) Note(l10n.youCopied),
         if (_error case final error?) Problem(error),

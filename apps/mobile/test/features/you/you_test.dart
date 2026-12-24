@@ -283,7 +283,24 @@ void main() {
 
       expect(find.text('No invites left.'), findsOneWidget);
       expect(find.text("You haven't invited anyone."), findsOneWidget);
-      expect(_enabled(tester, 'Invite someone'), isFalse);
+      // Nothing that looks like it could be pressed.
+      expect(find.text('Invite someone'), findsNothing);
+    });
+
+    testWidgets('a double tap makes one invite', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you/invites');
+      final button = find.text('Invite someone');
+      await _show(tester, button);
+      final at = tester.getCenter(button);
+
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 160));
+      await tester.tapAt(at);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      expect(app.account.calls.where((c) => c == 'createInvite'), hasLength(1));
+      expect(app.sharer.shared, hasLength(1));
     });
   });
 
