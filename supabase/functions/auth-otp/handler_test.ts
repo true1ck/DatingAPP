@@ -1,5 +1,5 @@
 import { assertEquals } from "@std/assert";
-import { handleOtp, type OtpDeps } from "./handler.ts";
+import { ANSWER_MS, handleOtp, type OtpDeps } from "./handler.ts";
 
 const MEMBER = "919876543210";
 const UNKNOWN = "919800000001";
@@ -27,6 +27,7 @@ function fake(answer = auth) {
   const sent: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
   const pending: Promise<unknown>[] = [];
   const counted: [string, string | null][] = [];
+  const waited: number[] = [];
   const deps: OtpDeps = {
     authUrl: "http://gateway/auth/v1/otp",
     attempt: (key, limit, windowSeconds) => {
@@ -50,8 +51,12 @@ function fake(answer = auth) {
       return Promise.resolve(answer(body));
     }) as typeof fetch,
     later: (work) => void pending.push(work),
+    wait: (ms) => {
+      waited.push(ms);
+      return Promise.resolve();
+    },
   };
-  return { deps, sent, marks, pending, clock, counted };
+  return { deps, sent, marks, pending, clock, counted, waited };
 }
 
 const post = (body: unknown, headers: Record<string, string> = {}, query = "") =>
@@ -190,7 +195,7 @@ Deno.test("the member app gets Auth's own answers", async () => {
   assertEquals(res.headers.get("x-sb-error-code"), "over_sms_send_rate_limit");
   assertEquals(res.headers.get("set-cookie"), null);
   assertEquals(t.pending.length, 0);
-  assertEquals(t.sent[0].body, { phone: MEMBER, data: {}, create_user: true, channel: "sms" });
+  assertEquals(t.sent[0].body, { phone: MEMBER, create_user: true });
   assertEquals(t.sent[0].headers.get("x-mila-client-ip"), "203.0.113.9");
   assertEquals(t.sent[0].headers.get("x-forwarded-for"), "203.0.113.9,10.0.0.2");
   assertEquals(t.sent[0].headers.get("cookie"), null);
@@ -227,7 +232,6 @@ Deno.test("only the fields it knows go on, under exactly those names", async () 
       { phone: MEMBER, email: "a@example.test" },
       { phone: "12" },
       { phone: [MEMBER] },
-      { phone: MEMBER, data: "x" },
       {},
       [MEMBER],
       null,
@@ -236,6 +240,91 @@ Deno.test("only the fields it knows go on, under exactly those names", async () 
     assertEquals((await answer(t, body)).status, 400, JSON.stringify(body));
   }
   assertEquals(t.sent.length, 1);
+});
+
+Deno.test("what Auth would use only to make an account never reaches it", async () => {
+  // Auth uses these only when it makes an account.
+  const extras = {
+    data: { name: "x" },
+    channel: "whatsapp",
+    code_challenge: "a".repeat(43),
+    code_challenge_method: "s256",
+    password: "x",
+  };
+  for (const create_user of [true, false, undefined]) {
+    const t = fake();
+    await answer(t, { phone: MEMBER, create_user, ...extras });
+    assertEquals(
+      t.sent[0].body,
+      create_user === undefined ? { phone: MEMBER } : { phone: MEMBER, create_user },
+    );
+  }
+  // A captcha token is all of its own that goes, and a link's challenge only with an email.
+  const t = fake();
+  await answer(t, {
+    phone: MEMBER,
+    gotrue_meta_security: { captcha_token: "t", data: { x: 1 } },
+  });
+  await handleOtp(
+    post({ email: "a@example.test", ...extras }, { "content-type": "text/plain" }),
+    t.deps,
+  );
+  assertEquals(t.sent[0].body, { phone: MEMBER, gotrue_meta_security: { captcha_token: "t" } });
+  assertEquals(t.sent[1].body, {
+    email: "a@example.test",
+    code_challenge: "a".repeat(43),
+    code_challenge_method: "s256",
+  });
+  assertEquals(t.sent[1].headers.get("content-type"), "application/json");
+});
+
+Deno.test("a body longer than a sign-in form is refused unread", async () => {
+  const t = fake();
+  const big = await answer(t, { phone: MEMBER, data: { x: "a".repeat(9000) } });
+  assertEquals(big.status, 400);
+  // Sent in pieces, so that no length is announced, and without an end.
+  let pulled = 0;
+  const endless = new ReadableStream<Uint8Array>({
+    pull: (controller) => {
+      pulled++;
+      controller.enqueue(new Uint8Array(1024).fill(32));
+    },
+  });
+  const res = await handleOtp(
+    new Request("http://fn/auth-otp", { method: "POST", body: endless }),
+    t.deps,
+  );
+  assertEquals(res.status, 400);
+  assertEquals(pulled < 20, true, `${pulled} pieces were read`);
+  assertEquals(t.sent.length, 0);
+});
+
+Deno.test("no code request is answered before the same moment", async () => {
+  for (const create_user of [true, false]) {
+    const t = fake();
+    let open = () => {};
+    t.deps.wait = (ms) => {
+      t.waited.push(ms);
+      return new Promise((resolve) => open = resolve);
+    };
+    let answered = false;
+    const asked = handleOtp(post({ phone: UNKNOWN, create_user }), t.deps).then((res) => {
+      answered = true;
+      return res;
+    });
+    // Long enough for Auth's stand-in to have answered.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assertEquals([t.sent.length, answered], [1, false]);
+    open();
+    assertEquals((await asked).status, 200);
+    assertEquals(t.waited, [ANSWER_MS]);
+  }
+  // What can't be asked at all waits too.
+  const t = fake();
+  await answer(t, { phone: "12" });
+  t.deps.attempt = () => Promise.reject(new Error("database: down"));
+  await answer(t, { phone: MEMBER });
+  assertEquals(t.waited, [ANSWER_MS, ANSWER_MS]);
 });
 
 Deno.test("no database, no code; and nothing but POST", async () => {
