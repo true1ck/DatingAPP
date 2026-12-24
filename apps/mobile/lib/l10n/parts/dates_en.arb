@@ -249,6 +249,31 @@
     }
   },
   "datesLetGo": "Let this time go",
+  "datesLetGoTitle": "Release {time}?",
+  "@datesLetGoTitle": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "datesLetGoBody": "{name} agreed to this time and will be told you let it go.",
+  "@datesLetGoBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesKeepTime": "Keep this time",
+  "datesReleased": "That time was released. {name} has been told.",
+  "@datesReleased": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "datesWaitPayTitle": "{name} is paying",
   "@datesWaitPayTitle": {
     "placeholders": {

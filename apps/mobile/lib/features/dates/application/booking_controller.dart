@@ -17,6 +17,7 @@ final class BookingState {
     this.problem,
     this.newTimes = false,
     this.noMoreTimes = false,
+    this.released = false,
   });
 
   final String? selectedSlot;
@@ -32,6 +33,9 @@ final class BookingState {
 
   /// There are no other times to ask for.
   final bool noMoreTimes;
+
+  /// A time the other person had agreed to was just let go.
+  final bool released;
 }
 
 final NotifierProviderFamily<BookingController, BookingState, String>
@@ -50,6 +54,7 @@ class BookingController extends Notifier<BookingState> {
     selectedSlot: slotId,
     noMoreTimes: state.noMoreTimes,
     newTimes: state.newTimes,
+    released: state.released,
   );
 
   /// Holds a time, or confirms the one the other person picked. Null when it
@@ -67,10 +72,17 @@ class BookingController extends Notifier<BookingState> {
     return result;
   }
 
-  Future<void> release() => _run(
-    BookingAction.release,
-    () => ref.read(datesRepositoryProvider).releaseSlot(dateId),
-  );
+  /// Lets the held time go. [say] leaves a word on the screen that it went.
+  Future<void> release({bool say = false}) async {
+    var went = false;
+    await _run(BookingAction.release, () async {
+      await ref.read(datesRepositoryProvider).releaseSlot(dateId);
+      went = true;
+    });
+    if (went && say && ref.mounted) {
+      state = BookingState(noMoreTimes: state.noMoreTimes, released: true);
+    }
+  }
 
   Future<void> requestNewTimes() async {
     final result = await _run(

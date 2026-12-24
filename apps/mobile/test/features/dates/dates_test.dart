@@ -263,6 +263,33 @@ void main() {
       expect(t.dates.calls, contains('releaseSlot $dateId'));
     });
 
+    testWidgets('letting an agreed time go is asked first, then said', (
+      tester,
+    ) async {
+      final t = app(
+        date: heldJson('pay', payer: 'me', status: 'pending_payment'),
+        datePass: true,
+      );
+      t.dates.dateOptions = options(cardJson('choose_slot'));
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+
+      await tap(tester, 'Let this time go');
+      expect(find.textContaining('Release Sun, 27 Dec'), findsOneWidget);
+      expect(find.textContaining('Ravi agreed to this time'), findsOneWidget);
+      await tap(tester, 'Keep this time');
+      expect(t.dates.calls, isNot(contains('releaseSlot $dateId')));
+
+      await tap(tester, 'Let this time go');
+      t.dates.card = card(cardJson('choose_slot'));
+      await tap(tester, 'Let this time go');
+      expect(t.dates.calls, contains('releaseSlot $dateId'));
+      expect(
+        find.text('That time was released. Ravi has been told.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('waiting for a payment has nothing to press', (tester) async {
       final t = app(
         date: heldJson('wait_for_payment', status: 'pending_payment'),
