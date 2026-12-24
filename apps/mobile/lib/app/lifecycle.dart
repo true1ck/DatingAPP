@@ -144,14 +144,15 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
       if (mounted) _go(Paths.root);
       return;
     }
-    _readEventsAgain(message);
+    _readAgain(message);
     _go(locationForNotification(message.route));
   }
 
-  /// Events have no live feed: a push about one is how a screen already open
-  /// learns that it changed.
-  void _readEventsAgain(PushMessage message) {
-    if (message.route?.startsWith('${Paths.events}/') ?? false) {
+  /// Events and the account's standing have no live feed: a push about one is
+  /// how a screen already open learns that it changed.
+  void _readAgain(PushMessage message) {
+    if (accountPushKinds.contains(message.kind) ||
+        (message.route?.startsWith('${Paths.events}/') ?? false)) {
       ref.read(listsStaleProvider.notifier).mark();
     }
   }
@@ -167,7 +168,7 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
   Future<void> _receivedPush(PushMessage message) async {
     if (onboardingPushKinds.contains(message.kind)) await _refreshSession();
     if (!mounted) return;
-    _readEventsAgain(message);
+    _readAgain(message);
     if (_isMember(ref.read(sessionProvider))) {
       unawaited(ref.read(badgesProvider.notifier).refresh());
     }

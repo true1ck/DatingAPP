@@ -38,7 +38,9 @@ class IntrosScreen extends ConsumerWidget {
     }
 
     final stale = week.hasError ? l10n.introsCouldNotRefresh : null;
-    if (data.suspended) return SuspendedView(stale: stale);
+    if (data.onHold) {
+      return OnHoldView(suspended: data.suspended, stale: stale);
+    }
 
     final reveal = data.reveal;
     if (reveal != null && reveal.runId != ref.watch(openedDropProvider)) {

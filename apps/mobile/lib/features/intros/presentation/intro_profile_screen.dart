@@ -127,7 +127,7 @@ class _IntroProfileScreenState extends ConsumerState<IntroProfileScreen> {
     _last = profile;
 
     final name = profile.person.firstName;
-    final open = intro.status == IntroStatus.open && !data.suspended;
+    final open = intro.status == IntroStatus.open && !data.onHold;
     void report() => context.push(
       Paths.report(
         context: ContextType.intro,

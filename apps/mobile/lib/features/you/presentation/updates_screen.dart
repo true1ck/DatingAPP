@@ -52,8 +52,9 @@ class UpdatesScreen extends ConsumerWidget {
       return;
     }
     final location = _leadsTo(item);
-    // Events have no live feed: read them again for what this is about.
-    if (location.startsWith('${Paths.events}/')) {
+    // Events and the account's standing have no live feed: read them again.
+    if (accountPushKinds.contains(item.kind) ||
+        location.startsWith('${Paths.events}/')) {
       ref.read(listsStaleProvider.notifier).mark();
     }
     router.go(location);

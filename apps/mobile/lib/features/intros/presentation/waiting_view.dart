@@ -18,9 +18,12 @@ import 'package:mila/features/intros/presentation/words.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
 
-class SuspendedView extends ConsumerWidget {
-  const new({this.stale, super.key});
+/// Introductions are stopped: while staff check something, or because they
+/// have suspended the account, which says what that means and how to appeal.
+class OnHoldView extends ConsumerWidget {
+  const new({required this.suspended, this.stale, super.key});
 
+  final bool suspended;
   final String? stale;
 
   @override
@@ -31,13 +34,37 @@ class SuspendedView extends ConsumerWidget {
       onRefresh: () => ref.read(weekProvider.notifier).refresh(),
       body: Padding(
         padding: const EdgeInsets.only(top: 40),
-        child: MilaHeading(
-          title: l10n.introsSuspendedTitle,
-          subtitle: l10n.introsSuspendedMessage,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            MilaHeading(
+              title: suspended
+                  ? l10n.introsAccountSuspendedTitle
+                  : l10n.introsSuspendedTitle,
+              subtitle: suspended
+                  ? l10n.introsAccountSuspendedMessage
+                  : l10n.introsSuspendedMessage,
+            ),
+            if (suspended) ...[
+              const SizedBox(height: 24),
+              MilaRowGroup(
+                children: [
+                  MilaRow(
+                    title: l10n.introsSuspendedDates,
+                    onTap: () => context.go(Paths.dates),
+                  ),
+                  MilaRow(
+                    title: l10n.introsSuspendedMessages,
+                    onTap: () => unawaited(context.push(Paths.messages)),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ),
       ),
       footer: MilaButton(
-        label: l10n.introsContactSupport,
+        label: suspended ? l10n.introsAppeal : l10n.introsContactSupport,
         variant: MilaButtonVariant.outline,
         onPressed: () => context.go(Paths.contact),
       ),

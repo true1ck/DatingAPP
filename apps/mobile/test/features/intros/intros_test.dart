@@ -18,6 +18,7 @@ Json _week({
   bool open = true,
   bool paused = false,
   bool suspended = false,
+  bool? onHold,
   String? outcome = 'introduced',
   bool next = true,
 }) => {
@@ -26,6 +27,7 @@ Json _week({
   'matching_open': open,
   'paused': paused,
   'suspended': suspended,
+  'on_hold': ?onHold,
   'last_drop': outcome == null
       ? null
       : {'at': '2026-12-17T14:30:00+00:00', 'outcome': outcome},
@@ -437,6 +439,35 @@ void main() {
     await app.pump(tester);
     expect(find.text('Your introductions are on hold'), findsOneWidget);
     await tester.tap(find.text('Contact support'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/you/help/contact');
+  });
+
+  testWidgets('a hold that is not a suspension is shown as a hold', (
+    tester,
+  ) async {
+    final app = _app(week: _week(intros: [introJson()], onHold: true));
+    await app.pump(tester);
+    expect(find.text('Your introductions are on hold'), findsOneWidget);
+    expect(find.text('Your account is suspended.'), findsNothing);
+  });
+
+  testWidgets('a suspension says what stops and how to appeal', (
+    tester,
+  ) async {
+    final app = _app(
+      week: _week(intros: [introJson()], suspended: true, onHold: true),
+    );
+    await app.pump(tester);
+    expect(find.text('Your account is suspended.'), findsOneWidget);
+    expect(
+      find.textContaining('Introductions, chat and booking are off'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('you get all of it back'), findsOneWidget);
+    expect(find.text('Your dates'), findsOneWidget);
+    expect(find.text('Your messages to us'), findsOneWidget);
+    await tester.tap(find.text('Write to us to appeal'));
     await tester.pumpAndSettle();
     expect(app.location, '/you/help/contact');
   });
