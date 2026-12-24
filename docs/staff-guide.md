@@ -99,6 +99,13 @@ appeals**.
 - A new phone number is not changed here: see
   [the runbook](runbooks/production.md#a-member-has-a-new-phone-number).
 
+### Switching a partner off (owner)
+
+Their coming events are cancelled and guests told, their codes and dashboard stop, and any café
+they run is closed: no new first dates there. Dates already booked stay; the panel says how many,
+so cancel under **Venues** what can't go ahead. Switching them on again leaves cafés closed until
+you open each.
+
 ### Settings (owner)
 
 **Review the change** shows the old and new value, and a warning in plain words for a risky one.

@@ -151,6 +151,8 @@ export type AdminPartner = {
   created_at: string;
   users: number;
   events: number;
+  /** Their cafés, and the first dates booked at each. */
+  cafes: { id: string; name: string; is_active: boolean; booked_dates: number }[];
 };
 
 export type PartnerUser = {
