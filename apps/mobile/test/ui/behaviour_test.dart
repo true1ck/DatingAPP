@@ -104,6 +104,25 @@ void main() {
       expect(taps, 0);
       expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
       expect(find.bySemanticsLabel('Send'), findsOneWidget);
+      // Each is a button that can't be pressed, and not its spinner.
+      for (final (type, label) in [(MilaButton, 'Send'), (YesButton, 'Yes')]) {
+        final node = tester.getSemantics(
+          find.descendant(
+            of: find.byType(type),
+            matching: find.byType(FilledButton),
+          ),
+        );
+        expect(
+          node,
+          isSemantics(
+            label: label,
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: false,
+          ),
+        );
+        expect(node.role, SemanticsRole.none);
+      }
       semantics.dispose();
     });
   });
@@ -192,10 +211,20 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(FocusManager.instance.primaryFocus, on);
+      final working = tester.getSemantics(find.byType(FilledButton));
       expect(
-        tester.getSemantics(find.byType(FilledButton)),
-        isSemantics(label: 'Choose this time', isButton: true, isFocused: true),
+        working,
+        isSemantics(
+          label: 'Choose this time',
+          isButton: true,
+          isFocused: true,
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
       );
+      // A role of the spinner's would take the button's place in a browser.
+      expect(working.role, SemanticsRole.none);
+      expect(find.semantics.byLabel('Choose this time'), findsOne);
       // Nothing happens to a second press, here or next door.
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pump(const Duration(milliseconds: 300));

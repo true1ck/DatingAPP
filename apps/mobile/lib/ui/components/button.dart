@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:mila/ui/components/busy_semantics.dart';
 import 'package:mila/ui/components/icons.dart';
 import 'package:mila/ui/components/press_scale.dart';
 import 'package:mila/ui/tokens/context.dart';
@@ -169,11 +170,7 @@ class MilaButton extends StatelessWidget {
           ),
           SizedBox.square(
             dimension: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: shown,
-              semanticsLabel: semanticLabel ?? label,
-            ),
+            child: CircularProgressIndicator(strokeWidth: 2, color: shown),
           ),
         ],
       );
@@ -198,9 +195,13 @@ class MilaButton extends StatelessWidget {
     }
     return PressScale(
       enabled: enabled,
-      child: _isText
-          ? TextButton(onPressed: onTap, style: style, child: content)
-          : FilledButton(onPressed: onTap, style: style, child: content),
+      child: BusySemantics(
+        busy: loading,
+        label: semanticLabel ?? label,
+        child: _isText
+            ? TextButton(onPressed: onTap, style: style, child: content)
+            : FilledButton(onPressed: onTap, style: style, child: content),
+      ),
     );
   }
 }
