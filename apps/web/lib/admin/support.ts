@@ -56,6 +56,10 @@ export type ExportRequest = {
   requested_at: string;
   completed_at: string | null;
   error: string | null;
+  /** The staff member who asked for it, if it wasn't the member. */
+  requested_by: string | null;
+  /** A finished copy for someone who can't sign in to fetch it. */
+  staff_can_download: boolean;
 };
 
 export type Deletion = {

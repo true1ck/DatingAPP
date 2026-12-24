@@ -12,7 +12,7 @@ import { paymentsPath, paymentView } from "@/lib/admin/payments";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
-import { memberLookupRoles, moneyRoles, safetyRoles } from "@/lib/roles";
+import { memberLookupRoles, moneyRoles, privacyRoles, safetyRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 
 export type SearchState = { error?: string; results?: MemberHit[] };
@@ -118,6 +118,30 @@ export async function liftPenalty(_: FormState, data: FormData): Promise<FormSta
   });
   if (error) return failed(error);
   done(data, "lifted");
+}
+
+/** A copy of everything held about them, for someone who can't ask in the app. */
+export async function requestExport(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(privacyRoles);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_request_export", {
+    user_id: field(data, "user_id"),
+    reason: field(data, "note"),
+  });
+  if (error) return failed(error);
+  done(data, "export_asked");
+}
+
+/** Deletes the account as if they had asked in the app, after the same wait. */
+export async function deleteMember(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(privacyRoles);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_delete_member", {
+    user_id: field(data, "user_id"),
+    reason: field(data, "note"),
+  });
+  if (error) return failed(error);
+  done(data, "deletion");
 }
 
 export async function messageMember(_: FormState, data: FormData): Promise<FormState> {
