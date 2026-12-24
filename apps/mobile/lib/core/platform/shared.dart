@@ -55,24 +55,31 @@ final class SystemPhotoPicker implements PhotoPicker {
 
 /// The share sheet; a browser without one copies the text instead.
 final class SystemSharer implements Sharer {
-  const new();
+  const new([this._share]);
+
+  /// The plugin, unless a test stands in for it.
+  final Future<ShareResult> Function(ShareParams params)? _share;
+
+  Future<ShareResult> _send(ShareParams params) =>
+      (_share ?? SharePlus.instance.share)(params);
 
   @override
   Future<ShareOutcome> text(String text, {String? subject}) async {
     try {
-      final result = await SharePlus.instance.share(
-        ShareParams(text: text, subject: subject),
+      final result = await _send(
+        // Without a share sheet the browser would open an email otherwise.
+        ShareParams(text: text, subject: subject, mailToFallbackEnabled: false),
       );
-      if (result.status != ShareResultStatus.unavailable) {
-        return result.status == ShareResultStatus.success
-            ? ShareOutcome.shared
-            : ShareOutcome.dismissed;
-      }
+      // "Unavailable" is the answer of a browser that did share, and of a
+      // phone that can't tell: the sheet was shown either way.
+      return result.status == ShareResultStatus.dismissed
+          ? ShareOutcome.dismissed
+          : ShareOutcome.shared;
     } on Exception {
-      // No share sheet: fall through to the clipboard.
+      // No share sheet.
+      await Clipboard.setData(ClipboardData(text: text));
+      return ShareOutcome.copied;
     }
-    await Clipboard.setData(ClipboardData(text: text));
-    return ShareOutcome.copied;
   }
 
   @override
@@ -81,7 +88,7 @@ final class SystemSharer implements Sharer {
     required String name,
     required String mimeType,
   }) async {
-    final result = await SharePlus.instance.share(
+    final result = await _send(
       ShareParams(
         files: [XFile.fromData(bytes, mimeType: mimeType)],
         fileNameOverrides: [name],
