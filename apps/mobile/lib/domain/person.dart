@@ -92,6 +92,7 @@ final class PublicProfile {
       photos = asList(json['photos'], Picture.fromJson),
       prompts = asList(json['prompts'], PromptItem.fromJson),
       basics = Basics.fromJson(asJson(json['basics'])),
+      changesHeld = json['changes_held'] == true,
       intro = json['intro'] == null
           ? null
           : Intro.fromJson(asJson(json['intro']));
@@ -100,6 +101,10 @@ final class PublicProfile {
   final List<Picture> photos;
   final List<PromptItem> prompts;
   final Basics basics;
+
+  /// On the member's own preview: something they changed is still being
+  /// checked, so this is what others see until then.
+  final bool changesHeld;
 
   /// The latest introduction between the two; null when previewing yourself.
   final Intro? intro;

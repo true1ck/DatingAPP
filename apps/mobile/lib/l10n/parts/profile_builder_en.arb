@@ -96,6 +96,7 @@
     }
   },
   "profileBuilderPickFirst": "Choose a prompt first.",
+  "profileBuilderKeptShowing": "Others see your approved answer until we've checked the new one.",
   "profileBuilderSave": "Save",
   "profileBuilderChecklist": "Before you send it",
   "profileBuilderNeedPhotos": "At least 3 photos",
@@ -108,7 +109,7 @@
   "profileBuilderResubmit": "Send again",
   "profileBuilderPreviewNote": "This is how others will see you.",
   "profileBuilderPreviewPrivate": "Your photos stay hidden from someone until you say yes to them.",
-  "profileBuilderPreviewPending": "New photos and answers show once we've checked them.",
+  "profileBuilderPreviewPending": "Changes show once we've checked them. Until then others see what was approved.",
   "profileBuilderAboutYou": "About you",
   "profileBuilderName": "Name",
   "profileBuilderNameLocked": "{name}. To change your first name, contact support.",

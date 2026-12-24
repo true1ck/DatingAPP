@@ -478,6 +478,42 @@ void main() {
     expect(find.text('Morning chai.'), findsOneWidget);
   });
 
+  testWidgets('a member is told what others see while a change is checked', (
+    tester,
+  ) async {
+    final app = _app(
+      state: 'active',
+      photos: [
+        for (var i = 0; i < 3; i++) _photo('p$i', i, moderation: 'approved'),
+      ],
+      answers: [
+        for (var i = 0; i < 3; i++) _answer(i, moderation: 'approved'),
+      ],
+    );
+    app.profile.previewProfile = PublicProfile.fromJson({
+      ...publicProfileJson(),
+      'intro': null,
+      'changes_held': true,
+    });
+    await app.pump(tester);
+    app.router.go('/you/edit/prompt/1');
+    await tester.pumpAndSettle();
+    final note = find.text(
+      "Others see your approved answer until we've checked the new one.",
+    );
+    expect(note, findsNothing);
+    await tester.enterText(find.byType(TextField), 'Something else entirely.');
+    await tester.pumpAndSettle();
+    expect(note, findsOneWidget);
+
+    app.router.go('/you/edit/preview');
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Until then others see what was approved.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a turned down photo is marked while editing', (tester) async {
     final app = _app(
       state: 'active',

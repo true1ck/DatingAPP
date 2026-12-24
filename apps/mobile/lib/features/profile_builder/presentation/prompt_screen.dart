@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/error_text.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/domain/enums.dart';
 import 'package:mila/features/profile_builder/application/builder.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
@@ -139,6 +140,12 @@ class _PromptScreenState extends ConsumerState<PromptScreen> {
       builder: (context, _) {
         final length = _answer.text.trim().runes.length;
         final fits = length >= answerMin && length <= answerMax;
+        final saved = data.answerAt(widget.position);
+        final replacing =
+            saved != null &&
+            saved.moderation == ModerationStatus.approved &&
+            data.me.onboardingState.isMember &&
+            (saved.answer != _answer.text.trim() || saved.promptId != promptId);
         return MilaScaffold(
           onBack: _leave,
           backLabel: l10n.profileBuilderBack,
@@ -182,6 +189,14 @@ class _PromptScreenState extends ConsumerState<PromptScreen> {
                       errorText(error, l10n),
                       style: type.body.copyWith(color: colors.danger),
                     ),
+                  ),
+                )
+              else if (replacing)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    l10n.profileBuilderKeptShowing,
+                    style: type.body.copyWith(color: colors.ink2),
                   ),
                 )
               else if (promptId == null && length > 0)

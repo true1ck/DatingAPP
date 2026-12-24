@@ -16,9 +16,11 @@ final FutureProvider<Preview> previewProvider =
       final me = data.me;
       if (me.onboardingState.isMember) {
         // What the server shows others now: only what has been checked.
+        final shown = await ref.watch(profileRepositoryProvider).preview();
         return (
-          profile: await ref.watch(profileRepositoryProvider).preview(),
+          profile: shown,
           pending:
+              shown.changesHeld ||
               data.photos.any(
                 (p) => p.moderation == ModerationStatus.pending,
               ) ||
