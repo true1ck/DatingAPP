@@ -280,6 +280,17 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
                 ? null
                 : (index) => setState(() => _showedUp = index == 0),
           ),
+          // Said before anything is sent: what the other person will hear.
+          if (_showedUp == false) ...[
+            const SizedBox(height: 16),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                l10n.feedbackToldNoShow(name),
+                style: type.body.copyWith(color: colors.ink),
+              ),
+            ),
+          ],
           if (_showedUp == true) ...[
             _question(context, l10n.feedbackMeetAgain(name)),
             BigChoice(
@@ -332,11 +343,15 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
               enabled: !_sending,
               onChanged: (_) => setState(() {}),
             ),
-            const SizedBox(height: 16),
-            Text(
-              l10n.feedbackPrivate(name),
-              style: type.small.copyWith(color: colors.ink2),
-            ),
+            // Not true of a claim that they didn't come, nor of an answer
+            // that blocks them.
+            if (_showedUp == true && !unsafe) ...[
+              const SizedBox(height: 16),
+              Text(
+                l10n.feedbackPrivate(name),
+                style: type.small.copyWith(color: colors.ink2),
+              ),
+            ],
           ],
           const SizedBox(height: 8),
           Align(

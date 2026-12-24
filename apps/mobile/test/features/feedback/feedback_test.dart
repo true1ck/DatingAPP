@@ -117,18 +117,43 @@ void main() {
     expect(find.text('Your reference is R-0001.'), findsOneWidget);
   });
 
-  testWidgets('a no-show asks nothing more', (tester) async {
+  testWidgets('a no-show asks nothing more, and says who will hear it', (
+    tester,
+  ) async {
     final app = _app();
     await _open(tester, app);
 
     await _tap(tester, find.text('No'));
     expect(find.text('Would you meet Ravi again?'), findsNothing);
+    // Before anything is sent: they are told, so no promise of privacy.
+    expect(
+      find.textContaining(
+        "Ravi will be told you said they didn't come, and asked",
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Your answers are private'), findsNothing);
+    expect(find.text('Ravi never sees this.'), findsOneWidget);
     await _tap(tester, find.text('Send'));
 
     expect(
-      find.text('Before anything changes for Ravi, we check their side too.'),
+      find.text(
+        'Ravi has been told and can give their side. Your date page shows '
+        'how it stands.',
+      ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('answers are called private only when they are', (tester) async {
+    final app = _app();
+    await _open(tester, app);
+
+    await _answer(tester, safe: true);
+    expect(find.textContaining('Your answers are private'), findsOneWidget);
+    // Answering that they felt unsafe blocks the other person.
+    await _tap(tester, find.text('No').last);
+    expect(find.textContaining('Your answers are private'), findsNothing);
   });
 
   testWidgets('one said not to have come is asked, then told it was taken', (

@@ -92,6 +92,14 @@
       }
     }
   },
+  "feedbackToldNoShow": "{name} will be told you said they didn't come, and asked for their side. If they say they were there, our team looks into it. If they don't answer within two days, the date is recorded as missed by them.",
+  "@feedbackToldNoShow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "feedbackPrivate": "Your answers are private. {name} only finds out if you both want to meet again.",
   "@feedbackPrivate": {
     "placeholders": {
@@ -120,7 +128,7 @@
       }
     }
   },
-  "feedbackNoShowMessage": "Before anything changes for {name}, we check their side too.",
+  "feedbackNoShowMessage": "{name} has been told and can give their side. Your date page shows how it stands.",
   "@feedbackNoShowMessage": {
     "placeholders": {
       "name": {

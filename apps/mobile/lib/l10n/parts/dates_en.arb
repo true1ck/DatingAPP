@@ -444,7 +444,7 @@
       }
     }
   },
-  "datesFeedbackHint": "A short, private answer",
+  "datesFeedbackHint": "A short answer about how it went",
   "datesMenuLabel": "First-date menu",
   "datesWho": "{name}, {age}",
   "@datesWho": {
