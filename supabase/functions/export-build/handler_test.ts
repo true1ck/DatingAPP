@@ -88,6 +88,46 @@ Deno.test("what a member wrote that looks like a date stays as written", async (
   assertStringIncludes(page, "1 Dec 2026, 3:30 pm");
 });
 
+Deno.test("our own codes are put in words, and nothing a member wrote is", async () => {
+  const { deps, uploads } = fake([claim], {
+    data: () =>
+      Promise.resolve({
+        notifications: [
+          { kind: "action_needed", channel: "sms" },
+          { kind: "intro_waiting", channel: "in_app" },
+          { kind: "event_match", channel: "push" },
+        ],
+        waiting_list: { city: "Bengaluru", source: "organic" },
+        data_requests: [{ kind: "export", status: "processing" }],
+        payments: [{ status: "captured", refunds: [{ reason: "late_payment" }] }],
+        messages_you_sent: [{ text: "action_needed" }],
+      }),
+  });
+  await buildExports(deps);
+  const page = uploads[0][1];
+  for (
+    const words of [
+      "Something needed you",
+      "Text message",
+      "An introduction was waiting for you",
+      "An introduction from an event",
+      "You joined it yourself",
+      "A copy of your data",
+      "In progress",
+      "Paid",
+      "The payment arrived too late",
+    ]
+  ) {
+    assertStringIncludes(page, `<dd>${words}</dd>`);
+  }
+  for (const code of ["Action needed", "Intro waiting", "Event match", "Organic", "Processing"]) {
+    assert(!page.includes(`<dd>${code}</dd>`), code);
+  }
+  assertStringIncludes(page, "<dd>action_needed</dd>");
+  // The data for moving elsewhere is untouched.
+  assertEquals(inside(page).notifications[0].kind, "action_needed");
+});
+
 Deno.test("a photo whose file is gone does not lose the rest", async () => {
   const { deps, uploads } = fake([claim], { photo: () => Promise.resolve(null) });
   assertEquals(await buildExports(deps), { built: 1, failed: 0 });

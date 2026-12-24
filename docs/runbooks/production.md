@@ -75,9 +75,10 @@ Do these from top to bottom. `mila.example.in` stands for your domain.
     `/admin/verification`. When they have filled in their profile, approve it under
     `/admin/review`.
 15. Members can now invite friends (**You**, **Invites**), who skip the waiting list.
-16. Introductions are made by themselves on Wednesday at 23:00 India time, or when you press **Run
-    this week's matching** on `/admin/matches`. Review them there before 19:30 on Thursday; the
-    approved ones go out at 20:00.
+16. Introductions go out on the day and at the time set on `/admin/config`, Thursday at 20:00 India
+    time as they come. They are made by themselves from 21 hours before (Wednesday 23:00), or when
+    you press **Run this week's matching** on `/admin/matches`. Review them there until 30 minutes
+    before they go out (19:30); the approved ones go out at the set time.
 17. Before you invite people you don't know, go through section 12.
 
 ## 2. Prepare Ubuntu

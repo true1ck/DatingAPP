@@ -24,6 +24,15 @@ final FutureProviderFamily<bool, String?> sameGenderProvider = FutureProvider
       (ref, cityCode) => ref.watch(introRulesProvider).sameGenderOpen(cityCode),
     );
 
+/// The job, company and education others see: behind the member's own while a
+/// change is being checked. Null before the profile is approved.
+final FutureProvider<Basics?> shownBasicsProvider =
+    FutureProvider.autoDispose<Basics?>((ref) async {
+      final mine = await ref.watch(ownProfileProvider.future);
+      if (!mine.onboardingState.isMember) return null;
+      return (await ref.watch(profileRepositoryProvider).preview()).basics;
+    });
+
 /// Saves and reads onboarding again, so that the router allows what comes next.
 Future<void> saveBasics(WidgetRef ref, ProfileChanges changes) async {
   await ref.read(onboardingRepositoryProvider).updateProfile(changes);

@@ -3402,6 +3402,9 @@ isOneToOne: false
 "notice_is_moot":
 { Args: { "p_id": string }; Returns: boolean
                            },
+"notice_outlives":
+{ Args: { "p_kind": string,"p_payload": Json }; Returns: boolean
+                           },
 "notify_admitted":
 { Args: { "p_joined_at": string,"p_phone": string }; Returns: undefined
                            },

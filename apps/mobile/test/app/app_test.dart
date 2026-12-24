@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -373,6 +375,30 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(app.location, '/welcome');
+  });
+
+  // A label beside the tooltip is read "Back Back" in a browser.
+  testWidgets('a back button is named once', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = TestApp();
+    await app.pump(tester);
+    (String, String) named() {
+      final data = tester
+          .getSemantics(find.byType(BackButton))
+          .getSemanticsData();
+      return (data.label, data.tooltip);
+    }
+
+    // Opened by address, and from the screen before.
+    app.router.go(Paths.legal('privacy'));
+    await tester.pumpAndSettle();
+    expect(named(), ('', 'Back'));
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    unawaited(app.router.push(Paths.legal('terms')));
+    await tester.pumpAndSettle();
+    expect(named(), ('', 'Back'));
+    semantics.dispose();
   });
 
   testWidgets('sheets sit over their parent and close alone', (tester) async {

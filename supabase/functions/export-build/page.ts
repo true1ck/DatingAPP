@@ -78,6 +78,142 @@ const CODES = new Set([
   "topic",
 ]);
 
+// Our own names for things, where taking the underscores out would still leave
+// one, by the part of the copy and the field. The data inside keeps the codes.
+const WORDS: Record<string, Record<string, string>> = {
+  "account.state": {
+    new: "Just started",
+    phone_verified: "Number confirmed",
+    id_verified: "Identity checked",
+    interview_done: "Questions answered",
+    profile_submitted: "Profile sent to be checked",
+    rejected: "Profile not accepted",
+  },
+  "profile.intent": {
+    serious: "Looking for something serious",
+    marriage_1_2y: "Marriage in 1 to 2 years",
+    marriage_open: "Open to marriage",
+    not_sure: "Still figuring it out",
+  },
+  "profile.diet": { veg: "Vegetarian", non_veg: "Non-vegetarian" },
+  "profile.wants_children": { open: "Open to children" },
+  "preferences.about": { travel_minutes: "Travel time" },
+  "preferences.importance": { must: "A must", nice: "Nice to have", none: "Does not matter" },
+  "consents.purpose": { core_service: "Running the service" },
+  "identity_checks.provider": { manual: "Video call", sandbox: "Test check" },
+  "identity_checks.document": { pan: "PAN" },
+  "identity_checks.failure_reason": {
+    face_mismatch: "The selfie did not match",
+    underage: "Under the age limit",
+  },
+  "devices.platform": { ios: "iOS" },
+  "notifications.channel": {
+    push: "App notification",
+    sms: "Text message",
+    email: "Email",
+    in_app: "In the app",
+  },
+  "notifications.kind": {
+    account_closed_age: "Your account was closed for age",
+    account_erase_notice: "Your account was due to be erased",
+    account_restored: "Your account is active again",
+    account_suspended: "Your account was suspended",
+    action_needed: "Something needed you",
+    booking_due: "A held time was about to be released",
+    booking_expired: "The time to book ran out",
+    booking_lapsed: "A held time ran out",
+    cafe_date_booked: "A date booked at your café",
+    cafe_date_cancelled: "A date at your café cancelled",
+    cafe_event_listed: "An event listed at your café",
+    cafe_event_moved: "An event at your café moved",
+    cafe_event_off: "An event at your café called off",
+    call_missed: "We tried to ring you",
+    checkin_due: "Check in on your date",
+    checkin_followup: "Check in on your date, again",
+    date_answer: "Your answer about a date was needed",
+    date_booked: "A date booked",
+    date_cancelled: "A date cancelled",
+    date_changed: "A date time called off",
+    date_reminder: "A reminder of your date",
+    date_set: "Your date's time and place",
+    event_approved: "Your event approved",
+    event_cancelled: "An event cancelled",
+    event_cancelled_by_staff: "We cancelled your event",
+    event_change_approved: "Changes to your event approved",
+    event_change_refused: "Changes to your event not approved",
+    event_changed: "An event changed",
+    event_changes_needed: "Your event needed a change",
+    event_edited_by_staff: "We edited your event",
+    event_match: "An introduction from an event",
+    event_reminder: "A reminder of an event",
+    event_spot: "A place at an event",
+    export_ready: "Your copy of your data was ready",
+    feedback_due: "How did your date go?",
+    intro_mutual: "You both said yes",
+    intro_reminder: "An introduction was about to close",
+    intro_waiting: "An introduction was waiting for you",
+    meet_again: "You both wanted to meet again",
+    message_waiting: "A chat message was waiting",
+    musts_too_narrow: "Your must-haves were very narrow",
+    new_message: "A new chat message",
+    no_show_checking: "We were checking a missed date",
+    no_show_claim: "We asked for your side of a date",
+    no_show_penalty: "A date marked as missed",
+    no_strong_match: "No introduction that week",
+    paused_for_inactivity: "Introductions paused",
+    payment_due: "A date to pay for",
+    payment_receipt: "A receipt",
+    payment_refunded: "A refund",
+    photo_rejected: "A photo to change",
+    pick_time: "A date needed a time",
+    picks_open: "Picks open after an event",
+    plans_closed: "An introduction closed",
+    profile_approved: "Your profile approved",
+    profile_changes: "Changes to your profile",
+    prompt_rejected: "An answer to change",
+    report_update: "News of your report",
+    slot_held: "A time picked for your date",
+    slot_released: "A held time released",
+    slots_ready: "Date times ready",
+    staff_message: "A message from our team",
+    verification_failed: "Your identity check did not pass",
+    verified: "Your identity check passed",
+    waitlist_admitted: "Your turn to join",
+    weekly_drop: "A new introduction",
+  },
+  "your_answer.answer": { yes: "Yes", pass: "Passed" },
+  "your_answer.reason_for_passing": { prefer_not: "Preferred not to say" },
+  "dates.status": {
+    pending_slot: "Waiting for a time",
+    pending_payment: "Waiting for payment",
+    no_show: "Marked as missed",
+  },
+  "check_ins.answer": { all_good: "All good", left: "I left", need_help: "Asked for help" },
+  "your_feedback.meet_again": { yes: "Yes", no: "No", not_sure: "Not sure" },
+  "your_feedback.matched_profile": { yes: "Yes", no: "No", mostly: "Mostly" },
+  "reports_you_made.about": { intro: "Introduction" },
+  "reports_you_made.status": { actioned: "Acted on", dismissed: "Closed" },
+  "events.status": { waitlisted: "On the waiting list" },
+  "waiting_list.source": { organic: "You joined it yourself" },
+  "payments.status": {
+    created: "Not paid",
+    authorized: "Being confirmed",
+    captured: "Paid",
+    partially_refunded: "Partly refunded",
+  },
+  "refunds.status": { pending: "On its way", processed: "Sent" },
+  "refunds.reason": {
+    no_show: "The date was missed",
+    venue_cancelled: "The café cancelled",
+    support: "Given by our team",
+    cancelled_by_other: "The other person cancelled",
+    late_payment: "The payment arrived too late",
+    duplicate_payment: "Paid twice",
+  },
+  "data_requests.kind": { export: "A copy of your data", delete: "Deleting your account" },
+  "data_requests.status": { pending: "Waiting", processing: "In progress" },
+};
+
 const moment = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Asia/Kolkata",
   day: "numeric",
@@ -126,7 +262,8 @@ function label(key: string): string {
   return LABELS[key] ?? sentence(key.replace(/_paise$/, "").replaceAll("_", " "));
 }
 
-function scalar(key: string, value: unknown): string {
+/** `part` is the name of what holds the field. */
+function scalar(key: string, value: unknown, part = ""): string {
   if (value === null || value === undefined || value === "") return "None";
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number") {
@@ -135,24 +272,26 @@ function scalar(key: string, value: unknown): string {
       : String(Math.round(value * 100) / 100);
   }
   const text = String(value);
+  const words = WORDS[`${part}.${key}`];
+  if (words && Object.hasOwn(words, text)) return words[text];
   return dated(key, text) ?? (CODES.has(key) ? sentence(text.replaceAll("_", " ")) : text);
 }
 
-function render(key: string, value: unknown): string {
+function render(key: string, value: unknown, part = ""): string {
   if (Array.isArray(value)) {
     if (value.length === 0) return "<p>None</p>";
     if (value.every((item) => item === null || typeof item !== "object")) {
-      return `<p>${escape(value.map((item) => scalar(key, item)).join(", "))}</p>`;
+      return `<p>${escape(value.map((item) => scalar(key, item, part)).join(", "))}</p>`;
     }
-    return value.map((item) => `<div class="card">${render(key, item)}</div>`).join("");
+    return value.map((item) => `<div class="card">${render(key, item, part)}</div>`).join("");
   }
   if (value !== null && typeof value === "object") {
     const rows = Object.entries(value).map(([name, inner]) =>
-      `<dt>${escape(label(name))}</dt><dd>${render(name, inner)}</dd>`
+      `<dt>${escape(label(name))}</dt><dd>${render(name, inner, key)}</dd>`
     );
     return `<dl>${rows.join("")}</dl>`;
   }
-  return escape(scalar(key, value));
+  return escape(scalar(key, value, part));
 }
 
 function base64(bytes: Uint8Array): string {
