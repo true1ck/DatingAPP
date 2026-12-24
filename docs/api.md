@@ -425,7 +425,9 @@ No text says who it is about, and each kind is its own template (the runbook has
 | `date_changed` | `slot_released` (also the fallback of a café's `date_changed` push) | `time` ("Saturday 26 Dec 11 AM") | every one; one still waiting takes the newest |
 | `booking_due` | `slot_held`, `payment_due` | `deadline` ("today 8 PM") | at once, also in quiet hours |
 | `date_set` | `date_booked`, `date_reminder` | `time`, `place` | the reminder two hours before also goes in quiet hours |
-| `date_answer` | `feedback_due`, `no_show_claim` | `deadline` | once each |
+| `date_answer` | `no_show_claim` | `deadline` | once each |
+| `date_review` | `feedback_due` | none | once each |
+| `checkin_due` | `checkin_due` | none | when it is due, also in quiet hours; dropped once answered. The follow-up 10 minutes later goes by text to everyone |
 | `call_missed` | `call_missed` | none | once in six hours |
 | `action_needed` | `profile_changes`, `photo_rejected`, `prompt_rejected`, `paused_for_inactivity`, `event_spot`, `event_changed`, `picks_open`, `account_suspended`, `account_restored`, `booking_expired`, `plans_closed`, `export_ready`, `meet_again`, `no_show_penalty`, `no_show_checking` | none | see below |
 

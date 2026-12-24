@@ -131,14 +131,12 @@ select is(pg_temp.last('asha', 'date_set'),
   'today, the time and the café, cut to what a template takes');
 
 ---------------------------------------------------------------------------
--- "How did it go?" is texted, with the time there is to answer
+-- "How did it go?" is texted
 ---------------------------------------------------------------------------
 select pg_temp.booked('past', 'mira', 'kiran', now() - interval '20 hours');
 select public.tell_date(pg_temp.t('past'), pg_temp.t('mira'), 'feedback_due', 'past');
-select alike(pg_temp.last('mira', 'date_answer'),
-  'Mila: we need your answer about your date by %. Open Mila.', 'asked by text');
-select isnt((select payload ->> 'deadline' from public.notifications
-  where user_id = pg_temp.t('mira') and kind = 'date_answer'), null, 'by when');
+select is(pg_temp.last('mira', 'date_review'),
+  'Mila: how did your date go? Open Mila and tell us.', 'asked by text');
 
 ---------------------------------------------------------------------------
 -- A cancelled date is named, as it reads that day
