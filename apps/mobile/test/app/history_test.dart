@@ -1,6 +1,7 @@
 // What the browser's history is told, which is what its Back walks through.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mila/core/platform/platform.dart';
 
 import '../features/dates/cards.dart';
 import '../support/app.dart';
@@ -111,6 +112,35 @@ void main() {
       ('/dates/$dateId/pay', true),
       ('/dates/$dateId', true),
     ]);
+  });
+
+  testWidgets('a closed sheet leaves the history, not a way back into it', (
+    tester,
+  ) async {
+    final reports = _history(tester);
+    var stepsBack = 0;
+    final app = TestApp.member()
+      ..extra.add(browserBackProvider.overrideWithValue(() => stepsBack++));
+    await app.pump(tester);
+    app.router.go('/intros/$introId');
+    await tester.pumpAndSettle();
+    reports.clear();
+
+    app.router.go('/intros/$introId/yes');
+    await tester.pumpAndSettle();
+    expect(reports.map((r) => (r.path, r.replace)), [
+      ('/intros/$introId/yes', false),
+    ]);
+    reports.clear();
+
+    await tester.tap(find.text('Not yet'));
+    await tester.pumpAndSettle();
+
+    // The browser is asked to step back to the profile's own entry; nothing
+    // is added that would have the sheet behind it.
+    expect(stepsBack, 1);
+    expect(reports, isEmpty);
+    expect(app.location, '/intros/$introId');
   });
 
   testWidgets('Back to a page since closed to them does not add one', (

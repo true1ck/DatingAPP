@@ -131,16 +131,17 @@ void main() {
   test('no package ships fonts the app does not draw with', () {
     // A package's fonts are downloaded at start-up on the web whether or not
     // anything uses them.
-    final config =
-        jsonDecode(File('.dart_tool/package_config.json').readAsStringSync())
-            as Map;
+    final config = jsonDecode(
+      File('.dart_tool/package_config.json').readAsStringSync(),
+    ) as Map;
     final roots = {
       for (final package in config['packages'] as List)
         (package as Map)['name'] as String: package['rootUri'] as String,
     };
-    final declared = RegExp(r'^dependencies:\n((?:[ \n].*\n)+)', multiLine: true)
-        .firstMatch(File('pubspec.yaml').readAsStringSync())!
-        .group(1)!;
+    final declared = RegExp(
+      r'^dependencies:\n((?:[ \n].*\n)+)',
+      multiLine: true,
+    ).firstMatch(File('pubspec.yaml').readAsStringSync())!.group(1)!;
     final unused = <String>[
       for (final match in RegExp(
         '^  ([a-z0-9_]+):',
@@ -150,11 +151,10 @@ void main() {
           if (root.startsWith('file:') &&
               File.fromUri(Uri.parse('$root/pubspec.yaml'))
                   .readAsStringSync()
-                  .contains(RegExp(r'^  fonts:', multiLine: true)) &&
+                  .contains(RegExp('^  fonts:', multiLine: true)) &&
               !lib.any(
-                (file) => _imports(file).any(
-                  (uri) => uri.startsWith('package:${match.group(1)}/'),
-                ),
+                (file) => _imports(file)
+                    .any((uri) => uri.startsWith('package:${match.group(1)}/')),
               ))
             match.group(1)!,
     ];

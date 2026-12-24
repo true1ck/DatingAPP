@@ -11,6 +11,7 @@ import 'package:mila/app/redirect.dart';
 import 'package:mila/app/shell.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/env.dart';
+import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/platform/popups.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/features/auth/routes.dart';
@@ -66,7 +67,10 @@ const _devBuild =
 
 /// What the app is built on: the router, keeping Back usable in a browser.
 final routerConfigProvider = Provider<RouterConfig<RouteMatchList>>(
-  (ref) => historyRouterConfig(ref.watch(routerProvider)),
+  (ref) => historyRouterConfig(
+    ref.watch(routerProvider),
+    goBack: ref.watch(browserBackProvider),
+  ),
 );
 
 final routerProvider = Provider<GoRouter>((ref) {

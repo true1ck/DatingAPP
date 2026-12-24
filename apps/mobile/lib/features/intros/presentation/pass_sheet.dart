@@ -55,8 +55,12 @@ class _PassSheetState extends ConsumerState<PassSheet> {
     switch (result) {
       case Ok():
         setState(() => _sent = true);
-        navigator.pop();
-        if (widget.leaveProfile) router.go(Paths.intros);
+        // Leaving the profile closes the sheet too, in one step of the history.
+        if (widget.leaveProfile) {
+          router.go(Paths.intros);
+        } else {
+          navigator.pop();
+        }
       case Failed(:final error):
         setState(() {
           _sending = false;
