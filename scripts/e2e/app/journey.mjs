@@ -20,7 +20,7 @@ import {
 } from "../lib.mjs";
 import { App } from "./driver.mjs";
 import { answerInterview, consent, signIn, takeSelfie } from "./steps.mjs";
-import { call, createMember, env, picture, psql, said, serveApp } from "./support.mjs";
+import { call, createMember, env, picture, psql, said, serveApp, typeInto } from "./support.mjs";
 
 const shots = process.env.SHOTS;
 const one = (sql) => psql(sql).split("\n")[0];
@@ -240,9 +240,7 @@ try {
     await said(app.page, one(`select question from public.prompts where is_active order by sort, id offset ${i} limit 1`)).click();
     await app.see("Save", "button");
     const field = app.page.locator("textarea, input[type=text]").last();
-    await field.click();
-    await field.pressSequentially("A long walk in Cubbon Park, then filter coffee.", { delay: 5 });
-    await app.page.waitForTimeout(300);
+    await typeInto(field, "A long walk in Cubbon Park, then filter coffee.");
     await app.tap(/^Save$/);
     await until(() => count("profile_prompts") === String(i + 1), 30);
     await app.see("Show them who you are.");
@@ -271,9 +269,7 @@ try {
   await app.tap("Yes to Ravi");
   await app.see("Say yes to Ravi");
   const note = app.page.locator("textarea, input[type=text]").last();
-  await note.click();
-  await note.pressSequentially("Sambar on Sunday? I'm listening.", { delay: 5 });
-  await app.page.waitForTimeout(300);
+  await typeInto(note, "Sambar on Sunday? I'm listening.");
   await app.tap("Send yes");
   await app.see("You said yes. We'll tell you if it's mutual.");
   await rpc(ravi.token, "respond_to_intro", { intro_id: intro, kind: "yes" });
@@ -296,9 +292,7 @@ try {
   await app.tap("Open chat");
   await app.see("Say hello to Ravi");
   const message = app.page.locator("textarea, input[type=text]").last();
-  await message.click();
-  await message.pressSequentially("See you at the café on the day.", { delay: 8 });
-  await app.page.waitForTimeout(300);
+  await typeInto(message, "See you at the café on the day.", 8);
   await app.page.keyboard.press("Enter");
   await until(() => one(`select count(*) from public.messages where sender_id = '${asha}'`) === "1", 20);
   const conversation = one(`select conversation_id from public.messages where sender_id = '${asha}'`);

@@ -12,8 +12,20 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { check, finish, until } from "../lib.mjs";
 import {
-  call, createMember, createReviewer, openApp, picture, press, psql, rpc, said, screenText, see,
-  serveApp, sleep,
+  call,
+  createMember,
+  createReviewer,
+  openApp,
+  picture,
+  press,
+  psql,
+  rpc,
+  said,
+  screenText,
+  see,
+  serveApp,
+  sleep,
+  typeInto,
 } from "./support.mjs";
 
 const shots = process.env.SHOTS;
@@ -33,9 +45,7 @@ async function expectText(page, name, value, seconds = 20) {
 
 async function write(page, message) {
   const field = page.locator("textarea, input[type=text]").last();
-  await field.click();
-  await field.pressSequentially(message, { delay: 8 });
-  await sleep(300);
+  await typeInto(field, message, 8);
 }
 
 let app;

@@ -202,4 +202,20 @@ export async function screenText(page) {
   );
 }
 
+/** Types into a field and makes sure all of it arrived: a slow machine can lose
+ *  the first keys while Flutter is still attaching the field. */
+export async function typeInto(field, text, delay = 5) {
+  for (let attempt = 1; ; attempt++) {
+    await field.click();
+    await sleep(300);
+    await field.pressSequentially(text, { delay });
+    await sleep(300);
+    const got = await field.inputValue();
+    if (got === text) return;
+    if (attempt === 3) throw new Error(`the field holds "${got}", not "${text}"`);
+    await field.press("ControlOrMeta+a");
+    await field.press("Backspace");
+  }
+}
+
 export { sleep };

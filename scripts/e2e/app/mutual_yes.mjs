@@ -14,8 +14,21 @@ import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
 import { check, finish } from "../lib.mjs";
 import {
-  call, createMember, createReviewer, env, openApp, picture, press, psql, rpc,
-  said, screenText, see, serveApp, sleep,
+  call,
+  createMember,
+  createReviewer,
+  env,
+  openApp,
+  picture,
+  press,
+  psql,
+  rpc,
+  said,
+  screenText,
+  see,
+  serveApp,
+  sleep,
+  typeInto,
 } from "./support.mjs";
 
 const shots = process.env.SHOTS;
@@ -83,9 +96,7 @@ try {
     const question = psql(`select question from public.prompts where is_active order by sort, id offset ${i} limit 1`);
     await said(hers, question).click();
     const field = hers.locator("textarea, input[type=text]").last();
-    await field.click();
-    await field.pressSequentially(answers[i], { delay: 5 });
-    await sleep(300);
+    await typeInto(field, answers[i]);
     if (i === 0) await shot(hers, "03-prompt");
     await press(hers, "Save", { exact: true });
     await until(`prompt ${i + 1} saved`, () =>
@@ -146,9 +157,7 @@ try {
   await press(hers, "Yes to Ravi");
   await see(hers, "Say yes to Ravi");
   const note = hers.locator("textarea, input[type=text]").last();
-  await note.click();
-  await note.pressSequentially("Sambar on Sunday? I'm listening.", { delay: 5 });
-  await sleep(300);
+  await typeInto(note, "Sambar on Sunday? I'm listening.");
   await shot(hers, "10-yes-sheet");
   await press(hers, "Send yes");
   await until("her yes", () =>
