@@ -8,7 +8,14 @@ import { requirePartner } from "@/lib/auth";
 import { supabaseEnv } from "@/lib/env";
 import { eventImageUrl } from "@/lib/event-images";
 import { findEvent, getVenues } from "@/lib/partner/data";
-import { draftOf, isEditable, needsChanges, partnerEventError } from "@/lib/partner/events";
+import {
+  DEFAULT_MIN_AGE,
+  draftOf,
+  isEditable,
+  needsChanges,
+  partnerEventError,
+} from "@/lib/partner/events";
+import { getPublicConfig } from "@/lib/rpc/public";
 
 export const metadata: Metadata = { title: "Edit event" };
 
@@ -31,7 +38,7 @@ export default async function EditEventPage({
       </div>
     );
   }
-  const venues = await getVenues();
+  const [venues, config] = await Promise.all([getVenues(), getPublicConfig()]);
   const message = partnerEventError(query.error);
   const picture = draftOf(event).image_path;
   return (
@@ -54,6 +61,7 @@ export default async function EditEventPage({
       <EventForm
         event={event}
         venues={venues}
+        minAge={config?.min_join_age ?? DEFAULT_MIN_AGE}
         photo={picture ? eventImageUrl(supabaseEnv().publicUrl, picture) : null}
       />
     </div>

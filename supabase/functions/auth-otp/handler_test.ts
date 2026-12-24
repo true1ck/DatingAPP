@@ -1,0 +1,178 @@
+import { assertEquals } from "@std/assert";
+import { handleOtp, type OtpDeps } from "./handler.ts";
+
+const MEMBER = "919876543210";
+const UNKNOWN = "919800000001";
+
+/** Auth as it answers from outside: it tells a number with an account apart. */
+function auth(body: { phone?: string; create_user?: boolean }): Response {
+  if (body.phone !== MEMBER && body.create_user === false) {
+    return new Response('{"code":422,"error_code":"otp_disabled"}', {
+      status: 422,
+      headers: { "content-type": "application/json", "x-sb-error-code": "otp_disabled" },
+    });
+  }
+  return new Response("{}", { headers: { "content-type": "application/json" } });
+}
+
+function fake(answer = auth) {
+  const marks = new Set<string>();
+  const sent: { url: string; headers: Headers; body: Record<string, unknown> }[] = [];
+  const pending: Promise<unknown>[] = [];
+  const deps: OtpDeps = {
+    authUrl: "http://gateway/auth/v1/otp",
+    mark: (key) => Promise.resolve(void marks.add(key)),
+    marked: (key) => Promise.resolve(marks.has(key)),
+    hash: (value) => Promise.resolve(`#${value}`),
+    fetch: ((url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      sent.push({ url, headers: new Headers(init.headers), body });
+      return Promise.resolve(answer(body));
+    }) as typeof fetch,
+    later: (work) => void pending.push(work),
+  };
+  return { deps, sent, marks, pending };
+}
+
+const post = (body: unknown, headers: Record<string, string> = {}, query = "") =>
+  new Request(`http://fn/auth-otp${query}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: "anon", ...headers },
+    body: JSON.stringify(body),
+  });
+
+async function answer(t: ReturnType<typeof fake>, body: unknown) {
+  const res = await handleOtp(post(body), t.deps);
+  return { status: res.status, headers: [...res.headers], text: await res.text() };
+}
+
+Deno.test("without account creation every number gets the same answer, again and again", async () => {
+  const t = fake();
+  const first = await answer(t, { phone: `+${MEMBER}`, create_user: false });
+  assertEquals(first.status, 200);
+  assertEquals(first.text, "{}");
+  for (const phone of [`+${UNKNOWN}`, `+${MEMBER}`, `+${UNKNOWN}`]) {
+    assertEquals(await answer(t, { phone, create_user: false }), first);
+  }
+  // Auth is still asked, so a member still gets a code.
+  assertEquals(t.pending.length, 4);
+  assertEquals(t.sent[0].body, { phone: MEMBER, create_user: false });
+});
+
+Deno.test("the answer doesn't wait for Auth, and a failure there stays there", async () => {
+  const t = fake();
+  t.deps.fetch = (() => new Promise<Response>(() => {})) as typeof fetch;
+  assertEquals((await handleOtp(post({ phone: MEMBER, create_user: false }), t.deps)).status, 200);
+  t.deps.fetch = (() => Promise.reject(new TypeError("down"))) as typeof fetch;
+  assertEquals((await handleOtp(post({ phone: MEMBER, create_user: false }), t.deps)).status, 200);
+  await t.pending[1];
+});
+
+Deno.test("asking to create right afterwards can't tell the numbers apart", async () => {
+  // Auth now refuses the number it has just sent a code to.
+  const t = fake((body) =>
+    body.phone === MEMBER && body.create_user
+      ? new Response('{"error_code":"over_sms_send_rate_limit"}', { status: 429 })
+      : auth(body)
+  );
+  const results = [];
+  for (const phone of [MEMBER, UNKNOWN]) {
+    await answer(t, { phone, create_user: false });
+    results.push(await answer(t, { phone, create_user: true }));
+  }
+  assertEquals(results[0], results[1]);
+  assertEquals([results[0].status, results[0].text], [200, "{}"]);
+  // Nobody's code is held back: Auth is still asked.
+  assertEquals(t.sent.map((s) => s.body.create_user), [false, true, false, true]);
+});
+
+Deno.test("the member app gets Auth's own answers", async () => {
+  const refusal = () =>
+    new Response('{"error_code":"over_sms_send_rate_limit"}', {
+      status: 429,
+      headers: {
+        "content-type": "application/json",
+        "retry-after": "29",
+        "x-sb-error-code": "over_sms_send_rate_limit",
+        "set-cookie": "a=b",
+      },
+    });
+  const t = fake(refusal);
+  const res = await handleOtp(
+    post(
+      { phone: "+91 98765 43210", data: {}, create_user: true, channel: "sms" },
+      { "x-mila-client-ip": "203.0.113.9", "x-forwarded-for": "203.0.113.9,10.0.0.2", cookie: "c" },
+    ),
+    t.deps,
+  );
+  assertEquals(res.status, 429);
+  assertEquals(await res.json(), { error_code: "over_sms_send_rate_limit" });
+  assertEquals(res.headers.get("retry-after"), "29");
+  assertEquals(res.headers.get("x-sb-error-code"), "over_sms_send_rate_limit");
+  assertEquals(res.headers.get("set-cookie"), null);
+  assertEquals(t.pending.length, 0);
+  assertEquals(t.sent[0].body, { phone: MEMBER, data: {}, create_user: true, channel: "sms" });
+  assertEquals(t.sent[0].headers.get("x-mila-client-ip"), "203.0.113.9");
+  assertEquals(t.sent[0].headers.get("x-forwarded-for"), "203.0.113.9,10.0.0.2");
+  assertEquals(t.sent[0].headers.get("cookie"), null);
+});
+
+Deno.test("by email nothing is said either way", async () => {
+  const refused = () => new Response('{"error_code":"signup_disabled"}', { status: 403 });
+  for (const create_user of [true, false, undefined]) {
+    const t = fake(refused);
+    const res = await handleOtp(
+      post({ email: "a@example.test", create_user }, {}, "?redirect_to=https%3A%2F%2Fx.test%2F"),
+      t.deps,
+    );
+    assertEquals([res.status, await res.text()], [200, "{}"]);
+    assertEquals(t.sent[0].url, "http://gateway/auth/v1/otp?redirect_to=https%3A%2F%2Fx.test%2F");
+    assertEquals(t.marks.size, 0);
+  }
+});
+
+Deno.test("only the fields it knows go on, under exactly those names", async () => {
+  const t = fake();
+  await answer(t, {
+    phone: MEMBER,
+    create_user: false,
+    Create_User: true,
+    CREATE_USER: true,
+    x: 1,
+  });
+  assertEquals(t.sent[0].body, { phone: MEMBER, create_user: false });
+  for (
+    const body of [
+      { phone: MEMBER, create_user: "false" },
+      { phone: MEMBER, create_user: 0 },
+      { phone: MEMBER, email: "a@example.test" },
+      { phone: "12" },
+      { phone: [MEMBER] },
+      { phone: MEMBER, data: "x" },
+      {},
+      [MEMBER],
+      null,
+    ]
+  ) {
+    assertEquals((await answer(t, body)).status, 400, JSON.stringify(body));
+  }
+  assertEquals(t.sent.length, 1);
+});
+
+Deno.test("no database, no code; and nothing but POST", async () => {
+  const t = fake();
+  t.deps.mark = () => Promise.reject(new Error("database: down"));
+  t.deps.marked = () => Promise.reject(new Error("database: down"));
+  for (const create_user of [false, true]) {
+    assertEquals((await answer(t, { phone: MEMBER, create_user })).status, 503);
+  }
+  assertEquals(t.sent.length, 0);
+  const get = await handleOtp(new Request("http://fn/auth-otp"), t.deps);
+  assertEquals(get.status, 405);
+  const preflight = await handleOtp(
+    new Request("http://fn/auth-otp", { method: "OPTIONS" }),
+    t.deps,
+  );
+  assertEquals(preflight.status, 204);
+  assertEquals(preflight.headers.get("access-control-allow-origin"), "*");
+});

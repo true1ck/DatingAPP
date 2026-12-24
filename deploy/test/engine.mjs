@@ -52,8 +52,9 @@ const wasOpen = sql("select weekly_matching_open from public.cities where code =
 try {
   sql("update public.cities set weekly_matching_open = true where code = 'blr'");
   sql(`insert into public.staff_roles (user_id, role) values ('${created.body.id}', 'reviewer')`);
+  // Passwords are not taken at the proxy, so this account signs in on the test port.
   const signIn = await post(
-    env.SUPABASE_PUBLIC_URL,
+    "http://127.0.0.1:55421",
     "/auth/v1/token?grant_type=password",
     env.SUPABASE_PUBLISHABLE_KEY,
     { email, password },

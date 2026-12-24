@@ -19,6 +19,8 @@ export type FormState = {
   fields?: string[];
   /** Where to go to put it right, when that is another page. */
   link?: { href: string; label: string };
+  /** It worked: said above the form, which is then emptied. */
+  done?: string;
 };
 
 type Props = {
@@ -54,6 +56,7 @@ export function ActionForm({ action, children, className, summary, danger }: Pro
       form.current?.dispatchEvent(new CustomEvent("mila:refused", { bubbles: true }));
       alert.current?.focus();
     }
+    if (state.done) form.current?.reset();
   }, [state]);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -74,6 +77,11 @@ export function ActionForm({ action, children, className, summary, danger }: Pro
       aria-busy={pending || undefined}
       className={className}
     >
+      {state.done ? (
+        <p role="status" className="mb-4 border-y border-t-ink border-b-hairline py-3 text-sm">
+          {state.done}
+        </p>
+      ) : null}
       {state.error ? (
         <div
           ref={alert}

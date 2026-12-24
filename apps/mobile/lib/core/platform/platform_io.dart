@@ -361,6 +361,20 @@ final class RazorpaySheet implements PaymentSheet {
   }
 }
 
+/// A picked or captured picture's bytes. The plugin leaves it in a temporary
+/// file of its own, which goes once read: no copy of a face is left behind.
+Future<Uint8List> takeBytes(XFile file) async {
+  try {
+    return await file.readAsBytes();
+  } finally {
+    try {
+      await File(file.path).delete();
+    } on FileSystemException catch (error) {
+      logError('temporary picture kept', error);
+    }
+  }
+}
+
 SelfieCamera createSelfieCamera() => const SystemSelfieCamera();
 
 /// The system camera, front lens. The gallery is never offered.
@@ -375,7 +389,7 @@ final class SystemSelfieCamera implements SelfieCamera {
         preferredCameraDevice: CameraDevice.front,
         requestFullMetadata: false,
       );
-      return await file?.readAsBytes();
+      return file == null ? null : await takeBytes(file);
     } on Exception catch (error) {
       logError('camera unavailable', error);
       throw const CameraUnavailable();

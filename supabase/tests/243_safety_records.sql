@@ -142,9 +142,11 @@ select pg_temp.run('safety', format(
   'select public.admin_suspend(%L, ''Under review.'')', pg_temp.t('arun')));
 select is((select string_agg(channel || ':' || critical::text || ':' || route, ' ')
   from public.notifications where user_id = pg_temp.t('arun') and kind = 'account_suspended'),
-  'push:true:/you/help', 'they are told, and it can fall back to a text');
-select ok(exists (select 1 from public.notification_templates
-  where kind = 'account_suspended' and channel = 'sms'), 'the text exists');
+  'push:false:/you/help', 'they are told');
+select is((select count(*)::int from public.notifications
+   where user_id = pg_temp.t('arun') and channel = 'sms' and kind = 'action_needed'
+     and payload ->> 'dedupe' like 'account_suspended:%'), 1,
+  'and by text, since no phone of theirs takes push');
 select is(pg_temp.call('arun', 'select public.get_week_intros()')
   - 'intros' - 'next_drop_at' - 'last_drop' - 'matching_open' - 'reveal' - 'paused',
   '{"suspended": true, "on_hold": true}'::jsonb, 'the app is told which it is');
@@ -154,6 +156,9 @@ select is(pg_temp.told('arun', 'account_suspended'), 1, 'once');
 select pg_temp.run('safety', format(
   'select public.admin_unsuspend(%L, ''Nothing in it.'')', pg_temp.t('arun')));
 select is(pg_temp.told('arun', 'account_restored'), 1, 'and told when it is lifted');
+select is((select count(*)::int from public.notifications
+   where user_id = pg_temp.t('arun') and channel = 'sms' and kind = 'action_needed'
+     and payload ->> 'dedupe' like 'account_restored:%'), 1, 'and by text too');
 
 -- On hold for an open report, not suspended.
 insert into public.reports (reporter_id, reported_id, context_type, category, priority,

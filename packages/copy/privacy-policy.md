@@ -45,6 +45,8 @@ matching. Saying no changes nothing about your introductions.
 
 - **Members** see your profile only if we introduce you, or you meet through an event: first name,
   age, area, photos, prompts and the basics you added. Never your number, surname or date of birth.
+- **The café where your date is booked** is told both first names and the time, so that it can hold
+  a table. Nothing else about you.
 - **Event hosts** see the first name and initial of their guests, whether they are verified and
   whether they have checked in. Never a phone number.
 - **Our staff** see what their job needs. Their actions are recorded.

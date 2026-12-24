@@ -24,6 +24,7 @@ import { supabaseEnv } from "@/lib/env";
 import { rpcCode } from "@/lib/errors";
 import { formatDate, weekdayName } from "@/lib/format";
 import { ownerOnly } from "@/lib/roles";
+import type { AdminPartner } from "@/lib/rpc/partners";
 import type { AdminSlot, AdminVenue } from "@/lib/rpc/venues";
 import { createClient } from "@/lib/supabase/server";
 import { addTimes, cancelTime } from "../actions";
@@ -329,13 +330,15 @@ export default async function VenuePage({
   await requireStaff(ownerOnly);
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
-  const [listed, cities, areas] = await Promise.all([
+  const [listed, cities, areas, partners] = await Promise.all([
     supabase.rpc("admin_venues"),
     supabase.from("cities").select("code, name, weekly_matching_open").order("code"),
     supabase.from("areas").select("id, city_code, name").order("name"),
+    supabase.rpc("admin_partners"),
   ]);
   if (listed.error) return <ErrorNotice>{venueError(rpcCode(listed.error))}</ErrorNotice>;
   if (cities.error) throw new Error(`could not list cities: ${cities.error.code}`);
+  if (partners.error) throw new Error(`could not list partners: ${partners.error.code}`);
   if (areas.error) throw new Error(`could not list areas: ${areas.error.code}`);
 
   const venues = listed.data as unknown as AdminVenue[];
@@ -430,7 +433,13 @@ export default async function VenuePage({
         <h2 id="details" className={heading}>
           Café details
         </h2>
-        <VenueForm venue={venue} cities={cities.data} areas={areas.data} photo={photo} />
+        <VenueForm
+          venue={venue}
+          cities={cities.data}
+          areas={areas.data}
+          partners={partners.data as unknown as AdminPartner[]}
+          photo={photo}
+        />
       </section>
 
       <Travel areas={areas.data} minutes={travel.data} />

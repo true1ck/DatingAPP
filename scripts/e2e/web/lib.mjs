@@ -79,7 +79,7 @@ export async function linkFromNewestMail() {
     const [mail] = await mails();
     if (mail) {
       const full = await (await fetch(`${mailpit}/api/v1/message/${mail.ID}`)).json();
-      return full.Text.match(/https?:\/\/\S*\/auth\/v1\/verify\?[^\s)]+/)[0];
+      return full.Text.match(/https?:\/\/\S*\/auth\/confirm\?token_hash=[^\s)\]]+/)[0];
     }
     await sleep(500);
   }

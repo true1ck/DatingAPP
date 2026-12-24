@@ -706,22 +706,15 @@ $function$;
 ---------------------------------------------------------------------------
 -- Suspending an account, and lifting it, says so
 ---------------------------------------------------------------------------
--- Critical, so that it can't be switched off and goes by text when no push
--- gets through.
-insert into public.notification_templates (kind, channel, title, body, route, category, critical)
-values
+-- In the general category, so it can't be switched off.
+insert into public.notification_templates (kind, channel, title, body, route, category) values
   ('account_suspended', 'push', 'Your account is suspended',
    'Chats, bookings and introductions are off while we look into a concern. If we cancel a date '
    || 'you paid for, you get all of it back. To appeal, write to us under Help.',
-   '/you/help', 'general', true),
-  ('account_suspended', 'sms', 'Mila',
-   'Mila: your account is suspended. Open Mila to read what this means and how to appeal.',
-   '/you/help', 'general', true),
+   '/you/help', 'general'),
   ('account_restored', 'push', 'Your account is active again',
    'The suspension is lifted. A date that was cancelled stays cancelled.',
-   '/intros', 'general', true),
-  ('account_restored', 'sms', 'Mila', 'Mila: your account is active again. Open Mila to carry on.',
-   '/intros', 'general', true);
+   '/intros', 'general');
 
 -- Whatever set or cleared it. A closed account hears nothing from here.
 create function public.profiles_tell_suspension() returns trigger

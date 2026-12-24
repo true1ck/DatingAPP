@@ -1263,14 +1263,14 @@ isOneToOne: true
                   ]
                 },"notifications": {
                   Row: {
-                    "attempts": number,"body": string | null,"channel": Database["public"]['Enums']["notif_channel"],"claimed_at": string | null,"critical": boolean,"dedupe_key": string | null,"error": string | null,"fallback_sent_at": string | null,"id": string,"kind": string,"next_attempt_at": string | null,"payload": NonNullable<Json>,"read_at": string | null,"route": string | null,"scheduled_for": string,"sent_at": string | null,"title": string | null,"user_id": string | null
+                    "attempts": number,"body": string | null,"channel": Database["public"]['Enums']["notif_channel"],"claimed_at": string | null,"critical": boolean,"dedupe_key": string | null,"error": string | null,"fallback_sent_at": string | null,"id": string,"kind": string,"listed_at": string | null,"next_attempt_at": string | null,"payload": NonNullable<Json>,"read_at": string | null,"route": string | null,"scheduled_for": string,"sent_at": string | null,"title": string | null,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"body"?: string | null,"channel": Database["public"]['Enums']["notif_channel"],"claimed_at"?: string | null,"critical"?: boolean,"dedupe_key"?: string | null,"error"?: string | null,"fallback_sent_at"?: string | null,"id"?: string,"kind": string,"next_attempt_at"?: string | null,"payload": NonNullable<Json>,"read_at"?: string | null,"route"?: string | null,"scheduled_for"?: string,"sent_at"?: string | null,"title"?: string | null,"user_id"?: string | null
+                    "attempts"?: number,"body"?: string | null,"channel": Database["public"]['Enums']["notif_channel"],"claimed_at"?: string | null,"critical"?: boolean,"dedupe_key"?: string | null,"error"?: string | null,"fallback_sent_at"?: string | null,"id"?: string,"kind": string,"listed_at"?: string | null,"next_attempt_at"?: string | null,"payload": NonNullable<Json>,"read_at"?: string | null,"route"?: string | null,"scheduled_for"?: string,"sent_at"?: string | null,"title"?: string | null,"user_id"?: string | null
                   }
                   Update: {
-                    "attempts"?: number,"body"?: string | null,"channel"?: Database["public"]['Enums']["notif_channel"],"claimed_at"?: string | null,"critical"?: boolean,"dedupe_key"?: string | null,"error"?: string | null,"fallback_sent_at"?: string | null,"id"?: string,"kind"?: string,"next_attempt_at"?: string | null,"payload"?: NonNullable<Json>,"read_at"?: string | null,"route"?: string | null,"scheduled_for"?: string,"sent_at"?: string | null,"title"?: string | null,"user_id"?: string | null
+                    "attempts"?: number,"body"?: string | null,"channel"?: Database["public"]['Enums']["notif_channel"],"claimed_at"?: string | null,"critical"?: boolean,"dedupe_key"?: string | null,"error"?: string | null,"fallback_sent_at"?: string | null,"id"?: string,"kind"?: string,"listed_at"?: string | null,"next_attempt_at"?: string | null,"payload"?: NonNullable<Json>,"read_at"?: string | null,"route"?: string | null,"scheduled_for"?: string,"sent_at"?: string | null,"title"?: string | null,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1365,14 +1365,14 @@ isOneToOne: false
                   ]
                 },"partner_codes": {
                   Row: {
-                    "code": string,"created_at": string,"event_id": string | null,"is_active": boolean,"max_uses": number | null,"partner_id": string,"uses": number
+                    "code": string,"created_at": string,"event_id": string | null,"is_active": boolean,"label": string | null,"max_uses": number | null,"partner_id": string,"switched_off_at": string | null,"uses": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "code": string,"created_at"?: string,"event_id"?: string | null,"is_active"?: boolean,"max_uses"?: number | null,"partner_id": string,"uses"?: number
+                    "code": string,"created_at"?: string,"event_id"?: string | null,"is_active"?: boolean,"label"?: string | null,"max_uses"?: number | null,"partner_id": string,"switched_off_at"?: string | null,"uses"?: number
                   }
                   Update: {
-                    "code"?: string,"created_at"?: string,"event_id"?: string | null,"is_active"?: boolean,"max_uses"?: number | null,"partner_id"?: string,"uses"?: number
+                    "code"?: string,"created_at"?: string,"event_id"?: string | null,"is_active"?: boolean,"label"?: string | null,"max_uses"?: number | null,"partner_id"?: string,"switched_off_at"?: string | null,"uses"?: number
                   }
                   Relationships: [
                     {
@@ -2059,6 +2059,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"venue_contacts": {
+                  Row: {
+                    "contact_email": string | null,"contact_name": string | null,"contact_phone": string | null,"venue_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contact_email"?: string | null,"contact_name"?: string | null,"contact_phone"?: string | null,"venue_id": string
+                  }
+                  Update: {
+                    "contact_email"?: string | null,"contact_name"?: string | null,"contact_phone"?: string | null,"venue_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "venue_contacts_venue_id_fkey"
+      columns: ["venue_id"]
+isOneToOne: true
+      referencedRelation: "venues"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"venue_slots": {
                   Row: {
                     "booked": number,"cancelled_at": string | null,"capacity": number,"duration_min": number,"id": string,"starts_at": string,"venue_id": string
@@ -2580,6 +2600,12 @@ isOneToOne: false
 "book_paid_date":
 { Args: { "p_payment_id": string }; Returns: string
                            },
+"cafe_addresses":
+{ Args: { "p_venue_id": string }; Returns: string[]
+                           },
+"cafe_when":
+{ Args: { "p_at": string }; Returns: string
+                           },
 "caller_is_open":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -2711,6 +2737,9 @@ isOneToOne: false
                            },
 "consume_rate_limit":
 { Args: { "p_bucket": string,"p_limit": number,"p_user_id": string,"p_window_seconds": number }; Returns: boolean
+                           },
+"contact_detail_in":
+{ Args: { "p_text": string }; Returns: string
                            },
 "contact_ended_by":
 { Args: { "p_about": string,"p_by": string }; Returns: boolean
@@ -3130,6 +3159,9 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"new_ticket_code":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "next_drop_at":
 { Args: { "p_now"?: string }; Returns: string
                            },
@@ -3187,15 +3219,21 @@ isOneToOne: false
 { Args: { "event_id": string,"guest_ref": string }; Returns: Json
                            },
 "partner_code_create":
-{ Args: { "code"?: string,"event_id"?: string,"max_uses"?: number }; Returns: Json
+{ Args: { "code"?: string,"event_id"?: string,"label"?: string,"max_uses"?: number }; Returns: Json
                            },
 "partner_code_json":
 { Args: { "p_code": string }; Returns: Json
+                           },
+"partner_code_set_active":
+{ Args: { "active": boolean,"code": string }; Returns: Json
                            },
 "partner_codes_list":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "partner_dashboard":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"partner_dates":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "partner_event_cancel":
@@ -3227,6 +3265,9 @@ isOneToOne: false
                            },
 "partner_ledger_list":
 { Args: { "month"?: string }; Returns: Json
+                           },
+"partner_slot_cancel":
+{ Args: { "reason": string,"slot_id": string }; Returns: Json
                            },
 "payment_remaining":
 { Args: { "p_payment_id": string }; Returns: number
@@ -3571,11 +3612,17 @@ isOneToOne: false
 "support_thread":
 { Args: { "p_request_id": string }; Returns: Json
                            },
+"tell_cafe":
+{ Args: { "p_kind": string,"p_slot_id": string,"p_who": string }; Returns: undefined
+                           },
 "tell_date":
 { Args: { "p_channel"?: Database["public"]['Enums']["notif_channel"],"p_date_id": string,"p_dedupe": string,"p_kind": string,"p_urgent"?: boolean,"p_user_id": string }; Returns: undefined
                            },
 "tell_reporter":
 { Args: { "p_report": Omit<Database["public"]['Tables']["reports"]['Row'], Database["public"]['Tables']["reports"]['ComputedFields']>,"p_text": string }; Returns: undefined
+                           },
+"text_kind":
+{ Args: { "p_kind": string }; Returns: string
                            },
 "travel_minutes":
 { Args: { "p_from": string,"p_to": string }; Returns: number
@@ -3609,6 +3656,9 @@ isOneToOne: false
                            },
 "week_load":
 { Args: { "p_user_id": string,"p_week_start": string }; Returns: number
+                           },
+"withdraw_slot":
+{ Args: { "p_slot_id": string }; Returns: number
                            },
 "without_payer":
 { Args: { "p_value": Json }; Returns: Json

@@ -12,6 +12,7 @@ import {
   mails,
   proposedPair,
   psql,
+  signInWithLink,
   sleep,
   submittedProfile,
   web,
@@ -122,7 +123,12 @@ try {
 
   const known = await ask("staff@e2e.test");
   check("the page answers both the same way", known === unknown, { unknown, known });
-  await page.goto(await linkFromNewestMail());
+  const press = async (target, link) => {
+    await target.goto(link);
+    await target.getByRole("button", { name: "Sign in" }).click();
+    await target.waitForURL((url) => !url.pathname.startsWith("/auth/") && url.pathname !== "/home");
+  };
+  await press(page, await linkFromNewestMail());
   check("the link signs staff in to /admin", path() === "/admin", path());
   await reviewAProfile(page, path);
   await reviewAMatch(page);
@@ -156,10 +162,21 @@ try {
         insert into public.partner_users (user_id, partner_id) select '${hostId}', id from p`);
   await clearMail();
   await ask("host@e2e.test");
-  await page.goto(await linkFromNewestMail());
+  // Asked for on the laptop, read and opened on the phone.
+  const phone = await (await browser.newContext()).newPage();
+  const onPhone = () => new URL(phone.url()).pathname;
+  await press(phone, await linkFromNewestMail());
+  check("a mailed link works on a device that didn't ask for it", onPhone() === "/partner", onPhone());
+
+  await signInWithLink(page, "host@e2e.test");
+  await page.goto(`${web}/partner`);
   check("a partner lands on /partner", path() === "/partner", path());
   await page.goto(`${web}/admin`);
   check("a partner cannot open /admin", path() === "/no-access", path());
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.waitForURL(/login/);
+  await phone.reload();
+  check("signing out on one device leaves the other signed in", onPhone() === "/partner", onPhone());
 } finally {
   await browser.close();
   cleanUp(PHONES);

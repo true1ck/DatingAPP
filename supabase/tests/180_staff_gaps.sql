@@ -619,14 +619,24 @@ select throws_ok('select public.admin_restricted_members()', '42501', null,
 select throws_ok('select public.admin_events()', '42501', null, 'no event lists');
 select throws_ok('select public.partner_check_in_guest(gen_random_uuid(), ''x'')', '42501',
   null, 'no door');
--- The event code lookup says which event, and nothing else new.
+-- The event code lookup says whose it is and what the poster would say.
 select tests.as_postgres();
 insert into public.partner_codes (code, partner_id, event_id)
 values ('GAPEVENT', pg_temp.t('partner'), pg_temp.t('run'));
 select tests.anonymous();
 select is((select array_agg(k order by k)
            from jsonb_object_keys(public.check_code('GAPEVENT')) k),
-  array['city_code', 'event_id', 'kind'], 'an invite link names its event, and only that');
+  array['city_code', 'event', 'event_id', 'host', 'kind'],
+  'an event link names its host and its event');
+select ok((select array_agg(k) from jsonb_object_keys(public.check_code('GAPEVENT') -> 'event') k)
+  <@ array['area', 'starts_at', 'title', 'venue'], 'and of the event only name, time and place');
+select tests.as_postgres();
+update public.events set cancelled_at = now() where id = pg_temp.t('run');
+select tests.anonymous();
+select ok(not public.check_code('GAPEVENT') ? 'event', 'a cancelled event is not advertised');
+select tests.as_postgres();
+update public.events set cancelled_at = null where id = pg_temp.t('run');
+select tests.anonymous();
 select set_config('t.seen', public.check_code('GAPEVENT') ->> 'event_id', true);
 select tests.as_postgres();
 select is(current_setting('t.seen'), pg_temp.t('run')::text, 'the right one');

@@ -17,6 +17,8 @@ on:
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/prod-stack.yml"
+      # deploy/test/check.sh checks it.
+      - ".github/workflows/mobile-release.yml"
   pull_request:
     paths: *paths
 

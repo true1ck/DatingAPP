@@ -9,11 +9,13 @@ type Props = {
   /** Who is using it, shown under the wordmark. */
   subtitle: string;
   items: readonly { href: string; label: string }[];
+  /** Under every page: where to turn for help. */
+  footer?: ReactNode;
   children: ReactNode;
 };
 
 /** A 224px sidebar beside the page; a bar with a menu below 900px. */
-export function AppShell({ product, subtitle, items, children }: Props) {
+export function AppShell({ product, subtitle, items, footer, children }: Props) {
   const links = (
     <ul className="space-y-0.5">
       {items.map((item) => (
@@ -58,6 +60,9 @@ export function AppShell({ product, subtitle, items, children }: Props) {
 
       <main id="main" className="min-w-0 px-4 py-6 wide:px-6 side:px-9 side:py-8">
         {children}
+        {footer ? (
+          <footer className="mt-12 border-t border-hairline pt-4 text-sm print:hidden">{footer}</footer>
+        ) : null}
       </main>
     </div>
   );

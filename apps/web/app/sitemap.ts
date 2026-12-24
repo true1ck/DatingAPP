@@ -7,6 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     "",
     "/download",
+    "/cafes",
     "/safety",
     "/child-safety",
     "/community-rules",

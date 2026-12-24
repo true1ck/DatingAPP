@@ -98,7 +98,7 @@ export default async function EarningsPage({ searchParams }: PageProps<"/partner
         )}
       </section>
       <p className="max-w-prose text-xs text-ink2">
-        A refunded date pass takes its share back. Ask us if a transfer and this page don&apos;t
+        A refunded date pass takes its share back. Write to us (below) if a transfer and this page don&apos;t
         agree.
       </p>
     </div>

@@ -64,6 +64,6 @@ npm run e2e:matching     # from the repository root, against the local stack
 Dependencies are pinned in the two lock files. After editing `pyproject.toml`:
 
 ```sh
-uv pip compile pyproject.toml --python-version 3.12 -o requirements.lock
-uv pip compile pyproject.toml --python-version 3.12 --extra dev -c requirements.lock -o requirements-dev.lock
+uv pip compile pyproject.toml --python-version 3.12 --generate-hashes -o requirements.lock
+uv pip compile pyproject.toml --python-version 3.12 --extra dev -c requirements.lock --generate-hashes -o requirements-dev.lock
 ```

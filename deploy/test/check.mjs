@@ -76,6 +76,12 @@ const closed = [
   "GET /storage/v1/object/%2e%2e/%2e%2e/auth/v1/admin/users", "GET /storage/v1/object/..%2fbucket",
   "GET //rest/v1/", "POST /functions/v1/healthz/../purge-files",
   "GET /storage/v1/render/image/../../../auth/v1/admin/users",
+  // Members sign in by code and change nothing about the account from outside.
+  "POST /auth/v1/token?grant_type=password", "POST /auth/v1/token",
+  "POST /auth/v1/token?grant_type=password&grant_type=refresh_token", "PUT /auth/v1/user",
+  // Links are signed one way only, and reached through no other address.
+  "POST /storage/v1/render/image/sign/photos/x.jpg", "POST /functions/v1/storage-sign",
+  "POST /functions/v1/auth-otp",
 ];
 const open = [];
 for (const entry of closed) {
@@ -155,6 +161,20 @@ try {
     url: signed.body?.signedURL?.split("?")[0],
     status: link.status,
   });
+  const hour = await call(`/storage/v1/object/sign/photos`, {
+    token: session,
+    body: { expiresIn: 3600, paths: [name] },
+  });
+  check("links for an hour are signed", !!hour.body?.[0]?.signedURL, hour.body);
+  const longer = [];
+  for (const expiresIn of [3601, 315360000, "315360000"]) {
+    const answer = await call(`/storage/v1/object/sign/photos/${name}`, {
+      token: session,
+      body: { expiresIn },
+    });
+    if (answer.status !== 400 || answer.body?.signedURL) longer.push([expiresIn, answer.status]);
+  }
+  check("no link lasts more than an hour", longer.length === 0, longer);
   const removed = await call(`/storage/v1/object/photos/${name}`, { token: session, method: "DELETE" });
   check("a member deletes their upload", removed.status === 200, removed.body);
 
@@ -189,6 +209,24 @@ try {
 
   const out = await call("/auth/v1/logout", { token: session });
   check("signing out works", out.status === 204, out.body);
+
+  // Asked without wanting an account, a number with one and a number without
+  // one are answered alike, the first time and after. Neither is then held
+  // back from asking for its code.
+  const absent = `+9197${String(randomInt(1e8)).padStart(8, "0")}`;
+  const answers = [];
+  for (const create_user of [false, false, true]) {
+    for (const number of [phone, absent]) {
+      const answer = await call("/auth/v1/otp", { body: { phone: number, create_user } });
+      answers.push(`${create_user} ${answer.status} ${answer.bytes}`);
+    }
+  }
+  check(
+    "a code request says nothing about who has an account",
+    answers.every((answer, i) => answer === answers[i - (i % 2)]) && answers[0] === "false 200 {}" &&
+      answers[4] === "true 200 {}",
+    answers,
+  );
 } finally {
   if (userId) {
     execFileSync("docker", [

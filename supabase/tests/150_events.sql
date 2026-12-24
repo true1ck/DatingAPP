@@ -337,7 +337,7 @@ select pg_temp.denied('asha', $$ select public.promote_waitlist(gen_random_uuid(
 ---------------------------------------------------------------------------
 select pg_temp.event('mixer', 'partner', 4, '5 days', 0.5);
 select is(pg_temp.rsvp('ravi', 'mixer') #>> '{my_rsvp,status}', 'going', 'the first man');
-select is(length(pg_temp.ticket('ravi', 'mixer')), 12, 'has a ticket');
+select matches(pg_temp.ticket('ravi', 'mixer'), '^[2-9A-HJ-NP-Z]{6}$', 'has a short ticket code');
 select is(pg_temp.rsvp('ravi', 'mixer') #>> '{my_rsvp,ticket_code}',
   pg_temp.ticket('ravi', 'mixer'), 'asking again changes nothing');
 select is(pg_temp.rsvp('sam', 'mixer') #>> '{my_rsvp,status}', 'going', 'the second man');
@@ -699,7 +699,7 @@ select pg_temp.refused('rival', $$ select public.partner_code_create('RUNCLUB') 
 select pg_temp.refused('rival', $$ select public.partner_code_create('no') $$,
   'invalid_code', 'too short');
 select pg_temp.refused('rival', format('select public.partner_code_create(null, %L)',
-  pg_temp.t('night')), 'invalid_code', 'not for another host''s event');
+  pg_temp.t('night')), 'invalid_event', 'not for another host''s event');
 select is(jsonb_array_length(pg_temp.call('rival', 'select public.partner_codes_list()')), 0,
   'nor their codes');
 

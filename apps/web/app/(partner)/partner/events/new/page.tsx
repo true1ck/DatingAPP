@@ -5,12 +5,14 @@ import { EventForm } from "@/components/event-form";
 import { PageHead } from "@/components/page-head";
 import { requirePartner } from "@/lib/auth";
 import { getVenues } from "@/lib/partner/data";
+import { DEFAULT_MIN_AGE } from "@/lib/partner/events";
+import { getPublicConfig } from "@/lib/rpc/public";
 
 export const metadata: Metadata = { title: "New event" };
 
 export default async function NewEventPage() {
   await requirePartner();
-  const venues = await getVenues();
+  const [venues, config] = await Promise.all([getVenues(), getPublicConfig()]);
   return (
     <div className="space-y-6">
       <PageHead
@@ -25,7 +27,7 @@ export default async function NewEventPage() {
         We look at every event before members see it. You can save a draft and add the picture or
         café later.
       </p>
-      <EventForm venues={venues} />
+      <EventForm venues={venues} minAge={config?.min_join_age ?? DEFAULT_MIN_AGE} />
     </div>
   );
 }

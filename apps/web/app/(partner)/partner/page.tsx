@@ -7,13 +7,13 @@ import { EventList } from "@/components/event-list";
 import { Figures } from "@/components/figures";
 import { Empty } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
+import { QrCode } from "@/components/qr-code";
 import { Standing } from "@/components/standing";
 import { SubmitButton } from "@/components/submit-button";
 import { sharePercent } from "@/lib/admin/partners";
 import { requirePartner } from "@/lib/auth";
 import { getDashboard } from "@/lib/partner/data";
 import { paise } from "@/lib/partner/money";
-import { qrModules, qrPath, QUIET } from "@/lib/partner/qr";
 import type { Figures as Numbers } from "@/lib/rpc/partners";
 import { makeReferralCode } from "./codes/actions";
 
@@ -27,23 +27,6 @@ const figures = (numbers: Numbers) => [
   { value: numbers.passes, label: "date passes they paid for" },
   { value: paise(numbers.share_paise), label: "your share" },
 ];
-
-/** The link drawn as a QR code, for someone to scan from this screen. */
-function Qr({ url }: { url: string }) {
-  const modules = qrModules(url);
-  const side = modules.length + 2 * QUIET;
-  return (
-    <svg
-      viewBox={`0 0 ${side} ${side}`}
-      role="img"
-      aria-label="QR code of your link"
-      shapeRendering="crispEdges"
-      className="size-44 border border-hairline bg-paper fill-ink"
-    >
-      <path d={qrPath(modules)} />
-    </svg>
-  );
-}
 
 export default async function PartnerHome() {
   await requirePartner();
@@ -75,7 +58,11 @@ export default async function PartnerHome() {
         ) : null}
         {link ? (
           <div className="flex flex-col gap-4 wide:flex-row wide:items-start">
-            {link.url ? <Qr url={link.url} /> : null}
+            {link.url ? <QrCode
+              url={link.url}
+              label="QR code of your link"
+              className="size-44 border border-hairline"
+            /> : null}
             <div className="min-w-0 space-y-2">
               <p className="font-serif text-[32px] leading-none break-all">{link.code}</p>
               <p className="text-sm break-all">

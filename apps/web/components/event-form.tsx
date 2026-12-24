@@ -14,9 +14,12 @@ export function EventForm({
   event,
   venues,
   photo,
+  minAge,
 }: {
   event?: PartnerEvent;
   venues: { id: string; name: string }[];
+  /** The age people can join at: no event is for anyone younger. */
+  minAge: number;
   /** The public address of the picture it has now. */
   photo?: string | null;
 }) {
@@ -117,8 +120,8 @@ export function EventForm({
         </select>
         <p id="venue-help" className={help}>
           {venues.length === 0
-            ? "There are no cafés open in your city yet. Ask us to add yours; you can save a draft meanwhile."
-            : "Needed before you send it. Ask us if your café is missing."}
+            ? "There are no cafés open in your city yet. Write to us (below) to add yours; you can save a draft meanwhile."
+            : "Needed before you send it. Write to us (below) if your café is missing."}
         </p>
       </div>
 
@@ -146,7 +149,7 @@ export function EventForm({
             id="age_min"
             name="age_min"
             type="number"
-            min={18}
+            min={minAge}
             max={99}
             placeholder="Any"
             defaultValue={values.age_min}
@@ -161,7 +164,7 @@ export function EventForm({
             id="age_max"
             name="age_max"
             type="number"
-            min={18}
+            min={minAge}
             max={99}
             placeholder="Any"
             defaultValue={values.age_max}

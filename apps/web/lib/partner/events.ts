@@ -9,6 +9,8 @@ import type { Guest, PartnerEvent } from "../rpc/partners.ts";
 
 export const MAX_DAYS_AHEAD = 180;
 export const MAX_PRICE_RUPEES = 10_000;
+/** Used when the configured joining age can't be read. */
+export const DEFAULT_MIN_AGE = 21;
 
 // ---------------------------------------------------------------------------
 // The form
@@ -96,24 +98,28 @@ const INPUTS: Readonly<Record<string, string[]>> = {
   image_path: ["photo"],
 };
 
-const FIELD_HELP: Readonly<Record<string, string>> = {
+const fieldHelp = (minAge: number): Readonly<Record<string, string>> => ({
   title: "Title: 3 to 80 characters.",
   description: "Description: up to 2000 characters.",
   starts_at: `Date and start: in the future, at most ${MAX_DAYS_AHEAD} days from now.`,
   ends_at: "End: after the start, within 24 hours.",
   venue_id: "Café: pick one from the list.",
   capacity: "Places: 2 to 1000, and not fewer than are already going.",
-  age_min: "Youngest age: 18 to 99, or empty.",
-  age_max: "Oldest age: 18 to 99 and not under the youngest, or empty.",
-  target_women_share: "Share for women: 0 to 100 percent, or empty for no rule.",
-  price_paise: `Price: ₹0 to ₹${MAX_PRICE_RUPEES.toLocaleString("en-IN")}.`,
+  age_min: `Youngest age: ${minAge} to 99, or empty. Nobody under ${minAge} can join Mila.`,
+  age_max: `Oldest age: ${minAge} to 99 and not under the youngest, or empty.`,
+  target_women_share: "Share for women: a number from 0 to 100, or empty for no rule.",
+  price_paise: `Price: rupees from 0 to ${MAX_PRICE_RUPEES.toLocaleString("en-IN")}, or empty if it's free.`,
   image_path: "Picture: a JPEG, PNG or WebP file under 8 MB.",
-};
+});
 
-export function eventProblems(fields: string[]): { problems: string[]; inputs: string[] } {
+export function eventProblems(
+  fields: string[],
+  minAge: number = DEFAULT_MIN_AGE,
+): { problems: string[]; inputs: string[] } {
   const unique = [...new Set(fields)];
+  const help = fieldHelp(minAge);
   return {
-    problems: unique.map((f) => (Object.hasOwn(FIELD_HELP, f) ? FIELD_HELP[f]! : f)),
+    problems: unique.map((f) => (Object.hasOwn(help, f) ? help[f]! : f)),
     inputs: unique.flatMap((f) => (Object.hasOwn(INPUTS, f) ? INPUTS[f]! : [f])),
   };
 }
@@ -122,6 +128,20 @@ const read = (data: FormData, name: string) => String(data.get(name) ?? "").trim
 
 const whole = (value: string) => (/^\d{1,5}$/.test(value) ? Number(value) : NaN);
 
+/** "₹1,500", "Rs. 200", "200/-" and "free", as prices are written here, in plain digits. */
+export function plainRupees(text: string): string {
+  const bare = text
+    .replace(/^(₹|rs\.?|inr)\s*/i, "")
+    .replace(/\s*(\/-|\/=|rupees)$/i, "")
+    .trim();
+  if (/^free$/i.test(bare)) return "0";
+  // Commas only where they group digits: "1,000" and "1,00,000", never "1,5".
+  return /^\d{1,3}(,\d{2,3})*,\d{3}(\.\d+)?$/.test(bare) ? bare.replaceAll(",", "") : bare;
+}
+
+/** "50%" and "50 percent" are 50. */
+export const plainPercent = (text: string): string => text.replace(/\s*(%|percent)$/i, "");
+
 /**
  * The keys `partner_event_save` takes, from the form. `wrong` names the database
  * fields that can already be told apart as wrong. An end that isn't after the
@@ -129,7 +149,11 @@ const whole = (value: string) => (/^\d{1,5}$/.test(value) ? Number(value) : NaN)
  */
 export function eventFromForm(
   data: FormData,
-  { submit, now = new Date() }: { submit: boolean; now?: Date },
+  {
+    submit,
+    now = new Date(),
+    minAge = DEFAULT_MIN_AGE,
+  }: { submit: boolean; now?: Date; minAge?: number },
 ): { event: Record<string, string | number | null>; wrong: string[] } {
   const wrong: string[] = [];
   const title = read(data, "title");
@@ -164,14 +188,14 @@ export function eventFromForm(
     const text = read(data, name);
     if (!text) return null;
     const value = whole(text);
-    if (!(value >= 18 && value <= 99)) wrong.push(name);
+    if (!(value >= minAge && value <= 99)) wrong.push(name);
     return value;
   };
   const ageMin = age("age_min");
   const ageMax = age("age_max");
   if (ageMin !== null && ageMax !== null && ageMax < ageMin) wrong.push("age_max");
 
-  const percent = read(data, "women_share");
+  const percent = plainPercent(read(data, "women_share"));
   let share: number | null = null;
   if (percent) {
     if (/^\d{1,3}(\.\d)?$/.test(percent) && Number(percent) <= 100) {
@@ -181,7 +205,7 @@ export function eventFromForm(
     }
   }
 
-  const rupeesText = read(data, "price") || "0";
+  const rupeesText = plainRupees(read(data, "price")) || "0";
   let price = 0;
   if (/^\d{1,5}(\.\d{1,2})?$/.test(rupeesText) && Number(rupeesText) <= MAX_PRICE_RUPEES) {
     price = Math.round(Number(rupeesText) * 100);
@@ -387,7 +411,8 @@ export function partnerEventError(code: unknown): string | null {
 const notices: Record<string, string> = {
   draft: "Saved as a draft. Members can't see it until you send it and we approve it.",
   submitted: "Sent for approval. We look at it before members see it.",
-  cancelled: "Event cancelled. Guests have been told and its codes have stopped working.",
+  cancelled:
+    "Event cancelled and its invite links stopped. Guests are being sent a notification, or a text if that can't reach them.",
   applied: "Saved. Nothing is waiting for approval: members see the event as shown here.",
   change_saved: "Change saved but not sent. Members see the event as it was.",
   change_sent: "Change sent for approval. Members see the event as it was until we approve it.",
