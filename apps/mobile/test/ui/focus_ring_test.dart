@@ -61,6 +61,35 @@ void main() {
     expect(_ring, findsNothing);
   });
 
+  testWidgets('focus that a touch left behind draws no outline', (
+    tester,
+  ) async {
+    await pumpUi(
+      tester,
+      MilaScaffold(
+        body: Column(
+          children: [
+            MilaButton(label: 'Back', onPressed: () {}),
+            MilaButton(
+              label: 'Check again',
+              variant: MilaButtonVariant.text,
+              onPressed: () {},
+            ),
+            YesButton(label: 'Send yes', onPressed: () {}),
+          ],
+        ),
+      ),
+    );
+    final buttons = tester.widgetList<ButtonStyleButton>(
+      find.byWidgetPredicate((w) => w is ButtonStyleButton),
+    );
+    expect(buttons, hasLength(3));
+    for (final button in buttons) {
+      final side = button.style!.side!;
+      expect(side.resolve({WidgetState.focused}), side.resolve({}));
+    }
+  });
+
   testWidgets('a screen reader is told which tab the keyboard is on', (
     tester,
   ) async {

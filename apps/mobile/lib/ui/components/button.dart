@@ -116,13 +116,14 @@ class MilaButton extends StatelessWidget {
             ? foreground.withValues(alpha: 0.10)
             : null,
       ),
-      side: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.focused)) {
-          return BorderSide(color: colors.accent, width: 2);
-        }
-        if (edge == null) return BorderSide.none;
-        return BorderSide(color: faded ? colors.ink3 : edge);
-      }),
+      // No outline of its own for focus, which a touch can leave behind and
+      // would read as an error or a choice made. `FocusRing` marks where the
+      // keyboard is.
+      side: WidgetStatePropertyAll(
+        edge == null
+            ? BorderSide.none
+            : BorderSide(color: faded ? colors.ink3 : edge),
+      ),
     );
     // A text button placed inline keeps its text aligned with the column.
     if (_isText && !expand) {

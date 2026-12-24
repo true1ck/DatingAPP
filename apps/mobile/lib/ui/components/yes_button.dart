@@ -54,11 +54,8 @@ class YesButton extends StatelessWidget {
             EdgeInsets.symmetric(horizontal: 26, vertical: 10),
           ),
           shape: const WidgetStatePropertyAll(StadiumBorder()),
-          side: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.focused)
-                ? BorderSide(color: colors.ink, width: 2)
-                : BorderSide.none,
-          ),
+          // `FocusRing` marks where the keyboard is.
+          side: const WidgetStatePropertyAll(BorderSide.none),
         ),
         child: loading
             ? Stack(
