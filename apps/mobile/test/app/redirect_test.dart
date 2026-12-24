@@ -282,6 +282,25 @@ void main() {
     );
   });
 
+  test('a reload part of the way through signing up stays there', () {
+    for (final path in ['/consent', '/auth/phone', '/auth/otp']) {
+      final loading = redirect(
+        gate: AppGate.loading,
+        session: out,
+        uri: Uri.parse(path),
+      );
+      expect(loading, (to: '/loading', remember: path));
+      expect(_go(out, '/loading', remembered: loading.remember), path);
+    }
+    // Not once signed in: there is nothing to come back to.
+    final signedIn = redirect(
+      gate: AppGate.loading,
+      session: member,
+      uri: Uri.parse('/auth/otp'),
+    );
+    expect(signedIn.remember, isNull);
+  });
+
   test('a link that a member cannot open is dropped', () {
     final step = redirect(
       gate: AppGate.open,

@@ -14,6 +14,7 @@ import 'package:mila/core/clock.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/connectivity.dart';
 import 'package:mila/core/env.dart';
+import 'package:mila/core/kept.dart';
 import 'package:mila/core/photo_urls.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/retry.dart';
@@ -145,10 +146,11 @@ final class TestApp {
   /// Starts the app, as a cold start would.
   Future<void> pump(WidgetTester tester, {Device? on}) async {
     useDevice(tester, on ?? Devices.phone);
+    final kept = await readKept(secure);
     await tester.pumpWidget(
       ProviderScope(
         retry: providerRetry,
-        overrides: overrides,
+        overrides: [...overrides, keptProvider.overrideWithValue(kept)],
         child: const MilaApp(),
       ),
     );

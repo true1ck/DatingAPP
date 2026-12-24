@@ -52,7 +52,8 @@ void main() {
       await tapOn(tester, find.text(label));
       expect(app.location, path);
       final pending = _providers(tester).read(pendingSignupProvider);
-      expect(pending.code, isNull);
+      // Someone who turns out to be new keeps the invite they gave.
+      expect(pending.code, path == '/auth/phone' ? 'OLD' : isNull);
       expect(pending.noticeVersion, isNull);
     });
   }

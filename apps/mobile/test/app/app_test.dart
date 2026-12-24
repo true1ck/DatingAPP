@@ -312,6 +312,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Read it on the web'));
     expect(app.hosted.opened.single.toString(), 'https://site.test/privacy');
+    // Beside the app, so that what was typed while signing up is still there.
+    expect(app.hosted.beside, app.hosted.opened);
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();

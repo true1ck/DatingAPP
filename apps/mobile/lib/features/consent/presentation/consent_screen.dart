@@ -77,6 +77,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
           .read(consentRepositoryProvider)
           .accept(noticeVersion: version, purposes: {..._chosen});
       ref.read(signupErrorProvider.notifier).report(null);
+      await ref.read(sessionProvider.notifier).redeemPendingCode();
       if (mounted) await goToNextStep(context, ref);
     } on AppError catch (error) {
       if (error.code == 'notice_outdated') {

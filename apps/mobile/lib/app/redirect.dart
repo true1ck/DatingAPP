@@ -30,7 +30,12 @@ Redirect redirect({
     AppGate.offline => Paths.offline,
   };
   if (blockedBy != null) {
-    return (to: path == blockedBy ? null : blockedBy, remember: wanted);
+    // A reload part of the way through signing up comes back to that step.
+    final step = session is SignedOut && _isSignUp(path);
+    return (
+      to: path == blockedBy ? null : blockedBy,
+      remember: step ? uri.toString() : wanted,
+    );
   }
 
   if (session is SessionLoading) {
@@ -94,6 +99,9 @@ bool _isContent(String path) =>
       Paths.events,
       Paths.you,
     ].any((root) => path == root || path.startsWith('$root/'));
+
+bool _isSignUp(String path) =>
+    path == Paths.consent || path == Paths.phone || path == Paths.otp;
 
 String? _codeOfEventLink(Uri uri) => switch (uri.pathSegments) {
   ['e', final code] => code,

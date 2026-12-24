@@ -51,7 +51,8 @@ class LegalScreen extends ConsumerWidget {
             Text(l10n.systemLegalOnWeb, textAlign: TextAlign.center),
             if (uri != null)
               FilledButton(
-                onPressed: () => ref.read(hostedPageProvider).open(uri),
+                onPressed: () =>
+                    ref.read(hostedPageProvider).open(uri, beside: true),
                 child: Text(l10n.systemLegalOpen),
               ),
           ],

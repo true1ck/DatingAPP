@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/app.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/env.dart';
+import 'package:mila/core/kept.dart';
 import 'package:mila/core/logger.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/platform/shared.dart';
@@ -31,6 +32,7 @@ Future<void> bootstrap(Env env) async {
     const store = PluginSecureStore();
     await initSupabase(env, store);
     final package = await PackageInfo.fromPlatform();
+    final kept = await readKept(store);
     runApp(
       ProviderScope(
         retry: providerRetry,
@@ -38,6 +40,7 @@ Future<void> bootstrap(Env env) async {
           envProvider.overrideWithValue(env),
           appVersionProvider.overrideWithValue(package.version),
           secureStoreProvider.overrideWithValue(store),
+          keptProvider.overrideWithValue(kept),
         ],
         child: const MilaApp(),
       ),

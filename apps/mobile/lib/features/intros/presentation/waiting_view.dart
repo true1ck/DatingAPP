@@ -46,12 +46,7 @@ class SuspendedView extends ConsumerWidget {
 }
 
 class WaitingView extends ConsumerStatefulWidget {
-  const new({
-    required this.week,
-    this.dates = const {},
-    this.stale,
-    super.key,
-  });
+  const new({required this.week, this.dates = const {}, this.stale, super.key});
 
   final WeekIntros week;
 

@@ -57,9 +57,12 @@ class _Ways extends ConsumerWidget {
       open.isEmpty ? [for (final city in cities) city.name] : open,
     );
 
-    // A fresh start: nothing agreed or typed on an earlier try carries over.
+    // A fresh start: nothing agreed or typed on an earlier try carries over,
+    // except that someone who turns out to be new keeps the invite they gave.
     void enter(String path) {
-      ref.read(pendingSignupProvider.notifier).clear();
+      ref
+          .read(pendingSignupProvider.notifier)
+          .clear(keepCode: path == Paths.phone);
       context.go(path);
     }
 

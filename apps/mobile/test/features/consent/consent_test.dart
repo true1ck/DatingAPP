@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila/app/app.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/kept.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/domain/consent.dart';
 import 'package:mila/features/consent/application/notice.dart';
@@ -88,6 +91,31 @@ void main() {
   });
 
   group('signed in', () {
+    testWidgets('an invite given before the account is used once agreed', (
+      tester,
+    ) async {
+      final app = _signedIn();
+      app.secure.values[pendingSignupKey] = jsonEncode({
+        'notice': null,
+        'purposes': <String>[],
+        'code': 'QAMA2345',
+        'at': app.now.toIso8601String(),
+      });
+      // Not yet: nothing can be redeemed before consent.
+      app.join.failWith = const RuleError('consent_required');
+      await app.pump(tester);
+      expect(app.location, '/consent');
+      app.join.failWith = null;
+      await tapOn(tester, find.text('Run my account'));
+      app.onboarding.current = onboardingAt('phone_verified', '/join');
+      await tapOn(tester, find.text('Agree and continue'));
+      expect(
+        app.join.calls.where((call) => call == 'redeemCode QAMA2345'),
+        hasLength(2),
+      );
+      expect(app.secure.values, isNot(contains(pendingSignupKey)));
+    });
+
     testWidgets('records the choice and moves on', (tester) async {
       final app = _signedIn();
       await app.pump(tester);
