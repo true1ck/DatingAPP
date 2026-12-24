@@ -182,15 +182,20 @@ void main() {
       app.now = app.now.add(const Duration(seconds: 31));
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
-      final line = find.text(
-        'No code yet? Try again later, or write to '
-        '${app.config.config.supportEmail}.',
+      final address = app.config.config.supportEmail;
+      expect(address, isNotEmpty);
+      expect(
+        find.text('No code yet? Send a new one, or write to $address.'),
+        findsOneWidget,
       );
-      expect(app.config.config.supportEmail, isNotEmpty);
-      expect(line, findsOneWidget);
-      // Asking again leaves it there.
+      expect(find.text("We've asked for a new code."), findsNothing);
+      // Asking again says so, and the advice stays.
       await tapOn(tester, find.text('Send a new code'));
-      expect(line, findsOneWidget);
+      expect(find.text("We've asked for a new code."), findsOneWidget);
+      expect(
+        find.text('No code yet? Try again later, or write to $address.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('with no address to write to, it still says so', (
@@ -210,7 +215,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
       expect(
-        find.text('No code yet? Try again later, or write to support.'),
+        find.text('No code yet? Send a new one, or write to support.'),
         findsOneWidget,
       );
     });

@@ -197,16 +197,28 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
               }),
               onCompleted: (code) => unawaited(_verify(code)),
             ),
-            // For everyone, once a code should have come: the server answers
-            // alike whether or not one could be sent.
+            // Said of the asking, not of a text: the server answers alike
+            // whether or not one could be sent.
+            if (_resent && wait > Duration.zero) ...[
+              const SizedBox(height: 16),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  l10n.authNewCodeAsked,
+                  style: type.body.copyWith(color: colors.ink),
+                ),
+              ),
+            ],
+            // For everyone, once a code should have come. "Try again later"
+            // only while there is no button to try with.
             if (_resent || wait == Duration.zero) ...[
               const SizedBox(height: 16),
-              Text(
-                support.isEmpty
-                    ? l10n.authNoCode
-                    : l10n.authNoCodeWrite(support),
-                style: type.small.copyWith(color: colors.ink2),
-              ),
+              Text(switch ((wait == Duration.zero, support.isEmpty)) {
+                (true, true) => l10n.authNoCodeNow,
+                (true, false) => l10n.authNoCodeNowWrite(support),
+                (false, true) => l10n.authNoCode,
+                (false, false) => l10n.authNoCodeWrite(support),
+              }, style: type.small.copyWith(color: colors.ink2)),
             ],
             const SizedBox(height: 16),
             Align(
