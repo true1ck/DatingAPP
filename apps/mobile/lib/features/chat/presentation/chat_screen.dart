@@ -109,7 +109,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final open = conversation.isOpen && !closed;
     final name = conversation.other.firstName;
     final askAgain =
-        date?.step == DateStep.feedbackDue && !(date?.feedbackGiven ?? true);
+        date?.step == DateStep.feedbackDue &&
+        !(date?.feedbackGiven ?? true) &&
+        !conversation.other.isBlank;
 
     return MilaScaffold(
       scroll: false,
@@ -165,6 +167,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               pending: pending,
               me: me,
               otherName: name,
+              greet: open,
               now: now,
               hasMore: chat.hasMore,
               olderFailed: chat.olderFailed,

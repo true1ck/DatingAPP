@@ -5,6 +5,8 @@ import type { Claim } from "./review.ts";
 /** What became of a reply on the way to the person. Null where none was sent. */
 export type Delivery = {
   push: "seen" | "waiting" | "delivered" | "no_phone" | "not_delivered" | null;
+  /** The text that stands in for the push where no phone takes one. */
+  text?: "waiting" | "sent" | "failed" | null;
   email: "waiting" | "delivered" | "not_delivered" | null;
 } | null;
 
@@ -133,6 +135,12 @@ const pushWords: Record<string, string> = {
   not_delivered: "the notification failed",
 };
 
+const textWords: Record<string, string> = {
+  sent: "texted to say there is a message",
+  waiting: "text on its way",
+  failed: "the text failed",
+};
+
 const emailWords: Record<string, string> = {
   delivered: "emailed",
   waiting: "email on its way",
@@ -140,8 +148,11 @@ const emailWords: Record<string, string> = {
 };
 
 export function deliveryWords(delivery: Delivery): string {
+  // With a text sent, "no phone to notify" would not be true.
+  const push = delivery?.push === "no_phone" && delivery.text ? null : delivery?.push;
   return [
-    delivery?.push ? pushWords[delivery.push] : null,
+    push ? pushWords[push] : null,
+    delivery?.text ? textWords[delivery.text] : null,
     delivery?.email ? emailWords[delivery.email] : null,
   ]
     .filter(Boolean)

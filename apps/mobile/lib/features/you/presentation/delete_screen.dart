@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/analytics.dart';
+import 'package:mila/core/config.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/formats.dart';
 import 'package:mila/core/session.dart';
@@ -128,6 +129,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       children: [
         Note(l10n.youDeleteHidden),
         Note(l10n.youDeleteDates),
+        if (ref.watch(configProvider).value?.datePassEnabled ?? false)
+          Note(l10n.youDeleteRefund),
         Note(l10n.youDeleteKept),
         const SizedBox(height: 24),
         MilaField(

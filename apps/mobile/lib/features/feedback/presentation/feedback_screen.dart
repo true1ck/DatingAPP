@@ -127,14 +127,16 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
 
   void _close() => context.canPop() ? context.pop() : context.go(Paths.dates);
 
-  void _report(DateCard date) => unawaited(
+  /// [more] adds to the safety report that these answers made.
+  void _report(DateCard date, {bool more = false}) => unawaited(
     context.push(
       Paths.report(
         context: ContextType.feedback,
         contextId: date.dateId,
         userId: date.other.id,
+        more: more,
       ),
-      extra: date.other.firstName,
+      extra: date.other.isBlank ? null : date.other.firstName,
     ),
   );
 
@@ -387,7 +389,7 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           MilaButton(
             label: l10n.feedbackAddMore,
             variant: MilaButtonVariant.outline,
-            onPressed: () => _report(date),
+            onPressed: () => _report(date, more: true),
           ),
         ],
       );

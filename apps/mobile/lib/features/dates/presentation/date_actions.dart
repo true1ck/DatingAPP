@@ -12,6 +12,7 @@ import 'package:mila/core/clock.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/domain/date.dart';
 import 'package:mila/features/dates/application/calendar.dart';
+import 'package:mila/features/dates/presentation/date_words.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
 
@@ -49,7 +50,7 @@ class DateActions extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final file = calendarFile(
       id: date.dateId,
-      title: l10n.datesWith(date.other.firstName),
+      title: dateTitle(date, l10n),
       place: [
         slot.venue.name,
         slot.venue.address,

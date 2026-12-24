@@ -85,6 +85,9 @@ class MilaButton extends StatelessWidget {
     // While loading the button keeps its colours; only a disabled one fades.
     final faded = onPressed == null && !loading;
     final shown = faded ? colors.ink2 : foreground;
+    // On black a dimmed outline still reads as a button that works, so a
+    // disabled one is filled like the others and has no edge.
+    final flat = faded && variant == MilaButtonVariant.outlineOnDark;
     final minHeight = height ?? (_isText ? 48.0 : 54.0);
 
     var style = ButtonStyle(
@@ -105,7 +108,11 @@ class MilaButton extends StatelessWidget {
       ),
       // Transparent, not null: null would fall back to the filled default.
       backgroundColor: WidgetStatePropertyAll(
-        fill == null ? Colors.transparent : (faded ? colors.soft : fill),
+        flat
+            ? colors.soft
+            : fill == null
+            ? Colors.transparent
+            : (faded ? colors.soft : fill),
       ),
       foregroundColor: WidgetStatePropertyAll(shown),
       iconColor: WidgetStatePropertyAll(shown),
@@ -120,7 +127,7 @@ class MilaButton extends StatelessWidget {
         if (states.contains(WidgetState.focused)) {
           return BorderSide(color: colors.accent, width: 2);
         }
-        if (edge == null) return BorderSide.none;
+        if (edge == null || flat) return BorderSide.none;
         return BorderSide(color: faded ? colors.ink3 : edge);
       }),
     );

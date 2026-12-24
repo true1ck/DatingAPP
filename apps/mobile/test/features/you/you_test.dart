@@ -287,6 +287,35 @@ void main() {
     });
   });
 
+  group('a device with no notifications', () {
+    for (final (status, words) in [
+      (
+        PushPermission.unavailable,
+        "This device can't show notifications from Mila. Without the phone "
+            'app, we text you about introductions, dates and messages.',
+      ),
+      (
+        PushPermission.notAsked,
+        'Notifications are off. While no phone of yours takes them, we text '
+            'you about introductions, dates and messages.',
+      ),
+    ]) {
+      testWidgets('is told it gets texts, and what turns them off ($status)', (
+        tester,
+      ) async {
+        final app = TestApp.member();
+        app.push.status = status;
+        await _open(tester, app, '/you/notifications');
+
+        expect(find.text(words), findsOneWidget);
+        expect(
+          find.text('The switches above cover those texts too.'),
+          findsOneWidget,
+        );
+      });
+    }
+  });
+
   group('notification settings', () {
     testWidgets('saves a choice, and puts it back if it fails', (tester) async {
       final app = TestApp.member();
@@ -476,6 +505,22 @@ void main() {
 
       await _tap(tester, find.text('Done'));
       expect(app.location, '/welcome');
+    });
+
+    testWidgets('says what becomes of a date pass, where passes are sold', (
+      tester,
+    ) async {
+      const rule =
+          "A date pass isn't refunded if that date starts within 6 hours.";
+      final free = TestApp.member();
+      await _open(tester, free, '/you/privacy/delete');
+      expect(find.text(rule), findsNothing);
+
+      final app = TestApp.member();
+      app.config.config = PublicConfig.fromJson(configJson(datePass: true));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _open(tester, app, '/you/privacy/delete');
+      expect(find.text(rule), findsOneWidget);
     });
 
     testWidgets('asks once more when a date is near', (tester) async {

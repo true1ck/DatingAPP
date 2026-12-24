@@ -124,10 +124,14 @@ enum ContextType implements Wire {
 final class ReportReceipt {
   new fromJson(Json json)
     : reportId = json['report_id']! as String,
-      reference = json['reference']! as String;
+      reference = json['reference']! as String,
+      added = json['added'] == true;
 
   final String reportId;
   final String reference;
+
+  /// It went into a report already made, under the same reference.
+  final bool added;
 }
 
 enum ReportStatus implements Wire {

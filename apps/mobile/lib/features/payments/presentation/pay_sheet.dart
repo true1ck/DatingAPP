@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' show CircularProgressIndicator;
+import 'package:mila/app/links.dart';
 import 'package:mila/core/clock.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/connectivity.dart';
@@ -95,6 +96,36 @@ class PaySheet extends ConsumerWidget {
         card.step == DateStep.pay;
     if (!owes && !busy) {
       final problem = state.problem;
+      // Opened again after paying, as when the browser reloads on the way back
+      // from the UPI app: say that it went through.
+      final paid = card.payment;
+      if (problem == null &&
+          paid?.status == PaymentStatus.captured &&
+          card.status != DateStatus.cancelled &&
+          !card.isBeingArranged) {
+        return MilaSheet(
+          title: l10n.paymentsPaidTitle,
+          primaryAction: MilaButton(
+            label: l10n.paymentsDone,
+            onPressed: () => context.pop(),
+          ),
+          secondaryAction: switch ((paid!.paymentId, paid.receiptNumber)) {
+            (final id?, _?) => MilaButton(
+              label: l10n.paymentsReceipt,
+              variant: MilaButtonVariant.text,
+              onPressed: () => context.pushReplacement(Paths.receipt(id)),
+            ),
+            _ => null,
+          },
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              l10n.paymentsPaidMessage,
+              style: type.body.copyWith(color: colors.ink),
+            ),
+          ),
+        );
+      }
       return MilaSheet(
         title: l10n.paymentsYourDate,
         secondaryAction: close(l10n.paymentsClose),
@@ -182,7 +213,7 @@ class PaySheet extends ConsumerWidget {
         PayPhase.checkout => MilaButton(
           label: l10n.paymentsStopWaiting,
           variant: MilaButtonVariant.text,
-          onPressed: controller.stopWaiting,
+          onPressed: () => unawaited(controller.stopWaiting()),
         ),
         PayPhase.confirming => close(l10n.paymentsClose),
         _ => close(l10n.paymentsNotNow),

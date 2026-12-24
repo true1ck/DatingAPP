@@ -225,12 +225,19 @@ DateCard {"date_id": uuid, "intro_id": uuid, "other": Person, "status": date_sta
   "slot": Slot?, "held_by_me": bool?, "held_until": ts?, "book_by": ts?,
   "payer": "me"|"other"|"nobody"|"first_to_pick", "payment": Payment?,
   "conversation_id": uuid?, "chat_open": bool, "unread": int,
-  "cancelled_by": "me"|"other"|"venue"|"mila"|"lapsed"|null,
+  "cancelled_by": "me"|"other"|"venue"|"mila"|"lapsed"|"my_account"|"closed"|"unknown"|null,
+  "withdrawn": {"starts_at": ts, "venue": string}?,
+  "missed": {"by": "them"|"me", "state": "checking"|"confirmed"|"closed",
+             "can_contest": bool}?,
   "cancel_policy": CancelPolicy, "checkin": Checkin?,
   "feedback_given": bool, "created_at": ts}
 Checkin {"due_at": ts, "answered_at": ts?, "answer": "all_good"|"left"|"need_help"|null}
 ```
 **Drive every screen from `step`**; `status` is for display only. `payment` is only the caller's own.
+
+- `cancelled_by`: `my_account`, the caller closed their account; `closed`, a block or report ended things before any time was agreed (call it a closed introduction, not a cancelled date); `unknown`, nobody is named (the other person closed their account).
+- `withdrawn`: the café took back the time the date had; set while another is being chosen, until a time is held.
+- `missed` comes with `step: "no_show"`, once the date is 3 h past. `by: "them"`: the caller said the other didn't come (`checking` until decided, `closed` if staff found otherwise). `by: "me"`: a decided no-show against the caller, never an undecided claim; with `can_contest`, `submit_feedback` with `other_showed_up: true` disputes it.
 
 - `slot` is the time being held, booked, or (on a finished or cancelled date) the one that had been booked; otherwise `null`. `slot.available` on a card means the café hasn't cancelled it.
 - `held_until`: in `wait_for_other`/`confirm_slot` when the hold ends; in `pay`/`wait_for_payment` when payment must have arrived. `held_by_me`: the caller picked this time. Both `null` when nothing is held (a hold that has just run out included).
@@ -250,7 +257,7 @@ Checkin {"due_at": ts, "answered_at": ts?, "answer": "all_good"|"left"|"need_hel
 | `get_date_options(date_id uuid)` | `{"date": DateCard, "options": [Slot]}` (0 to 2, by time). While one is held only that one has `available: true` | `not_found, not_open` |
 | `book_date(date_id uuid, slot_id uuid)` *consented*. Safe to repeat | `{"date": DateCard, "needs_payment": bool}`; `needs_payment` true only if the caller must pay now | `not_found, not_open, not_offered, slot_taken` (also: one of the two has another date within 3 h; show `details`), `hold_expired, other_slot_held, suspended` |
 | `release_slot(date_id uuid)` *consented*; holder lets go, or the other says "that time doesn't work". With nothing held it just returns the card. Money that arrives for a released time is refunded (`late_payment`), never booked | `DateCard` | `not_found, not_open` |
-| `request_new_times(date_id uuid)` *consented*; "neither time works", only while nobody holds a slot, twice per date | `{"date": DateCard, "options": [Slot]}` | `not_found, not_open, other_slot_held, no_more_offers, suspended` |
+| `request_new_times(date_id uuid)` *consented*; "neither time works", only while nobody holds a slot, twice per date; never offers a time already offered for this date | `{"date": DateCard, "options": [Slot]}` | `not_found, not_open, other_slot_held, no_more_offers, suspended` |
 | `cancel_date(date_id uuid, reason text=null ≤300, expected_refund text)` pass `cancel_policy.refund_if_i_cancel_now` as `expected_refund`. Safe to repeat | `{"date": DateCard, "refund": "full"\|"none"\|"not_applicable"}` | `not_found, not_open` (already over or cancelled by someone else), `too_late` (already started), `refund_changed` (the six-hour line passed while reading: reload and ask again), `too_long` |
 
 Flow: `choose_slot` → first person books → they see `wait_for_other`, the other sees `confirm_slot` with `held_until` (up to 24 h) → the other calls `book_date` with the same slot → `booked`, or `pay` for the payer and `wait_for_payment` for the other (2 h) → `booked`. A lapse returns both to `choose_slot` with fresh times until `book_by` (72 h after the mutual yes), then `cancelled` with `cancelled_by: "lapsed"`. `no_slots_yet`: say that times are being arranged and a notification will follow. If a café cancels a time, the date goes back to choosing (`date_changed`), with 72 h again and a full refund of anything paid. Times offered are 24 h to 7 days ahead (one weekend daytime and one weekday evening where possible) and stay bookable until 13 h before; an offer reserves nothing, so `slot_taken` can follow. The server's clock runs every minute.
@@ -294,15 +301,15 @@ Limits: 20 channels on one connection, so remove a channel when its screen close
 ## 7. Safety and feedback [EXISTS]
 | RPC | Returns | Errors |
 | --- | --- | --- |
-| `checkin(date_id uuid, answer 'all_good'\|'left'\|'need_help')`; `left` = "I've left and I'm fine" | `{"checkin": Checkin, "emergency_number": "112"}`; `need_help` may follow any answer and works at any time once a date is booked (also until 12 h after the start of one since cancelled); the other answers from 1 h before the start to 12 h after | `not_found, invalid_answer, not_today` |
+| `checkin(date_id uuid, answer 'all_good'\|'left'\|'need_help')`; `left` = "I've left and I'm fine" | `{"checkin": Checkin, "emergency_number": "112"}`; `need_help` may follow any answer and works at any time once a date is booked (also until 12 h after the start of one since cancelled); the other answers from 1 h before the start to 12 h after, and `all_good` at any time while help the caller asked for is still open (it stays open for staff) | `not_found, invalid_answer, not_today` |
 | `create_share_link(date_id uuid)` booked dates, until 12 h after the start | `{"url": "{site_url}/s/{token}", "expires_at": ts}` (start + 12 h); returns the live link if there is one | `not_found, not_open` (also while `site_url` is unset) |
 | `revoke_share_link(date_id uuid)` | void | `not_found` |
 | `submit_feedback(date_id uuid, other_showed_up bool, meet_again 'yes'\|'not_sure'\|'no'?, matched_profile 'yes'\|'mostly'\|'no'?, felt_safe bool?, comment text? ≤500)` from 3 h after the start, for 14 days | `{"both_yes": bool?}`: `true` only if both said yes, `null` until both answered, never `false` | `not_found` (also a cancelled date), `too_early, too_late, already_submitted, too_long, incomplete` (the three answers are needed when `other_showed_up` is true) |
-| `report_user(reported_id uuid, context_type text, context_id uuid?, category text, details text? ≤1000, also_block bool=true)`; `context_id` belongs to `context_type` (profile: their id; intro; chat: conversation or message; date; event) or is null | `{"report_id": uuid, "reference": "R-1A2B3C4D"}` | `rate_limited` (10/day), `not_visible, invalid_category, too_long` |
+| `report_user(reported_id uuid, context_type text, context_id uuid?, category text, details text? ≤1000, also_block bool=true)`; `context_id` belongs to `context_type` (profile: their id; intro; chat: conversation or message; date; event) or is null | `{"report_id": uuid, "reference": "R-1A2B3C4D", "added": bool}`; with `context_type: "feedback"` and a report about that date still open (feedback that said "not safe" makes one), the words are added to it and `added` is true | `rate_limited` (10/day), `not_visible, invalid_category, too_long` |
 | `block_user(blocked_id uuid)` repeatable | void; closes introduction and chat, cancels a date that hasn't started (the caller's own refund follows the six-hour rule) | `not_visible` |
 | `list_blocks()` | `[{"id", "first_name", "blocked_at"}]` | |
 | `unblock_user(blocked_id uuid)` | void; never brings anything back | |
-| `get_shared_date(token text)` **anon** (web page `/s/{token}` only) | `{"first_name", "venue_name", "venue_address", "starts_at", "duration_min", "checkin": "not_due"\|"waiting"\|"all_good"\|"left"\|"following_up", "expires_at"}` or `null` (expired, revoked, cancelled, unknown: web answers 404) | |
+| `get_shared_date(token text)` **anon** (web page `/s/{token}` only) | `{"first_name", "venue_name", "venue_address", "starts_at", "duration_min", "checkin": "not_due"\|"waiting"\|"all_good"\|"left"\|"following_up"\|"reached"\|"not_reached", "expires_at"}` or `null` (expired, revoked, cancelled, unknown: web answers 404) | |
 
 After blocking or reporting, drop the person from local caches. The report screen always shows 112 first.
 
@@ -377,10 +384,11 @@ The list (`get_notifications`) is the other copy of every push, and the only cop
 | `no_strong_match`, `musts_too_narrow` (in-app only) | `/intros`, `/you/preferences` | no |
 | `intro_reminder` | `/intros/{introId}` | reminders |
 | `intro_mutual` | `/dates/book/{introId}` | no |
-| `slot_held`, `slot_released`, `booking_lapsed`, `slots_ready` | `/dates/book/{introId}` | no |
+| `slot_held`, `slot_released`, `booking_lapsed`, `slots_ready`, `payment_due` (the other confirmed; the caller has to pay) | `/dates/book/{introId}` | no |
 | `booking_expired` (the 72 h ran out) | `/dates/{dateId}` | no |
 | `date_booked`, `date_changed`, `date_cancelled`, `payment_refunded` | `/dates/{dateId}` | no |
 | `date_reminder` | `/dates/{dateId}` | reminders |
+| `plans_closed` (a block or report before any time was agreed) | `/intros` | no |
 | `checkin_due`, `checkin_followup` | `/dates/{dateId}/today` | never |
 | `feedback_due` | `/dates/{dateId}/feedback` | reminders |
 | `new_message` (collapsed per chat; not in the list) | `/dates/{dateId}/chat` | no |
@@ -388,17 +396,28 @@ The list (`get_notifications`) is the other copy of every push, and the only cop
 | `event_cancelled` (by SMS when push can't arrive) | `/events/{eventId}` | no |
 | `paused_for_inactivity` | `/you` | no |
 | `report_update`, `staff_message`, `account_erase_notice` | `/you/updates` | no |
-| `account_suspended`, `account_restored` (texted as `action_needed` when the phone takes no push) | `/you/help`, `/intros` | no |
+| `account_suspended`, `account_restored` | `/you/help`, `/intros` | no |
 | `export_ready` | `/you/privacy` | no |
 
 A route whose id the server doesn't have becomes `/you/updates`.
 
-A member with no device registered for push gets a text as well for the notices that need them:
-`intro_waiting` (a new or closing introduction, once a day), `message_waiting` (once a day) and
-`action_needed` (booking, dates, profile changes, staff replies, suspension and its lifting, event
-places and picks). Settings
-and quiet hours apply, and no text says who it is about. Critical notices go by text whenever a
-push can't arrive.
+A member with no device registered for push gets a text as well for the notices that need them.
+No text says who it is about, and each kind is its own template (the runbook has the wording):
+
+| text | stands in for | variable | how often |
+| --- | --- | --- | --- |
+| `intro_waiting` | `weekly_drop`, `event_match`, `intro_reminder` | none | once a day |
+| `message_waiting` | `new_message`; `staff_message`, `report_update` | none | chat: once a day, and again after one dropped as read; from staff: each time (one still waiting to go covers the next) |
+| `pick_time` | `intro_mutual`, `slots_ready`, `slot_released`, `booking_lapsed` | none | see below |
+| `booking_due` | `slot_held`, `payment_due` | `deadline` ("Saturday 8 PM") | at once, also in quiet hours |
+| `date_set` | `date_booked`, `date_reminder` | `time` | the reminder two hours before also goes in quiet hours |
+| `action_needed` | `profile_changes`, `photo_rejected`, `prompt_rejected`, `paused_for_inactivity`, `event_spot`, `event_changed`, `picks_open`, `account_suspended`, `account_restored` | none | see below |
+
+The same words about the same thing go once: not while one is waiting to be sent and, except for a
+message from staff, not again within the hour. A waiting text whose matter is dealt with is dropped
+(read in Updates, the time picked, the booking finished, the event called off). The acknowledgement
+of a support message is not texted. Settings and quiet hours apply. Critical notices go by text
+whenever a push can't arrive; `date_changed` carries `time`, the time that is off.
 
 Screen `/dates/book/{introId}` needs the date: read it from `get_profile`/`get_week_intros` (`date_id`).
 
@@ -535,7 +554,7 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 | `admin_area_save(city_code text, name text, lat float, lng float, area_id uuid=null)` [owner]; a new area gets estimated travel times to and from every other | `{"area_id","travel_added"}` | `invalid_value, not_found` |
 | `admin_travel_set(times jsonb)` [owner] ≤5000 × `{"from_area_id","to_area_id","minutes","both_ways"?: bool}` | `{"updated": int}` | `invalid_value` |
 | `admin_metrics(city_code text=null, from_date date=null, to_date date=null)` [any staff]; default the last 56 days, at most 400 | `{"from_date","to_date","city_code"?,"tiles":[{"key","value"?,"numerator","denominator","target"?}],"weeks":[{"week","sent","mutual","booked","completed","both_showed","meet_again"}],"partners":[{"partner_id","name","city_code","events","members_brought","verified","passes","share_paise"}]}`. Tile keys: `women_share, waitlist_to_verified, mutual_rate, booked_rate, show_up_rate, meet_again_rate, paying_men, verified_per_event, days_to_first_intro, dates_booked, passes_sold`. Weeks are cohorts by the Monday an introduction was sent. Test members excluded | `invalid_value, not_allowed` |
-| `admin_support_queue()` / `admin_support_closed()` [owner, support; safety sees safety matters only: the safety topic, and anything written by someone suspended or refused] open messages most urgent first / the last 100 closed | `[{"request_id","reference","topic","message","status","created_at","respond_by"?,"overdue","closed_at"?,"close_note"?,"closed_by"?,"claim"?,"member": {"id","first_name","state","phone_e164","email"?,"suspended","refused"}?,"replies":[{"from": "mila"\|"member","text","at","by"?,"by_email"?,"delivery": {"push","email"}?}]}]`; `member` is `null` once they are erased; `delivery.push` is `seen`\|`delivered`\|`waiting`\|`no_phone`\|`not_delivered` | `not_allowed` |
+| `admin_support_queue()` / `admin_support_closed()` [owner, support; safety sees safety matters only: the safety topic, and anything written by someone suspended or refused] open messages most urgent first / the last 100 closed | `[{"request_id","reference","topic","message","status","created_at","respond_by"?,"overdue","closed_at"?,"close_note"?,"closed_by"?,"claim"?,"member": {"id","first_name","state","phone_e164","email"?,"suspended","refused"}?,"replies":[{"from": "mila"\|"member","text","at","by"?,"by_email"?,"delivery": {"push","text","email"}?}]}]`; `member` is `null` once they are erased; `delivery.push` is `seen`\|`delivered`\|`waiting`\|`no_phone`\|`not_delivered`; `delivery.text` is `waiting`\|`sent`\|`failed`\|null | `not_allowed` |
 | `admin_support_reply(request_id uuid, text text 1..2000, close bool=false, seen_replies int=null)` [owner, support, safety as above] reaches the member in the app, and by email if they gave one. Send `seen_replies` = the length of `replies` shown | void | `too_short, too_long, not_found` (also closed), `not_allowed, already_claimed, replied_meanwhile` |
 | `admin_support_close(request_id, reason text 5..500)` [same] without a reply; a grievance still waiting needs one | void | `not_allowed, not_found, reason_required, reply_needed, already_claimed` |
 | `admin_data_requests()` [owner, support] | `{"exports":[{"request_id","user_id","first_name","status","requested_at","completed_at"?,"error"?}],"deletions":[{"user_id","first_name","state","requested_at","hard_delete_on","held": bool}],"erased_last_30_days": int}`; `held` = waiting on an open safety report. `exports` also have `requested_by`? and `staff_can_download` | `not_allowed` |

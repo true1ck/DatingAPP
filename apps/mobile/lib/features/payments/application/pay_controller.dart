@@ -117,11 +117,15 @@ class PayController extends Notifier<PayState> {
     }
   }
 
-  /// "Cancel" while waiting for the UPI app.
-  void stopWaiting() {
+  /// "Cancel" while waiting for the UPI app. The money may have arrived all
+  /// the same, so the date is read once.
+  Future<void> stopWaiting() async {
     if (state.phase != PayPhase.checkout) return;
-    _attempt++;
+    final attempt = ++_attempt;
     state = const PayState();
+    final card = await _read();
+    if (!ref.mounted || attempt != _attempt) return;
+    if (card != null && card.step != DateStep.pay) _done(card, null);
   }
 
   Future<void> _refused(AppError error) async {
@@ -175,7 +179,8 @@ class PayController extends Notifier<PayState> {
       DateStep.booked ||
       DateStep.today ||
       DateStep.feedbackDue ||
-      DateStep.completed => true,
+      DateStep.completed ||
+      DateStep.noShow => true,
       _ => false,
     };
     if (booked && order != null) {

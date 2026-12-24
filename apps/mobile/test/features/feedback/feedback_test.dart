@@ -105,8 +105,16 @@ void main() {
     );
     expect(find.text('Call 112'), findsOneWidget);
 
+    app.safety.added = true;
     await _tap(tester, find.text('Add what happened'));
-    expect(find.text('Report Ravi'), findsOneWidget);
+    // It goes into the report just made, so nothing is offered to block again.
+    expect(find.text('Report Ravi'), findsNothing);
+    expect(find.text('Block without reporting'), findsNothing);
+    expect(find.text('Also block Ravi'), findsNothing);
+    await _tap(tester, find.text('Add to report'));
+    expect(app.safety.calls, contains('report $otherId safety true'));
+    expect(find.text('Added to your report.'), findsOneWidget);
+    expect(find.text('Your reference is R-0001.'), findsOneWidget);
   });
 
   testWidgets('a no-show asks nothing more', (tester) async {

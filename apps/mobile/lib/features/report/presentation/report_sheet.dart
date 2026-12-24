@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/analytics.dart';
@@ -13,6 +14,7 @@ import 'package:mila/core/config.dart';
 import 'package:mila/core/connectivity.dart';
 import 'package:mila/core/error_text.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/formats.dart';
 import 'package:mila/core/notifications.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/stale.dart';
@@ -34,12 +36,29 @@ const Set<ReportCategory> _severe = {
 
 enum _Stage { form, confirmBlock, reported, blocked }
 
+/// A date with this person, still to come, that the member has paid for: what
+/// stopping contact does to the money is said before the button.
+final FutureProviderFamily<DateCard?, String> _paidPlanProvider = FutureProvider
+    .autoDispose
+    .family<DateCard?, String>((ref, userId) async {
+      final dates = await ref.watch(datesRepositoryProvider).dates();
+      for (final date in dates.upcoming) {
+        if (date.other.id == userId &&
+            date.payment?.status == PaymentStatus.captured &&
+            date.cancelPolicy.canCancel) {
+          return date;
+        }
+      }
+      return null;
+    });
+
 class ReportSheet extends ConsumerStatefulWidget {
   const new({
     required this.type,
     required this.contextId,
     required this.userId,
     this.name,
+    this.more = false,
     super.key,
   });
 
@@ -51,18 +70,23 @@ class ReportSheet extends ConsumerStatefulWidget {
   /// Their first name, when the screen behind knows it.
   final String? name;
 
+  /// Adding to the report just made: contact has already ended.
+  final bool more;
+
   @override
   ConsumerState<ReportSheet> createState() => _ReportSheetState();
 }
 
 class _ReportSheetState extends ConsumerState<ReportSheet> {
   final _details = TextEditingController();
+  final GlobalKey _detailsKey = GlobalKey();
   _Stage _stage = _Stage.form;
-  ReportCategory? _category;
+  late ReportCategory? _category = widget.more ? ReportCategory.safety : null;
   bool _alsoBlock = true;
   bool _busy = false;
   AppError? _error;
   String? _reference;
+  bool _added = false;
 
   /// The two are no longer in contact, so their screens are left behind.
   bool _ended = false;
@@ -104,6 +128,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
           _busy = false;
           _ended = ended;
           _reference = value.reference;
+          _added = value.added;
           _stage = _Stage.reported;
         });
       case Failed(:final error):
@@ -137,6 +162,36 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
           _error = error;
         });
     }
+  }
+
+  /// Picking a reason grows the buttons below it: the box for what happened is
+  /// brought back into view.
+  void _choose(ReportCategory value) {
+    setState(() => _category = value);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final field = _detailsKey.currentContext;
+      if (field == null) return;
+      Scrollable.ensureVisible(
+        field,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: MilaMotion.of(context, MilaMotion.toggle),
+      );
+    });
+  }
+
+  /// What happens to the member's date pass if contact ends now, or null when
+  /// there is none. A serious report returns it; a block follows the usual
+  /// rule for whoever cancels.
+  String? _money(AppLocalizations l10n, {required bool severe}) {
+    final date = ref.watch(_paidPlanProvider(widget.userId)).value;
+    if (date == null) return null;
+    final price = formatPaise(date.payment!.amountPaise);
+    if (severe) return l10n.reportRefundFull(price);
+    return switch (date.cancelPolicy.refundIfICancelNow) {
+      RefundIfCancel.full => l10n.reportRefundFull(price),
+      RefundIfCancel.none => l10n.reportRefundNone(price),
+      _ => null,
+    };
   }
 
   /// Lists behind the sheet read again.
@@ -196,7 +251,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
         _Stage.form => _form(context, l10n, type, who),
         _Stage.confirmBlock => _confirm(context, l10n, who),
         _Stage.reported => MilaSheet(
-          title: l10n.reportSentTitle,
+          title: _added ? l10n.reportAddedTitle : l10n.reportSentTitle,
           primaryAction: MilaButton(label: l10n.reportDone, onPressed: _close),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -248,9 +303,14 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
 
     // These end contact whatever is ticked, so there is nothing to tick.
     final severe = category != null && _severe.contains(category);
+    final more = widget.more;
+    final money = !more && category != null && (severe || _alsoBlock)
+        ? _money(l10n, severe: severe)
+        : null;
+    String withMoney(String text) => money == null ? text : '$text $money';
 
     return MilaSheet(
-      title: l10n.reportHeading(who),
+      title: more ? l10n.reportMoreTitle : l10n.reportHeading(who),
       closeLabel: l10n.coreClose,
       // The block that goes with a report, and why one did not go, stay beside
       // the button: the list of reasons is longer than most screens.
@@ -263,14 +323,16 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
           else if (!online)
             _Say(l10n.reportOffline, quiet: true),
           // Nothing to say until there is a reason, and the reasons need the
-          // room.
-          if (severe)
-            _Say(l10n.reportEffectSevere(who), live: true)
+          // room. Adding to a report changes nothing between the two.
+          if (more)
+            const SizedBox.shrink()
+          else if (severe)
+            _Say(withMoney(l10n.reportEffectSevere(who)), live: true)
           else if (category != null)
             CheckRow(
               title: l10n.reportAlsoBlock(who),
               subtitle: _alsoBlock
-                  ? l10n.reportEffectBlock(who)
+                  ? withMoney(l10n.reportEffectBlock(who))
                   : l10n.reportEffectNone,
               checked: _alsoBlock,
               onChanged: _busy
@@ -279,7 +341,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
             ),
           const SizedBox(height: 8),
           MilaButton(
-            label: l10n.reportSend,
+            label: more ? l10n.reportMoreSend : l10n.reportSend,
             variant: MilaButtonVariant.destructive,
             loading: _busy,
             onPressed:
@@ -290,16 +352,18 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
           ),
         ],
       ),
-      secondaryAction: MilaButton(
-        label: l10n.reportBlockOnly,
-        variant: MilaButtonVariant.text,
-        onPressed: _busy
-            ? null
-            : () => setState(() {
-                _stage = _Stage.confirmBlock;
-                _error = null;
-              }),
-      ),
+      secondaryAction: more
+          ? null
+          : MilaButton(
+              label: l10n.reportBlockOnly,
+              variant: MilaButtonVariant.text,
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      _stage = _Stage.confirmBlock;
+                      _error = null;
+                    }),
+            ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -313,10 +377,11 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
               RadioRow(
                 title: label(value),
                 selected: value == category,
-                onTap: _busy ? null : () => setState(() => _category = value),
+                onTap: _busy ? null : () => _choose(value),
               ),
           const SizedBox(height: 16),
           MilaField(
+            key: _detailsKey,
             controller: _details,
             label: l10n.reportDetails,
             maxLength: _detailsMax,
@@ -333,6 +398,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
 
   Widget _confirm(BuildContext context, AppLocalizations l10n, String who) {
     final error = _error;
+    final money = _money(l10n, severe: false);
     return MilaSheet(
       title: l10n.reportBlockTitle(who),
       closeLabel: l10n.coreClose,
@@ -357,6 +423,11 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _Say(l10n.reportBlockMessage(who)),
+          if (money != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: _Say(money, live: true),
+            ),
           if (error != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),

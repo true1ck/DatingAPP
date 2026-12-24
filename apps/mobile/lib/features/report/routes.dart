@@ -25,6 +25,7 @@ List<RouteBase> reportRoutes() => [
           contextId: query['id'] ?? '',
           userId: query['user'] ?? '',
           name: name is String ? name : null,
+          more: query['more'] == '1',
         ),
       );
     },

@@ -190,15 +190,70 @@ final class CancelPolicy {
 }
 
 enum CancelledBy implements Wire {
+  me('me'),
+  other('other'),
+  venue('venue'),
+  mila('mila'),
+  lapsed('lapsed'),
+
+  /// The member's own account was closed.
+  myAccount('my_account'),
+
+  /// The introduction closed before any time was agreed.
+  closed('closed'),
+  unknown('unknown');
+
+  new(this.wire);
+
+  @override
+  final String wire;
+}
+
+/// The time a café took back, while another is being chosen.
+final class WithdrawnTime {
+  new fromJson(Json json)
+    : startsAt = asTime(json['starts_at']),
+      venue = json['venue'] as String? ?? '';
+
+  final DateTime startsAt;
+  final String venue;
+}
+
+/// Who did not come.
+enum MissedBy implements Wire {
+  them,
   me,
-  other,
-  venue,
-  mila,
-  lapsed,
   unknown;
 
   @override
   String get wire => name;
+}
+
+/// What became of saying so.
+enum MissedState implements Wire {
+  checking,
+  confirmed,
+
+  /// Looked into, and nothing was held against them.
+  closed,
+  unknown;
+
+  @override
+  String get wire => name;
+}
+
+/// A date that did not happen as planned (`step` is then `no_show`).
+final class Missed {
+  new fromJson(Json json)
+    : by = wire(MissedBy.values, json['by'], MissedBy.unknown),
+      state = wire(MissedState.values, json['state'], MissedState.unknown),
+      canContest = json['can_contest'] == true;
+
+  final MissedBy by;
+  final MissedState state;
+
+  /// The member can still say they were there, in their feedback.
+  final bool canContest;
 }
 
 final class DateCard {
@@ -222,6 +277,12 @@ final class DateCard {
       cancelledBy = json['cancelled_by'] == null
           ? null
           : wire(CancelledBy.values, json['cancelled_by'], CancelledBy.unknown),
+      withdrawn = json['withdrawn'] == null
+          ? null
+          : WithdrawnTime.fromJson(asJson(json['withdrawn'])),
+      missed = json['missed'] == null
+          ? null
+          : Missed.fromJson(asJson(json['missed'])),
       cancelPolicy = CancelPolicy.fromJson(asJson(json['cancel_policy'])),
       checkin = json['checkin'] == null
           ? null
@@ -261,6 +322,8 @@ final class DateCard {
   final bool chatOpen;
   final int unread;
   final CancelledBy? cancelledBy;
+  final WithdrawnTime? withdrawn;
+  final Missed? missed;
   final CancelPolicy cancelPolicy;
   final Checkin? checkin;
   final bool feedbackGiven;

@@ -44,12 +44,14 @@ class DateView extends ConsumerWidget {
     final status = switch (card.step) {
       DateStep.today => l10n.datesStatusToday,
       DateStep.completed => l10n.datesStatusCompleted,
-      DateStep.noShow => l10n.datesStatusNoShow,
+      DateStep.noShow => missedStatus(card, l10n),
       DateStep.cancelled => switch (card.cancelledBy) {
         CancelledBy.me => l10n.datesCancelledByMe,
         CancelledBy.other => l10n.datesCancelledByOther(name),
         CancelledBy.venue => l10n.datesCancelledByVenue,
         CancelledBy.mila => l10n.datesCancelledByMila,
+        CancelledBy.myAccount => l10n.datesCancelledByMyAccount,
+        CancelledBy.closed => l10n.datesCancelledClosed,
         _ => l10n.datesCancelledPlain,
       },
       _ => null,
@@ -79,7 +81,7 @@ class DateView extends ConsumerWidget {
     return MilaScaffold(
       onBack: onBack,
       backLabel: l10n.datesBack,
-      title: l10n.datesWith(name),
+      title: dateTitle(card, l10n),
       onRefresh: () async => ref.invalidate(dateProvider(id)),
       picture: venue == null
           ? null
@@ -103,7 +105,7 @@ class DateView extends ConsumerWidget {
           Semantics(
             header: true,
             child: Text(
-              l10n.datesWith(name),
+              dateTitle(card, l10n),
               style: type.headline.copyWith(color: colors.ink),
             ),
           ),
@@ -120,6 +122,13 @@ class DateView extends ConsumerWidget {
                 MilaRow(
                   title: l10n.datesFeedbackTitle(name),
                   subtitle: l10n.datesFeedbackHint,
+                  onTap: () => context.go(Paths.feedback(id)),
+                ),
+              // Marked as not having come: they may say they were there.
+              if (card.missed?.canContest ?? false)
+                MilaRow(
+                  title: l10n.datesContest,
+                  subtitle: l10n.datesContestHint,
                   onTap: () => context.go(Paths.feedback(id)),
                 ),
               if (isOn(card))
@@ -140,11 +149,12 @@ class DateView extends ConsumerWidget {
                   title: menu,
                   titleStyle: type.body,
                 ),
-              MilaRow(
-                title: l10n.datesWho(name, other.age),
-                subtitle: other.area,
-                leading: PersonThumb(other, size: 40),
-              ),
+              if (!other.isBlank)
+                MilaRow(
+                  title: l10n.datesWho(name, other.age),
+                  subtitle: other.area,
+                  leading: PersonThumb(other, size: 40),
+                ),
               if (paid != null)
                 MilaRow(
                   onTap: switch ((paid.paymentId, paid.receiptNumber)) {
@@ -157,18 +167,7 @@ class DateView extends ConsumerWidget {
                   subtitle: [
                     if (paid.receiptNumber case final number?)
                       l10n.datesReceiptNumber(number),
-                    if (refund != null)
-                      switch (refund.status) {
-                        RefundStatus.processed => l10n.datesRefunded(
-                          formatPaise(refund.amountPaise),
-                        ),
-                        RefundStatus.failed => l10n.datesRefundFailed(
-                          formatPaise(refund.amountPaise),
-                        ),
-                        _ => l10n.datesRefundPending(
-                          formatPaise(refund.amountPaise),
-                        ),
-                      },
+                    if (refund != null) refundWords(refund, l10n),
                   ].join('\n'),
                 ),
               MilaRow(

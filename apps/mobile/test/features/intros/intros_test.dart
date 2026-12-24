@@ -345,6 +345,41 @@ void main() {
     expect(app.location, '/dates/$dateId');
   });
 
+  for (final (step, words, button, path) in [
+    (
+      'pay',
+      "It's mutual. Pay the date pass to book your time.",
+      'Finish booking',
+      '/dates/book/$introId',
+    ),
+    (
+      'confirm_slot',
+      "It's mutual. A time is waiting for you to confirm.",
+      'Confirm the time',
+      '/dates/book/$introId',
+    ),
+    (
+      'wait_for_other',
+      "It's mutual. Waiting for them to confirm your time.",
+      'See your date',
+      '/dates/book/$introId',
+    ),
+  ]) {
+    testWidgets('a mutual yes at $step says what comes next', (tester) async {
+      final app = _app(
+        week: _week(intros: [introJson(status: 'mutual')]),
+      );
+      app.dates.list = dateList(upcoming: [heldJson(step)]);
+      await app.pump(tester);
+
+      expect(find.text(words), findsOneWidget);
+      expect(find.text('Pick a time'), findsNothing);
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+      expect(app.location, path);
+    });
+  }
+
   for (final (step, row) in [
     ('cancelled', 'Ravi · date cancelled'),
     ('completed', 'Ravi · date over'),

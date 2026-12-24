@@ -155,13 +155,24 @@ sudo mila config set FCM_SERVICE_ACCOUNT     # asks for the path of the .json fi
 
 **Other text messages.** Besides the sign-in code and the on-call alert, each of these needs its
 own template approved on the DLT platform: `account_erase_notice`, `action_needed`,
-`checkin_due`, `checkin_followup`, `date_cancelled`, `date_changed`, `event_cancelled`,
-`intro_waiting`, `message_waiting`, `profile_approved`, `verification_failed`, `verified`,
-`waitlist_admitted`. Until a template's id is set that text is not sent, and `mila doctor` names
-it. Members whose phone takes no push (every iPhone, which uses the web app) rely on
-`intro_waiting`, `message_waiting` and `action_needed` to hear about introductions, messages and
-dates, so register those before inviting anyone. Read the wording to register, then enter each id
-(setup also asks):
+`booking_due`, `checkin_due`, `checkin_followup`, `date_cancelled`, `date_changed`, `date_set`,
+`event_cancelled`, `intro_waiting`, `message_waiting`, `pick_time`, `profile_approved`,
+`verification_failed`, `verified`, `waitlist_admitted`. Until a template's id is set that text is
+not sent, and `mila doctor` names it. Members whose phone takes no push (every iPhone, which uses
+the web app) rely on `intro_waiting`, `pick_time`, `booking_due`, `date_set`, `message_waiting`
+and `action_needed` to hear about introductions, dates and messages, so register those before
+inviting anyone.
+
+Three templates have one variable. Register it under this name (MSG91: `##deadline##`,
+`##time##`); its value is a weekday and a time such as "Saturday 8:30 PM", under 30 characters:
+
+| template | variable | what it is |
+| --- | --- | --- |
+| `booking_due` | `deadline` | by when a held date time has to be confirmed or paid for |
+| `date_set` | `time` | when the confirmed date is |
+| `date_changed` | `time` | the date time a café can no longer host |
+
+Read the wording to register, then enter each id (setup also asks):
 
 ```sh
 db() { sudo docker exec mila-prod-db-1 psql -U postgres -h 127.0.0.1 -c "$1"; }
