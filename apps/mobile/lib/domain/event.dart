@@ -58,6 +58,7 @@ final class Event {
       capacity = asIntOrNull(json['capacity']) ?? 0,
       going = asIntOrNull(json['going']) ?? 0,
       spotsLeft = asIntOrNull(json['spots_left']) ?? 0,
+      room = json['room'] != false,
       cancelled = json['cancelled'] == true,
       myRsvp = json['my_rsvp'] == null
           ? null
@@ -85,6 +86,10 @@ final class Event {
   final int going;
   final int spotsLeft;
 
+  /// False when the places left are being held for the balance of the room, so
+  /// this member would be waitlisted.
+  final bool room;
+
   /// Still shown to those who had asked for a place, with no ticket.
   final bool cancelled;
   final MyRsvp? myRsvp;
@@ -105,8 +110,12 @@ final class EventList {
 final class EventPerson {
   new fromJson(Json json)
     : person = Person.fromJson(asJson(json['person'])),
-      picked = json['picked'] == true;
+      picked = json['picked'] == true,
+      pickable = json['pickable'] != false;
 
   final Person person;
   final bool picked;
+
+  /// Whether the member may pick them. Anyone there can be reported or blocked.
+  final bool pickable;
 }

@@ -95,6 +95,8 @@
     }
   },
   "eventsFull": "Full. You can join the waitlist.",
+  "eventsHeld": "The places left are being held to keep the room balanced.",
+  "eventsWaitlistOnly": "Waitlist only for now",
   "eventsGoingCount": "{count, plural, =0{No one has reserved yet} other{{count} going}}",
   "@eventsGoingCount": {
     "placeholders": {
@@ -224,6 +226,9 @@
   "eventsSent": "Sent",
   "eventsCleared": "Your picks are cleared.",
   "eventsAfterPicks": "When picks close, anyone who picked you too shows up in your introductions.",
+  "eventsAlsoThere": "Also there",
+  "eventsAlsoThereNote": "You can pick people who match who you want to meet and who you haven't been introduced to yet.",
+  "eventsNoneToPick": "There's nobody for you to pick this time.",
   "eventsNotAttendedTitle": "Picks are for people who were there",
   "eventsNotAttendedMessage": "You weren't checked in at this event.",
   "eventsNotOpenTitle": "Not open yet",

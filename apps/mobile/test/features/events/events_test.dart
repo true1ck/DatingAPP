@@ -65,10 +65,12 @@ EventPerson _person(
   String id,
   String name, {
   bool picked = false,
+  bool pickable = true,
   Json? more,
 }) => EventPerson.fromJson({
   'person': {...personJson(id: id, name: name), ...?more},
   'picked': picked,
+  'pickable': pickable,
 });
 
 Future<void> _open(
@@ -312,6 +314,24 @@ void main() {
       await _tap(tester, find.text('Leave the waitlist'));
       expect(t.events.calls, contains('rsvp $eventId false'));
       expect(find.text("You've left the waitlist."), findsOneWidget);
+    });
+
+    testWidgets('says when the places left are held for balance', (
+      tester,
+    ) async {
+      final t = _app(one: _event(more: {'spots_left': 2, 'room': false}));
+      await _open(tester, t, '/events');
+      expect(find.text('Waitlist only for now'), findsOneWidget);
+      expect(find.text('2 places left'), findsNothing);
+
+      t.router.go(_detail);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('The places left are being held to keep the room balanced.'),
+        findsOneWidget,
+      );
+      expect(find.text('Reserve a place'), findsNothing);
+      expect(find.text('Join the waitlist'), findsOneWidget);
     });
 
     testWidgets('stops saying waitlist once a place opens', (tester) async {
@@ -600,6 +620,38 @@ void main() {
         t.events.calls.where((c) => c.startsWith('people')).length,
         greaterThan(reads),
       );
+    });
+
+    testWidgets('offers no pick of someone who cannot be picked', (
+      tester,
+    ) async {
+      final t = picks(
+        people: [
+          _person('p-1', 'Ravi'),
+          _person('p-2', 'Dev', pickable: false),
+        ],
+      );
+      await _open(tester, t, _picks);
+
+      expect(find.text('Also there'), findsOneWidget);
+      expect(find.text('Dev, 29'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Pick Ravi')), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^Pick Dev')), findsNothing);
+      expect(find.byTooltip('Report or block Dev'), findsOneWidget);
+    });
+
+    testWidgets('has nothing to send when nobody can be picked', (
+      tester,
+    ) async {
+      final t = picks(people: [_person('p-2', 'Dev', pickable: false)]);
+      await _open(tester, t, _picks);
+
+      expect(
+        find.text("There's nobody for you to pick this time."),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Send'), findsNothing);
+      expect(find.byTooltip('Report or block Dev'), findsOneWidget);
     });
 
     testWidgets('each person can be reported or blocked', (tester) async {

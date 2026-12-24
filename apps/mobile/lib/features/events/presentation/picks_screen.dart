@@ -197,7 +197,9 @@ class _PicksScreenState extends ConsumerState<PicksScreen> {
     final colors = context.colors;
     final type = context.type;
     final id = event.eventId;
-    final present = {for (final entry in list) entry.person.id};
+    final pickable = [...list.where((entry) => entry.pickable)];
+    final others = [...list.where((entry) => !entry.pickable)];
+    final present = {for (final entry in pickable) entry.person.id};
     final sent =
         (_sent ??
                 {
@@ -232,29 +234,31 @@ class _PicksScreenState extends ConsumerState<PicksScreen> {
       onBack: () => goBack(context, Paths.event(id)),
       backLabel: l10n.eventsBack,
       onRefresh: () async => ref.invalidate(eventPeopleProvider(id)),
-      footer: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (problem != null) ...[
-            SayLine(errorText(problem, l10n), danger: true),
-            const SizedBox(height: 10),
-          ] else if (!online) ...[
-            SayLine(l10n.eventsNeedConnection),
-            const SizedBox(height: 10),
-          ] else if (line != null) ...[
-            SayLine(line),
-            const SizedBox(height: 10),
-          ],
-          MilaButton(
-            label: label,
-            loading: _sending,
-            onPressed: changed && online
-                ? () => unawaited(_send(chosen))
-                : null,
-          ),
-        ],
-      ),
+      footer: pickable.isEmpty
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (problem != null) ...[
+                  SayLine(errorText(problem, l10n), danger: true),
+                  const SizedBox(height: 10),
+                ] else if (!online) ...[
+                  SayLine(l10n.eventsNeedConnection),
+                  const SizedBox(height: 10),
+                ] else if (line != null) ...[
+                  SayLine(line),
+                  const SizedBox(height: 10),
+                ],
+                MilaButton(
+                  label: label,
+                  loading: _sending,
+                  onPressed: changed && online
+                      ? () => unawaited(_send(chosen))
+                      : null,
+                ),
+              ],
+            ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -265,42 +269,30 @@ class _PicksScreenState extends ConsumerState<PicksScreen> {
             subtitle: l10n.eventsPicksSecret,
           ),
           const SizedBox(height: 20),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              const gap = 8.0;
-              // Large text needs room for a name under each face.
-              final large = MediaQuery.textScalerOf(context).scale(10) > 15;
-              final columns = large
-                  ? 2
-                  : (constraints.maxWidth / 108).floor().clamp(2, 5);
-              final width =
-                  (constraints.maxWidth - gap * (columns - 1)) / columns;
-              return Wrap(
-                spacing: gap,
-                runSpacing: 16,
-                children: [
-                  for (final entry in list)
-                    SizedBox(
-                      key: ValueKey(entry.person.id),
-                      width: width,
-                      child: _Face(
-                        person: entry.person,
-                        picked: chosen.contains(entry.person.id),
-                        onToggle: _sending
-                            ? null
-                            : () => setState(() {
-                                _problem = null;
-                                _chosen = chosen.contains(entry.person.id)
-                                    ? chosen.difference({entry.person.id})
-                                    : {...chosen, entry.person.id};
-                              }),
-                        onReport: () => _report(entry.person),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
+          if (pickable.isEmpty)
+            Text(
+              l10n.eventsNoneToPick,
+              style: type.body.copyWith(color: colors.ink),
+            )
+          else
+            _faces(context, pickable, chosen),
+          if (others.isNotEmpty) ...[
+            const SizedBox(height: 28),
+            Semantics(
+              header: true,
+              child: Text(
+                l10n.eventsAlsoThere,
+                style: type.label.copyWith(color: colors.ink2),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              l10n.eventsAlsoThereNote,
+              style: type.small.copyWith(color: colors.ink2),
+            ),
+            const SizedBox(height: 12),
+            _faces(context, others, chosen),
+          ],
           const SizedBox(height: 20),
           Text(
             l10n.eventsAfterPicks,
@@ -311,6 +303,47 @@ class _PicksScreenState extends ConsumerState<PicksScreen> {
       ),
     );
   }
+
+  Widget _faces(
+    BuildContext context,
+    List<EventPerson> entries,
+    Set<String> chosen,
+  ) => LayoutBuilder(
+    builder: (context, constraints) {
+      const gap = 8.0;
+      // Large text needs room for a name under each face.
+      final large = MediaQuery.textScalerOf(context).scale(10) > 15;
+      final columns = large
+          ? 2
+          : (constraints.maxWidth / 108).floor().clamp(2, 5);
+      final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
+      return Wrap(
+        spacing: gap,
+        runSpacing: 16,
+        children: [
+          for (final entry in entries)
+            SizedBox(
+              key: ValueKey(entry.person.id),
+              width: width,
+              child: _Face(
+                person: entry.person,
+                pickable: entry.pickable,
+                picked: chosen.contains(entry.person.id),
+                onToggle: _sending
+                    ? null
+                    : () => setState(() {
+                        _problem = null;
+                        _chosen = chosen.contains(entry.person.id)
+                            ? chosen.difference({entry.person.id})
+                            : {...chosen, entry.person.id};
+                      }),
+                onReport: () => _report(entry.person),
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 /// A page with nothing to pick, and why.
@@ -346,12 +379,14 @@ class _Stop extends StatelessWidget {
 class _Face extends ConsumerWidget {
   const new({
     required this.person,
+    required this.pickable,
     required this.picked,
     required this.onToggle,
     required this.onReport,
   });
 
   final Person person;
+  final bool pickable;
   final bool picked;
   final VoidCallback? onToggle;
   final VoidCallback onReport;
@@ -391,15 +426,16 @@ class _Face extends ConsumerWidget {
                 ExcludeSemantics(
                   child: MilaImage(image: image, initial: initial),
                 ),
-              Semantics(
-                label: [words, ?person.area].join(', '),
-                button: true,
-                checked: picked,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(onTap: onToggle),
+              if (pickable)
+                Semantics(
+                  label: [words, ?person.area].join(', '),
+                  button: true,
+                  checked: picked,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(onTap: onToggle),
+                  ),
                 ),
-              ),
               if (picked) ...[
                 IgnorePointer(
                   child: DecoratedBox(
@@ -456,7 +492,9 @@ class _Face extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 6),
+        // The tick already says who this is.
         ExcludeSemantics(
+          excluding: pickable,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

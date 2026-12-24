@@ -55,6 +55,8 @@ String statusLine(Event event, DateTime now, AppLocalizations l10n) {
     EventPhase.ahead =>
       event.spotsLeft <= 0
           ? l10n.eventsFull
+          : !event.room
+          ? l10n.eventsWaitlistOnly
           : l10n.eventsSpots(event.spotsLeft),
   };
 }
