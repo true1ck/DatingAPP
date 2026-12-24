@@ -106,15 +106,29 @@ services:
     <<: *mila
     container_name: !reset null
     image: ${REST_IMAGE}
-    mem_limit: 256m
+    mem_limit: 512m
+    environment:
+      # Ten by default, which is what runs out first under load. With the other
+      # services' pools this stays well within the database's 100 connections.
+      PGRST_DB_POOL: "30"
 
   realtime:
     <<: *mila
     container_name: !reset null
     image: ${REALTIME_IMAGE}
-    mem_limit: 768m
+    mem_limit: 2g
     environment:
       API_JWT_JWKS: ${JWT_JWKS}
+      # Written to the tenant at every start. The image's own figures stop at 200
+      # connections and 100 changes or joins a second.
+      TENANT_MAX_CONCURRENT_USERS: "5000"
+      TENANT_MAX_JOINS_PER_SECOND: "500"
+      TENANT_MAX_EVENTS_PER_SECOND: "2500"
+      TENANT_MAX_BYTES_PER_SECOND: "2500000"
+      # The app joins a few channels; one connection doesn't need a hundred.
+      TENANT_MAX_CHANNELS_PER_CLIENT: "20"
+      # What the server's listener takes, above the tenant's figure.
+      MAX_CONNECTIONS: "10000"
 
   storage:
     <<: *mila
