@@ -1,6 +1,6 @@
-/** Shapes returned by the safety RPCs (supabase/migrations/0022_safety.sql, 0024). */
+/** Shapes returned by the safety RPCs (supabase/migrations/0022_safety.sql, 0036). */
 import { errorText, type ErrorTable } from "../errors.ts";
-import { waitingFor, words } from "../format.ts";
+import { formatDateTime, waitingFor, words } from "../format.ts";
 
 export type Priority = "p0" | "p1" | "p2";
 
@@ -11,6 +11,9 @@ export type SafetyDate = {
   venue_name: string;
   venue_address: string;
   starts_at: string;
+  status: string;
+  cancelled_at: string | null;
+  cancel_kind: string | null;
   share_link_active: boolean;
   other: Person | null;
 };
@@ -62,6 +65,9 @@ export type ClaimantPayment = {
   refundable_paise: number;
 };
 
+/** A date pass one of the two paid for the date in question. */
+export type DatePayment = ClaimantPayment & { user_id: string };
+
 /** A disputed or penalised no-show claim on the report's date. */
 export type NoShowClaim = {
   date_id: string;
@@ -96,8 +102,11 @@ export type ReportDetail = SafetyItem & {
   resolution: string | null;
   no_show?: NoShowClaim | null;
   event?: ReportedEvent | null;
-  /** Disputed no-shows only: what the person who raised it paid. */
-  claimant_payment?: ClaimantPayment | null;
+  date_payments: DatePayment[];
+  closed: { at: string; by: string | null } | null;
+  notes: { text: string; at: string; by: string | null }[];
+  /** Set while the report waits for someone else: a reply, a call back, the police. */
+  waiting_since: string | null;
   evidence: { messages: EvidenceMessage[]; profile: EvidenceProfile };
   history: {
     id: string;
@@ -251,7 +260,7 @@ export const reportActions = [
     heading: "Suspend this member",
     effect:
       "They get no introductions, can't book and can't send messages until you lift it. " +
-      "Dates already booked stay: cancel them above if they shouldn't go ahead.",
+      "They are told in the app. Dates already booked stay: cancel them above if they shouldn't go ahead.",
   },
   {
     action: "ban",
@@ -274,6 +283,8 @@ export const checkinOutcomes = [
 
 const messages: ErrorTable = {
   already_closed: "Someone has already closed this.",
+  nothing_to_record: "Write a note, change the priority or change whether it's waiting.",
+  too_long: "Keep it under 1000 characters.",
   note_required: "Say what happened or why, in 5 to 500 characters.",
   reason_required: "Say why, in 5 to 300 characters.",
   invalid_action: "Choose what to do.",
@@ -292,6 +303,7 @@ export function safetyError(code: unknown): string | null {
 const notices: Record<string, string> = {
   claim: "It's yours. Others can see that someone is on it.",
   dismiss: "Dismissed.",
+  noted: "Saved on the report.",
   warn: "Warning sent and the report closed.",
   suspend: "Member suspended and the report closed.",
   ban: "Member banned and the report closed.",
@@ -307,4 +319,91 @@ const notices: Record<string, string> = {
 /** Only known notices are turned into words. */
 export function safetyNotice(code: unknown): string | null {
   return typeof code === "string" && Object.hasOwn(notices, code) ? notices[code]! : null;
+}
+
+/** What became of the date a report is about, so nobody thinks a cancelled one is still on. */
+export function dateStateWords(
+  date: Pick<SafetyDate, "status" | "cancelled_at">,
+  reportedAt: string,
+): string {
+  if (date.status === "cancelled") {
+    if (!date.cancelled_at) return "Cancelled";
+    // Reporting from the app cancels the date in the same moment.
+    const after = new Date(date.cancelled_at).getTime() - new Date(reportedAt).getTime();
+    if (after < -60_000) return "Already cancelled when this was reported";
+    return after <= 60_000
+      ? "Cancelled when this was reported"
+      : `Cancelled on ${formatDateTime(date.cancelled_at)}`;
+  }
+  const known: Record<string, string> = {
+    booked: "Booked",
+    pending_slot: "No time chosen yet",
+    pending_payment: "Not confirmed: waiting for payment",
+    completed: "Marked as completed",
+    no_show: "Marked as a no-show",
+  };
+  return Object.hasOwn(known, date.status) ? known[date.status]! : words(date.status);
+}
+
+const decisions: Record<string, string> = {
+  dismiss: "Dismissed",
+  warn: "Warning sent",
+  suspend: "Suspended",
+  ban: "Banned",
+  "no_show uphold": "No-show upheld",
+  "no_show lift": "No-show claim lifted",
+};
+
+/** A stored "decision: note" as a sentence. */
+export function resolutionWords(resolution: string): string {
+  const at = resolution.indexOf(": ");
+  const decision = resolution.slice(0, at);
+  return at > 0 && Object.hasOwn(decisions, decision)
+    ? `${decisions[decision]}: ${resolution.slice(at + 2)}`
+    : resolution;
+}
+
+/** A call for help or a missed check-in, open or closed (`incident_record`). */
+export type IncidentRecord = {
+  checkin_id: string;
+  date_id: string;
+  reason: string | null;
+  priority: Priority;
+  opened_at: string;
+  resolved_at: string | null;
+  outcome: string | null;
+  /** Left out for staff who don't work safety. */
+  note?: string | null;
+  handled_by: string | null;
+  member: Person | null;
+  other: Person | null;
+  venue_name: string | null;
+  starts_at: string | null;
+};
+
+export function outcomeWords(outcome: string | null): string {
+  if (!outcome) return "Still open";
+  const known: Record<string, string> = {
+    safe: "Safe",
+    unreachable: "Couldn't be reached",
+    police: "Police or emergency services called",
+  };
+  return Object.hasOwn(known, outcome) ? known[outcome]! : words(outcome);
+}
+
+/** A date lasts an evening: what comes later than this was not said during it. */
+const DATE_MS = 4 * 60 * 60 * 1000;
+
+/** When help was asked for, against the time of the date. */
+export function helpWords(openedAt: string, startsAt: string | null): string {
+  const said = "They pressed “I need help”";
+  if (!startsAt) return `${said}.`;
+  const after = new Date(openedAt).getTime() - new Date(startsAt).getTime();
+  if (after < 0) return `${said} before the date's start time.`;
+  return after <= DATE_MS ? `${said} during the date.` : `${said} after the date.`;
+}
+
+/** "Starts" for a time still to come, so nobody assumes the two are together. */
+export function startsWords(startsAt: string, now: Date = new Date()): string {
+  return new Date(startsAt).getTime() > now.getTime() ? "Starts" : "Started";
 }

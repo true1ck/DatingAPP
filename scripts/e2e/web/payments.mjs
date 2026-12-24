@@ -76,6 +76,17 @@ async function lists(page) {
   check("the page says the pass is off", text.includes("switched off"), text);
   await look(page, "payments");
 
+  await page.getByLabel("Find a payment").fill("order_e2eweb_Halved");
+  await page.getByRole("button", { name: "Search" }).click();
+  const found = page.getByRole("region", { name: "Found payments" });
+  await found.waitFor();
+  const hits = await found.innerText();
+  check(
+    "a payment is found by its order id, which never reaches the address",
+    hits.includes("₹199 from Halved") && !hits.includes("from Payer") && !page.url().includes("order_"),
+    [hits, page.url()],
+  );
+
   await page.getByRole("link", { name: "Needs attention", exact: true }).click();
   await page.waitForURL(/show=problem/);
   await item(page, "Mismatch").waitFor();

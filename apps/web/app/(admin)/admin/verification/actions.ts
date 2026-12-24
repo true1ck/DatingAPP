@@ -54,6 +54,22 @@ export async function failCheck(_: FormState, data: FormData): Promise<FormState
   return decide(readFail, data);
 }
 
+/** Says who is calling, so that nobody gets two video calls from two strangers. */
+export async function claimCheck(data: FormData) {
+  await requireStaff(safetyRoles);
+  const id = String(data.get("verification_id") ?? "");
+  if (!isUuid(id)) redirect("/admin/verification");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_claim", {
+    kind: "verification",
+    item_id: id,
+    take_over: data.get("take_over") === "yes",
+  });
+  revalidatePath("/admin/verification");
+  const query = new URLSearchParams(error ? { error: rpcCode(error) } : { done: "claimed" });
+  redirect(`/admin/verification/${id}?${query}`);
+}
+
 /** A call nobody answered. It isn't one of their tries. */
 export async function missedCall(_: FormState, data: FormData): Promise<FormState> {
   await requireStaff(safetyRoles);

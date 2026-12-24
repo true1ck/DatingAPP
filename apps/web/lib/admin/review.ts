@@ -1,6 +1,9 @@
-/** Shapes returned by the review RPCs (supabase/migrations/0014_onboarding.sql). */
+/** Shapes returned by the review RPCs (supabase/migrations/0034_review_and_identity.sql). */
 import { errorText, type ErrorTable } from "../errors.ts";
 import { words } from "../format.ts";
+
+/** Who has said they are on something (`admin_claim`). A claim lapses after half an hour. */
+export type Claim = { by: string | null; mine: boolean; at: string } | null;
 
 export type ReviewProfile = {
   user_id: string;
@@ -12,6 +15,9 @@ export type ReviewProfile = {
   job_title: string | null;
   company: string | null;
   education: string | null;
+  intent: string | null;
+  height_cm: number | null;
+  languages: string[];
   submitted_at: string;
   legal_initial: string | null;
   verification: {
@@ -19,7 +25,14 @@ export type ReviewProfile = {
     liveness_passed: boolean | null;
     name_match: boolean | null;
     face_match_score: number | null;
+    /** A person made the check on a video call, and who. */
+    checked_by_call: boolean;
+    checked_by: string | null;
+    /** The selfie is still kept (30 days). */
+    selfie: boolean;
   } | null;
+  /** What they wrote in the interview. */
+  interview: { question: string; answer: string }[];
   photos: {
     id: string;
     path: string;
@@ -30,6 +43,9 @@ export type ReviewProfile = {
   }[];
   prompts: { id: string; question: string; answer: string; moderation: string }[];
   flags: string[];
+  /** The safety team has an open report about this profile. */
+  with_safety: boolean;
+  claim: Claim;
 };
 
 export type ModerationItem = {
@@ -39,6 +55,14 @@ export type ModerationItem = {
   reason: string;
   created_at: string;
   first_name: string;
+  age: number | null;
+  city_code: string | null;
+  /** Their first photo, to tell two people of one name apart. */
+  main_photo_path: string | null;
+  /** Chat messages only: who it was written to. */
+  other_first_name: string | null;
+  /** Messages of theirs a reviewer refused in the last 30 days. */
+  refused_30d: number;
   job_title: string | null;
   company: string | null;
   education: string | null;
@@ -69,6 +93,9 @@ const messages: ErrorTable = {
   need_3_prompts: "Fewer than 3 prompts are approved. Ask for changes instead.",
   reason_required: "Say what needs to change, in 5 to 500 characters.",
   not_pending: "Someone else has already decided this.",
+  with_safety: "The safety team is looking at this person. Approve after they have finished.",
+  already_sent: "The safety team already has this one.",
+  invalid_category: "Choose what worries you.",
 };
 
 export function reviewError(code: unknown): string | null {
@@ -117,6 +144,15 @@ export function decisionEffect(item: ModerationItem): string | null {
   return item.reason === "chat_hold"
     ? "Not delivered yet. Approve delivers it; reject means it is never seen. The sender isn't told either way, and a third refusal in 30 days goes to the safety team."
     : "Already delivered. Approve leaves it in the chat; reject takes it out. A third refusal in 30 days goes to the safety team.";
+}
+
+/** How close a sender is to the safety team, said beside their message. */
+export function strikeWords(item: Pick<ModerationItem, "item_type" | "refused_30d">): string | null {
+  if (item.item_type !== "message") return null;
+  const n = item.refused_30d;
+  if (n === 0) return "None of their messages has been refused in the last 30 days.";
+  const said = `${n} of their messages ${n === 1 ? "has" : "have"} been refused in the last 30 days.`;
+  return n >= 2 ? `${said} Rejecting this one sends them to the safety team.` : said;
 }
 
 /** Why something is in front of a reviewer, in words. */
@@ -185,11 +221,6 @@ export const READY_REASONS = [
   },
 ] as const;
 
-/** The text for a reason picked from the address bar, never the address itself. */
-export function readyReason(key: unknown): string {
-  return READY_REASONS.find((reason) => reason.key === key)?.text ?? "";
-}
-
 export type Check = { label: string; result: string; concern: boolean };
 
 const yesNo = (label: string, value: boolean | null, yes: string, no: string): Check => ({
@@ -198,23 +229,78 @@ const yesNo = (label: string, value: boolean | null, yes: string, no: string): C
   concern: value !== true,
 });
 
+const intents: Readonly<Record<string, string>> = {
+  serious: "Something serious",
+  marriage_1_2y: "Marriage in a year or two",
+  marriage_open: "Open to marriage",
+  not_sure: "Not sure yet",
+};
+
+export function intentWords(intent: string | null): string {
+  if (!intent) return "Not said";
+  return Object.hasOwn(intents, intent) ? intents[intent]! : words(intent);
+}
+
+const capitalised = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
+/** Where a reviewer's concern can be sent (`admin_review_flag`). */
+export const flagCategories = [
+  { value: "fake", label: "Looks fake, or someone else's photos" },
+  { value: "underage", label: "May be under age" },
+  { value: "scam", label: "Scam or asking for money" },
+  { value: "harassment", label: "Harassment or abuse" },
+  { value: "inappropriate", label: "Inappropriate content" },
+  { value: "safety", label: "A risk to other people" },
+  { value: "other", label: "Something else" },
+] as const;
+
+export type Decided = {
+  first_name: string | null;
+  decision: string;
+  by: string | null;
+  mine: boolean;
+  at: string;
+} | null;
+
+const done: Readonly<Record<string, (whose: string) => string>> = {
+  approve: (whose) => `approved ${whose}`,
+  request_changes: (whose) => `sent ${whose} back for changes`,
+  reject: (whose) => `rejected ${whose} for good`,
+};
+
+/** What became of a profile, naming whose it was. Null when nothing is recorded. */
+export function decidedWords(decided: Decided): string | null {
+  if (!decided || !Object.hasOwn(done, decided.decision)) return null;
+  const whose = `${decided.first_name ?? "that member"}'s profile`;
+  const who = decided.mine ? "You" : (decided.by ?? "A colleague");
+  return `${who} ${done[decided.decision]!(whose)}.`;
+}
+
 /** The identity check, in words. */
 export function identityChecks(verification: ReviewProfile["verification"]): Check[] {
   if (!verification) return [{ label: "Identity check", result: "Not done", concern: true }];
   const score = verification.face_match_score;
+  // On a call a person compares the face and reads the name: nothing is scored.
+  const called = verification.checked_by_call && verification.status === "passed";
+  const by = verification.checked_by ?? "staff";
+  const name = yesNo("Name against ID", verification.name_match, "Matches", "Doesn't match");
   return [
     {
       label: "Identity check",
-      result: words(verification.status),
+      result: capitalised(words(verification.status)),
       concern: verification.status !== "passed",
     },
     yesNo("Live person", verification.liveness_passed, "Passed", "Failed"),
-    yesNo("Name against ID", verification.name_match, "Matches", "Doesn't match"),
-    {
-      label: "Selfie against ID",
-      result: score === null ? "Not checked" : `${Math.round(score * 100)}% alike`,
-      concern: score === null,
-    },
+    called && verification.name_match === null
+      ? { label: name.label, result: "No name was written down on the call", concern: false }
+      : name,
+    called && score === null
+      ? { label: "Selfie against ID", result: `Checked on the call by ${by}`, concern: false }
+      : {
+          label: "Selfie against ID",
+          result: score === null ? "Not checked" : `${Math.round(score * 100)}% alike`,
+          concern: score === null,
+        },
   ];
 }
 

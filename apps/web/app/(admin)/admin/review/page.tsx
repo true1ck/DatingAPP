@@ -1,28 +1,35 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { button, textLink } from "@/components/button";
-import { NoteField } from "@/components/note-field";
-import { Empty, ErrorNotice } from "@/components/notice";
+import { ActionForm } from "@/components/action-form";
+import { Badge } from "@/components/badge";
+import { button, input, textLink } from "@/components/button";
+import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
+import { ReasonBox } from "@/components/reason-box";
+import { labelText } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import {
+  decidedWords,
+  flagCategories,
   flagWords,
   identityChecks,
+  intentWords,
   photoWords,
   PROFILE_QUEUE_LIMIT,
   READY_REASONS,
-  readyReason,
   reviewError,
+  type Decided,
   type ReviewProfile,
 } from "@/lib/admin/review";
 import { requireStaff } from "@/lib/auth";
+import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
 import { formatDateTime, waitingFor } from "@/lib/format";
 import { reviewerRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
-import { decideProfile } from "./actions";
+import { claimProfile, decideProfile, sendToSafety } from "./actions";
 
 export const metadata: Metadata = { title: "Profile review" };
 
@@ -42,6 +49,13 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
   // Only the open profile's photos are signed.
   const urls = await signedPhotoUrls(profile?.photos.map((photo) => photo.path) ?? []);
   const message = reviewError(params.error);
+  // What was just decided, from the record, so that it names the right person.
+  let decided: string | null = null;
+  if (typeof params.done === "string" && isUuid(params.done)) {
+    const found = await supabase.rpc("admin_review_decided", { user_id: params.done });
+    if (!found.error) decided = decidedWords(found.data as unknown as Decided);
+  }
+  const held = profile?.claim && !profile.claim.mine ? profile.claim : null;
   const count = queue.length >= PROFILE_QUEUE_LIMIT ? `${queue.length}+` : String(queue.length);
 
   return (
@@ -58,6 +72,10 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
         }
       />
       {message ? <ErrorNotice>{message}</ErrorNotice> : null}
+      {decided ? <Notice>{decided}</Notice> : null}
+      {params.flagged ? (
+        <Notice>Sent to the safety team. Approve after they have finished.</Notice>
+      ) : null}
 
       {!profile ? (
         <Empty>No profiles are waiting.</Empty>
@@ -75,6 +93,11 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
                   >
                     <span className="min-w-0 truncate">
                       {p.first_name}, {p.age}
+                      {p.claim ? (
+                        <span className="block truncate text-xs font-normal text-ink2">
+                          {p.claim.mine ? "You're on it" : `With ${p.claim.by ?? "a colleague"}`}
+                        </span>
+                      ) : null}
                     </span>
                     <span className="shrink-0 text-xs text-ink2">{waitingFor(p.submitted_at)}</span>
                   </Link>
@@ -100,6 +123,35 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
               </p>
             </div>
 
+            {held ? (
+              <p className="border-y border-t-ink border-b-hairline py-3 text-sm">
+                {held.by ?? "A colleague"} has said they are reviewing this one.
+              </p>
+            ) : null}
+            {profile.claim?.mine ? null : (
+              <form action={claimProfile}>
+                <input type="hidden" name="user_id" value={profile.user_id} />
+                {held ? <input type="hidden" name="take_over" value="yes" /> : null}
+                <SubmitButton className={button.quiet}>
+                  {held ? "Take it over" : "I'm reviewing this"}
+                </SubmitButton>
+              </form>
+            )}
+            {profile.with_safety ? <Badge tone="urgent">With the safety team</Badge> : null}
+
+            <dl className="grid gap-x-6 border-t border-ink wide:grid-cols-3">
+              {[
+                ["Looking for", intentWords(profile.intent)],
+                ["Height", profile.height_cm ? `${profile.height_cm} cm` : "Not said"],
+                ["Languages", profile.languages.join(", ") || "Not said"],
+              ].map(([label, value]) => (
+                <div key={label} className="border-b border-hairline py-2 text-sm">
+                  <dt className="text-xs text-ink2">{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+
             {profile.flags.length > 0 ? (
               <ul aria-label="Flags" className="flex flex-wrap gap-2">
                 {[...new Set(profile.flags)].map((flag) => (
@@ -111,6 +163,16 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
             ) : null}
 
             <ul className="grid grid-cols-2 gap-3 wide:grid-cols-3">
+              {profile.verification?.selfie ? (
+                <li className="rounded-thumb ring-2 ring-ink ring-offset-2 ring-offset-paper">
+                  {/* Read through this site, so that no address to it exists. */}
+                  <PrivatePhoto
+                    src={`/admin/review/${profile.user_id}/selfie`}
+                    alt={`Selfie ${profile.first_name} took for the identity check`}
+                  />
+                  <p className="mt-1 text-xs font-medium">Selfie from the identity check</p>
+                </li>
+              ) : null}
               {profile.photos.map((photo) => (
                 <li key={photo.id}>
                   <PrivatePhoto
@@ -121,6 +183,11 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
                 </li>
               ))}
             </ul>
+            {profile.verification?.selfie ? null : (
+              <p className="text-sm text-ink2">
+                There is no selfie to compare with: it is deleted 30 days after the check.
+              </p>
+            )}
 
             <dl className="grid gap-x-6 border-t border-ink wide:grid-cols-2">
               {identityChecks(profile.verification).map((check) => (
@@ -143,30 +210,28 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
               ))}
             </dl>
 
-            <form action={decideProfile} className="space-y-3 border-t border-ink pt-4">
+            {profile.interview.length > 0 ? (
+              <section aria-label="Interview answers" className="space-y-3 border-t border-ink pt-4">
+                <h3 className="font-serif text-[24px] leading-tight">From the interview</h3>
+                <dl className="max-w-prose space-y-3">
+                  {profile.interview.map((answer) => (
+                    <div key={answer.question}>
+                      <dt className="text-xs text-ink2">{answer.question}</dt>
+                      <dd className="break-words whitespace-pre-wrap">{answer.answer}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ) : null}
+
+            <div className="border-t border-ink pt-4">
+            <ActionForm action={decideProfile} className="space-y-3">
               <input type="hidden" name="user_id" value={profile.user_id} />
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-ink2">Ready-made reasons</span>
-                {READY_REASONS.map((reason) => (
-                  <Link
-                    key={reason.key}
-                    href={href({ id: profile.user_id, reason: reason.key })}
-                    scroll={false}
-                    replace
-                    aria-current={params.reason === reason.key ? "true" : undefined}
-                    className={`${button.quiet} aria-[current=true]:border-ink`}
-                  >
-                    {reason.label}
-                  </Link>
-                ))}
-              </div>
-              <NoteField
-                // A picked reason replaces what the box shows.
-                key={`${profile.user_id}:${String(params.reason ?? "")}`}
+              <ReasonBox
                 name="reason"
                 label="What needs to change (the member sees this)"
                 maxLength={500}
-                defaultValue={readyReason(params.reason)}
+                ready={READY_REASONS}
               />
               <div className="flex flex-wrap gap-2">
                 <SubmitButton name="decision" value="approve" className={button.primary}>
@@ -179,14 +244,60 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
                   Reject
                 </SubmitButton>
               </div>
-              <p className="text-xs text-ink2">
-                Requesting changes and rejecting both ask the member to change their profile and
-                show them your words.{" "}
+              <label className="flex min-h-11 items-center gap-2 text-sm side:min-h-9">
+                <input type="checkbox" name="final" value="yes" className="size-5 shrink-0" />
+                Rejecting is final: I mean to reject {profile.first_name} for good
+              </label>
+              <p className="max-w-prose text-xs text-ink2">
+                Request changes: they read your words, can change their profile and send it in
+                again. Reject: final. They are told we can&apos;t accept it and can write to us.{" "}
                 <Link href="/admin/edits" className={textLink}>
                   Edits from approved members are checked separately.
                 </Link>
               </p>
-            </form>
+            </ActionForm>
+            </div>
+
+            {profile.with_safety ? null : (
+              <div className="max-w-xl">
+                <ActionForm action={sendToSafety} summary="Send to the safety team" className="space-y-3">
+                  <input type="hidden" name="user_id" value={profile.user_id} />
+                  <p className="text-sm">
+                    For what a change to the profile can&apos;t put right. They decide about the
+                    person, and you can&apos;t approve until they have.
+                  </p>
+                  <div>
+                    <label htmlFor="flag-category" className={labelText}>
+                      What worries you
+                    </label>
+                    <select id="flag-category" name="category" required defaultValue="" className={input}>
+                      <option value="" disabled>
+                        Choose one
+                      </option>
+                      {flagCategories.map((category) => (
+                        <option key={category.value} value={category.value}>
+                          {category.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="flag-note" className={labelText}>
+                      What you saw
+                    </label>
+                    <textarea
+                      id="flag-note"
+                      name="note"
+                      required
+                      minLength={5}
+                      maxLength={500}
+                      className={`${input} min-h-20 side:min-h-20`}
+                    />
+                  </div>
+                  <SubmitButton className={button.quiet}>Send to safety</SubmitButton>
+                </ActionForm>
+              </div>
+            )}
           </article>
         </div>
       )}

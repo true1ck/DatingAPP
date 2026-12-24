@@ -25,7 +25,7 @@ import { formatDateTime, waitingFor } from "@/lib/format";
 import { safetyRoles } from "@/lib/roles";
 import { getVerificationQueue } from "@/lib/rpc/verification";
 import { createClient } from "@/lib/supabase/server";
-import { missedCall } from "../actions";
+import { claimCheck, missedCall } from "../actions";
 
 export const metadata: Metadata = { title: "Identity check" };
 
@@ -101,7 +101,7 @@ function CallSteps({ minAge }: { minAge: number }) {
         <p className="border-y border-t-danger border-b-hairline py-2">
           Never photograph, screenshot or record the call or the ID, and never ask them to send it.
           Never write down an Aadhaar or any other whole ID number, here or anywhere else. Mila keeps
-          the date of birth, the kind of ID and its last four characters.
+          the date of birth, the kind of ID, its last four characters and the gender shown on it.
         </p>
       </Part>
       <Part title="No answer">
@@ -127,7 +127,9 @@ export default async function CheckPage({
 }: PageProps<"/admin/verification/[id]">) {
   await requireStaff(safetyRoles);
   const { id } = await params;
-  const notice = verificationNotice((await searchParams).done);
+  const { done, error: code } = await searchParams;
+  const notice = verificationNotice(done);
+  const problem = verificationError(code);
   if (!isUuid(id)) notFound();
   const supabase = await createClient();
   const [{ checks, error }, config] = await Promise.all([
@@ -149,6 +151,7 @@ export default async function CheckPage({
   const minAge = (config.data as { min_join_age: number }).min_join_age;
   const forms = { verificationId: check.verification_id, today: indianDate(), minAge };
   const who = check.phone_e164 ?? "No number";
+  const held = check.claim && !check.claim.mine ? check.claim : null;
 
   return (
     <div className="space-y-6">
@@ -170,12 +173,31 @@ export default async function CheckPage({
         {isLate(check.waiting_since) ? <Badge tone="urgent">Waiting over two days</Badge> : null}
       </div>
       {notice ? <Notice>{notice}</Notice> : null}
+      {problem ? <ErrorNotice>{problem}</ErrorNotice> : null}
+      {held ? (
+        <p className="border-y border-t-danger border-b-hairline py-3 text-sm font-medium text-danger">
+          {held.by ?? "A colleague"} is calling this person. Don&apos;t ring unless they can&apos;t.
+        </p>
+      ) : null}
+      {check.claim?.mine ? (
+        <p className="text-sm font-medium">You&apos;re calling this person.</p>
+      ) : (
+        <form action={claimCheck}>
+          <input type="hidden" name="verification_id" value={check.verification_id} />
+          {held ? <input type="hidden" name="take_over" value="yes" /> : null}
+          <SubmitButton className={button.quiet}>
+            {held ? "Take it over" : "I'm calling them now"}
+          </SubmitButton>
+        </form>
+      )}
       <p className="text-sm">
         Calls are made between {callHours(check.call_window)}, India time.
         {check.missed_calls > 0 && check.last_call_at
           ? ` Not answered ${check.missed_calls} ${check.missed_calls === 1 ? "time" : "times"}, last ${formatDateTime(check.last_call_at)}.`
           : ""}
-        {check.call_note ? ` Note: ${check.call_note}` : ""}
+        {check.call_note
+          ? ` Note from ${check.call_note_by ?? "a colleague"}: ${check.call_note}`
+          : ""}
       </p>
       <div className="max-w-xl">
         <Missed id={check.verification_id} missed={check.missed_calls} />

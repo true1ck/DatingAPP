@@ -16,7 +16,7 @@ import {
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime, words } from "@/lib/format";
-import { hasRole, ownerOnly, supportRoles } from "@/lib/roles";
+import { hasRole, ownerOnly, privacyRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { eraseMember } from "./actions";
 
@@ -68,7 +68,7 @@ function Scheduled({ item, owner }: { item: Deletion; owner: boolean }) {
 export default async function DataRequestsPage({
   searchParams,
 }: PageProps<"/admin/data-requests">) {
-  const viewer = await requireStaff(supportRoles);
+  const viewer = await requireStaff(privacyRoles);
   const { done } = await searchParams;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_data_requests");
@@ -109,6 +109,7 @@ export default async function DataRequestsPage({
                 <th scope="col">State</th>
                 <th scope="col">Asked</th>
                 <th scope="col">Finished</th>
+                <th scope="col">Copy</th>
               </tr>
             </thead>
             <tbody>
@@ -116,6 +117,9 @@ export default async function DataRequestsPage({
                 <tr key={item.request_id}>
                   <td data-label="Member">
                     <Member id={item.user_id} firstName={item.first_name} />
+                    {item.requested_by ? (
+                      <span className="block text-xs text-ink2">asked for by {item.requested_by}</span>
+                    ) : null}
                   </td>
                   <td
                     data-label="State"
@@ -127,6 +131,17 @@ export default async function DataRequestsPage({
                   <td data-label="Asked">{formatDateTime(item.requested_at)}</td>
                   <td data-label="Finished">
                     {item.completed_at ? formatDateTime(item.completed_at) : "Not yet"}
+                  </td>
+                  <td data-label="Copy">
+                    {item.staff_can_download ? (
+                      <a href={`/admin/data-requests/${item.request_id}/file`} className={textLink}>
+                        Download
+                      </a>
+                    ) : item.status === "done" ? (
+                      "They download it in the app"
+                    ) : (
+                      "Not ready"
+                    )}
                   </td>
                 </tr>
               ))}

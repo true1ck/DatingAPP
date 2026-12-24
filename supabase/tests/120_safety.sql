@@ -758,8 +758,8 @@ select set_config('t.member_view', pg_temp.call(pg_temp.t('support'),
   format('select public.admin_member(%L)', pg_temp.t('meera')))::text, true);
 select is((select array_agg(k order by k) from jsonb_object_keys(
   current_setting('t.member_view')::jsonb) k),
-  array['account', 'audit', 'dates', 'intros', 'payments', 'profile', 'reports_about',
-        'reports_by', 'verification'], 'everything about one member');
+  array['account', 'audit', 'dates', 'incidents', 'intros', 'no_shows', 'payments', 'profile',
+        'reports_about', 'reports_by', 'support', 'verification'], 'everything about one member');
 select is(current_setting('t.member_view')::jsonb #>> '{account,phone_e164}', '+919600000003',
   'with their number');
 select is((select count(*)::int from public.audit_log where action = 'member_viewed'

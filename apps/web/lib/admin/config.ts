@@ -214,6 +214,108 @@ export function specFor(key: string): Spec {
   return Object.hasOwn(specs, key) ? specs[key]! : { kind: "json" };
 }
 
+/** Where each setting is listed. One not named here falls under "Other". */
+const groups: { title: string; keys: string[] }[] = [
+  {
+    title: "Needed before launch",
+    keys: [
+      "site_url",
+      "api_url",
+      "support_email",
+      "grievance_officer",
+      "privacy_contact",
+      "store_url",
+      "safety_phone",
+      "emergency_number",
+    ],
+  },
+  {
+    title: "Money",
+    keys: [
+      "payments_enabled",
+      "payments_keys_present",
+      "date_pass_price_paise",
+      "date_pass_free_genders",
+      "payment_hold_minutes",
+      "gst_rate_bps",
+      "gstin",
+    ],
+  },
+  {
+    title: "Matching and booking",
+    keys: [
+      "drop_weekday",
+      "drop_time",
+      "intro_window_hours",
+      "intro_note_max_chars",
+      "max_intros_by_gender",
+      "max_pairs_per_person",
+      "matching_age_range",
+      "min_mutual_score",
+      "explore_share",
+      "weights",
+      "count_ignored_intros",
+      "pause_after_ignored_weeks",
+      "booking_window_hours",
+      "slot_hold_hours",
+    ],
+  },
+  {
+    title: "Joining and identity checks",
+    keys: ["min_join_age", "verification_mode", "verification_call_window", "consent_notice_version"],
+  },
+  {
+    title: "Messages and moderation",
+    keys: [
+      "chat_ai_screening",
+      "chat_close_days",
+      "note_max_chars",
+      "note_review_terms",
+      "photo_auto_moderation",
+    ],
+  },
+  {
+    title: "Running the service",
+    keys: [
+      "maintenance",
+      "maintenance_message",
+      "min_app_version",
+      "staff_mfa_required",
+      "sms_daily_cap",
+      "sms_ip_hourly_cap",
+      "hard_delete_after_days",
+      "inactivity_erase_months",
+    ],
+  },
+];
+
+/** The settings by group, in each group's own order, narrowed to what was searched for. */
+export function groupSettings<T extends Pick<Setting, "key" | "description">>(
+  settings: T[],
+  query = "",
+): { title: string; settings: T[] }[] {
+  const wanted = query.trim().toLowerCase();
+  const found = settings.filter((s) =>
+    `${settingName(s.key)} ${s.key} ${s.description}`.toLowerCase().includes(wanted),
+  );
+  const named = new Set(groups.flatMap((g) => g.keys));
+  return [
+    ...groups.map((group) => ({
+      title: group.title,
+      settings: group.keys.flatMap((key) => found.filter((s) => s.key === key)),
+    })),
+    { title: "Other", settings: found.filter((s) => !named.has(s.key)) },
+  ].filter((group) => group.settings.length > 0);
+}
+
+/** Names that the key alone doesn't make readable. */
+const labels: Readonly<Record<string, string>> = {
+  api_url: "API address",
+  site_url: "Website address",
+  store_url: "App store addresses",
+  staff_mfa_required: "Second sign-in step required for staff",
+};
+
 const capitals: Readonly<Record<string, string>> = {
   ai: "AI",
   api: "API",
@@ -225,6 +327,7 @@ const capitals: Readonly<Record<string, string>> = {
 };
 
 export function settingName(key: string): string {
+  if (Object.hasOwn(labels, key)) return labels[key]!;
   const name = words(key)
     .replace(/\bpaise\b/, "")
     .replace(/\bbps\b/, "(basis points)")
@@ -412,6 +515,11 @@ export function parseSetting(spec: Spec, all: (name: string) => string[]): Parse
 const flags: Record<string, string> = {
   events_enabled: "Events",
   weekly_matching: "Weekly introductions",
+  chat_on_mutual_yes: "Open chat when both say yes",
+  pass_via_iap: "Date pass through in-app purchase",
+  photos_hidden_until_mutual: "Photos hidden until both say yes",
+  show_first_yes_to_other: "Tell the other person about the first yes",
+  same_gender_intros: "Same-gender introductions",
 };
 
 export function flagName(key: string): string {

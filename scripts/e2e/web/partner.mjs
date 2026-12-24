@@ -146,6 +146,8 @@ function cameraFile(text) {
 await startFakes();
 
 try {
+  // Invitations and mail are read from the stand-ins.
+  await startFakes();
   clean();
   psql(`update public.app_config set value = to_jsonb('${web}'::text) where key = 'site_url'`);
   await createStaff("owner@e2e.test", "owner");

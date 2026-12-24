@@ -1,7 +1,7 @@
 "use client";
 
 // The result of a video call. Nothing is typed that Mila doesn't keep: a date
-// of birth, a name, the kind of ID and its last four characters.
+// of birth, a name, the gender, the kind of ID and its last four characters.
 
 import { useState, useSyncExternalStore } from "react";
 import { failCheck, passCheck } from "@/app/(admin)/admin/verification/actions";
@@ -131,6 +131,20 @@ export function PassForm({ verificationId, today, minAge }: Props) {
           autoComplete="off"
           className={input}
         />
+      </div>
+      <div>
+        <label htmlFor="pass-gender" className={label}>
+          Gender shown on the ID (optional)
+        </label>
+        <select id="pass-gender" name="doc_gender" defaultValue="" className={input}>
+          <option value="">Not shown, or neither of these</option>
+          <option value="woman">Woman</option>
+          <option value="man">Man</option>
+        </select>
+        <p className={hint}>
+          If their profile says otherwise, a reviewer is asked to look. It decides nothing by
+          itself.
+        </p>
       </div>
       <label className={tick}>
         <input type="checkbox" name="face_matches" value="yes" required={full} />

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ActionForm } from "@/components/action-form";
 import { button, textLink } from "@/components/button";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Figures } from "@/components/figures";
@@ -9,6 +10,7 @@ import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { SubmitButton } from "@/components/submit-button";
 import {
+  awaitingReview,
   BULK_APPROVE_SCORE,
   canStillSend,
   formatParts,
@@ -18,6 +20,8 @@ import {
   matchNotice,
   medianScore,
   pageOf,
+  peopleIn,
+  runToShow,
   type MatchRun,
   type ReviewPair,
   type RunSummary,
@@ -30,7 +34,7 @@ import { formatClock, formatDate } from "@/lib/format";
 import { reviewerRoles } from "@/lib/roles";
 import { getPublicConfig } from "@/lib/rpc/public";
 import { createClient } from "@/lib/supabase/server";
-import { approveAll, pairAction, rewriteNotes, sendNow, startRun } from "./actions";
+import { approveAll, pairAction, sendNow, startRun, swapPair } from "./actions";
 
 export const metadata: Metadata = { title: "Match review" };
 
@@ -102,7 +106,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
   const runs = listed.data as unknown as RunSummary[];
   const tests = await testRunIds(supabase, runs);
 
-  const runId = runs.find((r) => r.id === one(params.run))?.id ?? runs[0]?.id;
+  const runId = runToShow(runs, tests, one(params.run), params.notice === "started");
   let detail: MatchRun | null = null;
   let message = matchError(params.error);
   if (runId) {
@@ -147,6 +151,15 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
   const dropTime = (await getPublicConfig())?.drop_time ?? "20:00";
   const confirmHref = link({ page: String(shown.page), confirm: "send" });
   const sendWarning = `${approved} approved ${approved === 1 ? "introduction goes" : "introductions go"} to members at once. This can't be undone.`;
+  const elsewhere = awaitingReview(runs).filter((r) => r.id !== runId);
+  const inPairs = new Map(peopleIn(pairs).map((p) => [p.member.id, p.paired.length]));
+  const who = (m: ReviewPair["a"]) => `${m.first_name} (${m.age}, ${m.area ?? "no area"})`;
+  const weekRun = await supabase.rpc("admin_week_run", { city_code: city.code });
+  if (weekRun.error) throw new Error(`admin_week_run failed: ${weekRun.error.code}`);
+  const thisWeek = weekRun.data as { week_start: string; run_id: string | null };
+  const unmatched = await supabase.rpc("admin_unmatched", { city_code: city.code });
+  if (unmatched.error) throw new Error(`admin_unmatched failed: ${unmatched.error.code}`);
+  const nobody = (unmatched.data as unknown[]).length;
 
   return (
     <div className="space-y-6">
@@ -180,8 +193,37 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
           </form>
         }
       />
+      <p className="max-w-prose text-xs text-ink2">
+        {thisWeek.run_id
+          ? `The run for ${formatDate(thisWeek.week_start)} has been made. `
+          : `No run yet for ${formatDate(thisWeek.week_start)}. `}
+        Extra run: another round now, for people approved or left over since. Test run: test members
+        only; nothing reaches a real member.
+      </p>
       {message ? <ErrorNotice>{message}</ErrorNotice> : null}
       {notice ? <Notice>{notice}</Notice> : null}
+      {elsewhere.map((r) => (
+        <Notice key={r.id}>
+          {r.waiting} {r.waiting === 1 ? "pair" : "pairs"} in the {tests.has(r.id) ? "test" : r.kind}{" "}
+          run of {formatDate(r.week_start ?? r.started_at)} still{" "}
+          {r.waiting === 1 ? "needs" : "need"} review.{" "}
+          <Link
+            href={{ pathname: "/admin/matches", query: { city: city.code, run: r.id } }}
+            className={textLink}
+          >
+            Open that run
+          </Link>
+        </Notice>
+      ))}
+      {nobody > 0 ? (
+        <p className="text-sm">
+          {nobody >= 100 ? "100 or more members have" : nobody === 1 ? "1 member has" : `${nobody} members have`}{" "}
+          had no introduction in 7 days.{" "}
+          <Link href={{ pathname: "/admin/matches/introduce", query: { city: city.code } }} className={textLink}>
+            See who, and introduce them by hand
+          </Link>
+        </p>
+      ) : null}
 
       {cities.data.length > 1 ? (
         <nav className="flex flex-wrap gap-2" aria-label="City">
@@ -219,6 +261,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
                 >
                   {formatDate(r.week_start ?? r.started_at)} · {tests.has(r.id) ? "test" : r.kind} ·{" "}
                   {r.status} · {r.pairs_proposed ?? 0} pairs
+                  {r.waiting > 0 ? ` · ${r.waiting} to review` : ""}
                 </Link>
               </li>
             ))}
@@ -297,9 +340,15 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
                     <Thumb url={urls.get(p.b.photo_path ?? "")} />
                   </span>
                   <h2 className="min-w-0 flex-1 font-serif text-[24px] leading-tight">
-                    {p.a.first_name} and {p.b.first_name} · {p.status} ·{" "}
-                    <span className={(p.final ?? 1) < 0.7 ? "text-accent-text" : ""}>
-                      {p.final ?? "?"}
+                    {p.a.first_name} and {p.b.first_name} · {p.status}
+                    <span
+                      className={`block font-sans text-xs ${(p.final ?? 1) < 0.7 ? "text-accent-text" : "text-ink2"}`}
+                    >
+                      {who(p.a)} and {who(p.b)} · match score {p.final ?? "not scored"}
+                      {[p.a, p.b]
+                        .filter((m) => (inPairs.get(m.id) ?? 0) > 1)
+                        .map((m) => ` · ${m.first_name} is in ${inPairs.get(m.id)} pairs of this run`)
+                        .join("")}
                     </span>
                     {p.is_explore ? (
                       <span className="block font-sans text-xs text-ink2">
@@ -309,7 +358,17 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
                   </h2>
                 </div>
 
-                <form action={pairAction} className="space-y-3">
+                {unsent(p) && p.note_for_a && p.note_for_a === p.note_for_b ? (
+                  <p className="text-xs text-accent-text">
+                    Both notes are the same. Make each about the other person before approving.
+                  </p>
+                ) : null}
+                <ActionForm
+                  // Starts clean once something about the pair has changed.
+                  key={`${p.status}:${p.note_for_a ?? ""}:${p.note_for_b ?? ""}`}
+                  action={pairAction}
+                  className="space-y-3"
+                >
                   {where}
                   <input type="hidden" name="intro_id" value={p.intro_id} />
                   <div className="grid gap-x-4 gap-y-2 wide:grid-cols-2">
@@ -340,9 +399,9 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
                       <SubmitButton name="action" value="edit_note" className={button.quiet}>
                         Save notes
                       </SubmitButton>
-                      <button type="submit" formAction={rewriteNotes} className={button.quiet}>
+                      <SubmitButton name="action" value="rewrite" className={button.quiet}>
                         Write new notes
-                      </button>
+                      </SubmitButton>
                       {[p.a, p.b].map((m) => (
                         <Link
                           key={m.id}
@@ -355,7 +414,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
                       ))}
                     </div>
                   ) : null}
-                </form>
+                </ActionForm>
 
                 {swapping?.intro_id === p.intro_id && keep ? (
                   <ul className="border-t border-ink" aria-label="Swap candidates">
@@ -364,7 +423,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
                     ) : null}
                     {candidates.map((c) => (
                       <li key={c.member.id} className="border-b border-hairline py-2">
-                        <form action={pairAction} className="flex flex-wrap items-center gap-3">
+                        <form action={swapPair} className="flex flex-wrap items-center gap-3">
                           {where}
                           <input type="hidden" name="intro_id" value={p.intro_id} />
                           <input type="hidden" name="keep_id" value={keep} />
@@ -374,7 +433,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
                             score {c.final}
                             {c.at_cap ? " · already at this week's limit" : ""}
                           </span>
-                          <SubmitButton name="action" value="swap" disabled={c.at_cap} className={button.quiet}>
+                          <SubmitButton disabled={c.at_cap} className={button.quiet}>
                             Put in
                           </SubmitButton>
                         </form>

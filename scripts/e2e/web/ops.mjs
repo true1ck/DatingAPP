@@ -330,9 +330,15 @@ async function handPick(page) {
   await alert.waitFor();
   const why = await alert.innerText();
   check("a pair that breaks a rule says which", /aren't looking to meet each other/.test(why), why);
+  await page.goto(`${web}/admin/matches/introduce?city=pnq`);
+  await page.getByLabel("Find any member by first name").fill("Chit");
+  await page.getByRole("button", { name: "Find" }).click();
+  await page.waitForURL(/q=Chit/);
+  const found = page.getByRole("list", { name: "Found by name" });
   check(
-    "looking members up by name isn't offered to a reviewer",
-    (await page.getByLabel("Find any member by first name").count()) === 0,
+    "a reviewer finds anyone in the city by first name, without their number",
+    (await found.getByRole("link", { name: /^Chitra/ }).count()) === 1 &&
+      !/\d{10}/.test(await found.innerText()),
     page.url(),
   );
   return people;
@@ -416,7 +422,7 @@ async function moderation(page) {
   const words = await first.innerText();
   check(
     "a held message is shown with what was said before it",
-    /Gautam · Chat message/.test(words) && /The other person/.test(words) &&
+    /Gautam, \d+ · Chat message/.test(words) && /to Farah/.test(words) && /Farah · /.test(words) &&
       /Looking forward to Saturday/.test(words) && /Not delivered yet/.test(words),
     words,
   );
@@ -430,8 +436,8 @@ async function moderation(page) {
   check("approving a held message delivers it", held(ids.one) === "f", held(ids.one));
   const other = card("UPI me the booking money");
   await other.getByRole("button", { name: "Reject" }).click();
-  await page.waitForURL(/error=reason_required/);
-  check("rejecting needs a reason", held(ids.two) === "t", held(ids.two));
+  await other.getByRole("alert").waitFor();
+  check("rejecting needs a reason, said on the item itself", held(ids.two) === "t", held(ids.two));
   await other.getByLabel(/Reason/).fill("Asking for money");
   await other.getByRole("button", { name: "Reject" }).click();
   await other.waitFor({ state: "detached" });

@@ -30,6 +30,32 @@ export async function claimReport(data: FormData) {
   redirect(`${path}?done=claim`);
 }
 
+/** A note, a new priority or "waiting": the report stays open. */
+export async function updateReport(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(safetyRoles);
+  const id = uuidField(data, "report_id");
+  const priority = field(data, "priority");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_report_update", {
+    report_id: id,
+    note: field(data, "note") || undefined,
+    priority: priority === "p0" || priority === "p1" || priority === "p2" ? priority : undefined,
+    waiting: data.get("waiting") === "yes",
+  });
+  if (error) {
+    const code = rpcCode(error);
+    return {
+      error:
+        code === "note_required"
+          ? "Say why the priority changes, in at least 5 characters."
+          : safetyError(code)!,
+    };
+  }
+  const path = `/admin/safety/${id}`;
+  revalidatePath(path);
+  redirect(`${path}?done=noted`);
+}
+
 export async function reportAction(_: FormState, data: FormData): Promise<FormState> {
   await requireStaff(safetyRoles);
   const id = uuidField(data, "report_id");

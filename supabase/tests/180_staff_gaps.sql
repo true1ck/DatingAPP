@@ -198,9 +198,14 @@ select pg_temp.refused('safety', format(
 select is(pg_temp.call('safety', format(
   $$ select public.admin_verification_missed(%L, 'Rang out') $$, pg_temp.t('v')))
   ->> 'missed_calls', '1', 'recorded');
+select pg_temp.refused('safety',
+  format($$ select public.admin_verification_missed(%L) $$, pg_temp.t('v')), 'just_recorded',
+  'one attempt is not counted twice');
+update public.verifications set last_call_at = now() - interval '1 hour'
+where id = pg_temp.t('v');
 select is(pg_temp.call('safety', format(
   $$ select public.admin_verification_missed(%L) $$, pg_temp.t('v'))) ->> 'missed_calls', '2',
-  'and again');
+  'and again later');
 select is((select attempts::text || ':' || status || ':' || call_note
            from public.verifications where id = pg_temp.t('v')), '1:pending:Rang out',
   'no try is used, they stay in line, and the note stays');

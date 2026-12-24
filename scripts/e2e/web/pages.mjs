@@ -307,7 +307,7 @@ async function owner() {
   check(
     "with every section",
     menu.join() ===
-      "Overview,Safety,Identity checks,Support,Members,Payments,Match review,Profile review," +
+      "Overview,Safety,Identity checks,Support,Members,Waiting list,Payments,Match review,Profile review," +
         "Edits and flags,Events,Venues,Partners,Numbers,Data requests,Settings,Staff",
     menu,
   );
@@ -318,6 +318,11 @@ async function owner() {
     cookies.map((c) => [c.name, c.httpOnly, c.sameSite]),
   );
   await look(page, "admin-overview");
+  await page.goto(`${web}/admin/safety/appeals`);
+  check("an address with no record behind it says so, menu and all",
+    (await page.getByRole("heading", { name: "Page not found" }).isVisible()) &&
+      (await menuLinks(page)).length > 0, page.url());
+  await page.goto(`${web}/admin`);
   const cached = (await page.request.get(`${web}/admin`)).headers()["cache-control"];
   check("admin pages are never cached", /no-store/.test(cached ?? ""), cached);
 
@@ -337,10 +342,12 @@ async function owner() {
     .getByRole("link", { name: /Nandita,/ })
     .click();
   await page.waitForURL(/id=/);
-  await page.getByRole("link", { name: "Face not clear" }).click();
-  await page.waitForURL(/reason=face/);
-  const filled = await page.getByLabel(/What needs to change/).inputValue();
-  check("a ready-made reason fills the box", /face is clear/.test(filled), filled);
+  const why = page.getByLabel(/What needs to change/);
+  await why.fill("Nearly there.");
+  await page.getByRole("button", { name: "Face not clear" }).click();
+  const filled = await why.inputValue();
+  check("a ready-made reason is added to what was typed",
+    filled.startsWith("Nearly there. ") && /face is clear/.test(filled), filled);
   await look(page, "admin-review");
 
   await page.goto(`${web}/admin/edits`);
@@ -348,7 +355,9 @@ async function owner() {
   const note = page.getByRole("article").filter({ hasText: "about monsoons" });
   const words = await note.innerText();
   check("a held note is shown in full", words.includes("Your answer about monsoons made me smile."), words);
-  const unseen = page.getByRole("article").filter({ hasText: "Devika · Chat message" });
+  const unseen = page.getByRole("article").filter({ hasText: /Devika, \d+ · Chat message/ });
+  check("an item says who it is from and how close they are to the safety team",
+    /refused in the last 30 days/.test(await unseen.innerText()), await unseen.innerText());
   const disabled = await unseen.getByRole("button", { name: "Approve" }).isDisabled();
   check("what can't be shown can't be approved", disabled, disabled);
   await note.getByRole("button", { name: "Approve" }).click();
@@ -412,7 +421,7 @@ async function support() {
   const menu = await menuLinks(page);
   check(
     "support staff see the inbox, members, payments, numbers and data requests",
-    menu.join() === "Overview,Support,Members,Payments,Numbers,Data requests",
+    menu.join() === "Overview,Support,Members,Waiting list,Payments,Numbers,Data requests",
     menu,
   );
   await look(page, "admin-overview-support");
@@ -423,6 +432,10 @@ async function support() {
   }
   const alert = await page.getByRole("main").getByRole("alert").innerText();
   check("with a plain reason", /can't open that page/.test(alert), alert);
+  await page.goto(`${web}/admin/nothing/here`);
+  check("a wrong staff address stays inside the staff pages",
+    (await page.getByRole("heading", { name: "Page not found" }).isVisible()) &&
+      (await menuLinks(page)).length > 0, page.url());
   await page.goto(`${web}/partner`);
   check("and have no partner area", new URL(page.url()).pathname === "/no-access", page.url());
   await context.close();

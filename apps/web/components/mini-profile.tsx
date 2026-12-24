@@ -1,6 +1,6 @@
 import { PrivatePhoto } from "@/components/private-photo";
 import type { MiniProfile } from "@/lib/admin/matches";
-import { words } from "@/lib/format";
+import { intentWords } from "@/lib/admin/review";
 
 /** A member as a reviewer compares them. */
 export function ProfileCard({ member, url }: { member: MiniProfile; url?: string }) {
@@ -10,7 +10,7 @@ export function ProfileCard({ member, url }: { member: MiniProfile; url?: string
         {member.first_name}, {member.age} · {member.gender} · {member.area ?? "no area"}
       </h3>
       <p className="text-sm">
-        {[member.job_title, member.intent ? words(member.intent) : null].filter(Boolean).join(" · ")}
+        {[member.job_title, member.intent ? intentWords(member.intent) : null].filter(Boolean).join(" · ")}
       </p>
       {url ? (
         <div className="max-w-60">

@@ -297,7 +297,7 @@ async function reportToBan(page, { ids, other }, report) {
 
   const upcoming = page.getByRole("listitem").filter({ hasText: "Devi" });
   await upcoming.getByText("Cancel this date").click();
-  await upcoming.getByLabel("Why").fill("Reported for asking for money.");
+  await upcoming.getByLabel("Why", { exact: true }).fill("Reported for asking for money.");
   await upcoming.getByRole("button", { name: "Cancel the date" }).click();
   await page.waitForURL(/done=date_cancelled/);
   const date = psql(`select status from public.dates where id = '${other.id}'`);
@@ -345,7 +345,11 @@ async function noShow(page, { ids }) {
   await support.page.getByText("Refund this payment").click();
   const amount = support.page.getByLabel("Amount in rupees");
   await amount.fill("500");
-  await support.page.getByLabel("Why").fill("Goodwill after the dispute.");
+  await support.page
+    .locator("details")
+    .filter({ hasText: "Refund this payment" })
+    .getByLabel("Why", { exact: true })
+    .fill("Goodwill after the dispute.");
   await support.page.getByRole("button", { name: "Refund", exact: true }).click();
   const alert = support.page.getByRole("main").getByRole("alert");
   await alert.waitFor();
@@ -378,13 +382,13 @@ async function noShow(page, { ids }) {
   await owner.page.getByText("Refund this payment").click();
   const rest = owner.page.getByLabel("Amount in rupees");
   check("the report offers what is left to refund", (await rest.inputValue()) === "299", await rest.inputValue());
-  await owner.page.getByLabel("Why").fill("Refunding the rest after the dispute.");
+  await owner.page.getByLabel("Why", { exact: true }).fill("Refunding the rest after the dispute.");
   await owner.page.getByRole("button", { name: "Refund", exact: true }).click();
   await owner.page.waitForURL(/safety\/[0-9a-f-]{36}\?done=refunded/);
   const after = await owner.page.getByRole("main").innerText();
   const total = psql(`select sum(r.amount_paise) from public.refunds r join public.payments p on p.id = r.payment_id
                       where p.user_id = '${ids.Nisha}'`);
-  check("an owner refunds it from the report", total === "39900" && after.includes("Nothing is left to refund"), [total, after]);
+  check("an owner refunds it from the report", total === "39900" && /nothing left to refund/i.test(after), [total, after]);
   await owner.context.close();
 
   await page.getByText("Lift: don't penalise anyone").click();
@@ -459,27 +463,23 @@ async function appeal(page, ids) {
   check(
     "the list shows who is held back, why, and what they wrote",
     /Suspended/.test(words) && words.includes("Please look at my suspension again.") &&
-      words.includes("An owner or a support person can reply"),
+      /Reply to ML-/.test(words),
     words,
   );
   await look(page, "safety-bans-appeal");
 
-  const owner = await signedIn("owner@e2e.test");
-  await owner.page.goto(`${web}/admin/safety/bans`);
-  const theirs = owner.page.getByRole("article").filter({ hasText: "Checking a complaint." });
-  await theirs.locator("summary", { hasText: /^Reply to/ }).click();
-  await theirs.getByLabel("Reply", { exact: true }).fill("We are looking at it today.");
-  await theirs.getByRole("button", { name: "Send reply" }).click();
-  await owner.page.waitForURL(/safety\/bans\?done=replied/);
+  await held.locator("summary", { hasText: /^Reply to/ }).click();
+  await held.getByLabel("Reply", { exact: true }).fill("We are looking at it today.");
+  await held.getByRole("button", { name: "Send reply" }).click();
+  await page.waitForURL(/safety\/bans\?done=replied/);
   const sent = psql(`select count(*) from public.support_replies r
                      join public.support_requests q on q.id = r.request_id
                      where q.user_id = '${ids.Asha}'`);
-  check("an owner answers the appeal from the list", sent === "1", sent);
-  await owner.context.close();
+  check("safety staff answer the appeal from the list", sent === "1", sent);
 
   await page.goto(`${web}/admin/safety/bans`);
   await held.locator("summary", { hasText: "Lift the suspension" }).click();
-  await held.getByLabel("Why").fill("Nothing in it.");
+  await held.getByLabel("Why", { exact: true }).fill("Nothing in it.");
   await held.getByRole("button", { name: "Lift suspension" }).click();
   await page.waitForURL(/safety\/bans\?done=unsuspended/);
 }

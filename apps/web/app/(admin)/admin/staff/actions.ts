@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/action-form";
-import { functionCode, type InviteState } from "@/lib/admin/invite";
+import { functionCode, inviteFix, type InviteState } from "@/lib/admin/invite";
 import { staffError } from "@/lib/admin/staff";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
@@ -20,7 +20,10 @@ export async function inviteStaff(_: InviteState, data: FormData): Promise<Invit
     "admin-invite-user",
     { body: { email, kind: "staff", role: field(data, "role") } },
   );
-  if (error) return { error: staffError(await functionCode(error))! };
+  if (error) {
+    const code = await functionCode(error);
+    return { error: staffError(code)!, fix: inviteFix(code) };
+  }
   revalidatePath("/admin/staff");
   return { invited: { email, link: answer?.link ?? null } };
 }

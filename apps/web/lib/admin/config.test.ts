@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   changeWords,
+  flagName,
+  groupSettings,
   hostManaged,
   hostNote,
   inputsFor,
   parseSetting,
+  settingName,
   shareFrom,
   shownValue,
   specFor,
@@ -105,4 +108,25 @@ test("away from a host, every setting is the owner's", () => {
     assert.equal(hostManaged(key, away), null, key);
   }
   assert.equal(hostNote("verification_mode", away), null);
+});
+
+test("settings are grouped, found by their words and none is left out", () => {
+  const all = ["gstin", "a_new_setting", "support_email", "site_url"].map((key) => ({
+    key,
+    description: key === "gstin" ? "Printed on receipts." : "",
+  }));
+  assert.deepEqual(
+    groupSettings(all).map((g) => [g.title, g.settings.map((s) => s.key)]),
+    [
+      ["Needed before launch", ["site_url", "support_email"]],
+      ["Money", ["gstin"]],
+      ["Other", ["a_new_setting"]],
+    ],
+  );
+  assert.deepEqual(groupSettings(all, "receipts").map((g) => g.title), ["Money"]);
+  assert.deepEqual(groupSettings(all, "website")[0]?.settings.map((s) => s.key), ["site_url"]);
+  assert.deepEqual(groupSettings(all, "nothing like this"), []);
+  assert.equal(settingName("staff_mfa_required"), "Second sign-in step required for staff");
+  assert.equal(settingName("sms_ip_hourly_cap"), "SMS IP hourly cap");
+  assert.equal(flagName("pass_via_iap"), "Date pass through in-app purchase");
 });
