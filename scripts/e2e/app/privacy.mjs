@@ -101,7 +101,8 @@ try {
   // changes, as it would be on a phone.
   await page.goto(`${app.url}/dates`);
   await tab.see("Banyan Cafe");
-  await tab.tap(/^You$/, "tab");
+  // A tab says what is unread after its name.
+  await tab.tap(/^You(,|$)/, "tab");
   await tab.see("Edit profile");
   await tab.tap(/^Privacy$/);
   await tab.see("News and offers");

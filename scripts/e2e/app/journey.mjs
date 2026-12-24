@@ -154,7 +154,8 @@ try {
   app = new App(context, server.url, shots);
   const state = () => one(`select p.onboarding_state from public.profiles p
     join auth.users u on u.id = p.id where u.phone = '91${digits}'`);
-  const tab = async (name) => app.tap(new RegExp(`^${name}$`), "tab");
+  // A tab says what is unread after its name.
+  const tab = async (name) => app.tap(new RegExp(`^${name}(,|$)`), "tab");
   const back = async () => app.tap(/^Back$/);
 
   await app.open("/");
