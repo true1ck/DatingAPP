@@ -58,6 +58,8 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
       switch (result) {
         case Ok(:final value):
           _reference = value;
+          // "Done" now stands where "Send message" was.
+          TapGuard.screenChanged();
         case Failed(:final error):
           _error = error;
       }

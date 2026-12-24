@@ -108,6 +108,49 @@ void main() {
     });
   });
 
+  group('a second quick press', () {
+    // As a browser is heard: the app never gets the pointer itself, and the
+    // press is taken away when the guard says so.
+    testWidgets('is taken when the first changed the screen', (tester) async {
+      final changed = ValueNotifier(0);
+      addTearDown(changed.dispose);
+      late bool Function(Offset) press;
+      await pumpUi(
+        tester,
+        TapGuard(
+          changed: changed,
+          presses: (hear) {
+            press = hear;
+            return () {};
+          },
+          child: _page(const Text('Screen')),
+        ),
+      );
+      const at = Offset(100, 600);
+      const elsewhere = Offset(100, 200);
+      Future<void> later([int ms = 300]) =>
+          tester.pump(Duration(milliseconds: ms));
+
+      expect(press(at), isFalse);
+      await later();
+      expect(press(at), isFalse, reason: 'nothing had changed');
+
+      changed.value++;
+      await later();
+      expect(press(at), isTrue, reason: 'a sheet closed under the finger');
+      expect(press(elsewhere), isFalse, reason: 'only the same spot');
+      await later(800);
+
+      expect(press(at), isFalse);
+      TapGuard.screenChanged();
+      await later();
+      expect(press(at), isTrue, reason: 'a form became its answer');
+      await later(800);
+      expect(press(at), isFalse, reason: 'only for a moment');
+      await later(800);
+    });
+  });
+
   group('while working', () {
     testWidgets('a button stays a button and keeps the keyboard', (
       tester,

@@ -21,6 +21,8 @@ import 'package:mila/domain/payment.dart';
 import 'package:sembast_web/sembast_web.dart';
 import 'package:web/web.dart' as web;
 
+export 'package:mila/core/platform/presses_web.dart';
+
 void configurePlatform() {
   installTextFocusGuard();
   installBrowserBack();

@@ -17,6 +17,7 @@ export 'package:mila/core/platform/platform_io.dart'
         cachesMessages,
         configurePlatform,
         deleteCacheDatabase,
+        listenForPresses,
         openCacheDatabase;
 
 /// Whether this is a page in a browser, which needs a connection to open again.

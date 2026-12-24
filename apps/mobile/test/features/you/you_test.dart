@@ -586,6 +586,27 @@ void main() {
       expect(find.text('Your reference is S-0001.'), findsOneWidget);
     });
 
+    testWidgets('a double tap on Send does not press Done', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you/help/contact');
+      await _tap(tester, find.text('A complaint'));
+      await _show(tester, find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), 'Something happened.');
+      await tester.pumpAndSettle();
+      await _show(tester, find.text('Send message'));
+
+      final send = tester.getCenter(find.text('Send message'));
+      await tester.tapAt(send);
+      await tester.pump(const Duration(milliseconds: 400));
+      // "Done" is here now.
+      expect(tester.getCenter(find.text('Done')), send);
+      await tester.tapAt(send);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Your reference is S-0001.'), findsOneWidget);
+      expect(app.location, '/you/help/contact');
+    });
+
     testWidgets('a message that did not go offers email', (tester) async {
       final app = TestApp.member();
       // On the smallest screen: the reason is beside the button.

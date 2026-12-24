@@ -4,6 +4,7 @@ import 'package:mila/app/lifecycle.dart';
 import 'package:mila/app/router.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/connectivity.dart';
+import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/platform/popups.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/components/banner.dart';
@@ -35,6 +36,7 @@ class _MilaAppState extends ConsumerState<MilaApp> {
       messengerKey: _messengerKey,
       child: TapGuard(
         changed: Popups.current!.changed,
+        presses: listenForPresses,
         child: FocusRing(
           child: OfflineBanner(child: child ?? const SizedBox.shrink()),
         ),

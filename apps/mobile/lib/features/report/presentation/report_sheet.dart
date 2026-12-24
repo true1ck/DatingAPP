@@ -124,6 +124,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
         });
         final ended = _alsoBlock || _severe.contains(category);
         if (ended) _changed();
+        TapGuard.screenChanged();
         setState(() {
           _busy = false;
           _ended = ended;
@@ -151,6 +152,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
     switch (result) {
       case Ok():
         _changed();
+        TapGuard.screenChanged();
         setState(() {
           _busy = false;
           _ended = true;
@@ -359,10 +361,14 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
               variant: MilaButtonVariant.text,
               onPressed: _busy
                   ? null
-                  : () => setState(() {
-                      _stage = _Stage.confirmBlock;
-                      _error = null;
-                    }),
+                  : () {
+                      // "Block" must not take a second tap meant for this.
+                      TapGuard.screenChanged();
+                      setState(() {
+                        _stage = _Stage.confirmBlock;
+                        _error = null;
+                      });
+                    },
             ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

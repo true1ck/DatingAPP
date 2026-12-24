@@ -65,6 +65,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       switch (result) {
         case Ok(:final value):
           _erasedOn = value;
+          TapGuard.screenChanged();
         case Failed(:final error):
           if (error is RuleError && error.code == 'active_date_soon') {
             _dateSoon = true;

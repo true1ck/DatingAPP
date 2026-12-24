@@ -7,7 +7,6 @@ import 'package:mila/app/links.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/labels.dart';
 import 'package:mila/data/providers.dart';
-import 'package:mila/domain/onboarding.dart';
 import 'package:mila/features/basics/application/basics.dart';
 import 'package:mila/features/basics/presentation/basics_frame.dart';
 import 'package:mila/l10n/app_localizations.dart';
@@ -127,8 +126,8 @@ class _NameStepState extends ConsumerState<NameStep> {
         ),
         const SizedBox(height: 24),
         Text(l10n.basicsGender, style: type.label.copyWith(color: colors.ink2)),
-        // Once locked it is shown, not offered: radios that ignore a tap read as
-        // broken.
+        // Once locked it is shown, not offered: radios that ignore a tap read
+        // as broken.
         if (widget.profile.gender case final kept? when _genderLocked)
           MergeSemantics(
             child: MilaRow(

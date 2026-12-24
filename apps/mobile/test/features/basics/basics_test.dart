@@ -198,7 +198,9 @@ void main() {
       await app.pump(tester);
       await goTo(tester, app, Paths.basics(1));
       expect(
-        tester.widget<RadioRow>(find.widgetWithText(RadioRow, 'Woman')).selected,
+        tester
+            .widget<RadioRow>(find.widgetWithText(RadioRow, 'Woman'))
+            .selected,
         isTrue,
       );
       await tapOn(tester, find.text('Man'));

@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:app_links/app_links.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:image_picker/image_picker.dart';
@@ -30,6 +31,17 @@ void configurePlatform() {
   final picker = ImagePickerPlatform.instance;
   // The Android photo picker needs no permission to read the library.
   if (picker is ImagePickerAndroid) picker.useAndroidPhotoPicker = true;
+}
+
+/// Tells [press] of every press. Nothing is taken away here: on a phone the
+/// app's own hit test does that.
+void Function() listenForPresses(bool Function(Offset at) press) {
+  void hear(PointerEvent event) {
+    if (event is PointerDownEvent) press(event.position);
+  }
+
+  GestureBinding.instance.pointerRouter.addGlobalRoute(hear);
+  return () => GestureBinding.instance.pointerRouter.removeGlobalRoute(hear);
 }
 
 Future<Database> openCacheDatabase(String name, {SembastCodec? codec}) async {

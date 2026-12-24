@@ -53,6 +53,7 @@ export 'components/slot_row.dart';
 export 'components/status_row.dart';
 export 'components/switch_row.dart';
 export 'components/tab_bar.dart';
+export 'components/tap_guard.dart';
 export 'components/text_options.dart';
 export 'components/thumb.dart';
 export 'components/verified_tick.dart';
