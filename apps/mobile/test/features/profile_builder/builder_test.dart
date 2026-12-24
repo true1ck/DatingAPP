@@ -401,6 +401,43 @@ void main() {
     expect(_at(app), '/account/contact');
   });
 
+  testWidgets('a turned down profile can have its job changed', (tester) async {
+    final app = _app(
+      state: 'rejected',
+      photos: _three(),
+      answers: _allAnswers(),
+    );
+    app.onboarding.current = Onboarding.fromJson(
+      onboardingJson('rejected', '/onboarding/review'),
+    );
+    app.profile.profile = OwnProfile.fromJson({
+      ...profileJson(state: 'rejected'),
+      'job_title': 'Prince of Everything',
+    });
+    await app.pump(tester);
+    app.router.go('/onboarding/profile');
+    await tester.pumpAndSettle();
+
+    await _tap(tester, find.text('More about you'));
+    expect(_at(app), '/onboarding/profile/basics/5');
+    final job = find.widgetWithText(TextField, 'Prince of Everything');
+    await tester.ensureVisible(job);
+    await tester.enterText(job, 'Accountant');
+    await _tap(tester, find.text('Save'));
+
+    expect(app.onboarding.updates.single.toJson()['job_title'], 'Accountant');
+    expect(_at(app), '/onboarding/profile');
+    expect(find.text('Send again'), findsOneWidget);
+  });
+
+  testWidgets('nothing extra is asked while the profile is first made', (
+    tester,
+  ) async {
+    final app = _app();
+    await app.pump(tester);
+    expect(find.text('More about you'), findsNothing);
+  });
+
   testWidgets('the preview shows the profile as it will be', (tester) async {
     final app = _app(photos: _three(), answers: _allAnswers());
     await app.pump(tester);

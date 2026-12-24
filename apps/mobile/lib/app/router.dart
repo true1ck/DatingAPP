@@ -113,7 +113,7 @@ List<RouteBase> appRoutes({required bool dev}) => [
   ...basicsRoutes(),
   ...interviewRoutes(),
   ...preferencesRoutes(),
-  ...profileBuilderRoutes(),
+  ...profileBuilderRoutes(children: basicsEditRoutes()),
   ...reviewRoutes(),
   ...earlyUpdatesRoutes(),
   ...earlyDeleteRoutes(),

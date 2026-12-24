@@ -257,6 +257,11 @@ class _BuilderScreenState extends ConsumerState<BuilderScreen> {
           _Label(l10n.profileBuilderPrompts),
           for (var position = 0; position < promptSlots; position++)
             _prompt(l10n, data, position),
+          // What was turned down may be one of these, so they can be changed.
+          if (!widget.editing &&
+              state == OnboardingState.rejected &&
+              !data.me.refused)
+            ..._fixRows(l10n),
           if (widget.editing)
             ..._aboutRows(l10n, data)
           else
@@ -310,6 +315,15 @@ class _BuilderScreenState extends ConsumerState<BuilderScreen> {
       ),
     ];
   }
+
+  List<Widget> _fixRows(AppLocalizations l10n) => [
+    _Label(l10n.profileBuilderAboutYou),
+    MilaRow(
+      title: l10n.profileBuilderMore,
+      subtitle: l10n.profileBuilderMoreNote,
+      onTap: () => context.push(Paths.profileBasics(5)),
+    ),
+  ];
 
   List<Widget> _aboutRows(AppLocalizations l10n, BuilderData data) {
     MilaRow row(String title, String path, {String? subtitle}) => MilaRow(

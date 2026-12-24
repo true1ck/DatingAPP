@@ -42,6 +42,7 @@ abstract final class Paths {
   static const profile = '/onboarding/profile';
   static const crop = '/onboarding/profile/crop';
   static String prompt(int n) => '/onboarding/profile/prompt/$n';
+  static String profileBasics(int step) => '/onboarding/profile/basics/$step';
   static const preview = '/onboarding/preview';
   static const review = '/onboarding/review';
 

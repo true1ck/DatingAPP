@@ -8,7 +8,8 @@ import 'package:mila/features/profile_builder/presentation/crop_screen.dart';
 import 'package:mila/features/profile_builder/presentation/preview_screen.dart';
 import 'package:mila/features/profile_builder/presentation/prompt_screen.dart';
 
-List<RouteBase> profileBuilderRoutes() => [
+/// [children] are other features' editors under `/onboarding/profile`.
+List<RouteBase> profileBuilderRoutes({required List<RouteBase> children}) => [
   GoRoute(
     path: '/onboarding/profile',
     builder: (context, state) => const BuilderScreen(),
@@ -23,6 +24,7 @@ List<RouteBase> profileBuilderRoutes() => [
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => PromptScreen(position: _position(state)),
       ),
+      ...children,
     ],
   ),
   GoRoute(

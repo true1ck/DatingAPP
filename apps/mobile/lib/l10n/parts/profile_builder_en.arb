@@ -122,5 +122,6 @@
   "profileBuilderMeet": "Who you'd like to meet",
   "profileBuilderArea": "Area",
   "profileBuilderIntent": "Looking for",
-  "profileBuilderMore": "More about you"
+  "profileBuilderMore": "More about you",
+  "profileBuilderMoreNote": "Job title, company, education and more"
 }
