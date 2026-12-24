@@ -552,14 +552,15 @@ export function settingWarning(
         : null;
     case "date_pass_price_paise":
       if (after === 0) {
-        return all.payments_enabled === true
-          ? "Payments are on, so whoever owes a pass is still sent to pay, and a payment of ₹0 can't be made: their date can't be confirmed. To make dates free, turn “Payments enabled” off instead."
-          : "Payments are off, so nobody is charged now. If they are turned on at ₹0, dates that need a pass can't be confirmed.";
+        return "Dates become free: nobody is asked to pay from now, and dates waiting to be paid for are confirmed. Money already paid stays paid.";
       }
       return `Dates paid from now cost ${rupees(Number(after))}. Passes already paid are not changed.`;
     case "payments_enabled":
       if (after !== true) {
         return "Dates become free: nobody is asked to pay from now. Money already paid stays paid, and refunds still follow the cancellation rules.";
+      }
+      if (Number(all.date_pass_price_paise ?? 0) === 0) {
+        return "The price is ₹0, so dates stay free until one is set.";
       }
       return all.payments_keys_present === true
         ? `Members are asked to pay ${rupees(Number(all.date_pass_price_paise ?? 0))} before a date is confirmed.`
@@ -572,7 +573,7 @@ export function settingWarning(
         : null;
     case "drop_weekday":
     case "drop_time":
-      return "This changes only the day and time the app tells members. The server still sends introductions on Thursday at 20:00 IST and holds unreviewed pairs at 19:30, so members would be told the wrong time.";
+      return "The weekly run, the cut-off for review, the send and what members are told all follow this from now. A round already waiting moves to the next day whose cut-off is still ahead; a week that has had its round doesn't get a second one.";
     case "min_join_age":
       // Raised, that is: the earlier value is the smaller one.
       return fewer(before, after)
