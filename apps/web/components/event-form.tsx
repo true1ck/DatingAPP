@@ -14,9 +14,12 @@ export function EventForm({
   event,
   venues,
   photo,
+  minAge,
 }: {
   event?: PartnerEvent;
   venues: { id: string; name: string }[];
+  /** The age people can join at: no event is for anyone younger. */
+  minAge: number;
   /** The public address of the picture it has now. */
   photo?: string | null;
 }) {
@@ -146,7 +149,7 @@ export function EventForm({
             id="age_min"
             name="age_min"
             type="number"
-            min={18}
+            min={minAge}
             max={99}
             placeholder="Any"
             defaultValue={values.age_min}
@@ -161,7 +164,7 @@ export function EventForm({
             id="age_max"
             name="age_max"
             type="number"
-            min={18}
+            min={minAge}
             max={99}
             placeholder="Any"
             defaultValue={values.age_max}

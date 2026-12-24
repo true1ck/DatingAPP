@@ -231,3 +231,32 @@ test("says where a change to a live event has got to", () => {
   assert.equal(savedAs(refused, false), "change_saved");
   assert.equal(savedAs(event({ status: "waiting_approval" }), true), "submitted");
 });
+
+test("takes prices and shares as people write them", () => {
+  const price = (text: string) => save({ price: text }).event.price_paise;
+  for (const [text, paise] of [
+    ["₹200", 20000],
+    ["200/-", 20000],
+    ["Rs. 200", 20000],
+    ["1,000", 100000],
+    ["₹ 1,500.50", 150050],
+    ["Free", 0],
+  ] as const) {
+    assert.equal(price(text), paise, text);
+    assert.deepEqual(save({ price: text }).wrong, [], text);
+  }
+  assert.deepEqual(save({ price: "1,5" }).wrong, ["price_paise"]);
+  assert.deepEqual(save({ price: "200 to 300" }).wrong, ["price_paise"]);
+  assert.equal(save({ women_share: "50%" }).event.target_women_share, 0.5);
+  assert.equal(save({ women_share: "40 percent" }).event.target_women_share, 0.4);
+  assert.deepEqual(save({ women_share: "half" }).wrong, ["target_women_share"]);
+});
+
+test("no event is for people too young to join", () => {
+  assert.deepEqual(save({ age_min: "18", age_max: "20" }).wrong, ["age_min", "age_max"]);
+  assert.deepEqual(save({ age_min: "21", age_max: "" }).wrong, []);
+  assert.deepEqual(eventFromForm(form({ age_min: "22" }), { submit: true, now, minAge: 23 }).wrong, [
+    "age_min",
+  ]);
+  assert.match(eventProblems(["age_min"], 23).problems[0]!, /23 to 99.*Nobody under 23/);
+});
