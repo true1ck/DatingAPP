@@ -128,8 +128,12 @@ const read = (data: FormData, name: string) => String(data.get(name) ?? "").trim
 
 const whole = (value: string) => (/^\d{1,5}$/.test(value) ? Number(value) : NaN);
 
+/** No price or share is longer than this: a longer one is refused as it stands. */
+const MAX_TYPED = 40;
+
 /** "₹1,500", "Rs. 200", "200/-" and "free", as prices are written here, in plain digits. */
 export function plainRupees(text: string): string {
+  if (text.length > MAX_TYPED) return text;
   const bare = text
     .replace(/^(₹|rs\.?|inr)\s*/i, "")
     .replace(/\s*(\/-|\/=|rupees)$/i, "")
@@ -140,7 +144,8 @@ export function plainRupees(text: string): string {
 }
 
 /** "50%" and "50 percent" are 50. */
-export const plainPercent = (text: string): string => text.replace(/\s*(%|percent)$/i, "");
+export const plainPercent = (text: string): string =>
+  text.length > MAX_TYPED ? text : text.replace(/\s*(%|percent)$/i, "");
 
 /**
  * The keys `partner_event_save` takes, from the form. `wrong` names the database
