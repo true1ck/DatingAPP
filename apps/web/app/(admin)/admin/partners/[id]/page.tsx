@@ -7,6 +7,7 @@ import { InviteForm } from "@/components/invite-form";
 import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PartnerForm } from "@/components/partner-form";
+import { ResendLink } from "@/components/resend-link";
 import { SubmitButton } from "@/components/submit-button";
 import {
   kindLabel,
@@ -22,7 +23,13 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { ownerOnly } from "@/lib/roles";
 import type { AdminPartner, PartnerUser } from "@/lib/rpc/partners";
 import { createClient } from "@/lib/supabase/server";
-import { invitePartnerUser, removePartnerUser, setPartnerActive, vetPartner } from "../actions";
+import {
+  invitePartnerUser,
+  removePartnerUser,
+  resendPartnerLink,
+  setPartnerActive,
+  vetPartner,
+} from "../actions";
 
 export const metadata: Metadata = { title: "Partner" };
 
@@ -103,7 +110,14 @@ function People({ partner, users }: { partner: AdminPartner; users: PartnerUser[
                   {user.last_sign_in_at ? formatDateTime(user.last_sign_in_at) : "Never"}
                 </td>
                 <td data-label="Access">
-                  <div className="[&_details]:border-b-0">
+                  <div className="space-y-2 [&_details]:border-b-0">
+                    {partner.is_active ? (
+                      <ResendLink
+                        action={resendPartnerLink}
+                        email={user.email}
+                        fields={{ partner_id: partner.id, user_id: user.user_id }}
+                      />
+                    ) : null}
                     <ActionForm action={removePartnerUser} summary={`Remove ${user.email}`} danger>
                       <input type="hidden" name="partner_id" value={partner.id} />
                       <input type="hidden" name="user_id" value={user.user_id} />
@@ -123,8 +137,8 @@ function People({ partner, users }: { partner: AdminPartner; users: PartnerUser[
         <>
           <p className="max-w-prose text-sm text-ink2">
             They get a link that signs them in once. Later they sign in at /login with the same
-            address, which needs the site&apos;s email to be set up. Without it, remove them and invite
-            them again to get a new link.
+            address, which needs the site&apos;s email to be set up. Without it, or if the link ran out,
+            send them a new one from the list above.
           </p>
           <InviteForm action={invitePartnerUser}>
             <input type="hidden" name="partner_id" value={partner.id} />

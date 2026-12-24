@@ -8,7 +8,7 @@ import { requirePartner } from "@/lib/auth";
 import { supabaseEnv } from "@/lib/env";
 import { eventImageUrl } from "@/lib/event-images";
 import { findEvent, getVenues } from "@/lib/partner/data";
-import { isEditable, partnerEventError } from "@/lib/partner/events";
+import { draftOf, isEditable, needsChanges, partnerEventError } from "@/lib/partner/events";
 
 export const metadata: Metadata = { title: "Edit event" };
 
@@ -33,6 +33,7 @@ export default async function EditEventPage({
   }
   const venues = await getVenues();
   const message = partnerEventError(query.error);
+  const picture = draftOf(event).image_path;
   return (
     <div className="space-y-6">
       <PageHead
@@ -44,7 +45,7 @@ export default async function EditEventPage({
         title="Edit event"
       />
       {message ? <ErrorNotice>{message}</ErrorNotice> : null}
-      {event.review_note ? (
+      {needsChanges(event) ? (
         <p className="max-w-xl border-y border-t-danger border-b-hairline py-3 text-sm break-words">
           <span className="font-medium">What to change: </span>
           {event.review_note}
@@ -53,7 +54,7 @@ export default async function EditEventPage({
       <EventForm
         event={event}
         venues={venues}
-        photo={event.image_path ? eventImageUrl(supabaseEnv().publicUrl, event.image_path) : null}
+        photo={picture ? eventImageUrl(supabaseEnv().publicUrl, picture) : null}
       />
     </div>
   );

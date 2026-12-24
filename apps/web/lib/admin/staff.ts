@@ -43,6 +43,7 @@ const messages: ErrorTable = {
     "That address belongs to a member, or they already have that access. Use a work address.",
   site_url_missing: "The website's address isn't set (site_url), so no link can be made.",
   last_owner: "There must always be an owner. Add another owner first.",
+  not_allowed: "Your role can't do this. Nobody can reset their own authenticator.",
   not_found: "They don't have that role any more.",
 };
 
@@ -52,6 +53,8 @@ export function staffError(code: unknown): string | null {
 
 const notices: Record<string, string> = {
   removed: "Role removed. It takes effect at once.",
+  mfa_reset:
+    "Authenticator removed and they are signed out. They set up a new one when they next sign in.",
 };
 
 export function staffNotice(code: unknown): string | null {

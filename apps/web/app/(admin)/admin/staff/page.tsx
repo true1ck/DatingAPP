@@ -7,13 +7,15 @@ import { InviteForm } from "@/components/invite-form";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { SubmitButton } from "@/components/submit-button";
+import { hostManaged, type AdminConfig } from "@/lib/admin/config";
 import { roleLabel, staffError, staffNotice, staffRoles, type StaffMember } from "@/lib/admin/staff";
+import { hostFacts } from "@/lib/admin/host";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { ownerOnly } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
-import { inviteStaff, revokeRole } from "./actions";
+import { inviteStaff, resetAuthenticator, revokeRole } from "./actions";
 
 export const metadata: Metadata = { title: "Staff" };
 
@@ -23,35 +25,54 @@ export default async function StaffPage({ searchParams }: PageProps<"/admin/staf
   const viewer = await requireStaff(ownerOnly);
   const { done } = await searchParams;
   const supabase = await createClient();
-  const [listed, level] = await Promise.all([
+  const [listed, settings] = await Promise.all([
     supabase.rpc("admin_staff"),
-    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    supabase.rpc("admin_config"),
   ]);
   if (listed.error) return <ErrorNotice>{staffError(rpcCode(listed.error))}</ErrorNotice>;
+  if (settings.error) return <ErrorNotice>{staffError(rpcCode(settings.error))}</ErrorNotice>;
   const staff = listed.data as unknown as StaffMember[];
-  // Staff calls work at aal1 only while the server doesn't ask for the second
-  // step. With aal2 there is no way to tell from here.
-  const optional = level.data?.currentLevel === "aal1";
+  const required = (settings.data as unknown as AdminConfig).config.some(
+    (c) => c.key === "staff_mfa_required" && c.value === true,
+  );
   const notice = staffNotice(done);
+  const managed = hostManaged("staff_mfa_required", hostFacts()) !== null;
 
   return (
     <div className="space-y-8">
       <PageHead context="Who can use this tool" title="Staff" />
       {notice ? <Notice>{notice}</Notice> : null}
 
-      {optional ? (
+      {required ? (
+        <p className="max-w-prose text-sm">
+          Sign-in needs a second step: staff without an authenticator set one up the first time they
+          sign in.{" "}
+          {managed ? (
+            "The host decides this."
+          ) : (
+            <Link href="/admin/config/staff_mfa_required" className={textLink}>
+              Change this
+            </Link>
+          )}
+        </p>
+      ) : (
         <p className="max-w-prose border-y border-t-danger border-b-hairline py-3 text-sm">
-          This server doesn&apos;t require a second step at sign-in (staff_mfa_required is off), so
-          anyone who gets hold of a staff member&apos;s email link can sign in as them.{" "}
+          Sign-in does not require a second step, so anyone who gets hold of a staff member&apos;s
+          email link can sign in as them.{" "}
           <Link href="/admin/mfa" className={textLink}>
             Set up your own authenticator
           </Link>
-          .
-        </p>
-      ) : (
-        <p className="max-w-prose text-sm text-ink2">
-          Whether sign-in needs a second step is a server setting (staff_mfa_required). Where it is
-          on, someone without an authenticator sets one up the first time they sign in.
+          {managed ? (
+            ". The host leaves it off on this test install."
+          ) : (
+            <>
+              , then{" "}
+              <Link href="/admin/config/staff_mfa_required" className={textLink}>
+                require it for everyone
+              </Link>
+              .
+            </>
+          )}
         </p>
       )}
 
@@ -93,7 +114,19 @@ export default async function StaffPage({ searchParams }: PageProps<"/admin/staf
                   </div>
                 </td>
                 <td data-label="Authenticator">
-                  {person.mfa ? <Badge tone="strong">Set up</Badge> : <Badge>Not set up</Badge>}
+                  <span className="inline-block text-right wide:text-left [&_details]:border-b-0">
+                    {person.mfa ? <Badge tone="strong">Set up</Badge> : <Badge>Not set up</Badge>}
+                    {person.mfa && person.user_id !== viewer.userId ? (
+                      <ActionForm action={resetAuthenticator} summary="Reset" danger>
+                        <input type="hidden" name="user_id" value={person.user_id} />
+                        <p className="text-sm">
+                          For a lost or new phone. {person.email} is signed out everywhere and sets up
+                          a new authenticator at the next sign-in.
+                        </p>
+                        <SubmitButton className={button.danger}>Remove their authenticator</SubmitButton>
+                      </ActionForm>
+                    ) : null}
+                  </span>
                 </td>
                 <td data-label="Added">{formatDate(person.granted_at)}</td>
                 <td data-label="Last signed in">

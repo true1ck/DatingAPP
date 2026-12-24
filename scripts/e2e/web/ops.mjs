@@ -1,6 +1,6 @@
 // The operations pages, through a browser: cafés and their times, a time cancelled
-// under a booked date, a hand-picked introduction, held chat messages and a test
-// run. Run with the local stack and the web app up: npm run e2e:web
+// under a booked date, a hand-picked introduction, held chat messages, a test run
+// and the back office (office.mjs). Run with the local stack and the web app up: npm run e2e:web
 // SHOTS=<folder> also saves screenshots at 360, 768 and 1280 wide.
 // The test run needs the engine (ENGINE_PYTHON, or services/engine/.venv).
 import { spawn, spawnSync } from "node:child_process";
@@ -23,6 +23,7 @@ import {
   watchPolicy,
   web,
 } from "./lib.mjs";
+import { cleanOffice, office } from "./office.mjs";
 
 const PHONES = ["919800000051", "919800000052", "919800000053", "919800000054"];
 const CAFE = "E2E Chai Room";
@@ -57,6 +58,7 @@ function reset() {
 
 function clean() {
   reset();
+  cleanOffice();
   cleanUp(PHONES);
 }
 
@@ -509,6 +511,7 @@ try {
   await byName(owner.page, await handPick(reviewer.page));
   await moderation(reviewer.page);
   await testRun(reviewer.page);
+  await office(owner.page);
   check("owner pages: nothing blocked by the script policy", owner.blocked.length === 0, owner.blocked);
   check("review pages: nothing blocked by the script policy", reviewer.blocked.length === 0, reviewer.blocked);
   await owner.context.close();

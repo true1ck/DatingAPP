@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   ageOn,
+  callHours,
   indianDate,
   isBirthDate,
   isLate,
@@ -120,4 +121,9 @@ test("late after two days, and only known codes become words", () => {
   assert.equal(verificationError("<b>"), "That didn't work. Try again.");
   assert.equal(verificationNotice("toString"), null);
   assert.match(verificationNotice("removed")!, /blocked/);
+});
+
+test("calling hours read as the app says them", () => {
+  assert.equal(callHours("10:00-20:00"), "10 AM and 8 PM");
+  assert.equal(callHours("09:30-18:00"), "9:30 AM and 6 PM");
 });

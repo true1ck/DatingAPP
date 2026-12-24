@@ -6,9 +6,12 @@ import { Wordmark } from "./wordmark";
 const footer = [
   ["/privacy", "Privacy"],
   ["/terms", "Terms"],
+  ["/community-rules", "Community rules"],
+  ["/refunds", "Refunds"],
   ["/safety", "Safety"],
   ["/child-safety", "Child safety"],
   ["/contact", "Contact"],
+  ["/delete-account", "Delete account"],
   ["/login", "Partner and staff sign in"],
 ] as const;
 

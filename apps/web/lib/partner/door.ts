@@ -66,3 +66,18 @@ export function freshScan(seen: Map<string, number>, code: string, now: number):
   seen.set(code, now);
   return last === undefined || now - last > AGAIN_AFTER_MS;
 }
+
+/** Checking someone in from the list answers differently from a ticket. */
+export function refusedGuest(code: string): DoorResult {
+  if (code === "not_found") {
+    return {
+      kind: "refused",
+      title: "Not on the list",
+      detail: "The list may have changed. Look for them again.",
+    };
+  }
+  if (code === "ticket_invalid") {
+    return { kind: "refused", title: "No place", detail: "They no longer have a place at this event." };
+  }
+  return refused(code);
+}

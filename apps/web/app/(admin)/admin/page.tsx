@@ -13,12 +13,12 @@ import {
 } from "@/lib/admin/review";
 import type { RunSummary } from "@/lib/admin/matches";
 import type { WaitingEvent } from "@/lib/rpc/partners";
-import { paymentsPath } from "@/lib/admin/payments";
 import { OVERDUE_HOURS } from "@/lib/admin/verification";
+import { alertLink } from "@/lib/admin/alerts";
 import { requireStaff } from "@/lib/auth";
 import { errorText, rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime, waitingFor, words } from "@/lib/format";
-import { hasRole, moneyRoles, ownerOnly, reviewerRoles, safetyRoles } from "@/lib/roles";
+import { hasRole, reviewerRoles, safetyRoles, supportRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { acknowledgeAlert } from "./actions";
 
@@ -60,7 +60,10 @@ async function reviewerView(supabase: Client) {
 
 type Queue = { queue: string; count: number; overdue: number; oldest_at: string | null };
 
-/** What the person on call has waiting: reports, and people to ring. */
+/**
+ * What the person on call has waiting: reports, people to ring and messages to
+ * answer. The server leaves out the queues a role can't open.
+ */
 async function onCallQueues(supabase: Client) {
   const home = await supabase.rpc("admin_home");
   if (home.error) fail("admin_home", home.error.code);
@@ -68,39 +71,9 @@ async function onCallQueues(supabase: Client) {
   return {
     safety: queues.find((q) => q.queue === "safety"),
     verification: queues.find((q) => q.queue === "verification"),
+    // Open support messages, and copies of data that have not been made.
+    support: queues.find((q) => q.queue === "data_requests"),
   };
-}
-
-/** The page an alert is about, for those who may open it. */
-function alertLink(
-  alert: { kind: string; context: unknown },
-  roles: Parameters<typeof hasRole>[0],
-): { href: string; label: string } | null {
-  const context = (alert.context ?? {}) as {
-    report_id?: unknown;
-    checkin_id?: unknown;
-    partner_id?: unknown;
-    payment_id?: unknown;
-  };
-  if (hasRole(roles, safetyRoles)) {
-    if (typeof context.checkin_id === "string") {
-      return { href: `/admin/safety/checkin/${context.checkin_id}`, label: "Open incident" };
-    }
-    if (typeof context.report_id === "string") {
-      return { href: `/admin/safety/${context.report_id}`, label: "Open report" };
-    }
-  }
-  if (typeof context.partner_id === "string" && hasRole(roles, ownerOnly)) {
-    return { href: `/admin/partners/${context.partner_id}`, label: "Open partner" };
-  }
-  if (typeof context.payment_id === "string" && hasRole(roles, moneyRoles)) {
-    // A refund still being retried is not yet in the list of problems.
-    const view = alert.kind === "refund_retrying" || alert.kind === "refund_mismatch" ? "all" : "problem";
-    return { href: paymentsPath(view), label: "Open payments" };
-  }
-  return alert.kind.startsWith("slots_") && hasRole(roles, ownerOnly)
-    ? { href: "/admin/venues", label: "Add times" }
-    : null;
 }
 
 export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
@@ -119,9 +92,13 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   if (alerts.error) throw new Error(`ops_alerts failed: ${rpcCode(alerts.error)}`);
 
   const view = hasRole(viewer.roles, reviewerRoles) ? await reviewerView(supabase) : null;
-  const { safety, verification } = hasRole(viewer.roles, safetyRoles)
-    ? await onCallQueues(supabase)
-    : { safety: undefined, verification: undefined };
+  const onCall =
+    hasRole(viewer.roles, safetyRoles) || hasRole(viewer.roles, supportRoles)
+      ? await onCallQueues(supabase)
+      : null;
+  const safety = onCall?.safety;
+  const verification = onCall?.verification;
+  const support = onCall?.support;
   const problem = errorText({}, params.error);
   const oldest = (since: string | undefined) =>
     since ? `oldest waiting ${waitingFor(since)}` : "nothing waiting";
@@ -179,6 +156,33 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
           <p className="text-sm">
             <Link href="/admin/verification" className={textLink}>
               Open the call list
+            </Link>
+          </p>
+        </section>
+      ) : null}
+
+      {support ? (
+        <section aria-labelledby="support" className="space-y-3">
+          <h2 id="support" className="font-serif text-[28px]">
+            Support
+          </h2>
+          <Figures
+            items={[
+              {
+                value: support.count,
+                label: "messages and stuck copies",
+                note: oldest(support.oldest_at ?? undefined),
+                urgent: support.count > 0,
+              },
+              { value: support.overdue, label: "past their time", urgent: support.overdue > 0 },
+            ]}
+          />
+          <p className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <Link href="/admin/support" className={textLink}>
+              Answer messages
+            </Link>
+            <Link href="/admin/data-requests" className={textLink}>
+              Data requests
             </Link>
           </p>
         </section>

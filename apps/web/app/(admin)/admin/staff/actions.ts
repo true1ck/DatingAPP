@@ -36,3 +36,15 @@ export async function revokeRole(_: FormState, data: FormData): Promise<FormStat
   revalidatePath("/admin/staff");
   redirect("/admin/staff?done=removed");
 }
+
+/** For a colleague whose phone is lost. The database refuses your own. */
+export async function resetAuthenticator(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(ownerOnly);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_staff_mfa_reset", {
+    user_id: field(data, "user_id"),
+  });
+  if (error) return { error: staffError(rpcCode(error))! };
+  revalidatePath("/admin/staff");
+  redirect("/admin/staff?done=mfa_reset");
+}

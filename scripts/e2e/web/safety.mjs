@@ -7,6 +7,7 @@
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright";
 import {
+  as,
   check,
   cleanUp,
   createStaff,
@@ -40,16 +41,6 @@ async function signedIn(email) {
   return visit;
 }
 
-/** Runs SQL as a member, through the same functions the app calls. */
-function as(id, expression) {
-  const out = psql(`begin;
-    select set_config('request.jwt.claims', '{"sub":"${id}","role":"authenticated"}', true);
-    set local role authenticated;
-    select 'answer:' || coalesce((${expression})::text, '');
-    commit;`);
-  return out.split("\n").find((line) => line.startsWith("answer:")).slice(7);
-}
-
 const MINE = `(select id from auth.users where phone in (${PHONES.map((p) => `'${p}'`).join(",")}))`;
 
 function clean() {
@@ -59,6 +50,7 @@ function clean() {
         delete from public.ops_alerts a using public.date_checkins c
           where c.user_id in ${MINE} and a.context ->> 'checkin_id' = c.id::text;
         delete from public.reports where reporter_id in ${MINE} or reported_id in ${MINE};
+        delete from public.support_requests where user_id in ${MINE};
         delete from public.refunds where payment_id in (
           select id from public.payments where user_id in ${MINE});
         delete from public.payments where user_id in ${MINE};
@@ -246,13 +238,11 @@ async function incidents(page, { ids }) {
     text,
   );
   await look(page, "safety-incident");
-  const acked = () =>
-    psql(`select count(*) from public.ops_alerts a, public.date_checkins c
-          where c.user_id = '${ids.Ravi}' and a.context ->> 'checkin_id' = c.id::text
-            and a.acked_at is not null`);
   await page.getByRole("button", { name: /stop the alerts/ }).click();
-  await page.waitForURL(/done=acknowledged/);
-  check("picking it up stops the repeat alerts", acked() === "1", acked());
+  await page.waitForURL(/done=taken/);
+  const claimed = psql(`select count(*) from public.date_checkins
+                        where user_id = '${ids.Ravi}' and claimed_by is not null`);
+  check("picking it up claims it and stops the repeat alerts", claimed === "1", claimed);
 
   await page.getByLabel("Safe: I reached them and they're fine").check();
   await page.getByLabel("Note for the record").fill("Spoke on the phone. Ravi is at home.");
@@ -397,10 +387,17 @@ async function noShow(page, { ids }) {
   check("an owner refunds it from the report", total === "39900" && after.includes("Nothing is left to refund"), [total, after]);
   await owner.context.close();
 
-  await page.getByText("Dismiss this report").click();
-  await page.locator("#dismiss-note").fill("Both were there; no penalty.");
-  await page.getByRole("button", { name: "Dismiss report" }).click();
-  await page.waitForURL(/done=dismiss/);
+  await page.getByText("Lift: don't penalise anyone").click();
+  await page.locator("#lift-note").fill("Both were there; no penalty.");
+  await page.getByRole("button", { name: "Lift the claim" }).click();
+  await page.waitForURL(/done=noshow_lifted/);
+  const settled = psql(`select string_agg(distinct f.no_show_outcome, ',') || ':' ||
+                          (select status from public.reports where id = '${address.split("/").at(-1)}')
+                        from public.feedback f where f.date_id in (
+                          select d.id from public.dates d join public.introductions i on i.id = d.intro_id
+                          where i.a_id = '${ids.Nisha}' or i.b_id = '${ids.Nisha}')
+                        and f.no_show_outcome is not null`);
+  check("safety staff decide the claim, and the report closes", settled === "lifted:dismissed", settled);
 }
 
 async function appealAndMembers(page, { ids }) {
@@ -437,11 +434,10 @@ async function appealAndMembers(page, { ids }) {
   await page.getByRole("button", { name: "Suspend member" }).click();
   await page.waitForURL(/done=suspended/);
   check("a member is suspended, with why", profile() === "true:Checking a complaint.", profile());
-  await page.getByText("Lift the suspension").click();
-  await page.locator("#unsuspend-note").fill("Nothing in it.");
-  await page.getByRole("button", { name: "Lift suspension" }).click();
-  await page.waitForURL(/done=unsuspended/);
+  const memberPage = page.url().split("?")[0];
+  await appeal(page, ids);
   check("and the suspension lifted", profile() === "false:", profile());
+  await page.goto(memberPage);
   await page.getByText("Send them a message").click();
   await page.locator("#message-text").fill("Thanks for your patience.");
   await page.getByRole("button", { name: "Send message" }).click();
@@ -452,6 +448,40 @@ async function appealAndMembers(page, { ids }) {
   check("a message reaches them", sent === "t", sent);
   const history = await page.getByRole("main").innerText();
   check("and the history says what was done", history.includes("Sent a message by you") && history.includes("Suspended by you"), history);
+}
+
+/** A suspended member writes; the list of bans shows it, is answered and lifted there. */
+async function appeal(page, ids) {
+  as(ids.Asha, `public.contact_support('grievance', 'Please look at my suspension again.')`);
+  await page.goto(`${web}/admin/safety/bans`);
+  const held = page.getByRole("article").filter({ hasText: "Checking a complaint." });
+  const words = await held.innerText();
+  check(
+    "the list shows who is held back, why, and what they wrote",
+    /Suspended/.test(words) && words.includes("Please look at my suspension again.") &&
+      words.includes("An owner or a support person can reply"),
+    words,
+  );
+  await look(page, "safety-bans-appeal");
+
+  const owner = await signedIn("owner@e2e.test");
+  await owner.page.goto(`${web}/admin/safety/bans`);
+  const theirs = owner.page.getByRole("article").filter({ hasText: "Checking a complaint." });
+  await theirs.locator("summary", { hasText: /^Reply to/ }).click();
+  await theirs.getByLabel("Reply", { exact: true }).fill("We are looking at it today.");
+  await theirs.getByRole("button", { name: "Send reply" }).click();
+  await owner.page.waitForURL(/safety\/bans\?done=replied/);
+  const sent = psql(`select count(*) from public.support_replies r
+                     join public.support_requests q on q.id = r.request_id
+                     where q.user_id = '${ids.Asha}'`);
+  check("an owner answers the appeal from the list", sent === "1", sent);
+  await owner.context.close();
+
+  await page.goto(`${web}/admin/safety/bans`);
+  await held.locator("summary", { hasText: "Lift the suspension" }).click();
+  await held.getByLabel("Why").fill("Nothing in it.");
+  await held.getByRole("button", { name: "Lift suspension" }).click();
+  await page.waitForURL(/safety\/bans\?done=unsuspended/);
 }
 
 async function staff() {

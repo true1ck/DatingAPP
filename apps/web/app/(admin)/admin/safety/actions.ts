@@ -59,16 +59,33 @@ export async function resolveCheckin(_: FormState, data: FormData): Promise<Form
   redirect("/admin/safety?done=checkin_closed");
 }
 
-/** Stops the repeat alerts for an incident someone has picked up. */
-export async function acknowledgeIncident(data: FormData) {
+/** Takes a check-in on, which also stops its repeat alerts. */
+export async function claimIncident(data: FormData) {
   await requireStaff(safetyRoles);
   const checkin = uuidField(data, "checkin_id");
   const supabase = await createClient();
-  const { error } = await supabase.rpc("admin_ack_alert", {
-    alert_id: uuidField(data, "alert_id"),
+  const { error } = await supabase.rpc("admin_checkin_claim", {
+    checkin_id: checkin,
+    take_over: data.get("take_over") === "yes",
   });
   const path = `/admin/safety/checkin/${checkin}`;
   if (error) redirect(`${path}?error=${encodeURIComponent(rpcCode(error))}`);
   revalidatePath(path);
-  redirect(`${path}?done=acknowledged`);
+  redirect(`${path}?done=taken`);
+}
+
+export async function decideNoShow(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(safetyRoles);
+  const id = uuidField(data, "report_id");
+  const decision = field(data, "decision") === "lift" ? "lift" : "uphold";
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_no_show_decide", {
+    report_id: id,
+    decision,
+    note: field(data, "note"),
+  });
+  if (error) return { error: safetyError(rpcCode(error))! };
+  const path = `/admin/safety/${id}`;
+  revalidatePath(path);
+  redirect(`${path}?done=${decision === "lift" ? "noshow_lifted" : "noshow_upheld"}`);
 }

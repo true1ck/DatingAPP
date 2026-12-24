@@ -4,6 +4,7 @@ import { button } from "@/components/button";
 import { EventList } from "@/components/event-list";
 import { Empty } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
+import { Standing } from "@/components/standing";
 import { requirePartner } from "@/lib/auth";
 import { getEvents } from "@/lib/partner/data";
 import { groupEvents } from "@/lib/partner/events";
@@ -24,6 +25,7 @@ export default async function EventsPage() {
           </Link>
         }
       />
+      <Standing />
       {groups.length === 0 ? (
         <Empty>No events yet. Make one: we look at each before members see it.</Empty>
       ) : (

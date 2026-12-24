@@ -29,6 +29,7 @@ import { rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime, rupees, words } from "@/lib/format";
 import { hasRole, memberLookupRoles, moneyRoles, ownerOnly, safetyRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
+import { eraseMember } from "../../data-requests/actions";
 import { banMember, messageMember, suspendMember, unbanMember, unsuspendMember } from "../actions";
 
 export const metadata: Metadata = { title: "Member" };
@@ -281,6 +282,19 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
             ) : null}
           </div>
         )}
+        {hasRole(viewer.roles, ownerOnly) ? (
+          <div className="max-w-xl">
+            <ReasonForm
+              id="erase-note"
+              summary="Erase their data"
+              effect="The account is erased tonight: profile, photos, messages and answers. Payment and safety records stay without them. It can't be undone."
+              confirm="Erase their data"
+              danger
+              fields={fields}
+              action={eraseMember}
+            />
+          </div>
+        ) : null}
       </Section>
 
       <Section id="profile" title="Profile">

@@ -16,13 +16,23 @@ import {
 } from "react";
 import { checkIn, type DoorState } from "@/app/(partner)/partner/events/[id]/door/actions";
 import { button, input } from "@/components/button";
-import { freshScan, refused, ticketCode } from "@/lib/partner/door";
+import { freshScan, refused, ticketCode, type DoorResult } from "@/lib/partner/door";
 
 const panels = {
   in: "bg-ink text-paper",
   already: "border border-ink bg-soft text-ink",
   refused: "bg-danger text-on-danger",
 };
+
+/** What the door says about the last ticket or name. */
+export function ResultPanel({ result }: { result: DoorResult }) {
+  return (
+    <div data-result={result.kind} className={`rounded-card px-4 py-6 text-center ${panels[result.kind]}`}>
+      <p className="font-serif text-[36px] leading-tight break-words">{result.title}</p>
+      <p className="mt-1 text-sm break-words">{result.detail}</p>
+    </div>
+  );
+}
 
 const cameraProblems = {
   insecure: "This browser only opens the camera on a secure (https) page. Type the code instead.",
@@ -213,14 +223,7 @@ export function Door({ eventId }: { eventId: string }) {
         {pending ? (
           <p className="rounded-card border border-hairline px-4 py-6 text-center">Checking…</p>
         ) : result ? (
-          <div
-            key={answer?.n ?? 0}
-            data-result={result.kind}
-            className={`rounded-card px-4 py-6 text-center ${panels[result.kind]}`}
-          >
-            <p className="font-serif text-[36px] leading-tight break-words">{result.title}</p>
-            <p className="mt-1 text-sm break-words">{result.detail}</p>
-          </div>
+          <ResultPanel key={answer?.n ?? 0} result={result} />
         ) : null}
       </div>
 

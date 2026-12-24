@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/badge";
 import { button, textLink } from "@/components/button";
+import { CancelEventForm } from "@/components/cancel-event-form";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
@@ -13,6 +14,7 @@ import { signedPhotoUrls } from "@/lib/admin/photos";
 import {
   categoryWords,
   dueWords,
+  eventStateWords,
   isOpen,
   mapsUrl,
   priorityWords,
@@ -29,10 +31,11 @@ import {
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
+import { eventWhen } from "@/lib/events";
 import { formatDateTime, waitingFor, words } from "@/lib/format";
-import { hasRole, moneyRoles, safetyRoles } from "@/lib/roles";
+import { hasRole, moneyRoles, ownerOnly, safetyRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
-import { claimReport, reportAction } from "../actions";
+import { claimReport, decideNoShow, reportAction } from "../actions";
 
 export const metadata: Metadata = { title: "Report" };
 
@@ -141,6 +144,8 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
   const { reporter, reported, date } = report;
   const open = isOpen(report);
   const dispute = report.category === "no_show";
+  const deciding =
+    open && (report.no_show?.outcome === "disputed" || report.no_show?.outcome === "penalty");
   const photos = report.evidence.profile.photos ?? [];
   const urls = await signedPhotoUrls(photos);
 
@@ -261,6 +266,32 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
         </Section>
       ) : null}
 
+      {report.event ? (
+        <Section id="event" title="The event">
+          <p className="font-serif text-[24px] leading-tight break-words">{report.event.title}</p>
+          <p className="text-sm">
+            {eventWhen(report.event.starts_at, report.event.ends_at)} · {report.event.venue_name} ·{" "}
+            {report.event.city_code.toUpperCase()}
+          </p>
+          <p className="text-sm">
+            By{" "}
+            {hasRole(viewer.roles, ownerOnly) ? (
+              <Link href={`/admin/partners/${report.event.host.id}`} className={textLink}>
+                {report.event.host.name}
+              </Link>
+            ) : (
+              report.event.host.name
+            )}{" "}
+            · {report.event.going} going · {eventStateWords(report.event.status)}
+          </p>
+          {report.event.status === "live" ? (
+            <div className="max-w-xl">
+              <CancelEventForm eventId={report.event.event_id} reportId={report.id} />
+            </div>
+          ) : null}
+        </Section>
+      ) : null}
+
       {report.other_dates.length > 0 && reported ? (
         <Section id="upcoming" title={`${name(reported)}'s other dates to come`}>
           <p className="max-w-prose text-sm">
@@ -286,7 +317,13 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
       {dispute ? (
         <Section id="turned-up" title="Who turned up">
           <p className="max-w-prose text-sm">
-            They disagree about who came, so no penalty or refund has been applied on its own.
+            {report.no_show?.outcome === "penalty"
+              ? "Nothing said the other person came, so the penalty was applied on its own."
+              : report.no_show?.outcome === "upheld"
+                ? "Staff upheld the claim."
+                : report.no_show?.outcome === "lifted"
+                  ? "Staff lifted the claim: nobody is penalised."
+                  : "They disagree about who came, so no penalty or refund has been applied on its own."}
           </p>
           <WhoTurnedUp report={report} feedback={feedback} checkins={checkins} />
           {report.claimant_payment ? (
@@ -310,6 +347,33 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
           ) : (
             <p className="text-sm">No date pass was paid, so there is nothing to refund.</p>
           )}
+          {deciding ? (
+            <div className="max-w-xl">
+              <p className="text-sm">
+                Decide the claim once you have heard both. Either way the report closes and both are
+                told.
+              </p>
+              <ReasonForm
+                id="uphold-note"
+                summary="Uphold: the other person didn't come"
+                effect={`${name(reported)} gets no new introductions or bookings for 14 days and is marked as less reliable. ${name(reporter)}'s date pass, if one was paid, is refunded.`}
+                label="Note for the record"
+                confirm="Uphold the claim"
+                danger
+                fields={{ report_id: report.id, decision: "uphold" }}
+                action={decideNoShow}
+              />
+              <ReasonForm
+                id="lift-note"
+                summary="Lift: don't penalise anyone"
+                effect={`Nobody is penalised, and a penalty already applied to ${name(reported)} is taken back. A refund already made stays.`}
+                label="Note for the record"
+                confirm="Lift the claim"
+                fields={{ report_id: report.id, decision: "lift" }}
+                action={decideNoShow}
+              />
+            </div>
+          ) : null}
         </Section>
       ) : null}
 
@@ -385,7 +449,11 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
               <p className="max-w-prose text-sm">
                 Each choice closes the report. While a P0 or P1 report is open, the member is usually
                 kept out of new introductions and bookings; closing it ends that.
-                {report.claimant_payment ? " Refund first if money should go back." : ""}
+                {deciding
+                  ? " For who turned up, decide the claim above; use these only for how someone behaved."
+                  : report.claimant_payment
+                    ? " Refund first if money should go back."
+                    : ""}
               </p>
               <div className="max-w-xl">
                 {reportActions

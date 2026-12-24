@@ -1,0 +1,550 @@
+/**
+ * Settings, switches and cities (`admin_config` and the calls that change them,
+ * supabase/migrations/0027_ops.sql). The inputs follow the database's rule for
+ * each setting; the database checks every value again.
+ */
+import { errorText, type ErrorTable } from "../errors.ts";
+import { rupees, weekdayName, words } from "../format.ts";
+
+export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
+
+export type Setting = {
+  key: string;
+  value: Json;
+  is_public: boolean;
+  description: string;
+  updated_at: string;
+  editable: boolean;
+};
+
+export type Flag = { key: string; city_code: string | null; enabled: boolean; supported: boolean };
+
+export type City = {
+  code: string;
+  name: string;
+  is_open: boolean;
+  weekly_matching_open: boolean;
+  require_pair_review: boolean;
+  max_male_share: number;
+};
+
+export type Change = {
+  at: string;
+  by: string | null;
+  action: string;
+  key: string | null;
+  before: Json;
+  after: Json;
+};
+
+export type AdminConfig = {
+  config: Setting[];
+  flags: Flag[];
+  cities: City[];
+  history: Change[];
+};
+
+export type Area = {
+  area_id: string;
+  city_code: string;
+  name: string;
+  lat: number;
+  lng: number;
+  members: number;
+  venues: number;
+};
+
+export type Travel = { from_area_id: string; to_area_id: string; minutes: number };
+
+export type Part = {
+  name: string;
+  label: string;
+  type: "int" | "number" | "text" | "email" | "url" | "version";
+  /** An empty box means `null`; otherwise empty is kept or refused. */
+  blank?: "null" | "keep";
+  min?: number;
+  max?: number;
+};
+
+export type Spec =
+  | { kind: "bool" }
+  | { kind: "int"; min: number; max: number }
+  /** Paise in the database, rupees on screen. */
+  | { kind: "money" }
+  | { kind: "number"; min: number; max: number }
+  | {
+      kind: "text";
+      input: "text" | "email" | "url" | "tel" | "time" | "textarea";
+      blank: "empty" | "null" | "refuse";
+      hint: string;
+    }
+  | { kind: "choice"; numeric: boolean; options: { value: string; label: string }[] }
+  /** "HH:MM-HH:MM". */
+  | { kind: "window" }
+  | { kind: "group"; parts: Part[]; hint: string }
+  | { kind: "genders" }
+  | { kind: "words" }
+  /** A setting this page doesn't know yet. */
+  | { kind: "json" }
+  | { kind: "fixed"; why: string };
+
+const int = (min: number, max: number): Spec => ({ kind: "int", min, max });
+const text = (
+  input: "text" | "email" | "url" | "tel" | "time" | "textarea",
+  blank: "empty" | "null" | "refuse",
+  hint: string,
+): Spec => ({ kind: "text", input, blank, hint });
+
+const contact: Spec = {
+  kind: "group",
+  hint: "Both may be left empty.",
+  parts: [
+    { name: "name", label: "Name", type: "text", blank: "keep" },
+    { name: "email", label: "Email address", type: "email", blank: "keep" },
+  ],
+};
+
+const gendered = (min: number, max: number): Part[] => [
+  { name: "woman", label: "Women", type: "int", min, max },
+  { name: "man", label: "Men", type: "int", min, max },
+  { name: "nonbinary", label: "Nonbinary members", type: "int", min, max },
+];
+
+const weight = (name: string, label: string): Part => ({
+  name,
+  label,
+  type: "number",
+  min: 0,
+  max: 1,
+});
+
+const specs: Record<string, Spec> = {
+  api_url: text("url", "null", "An https address without a trailing slash, or nothing."),
+  booking_window_hours: int(1, 336),
+  chat_ai_screening: { kind: "bool" },
+  chat_close_days: int(1, 90),
+  consent_notice_version: text("text", "refuse", "Letters, digits, dots and dashes, up to 32."),
+  count_ignored_intros: { kind: "bool" },
+  date_pass_free_genders: { kind: "genders" },
+  date_pass_price_paise: { kind: "money" },
+  drop_time: text("time", "refuse", "Indian time."),
+  drop_weekday: {
+    kind: "choice",
+    numeric: true,
+    options: [1, 2, 3, 4, 5, 6, 7].map((d) => ({ value: String(d), label: weekdayName(d) })),
+  },
+  emergency_number: text("tel", "refuse", "Digits only, with + if needed."),
+  explore_share: { kind: "number", min: 0, max: 1 },
+  grievance_officer: contact,
+  gst_rate_bps: int(0, 2800),
+  gstin: text("text", "empty", "A 15-character GSTIN, or nothing."),
+  hard_delete_after_days: int(1, 90),
+  inactivity_erase_months: int(6, 36),
+  intro_note_max_chars: int(40, 500),
+  intro_window_hours: int(12, 168),
+  maintenance: { kind: "bool" },
+  maintenance_message: text("textarea", "null", "Up to 300 characters, or nothing."),
+  matching_age_range: {
+    kind: "group",
+    hint: "Ages 18 to 99.",
+    parts: [
+      { name: "min", label: "Youngest", type: "int", min: 18, max: 99 },
+      { name: "max", label: "Oldest", type: "int", min: 18, max: 99 },
+    ],
+  },
+  max_intros_by_gender: { kind: "group", hint: "0 to 10 each.", parts: gendered(0, 10) },
+  max_pairs_per_person: int(1, 10),
+  min_app_version: {
+    kind: "group",
+    hint: "As 1.2.3. Older apps are asked to update.",
+    parts: [
+      { name: "ios", label: "iPhone", type: "version" },
+      { name: "android", label: "Android", type: "version" },
+    ],
+  },
+  min_join_age: int(18, 60),
+  min_mutual_score: { kind: "number", min: 0, max: 1 },
+  note_max_chars: int(20, 140),
+  note_review_terms: { kind: "words" },
+  pause_after_ignored_weeks: int(1, 12),
+  payment_hold_minutes: int(15, 1440),
+  payments_enabled: { kind: "bool" },
+  payments_keys_present: { kind: "fixed", why: "The server reports this; it can't be set here." },
+  photo_auto_moderation: { kind: "fixed", why: "Not built: photos are reviewed by staff." },
+  privacy_contact: contact,
+  safety_phone: text("tel", "null", "Digits only, or nothing."),
+  site_url: text("url", "empty", "An https address without a trailing slash, or nothing."),
+  slot_hold_hours: int(1, 168),
+  sms_daily_cap: int(0, 100000),
+  sms_ip_hourly_cap: int(1, 10000),
+  staff_mfa_required: { kind: "bool" },
+  store_url: {
+    kind: "group",
+    hint: "Each an https address, or nothing.",
+    parts: [
+      { name: "ios", label: "App Store", type: "url", blank: "null" },
+      { name: "android", label: "Play Store", type: "url", blank: "null" },
+    ],
+  },
+  support_email: text("email", "empty", "An email address, or nothing."),
+  verification_call_window: { kind: "window" },
+  verification_mode: {
+    kind: "choice",
+    numeric: false,
+    options: [
+      { value: "manual", label: "By video call, with staff" },
+      { value: "cashfree", label: "Cashfree" },
+      { value: "sandbox", label: "Sandbox (not in production)" },
+    ],
+  },
+  weights: {
+    kind: "group",
+    hint: "Each 0 to 1. Together they add up to 1.",
+    parts: [
+      weight("values", "Values"),
+      weight("nice_to_haves", "Nice to haves"),
+      weight("lifestyle", "Lifestyle"),
+      weight("written", "Written answers"),
+      weight("taste", "Taste"),
+    ],
+  },
+};
+
+export function specFor(key: string): Spec {
+  return Object.hasOwn(specs, key) ? specs[key]! : { kind: "json" };
+}
+
+const capitals: Readonly<Record<string, string>> = {
+  ai: "AI",
+  api: "API",
+  gst: "GST",
+  gstin: "GSTIN",
+  ip: "IP",
+  sms: "SMS",
+  url: "URL",
+};
+
+export function settingName(key: string): string {
+  const name = words(key)
+    .replace(/\bpaise\b/, "")
+    .replace(/\bbps\b/, "(basis points)")
+    .trim()
+    .split(" ")
+    .map((word) => capitals[word] ?? word)
+    .join(" ");
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+const genderNames: Record<string, string> = {
+  woman: "Women",
+  man: "Men",
+  nonbinary: "Nonbinary members",
+};
+
+const plain = (value: Json | undefined): string =>
+  value === null || value === undefined || value === "" ? "Not set" : String(value);
+
+/** A value as a person reads it. */
+export function shownValue(key: string, value: Json): string {
+  const spec = specFor(key);
+  if (value === null || value === "") return "Not set";
+  switch (spec.kind) {
+    case "bool":
+      return value === true ? "On" : "Off";
+    case "money":
+      return typeof value === "number" ? rupees(value) : String(value);
+    case "choice":
+      return spec.options.find((o) => o.value === String(value))?.label ?? String(value);
+    case "genders":
+      return Array.isArray(value) && value.length > 0
+        ? value.map((g) => genderNames[String(g)] ?? String(g)).join(", ")
+        : "Nobody";
+    case "words":
+      return Array.isArray(value) && value.length > 0 ? value.join(", ") : "None";
+    case "group": {
+      const object = value as { [key: string]: Json };
+      return spec.parts.map((p) => `${p.label}: ${plain(object[p.name])}`).join("; ");
+    }
+    default:
+      return typeof value === "object" ? JSON.stringify(value) : String(value);
+  }
+}
+
+/** What the form's inputs hold for a value, by input name. */
+export type Inputs = Record<string, string[]>;
+
+export function inputsFor(spec: Spec, value: Json): Inputs {
+  const one = (v: Json | undefined) => [v === null || v === undefined ? "" : String(v)];
+  switch (spec.kind) {
+    case "money":
+      return { value: [typeof value === "number" ? String(value / 100) : ""] };
+    case "window": {
+      const [from = "", to = ""] = String(value ?? "").split("-");
+      return { from: [from], to: [to] };
+    }
+    case "group": {
+      const object = (value ?? {}) as { [key: string]: Json };
+      return Object.fromEntries(spec.parts.map((p) => [p.name, one(object[p.name])]));
+    }
+    case "genders":
+      return { value: Array.isArray(value) ? value.map(String) : [] };
+    case "words":
+      return { value: [Array.isArray(value) ? value.join("\n") : ""] };
+    case "json":
+      return { value: [JSON.stringify(value, null, 2)] };
+    default:
+      return { value: one(value) };
+  }
+}
+
+export type Parsed = { ok: true; value: Json } | { ok: false; error: string; field: string };
+
+const whole = /^\d{1,12}$/;
+const decimal = /^(\d{1,6})(\.\d{1,6})?$/;
+const version = /^\d{1,4}(\.\d{1,4}){2}$/;
+
+function numberIn(raw: string, min: number, max: number, integer: boolean): number | null {
+  if (!(integer ? whole : decimal).test(raw)) return null;
+  const n = Number(raw);
+  return n >= min && n <= max ? n : null;
+}
+
+/** Reads the typed value out of the form. */
+export function parseSetting(spec: Spec, all: (name: string) => string[]): Parsed {
+  const get = (name: string) => (all(name)[0] ?? "").trim();
+  const bad = (error: string, field = "value"): Parsed => ({ ok: false, error, field });
+  const good = (value: Json): Parsed => ({ ok: true, value });
+
+  switch (spec.kind) {
+    case "bool": {
+      const raw = get("value");
+      return raw === "true" || raw === "false" ? good(raw === "true") : bad("Choose on or off.");
+    }
+    case "int": {
+      const n = numberIn(get("value"), spec.min, spec.max, true);
+      return n === null ? bad(`A whole number from ${spec.min} to ${spec.max}.`) : good(n);
+    }
+    case "number": {
+      const n = numberIn(get("value"), spec.min, spec.max, false);
+      return n === null ? bad(`A number from ${spec.min} to ${spec.max}.`) : good(n);
+    }
+    case "money": {
+      const match = /^₹?\s*(\d{1,6})(?:\.(\d{1,2}))?$/.exec(get("value"));
+      const paise = match ? Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0")) : -1;
+      return paise === 0 || (paise >= 100 && paise <= 1_000_000)
+        ? good(paise)
+        : bad("Rupees: 0, or from 1 to 10,000.");
+    }
+    case "text": {
+      const raw = get("value");
+      if (raw) return good(raw);
+      if (spec.blank === "refuse") return bad("Fill this in.");
+      return good(spec.blank === "null" ? null : "");
+    }
+    case "choice": {
+      const raw = get("value");
+      if (!spec.options.some((o) => o.value === raw)) return bad("Choose one.");
+      return good(spec.numeric ? Number(raw) : raw);
+    }
+    case "window": {
+      const [from, to] = [get("from"), get("to")];
+      const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+      if (!time.test(from)) return bad("Give both times.", "from");
+      if (!time.test(to)) return bad("Give both times.", "to");
+      return from < to ? good(`${from}-${to}`) : bad("The first time must be the earlier.", "to");
+    }
+    case "group": {
+      const out: { [key: string]: Json } = {};
+      for (const part of spec.parts) {
+        const raw = get(part.name);
+        if (!raw && part.blank) {
+          out[part.name] = part.blank === "null" ? null : "";
+          continue;
+        }
+        if (part.type === "int" || part.type === "number") {
+          const n = numberIn(raw, part.min ?? 0, part.max ?? 1e12, part.type === "int");
+          if (n === null) {
+            return bad(`${part.label}: a number from ${part.min} to ${part.max}.`, part.name);
+          }
+          out[part.name] = n;
+        } else if (!raw || (part.type === "version" && !version.test(raw))) {
+          const rule = part.type === "version" ? "as 1.2.3" : "fill this in";
+          return bad(`${part.label}: ${rule}.`, part.name);
+        } else {
+          out[part.name] = raw;
+        }
+      }
+      if (spec.parts.some((p) => p.name === "taste")) {
+        const sum = Object.values(out).reduce<number>((total, n) => total + Number(n), 0);
+        if (Math.abs(sum - 1) > 0.001) {
+          return bad(`They add up to ${Math.round(sum * 1000) / 1000}, not 1.`, spec.parts[0]!.name);
+        }
+      }
+      if (out.min !== undefined && Number(out.min) > Number(out.max)) {
+        return bad("The youngest age can't be above the oldest.", "min");
+      }
+      return good(out);
+    }
+    case "genders": {
+      const chosen = all("value").filter((g) => Object.hasOwn(genderNames, g));
+      return good([...new Set(chosen)]);
+    }
+    case "words": {
+      const list = get("value")
+        .split(/[\n,]/)
+        .map((w) => w.trim().toLowerCase())
+        .filter(Boolean);
+      const wrong = list.find((w) => !/^[a-z0-9][a-z0-9 ]{0,39}$/.test(w));
+      if (wrong) return bad(`Letters, digits and spaces only, up to 40: “${wrong.slice(0, 40)}”.`);
+      return list.length > 500 ? bad("Up to 500 words.") : good([...new Set(list)]);
+    }
+    case "json":
+      try {
+        return good(JSON.parse(get("value")) as Json);
+      } catch {
+        return bad("That isn't valid JSON.");
+      }
+    case "fixed":
+      return bad(spec.why);
+  }
+}
+
+const flags: Record<string, string> = {
+  events_enabled: "Events",
+  weekly_matching: "Weekly introductions",
+};
+
+export function flagName(key: string): string {
+  if (Object.hasOwn(flags, key)) return flags[key]!;
+  const name = words(key);
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/** One line of the change history, in words. */
+export function changeWords(change: Change): { what: string; before: string; after: string } {
+  const key = change.key ?? "";
+  const onOff = (v: Json) => (v === null || v === undefined ? "Default" : v ? "On" : "Off");
+  switch (change.action) {
+    case "config_set":
+      return {
+        what: settingName(key),
+        before: shownValue(key, change.before),
+        after: shownValue(key, change.after),
+      };
+    case "flag_set": {
+      const [flag = "", city] = key.split("@");
+      return {
+        what: `${flagName(flag)}${city ? ` in ${city.toUpperCase()}` : ""}`,
+        before: onOff(change.before),
+        after: onOff(change.after),
+      };
+    }
+    case "city_set":
+      return { what: `City ${key.toUpperCase()}`, ...cityChange(change) };
+    case "area_saved": {
+      const name = (v: Json) => (v as { name?: string } | null)?.name ?? "";
+      return { what: "Area", before: name(change.before) || "New", after: name(change.after) };
+    }
+    case "travel_set": {
+      const rows = (change.after as { rows?: number } | null)?.rows ?? 0;
+      return { what: "Travel times", before: "", after: `${rows} saved` };
+    }
+    default:
+      return { what: words(change.action), before: "", after: "" };
+  }
+}
+
+const cityFields: [keyof City, string][] = [
+  ["is_open", "open"],
+  ["weekly_matching_open", "weekly introductions"],
+  ["require_pair_review", "pair review"],
+  ["max_male_share", "most men"],
+];
+
+/** Only what differs, so the line can be read. */
+function cityChange(change: Change): { before: string; after: string } {
+  const before = (change.before ?? {}) as Partial<City>;
+  const after = (change.after ?? {}) as Partial<City>;
+  const differs = cityFields.filter(([k]) => before[k] !== after[k]);
+  const side = (city: Partial<City>) =>
+    differs
+      .map(([k, label]) => {
+        const v = city[k];
+        return typeof v === "number" ? `${label} ${Math.round(v * 100)}%` : `${label} ${v ? "on" : "off"}`;
+      })
+      .join(", ");
+  return { before: side(before), after: side(after) };
+}
+
+/** A percentage typed for the share of men, as the database keeps it. */
+export function shareFrom(percentText: string): number | null {
+  const n = numberIn(percentText.trim(), 0, 100, false);
+  return n === null ? null : Math.round(n * 10) / 1000;
+}
+
+const messages: ErrorTable = {
+  unknown_key: "No such setting.",
+  not_supported: "That can't be set here.",
+  invalid_value: "That value isn't allowed.",
+  mfa_needed:
+    "Set up your own authenticator and sign in with its code first, then turn this on. Otherwise nobody could get in.",
+  nothing_changed: "Nothing is different from what is saved.",
+};
+
+export function configError(code: unknown): string | null {
+  return errorText(messages, code);
+}
+
+const notices: Record<string, string> = {
+  saved: "Saved. It takes effect at once.",
+  flag: "Switch saved.",
+  city: "City saved.",
+  area: "Area saved.",
+  travel: "Travel times saved.",
+};
+
+export function configNotice(code: unknown): string | null {
+  return typeof code === "string" && Object.hasOwn(notices, code) ? notices[code]! : null;
+}
+
+export type HostFacts = {
+  /** This site is part of a `mila` install. */
+  onHost: boolean;
+  /** The contacts the host was given, which the site was built with. */
+  supportEmail?: string | undefined;
+  privacyEmail?: string | undefined;
+  grievanceEmail?: string | undefined;
+};
+
+const set = (names: string) => `Change it on the host: sudo mila config set ${names}.`;
+
+/**
+ * Where to change a setting that the host decides, or null when the owner can
+ * change it here. `mila` writes these again at every start
+ * (deploy/lib/database.sh), so a change made here would be undone.
+ */
+export function hostManaged(key: string, host: HostFacts): string | null {
+  if (!host.onHost) return null;
+  switch (key) {
+    case "site_url":
+    case "api_url":
+      return "It follows the host's domain names: change them in /etc/mila/.env, then run sudo mila setup.";
+    case "staff_mfa_required":
+      return "The host requires it on every install but a test one.";
+    case "support_email":
+      return host.supportEmail ? set("SUPPORT_EMAIL") : null;
+    case "privacy_contact":
+      return host.privacyEmail ? set("PRIVACY_EMAIL (and PRIVACY_NAME)") : null;
+    case "grievance_officer":
+      return host.grievanceEmail ? set("GRIEVANCE_EMAIL (and GRIEVANCE_NAME)") : null;
+    default:
+      return null;
+  }
+}
+
+/** The host may name an identity provider too, which the site can't see. */
+export function hostNote(key: string, host: HostFacts): string | null {
+  return host.onHost && key === "verification_mode"
+    ? "If the host names a provider (VERIFICATION_PROVIDER), it is put back at every start."
+    : null;
+}

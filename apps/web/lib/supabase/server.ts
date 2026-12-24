@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { Database } from "@mila/db-types";
-import { sessionCookieOptions, supabaseEnv } from "@/lib/env";
+import { visitorHeaders } from "@/lib/client-ip";
+import { onMilaHost, sessionCookieOptions, supabaseEnv } from "@/lib/env";
 
 /** A client that acts as the signed-in person, so row-level security applies. */
 export async function createClient() {
@@ -9,6 +10,7 @@ export async function createClient() {
   const { url, key } = supabaseEnv();
   return createServerClient<Database>(url, key, {
     cookieOptions: sessionCookieOptions(),
+    global: { headers: visitorHeaders(await headers(), onMilaHost()) },
     cookies: {
       getAll: () => store.getAll(),
       setAll: (toSet) => {

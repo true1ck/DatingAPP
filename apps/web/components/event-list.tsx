@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/badge";
 import { textLink } from "@/components/button";
 import { eventWhen } from "@/lib/events";
-import { eventState } from "@/lib/partner/events";
+import { changeState, eventState } from "@/lib/partner/events";
 import type { PartnerEvent } from "@/lib/rpc/partners";
 
 /** A host's events, one row each. */
@@ -11,6 +11,7 @@ export function EventList({ events }: { events: PartnerEvent[] }) {
     <ul className="border-t border-ink">
       {events.map((event) => {
         const state = eventState(event);
+        const change = changeState(event);
         const { going, checked_in: here, waitlisted } = event.counts;
         return (
           <li
@@ -38,6 +39,7 @@ export function EventList({ events }: { events: PartnerEvent[] }) {
               ) : null}
               {event.status === "past" ? <span className="tabular-nums">{here} came</span> : null}
               <Badge tone={state.tone}>{state.label}</Badge>
+              {change ? <Badge tone={change.tone}>{change.label}</Badge> : null}
             </div>
           </li>
         );

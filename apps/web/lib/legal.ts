@@ -23,6 +23,8 @@ export const PUBLISHED_DOCUMENTS = [
   "terms.md",
   "safety.md",
   "child-safety.md",
+  "community-rules.md",
+  "refunds.md",
 ];
 
 /** Everything the build fixes into the pages. */

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PartnerEvent } from "../rpc/partners.ts";
 import {
+  changedTerms,
+  changeState,
   doorState,
   eventFromForm,
   eventProblems,
@@ -9,7 +11,10 @@ import {
   groupEvents,
   guestName,
   isCancellable,
+  isEditable,
+  needsChanges,
   picksWords,
+  savedAs,
   splitWords,
 } from "./events.ts";
 
@@ -116,6 +121,7 @@ const event = (over: Partial<PartnerEvent> = {}): PartnerEvent => ({
   price_paise: 0,
   status: "draft",
   review_note: null,
+  change: null,
   counts: { going: 0, waitlisted: 0, checked_in: 0, women: null, men: null, nonbinary: null },
   picks: null,
   ...over,
@@ -176,4 +182,52 @@ test("says only what the database sent about guests", () => {
   assert.equal(picksWords({ made: 6, mutual: 2 }), "6 guests made picks; 2 mutual");
   assert.equal(guestName({ first_name: "Priya", initial: "S" }), "Priya S.");
   assert.equal(guestName({ first_name: "Priya", initial: null }), "Priya");
+});
+
+const change = {
+  status: "draft" as const,
+  title: "Run",
+  description: null,
+  image_path: null,
+  starts_at: "2027-01-02T13:30:00Z",
+  ends_at: "2027-01-02T16:00:00Z",
+  venue_id: null,
+  venue_name: null,
+  capacity: 30,
+  age_min: null,
+  age_max: null,
+  target_women_share: 0.5,
+  price_paise: 0,
+};
+
+test("edits a live event until it starts, from the change being written", () => {
+  const live = event({ status: "live", change });
+  assert.equal(isEditable(live, new Date("2027-01-02T12:59:00Z")), true);
+  assert.equal(isEditable(live, new Date("2027-01-02T13:00:00Z")), false);
+  assert.equal(isEditable(event({ status: "past" }), now), false);
+  assert.deepEqual([formValues(live).start, formValues(live).capacity], ["19:00", "30"]);
+  assert.deepEqual(
+    changedTerms(live).map(([label]) => label),
+    ["When", "Places"],
+  );
+  assert.deepEqual(changedTerms(event({ status: "live" })), []);
+});
+
+test("says where a change to a live event has got to", () => {
+  const refused = event({ status: "live", change, review_note: "Too early." });
+  assert.equal(needsChanges(refused), true);
+  assert.equal(changeState(refused)?.label, "Change needs work");
+  assert.equal(changeState(event({ status: "live", change }))?.label, "Change not sent");
+  assert.equal(
+    changeState(event({ status: "live", change: { ...change, status: "waiting_approval" } }))?.label,
+    "Change waiting for approval",
+  );
+  assert.equal(changeState(event({ status: "live" })), null);
+  assert.deepEqual(
+    groupEvents([refused]).map((g) => g.title),
+    ["Needs changes"],
+  );
+  assert.equal(savedAs(event({ status: "live" }), true), "applied");
+  assert.equal(savedAs(refused, false), "change_saved");
+  assert.equal(savedAs(event({ status: "waiting_approval" }), true), "submitted");
 });

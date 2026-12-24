@@ -50,7 +50,7 @@ function Item({ item, viewer }: { item: SafetyItem; viewer: string }) {
         </Badge>
         {open && item.overdue ? <Badge tone="urgent">Past its time</Badge> : null}
         {!open ? <Badge>Answered late</Badge> : null}
-        {item.status === "in_review" ? (
+        {open && item.assigned_to ? (
           <Badge tone="strong">
             {item.assigned_to === viewer ? "You're on it" : "Someone is on it"}
           </Badge>

@@ -18,6 +18,8 @@ export type PartnerEvent = {
   price_paise: number;
   status: EventStatus;
   review_note: string | null;
+  /** A live event only: what is waiting for approval, or being written. */
+  change: EventChange | null;
   counts: {
     going: number;
     waitlisted: number;
@@ -29,6 +31,22 @@ export type PartnerEvent = {
   };
   /** Null until picks close; `mutual` is null when fewer than five checked in. */
   picks: { made: number; mutual: number | null } | null;
+};
+
+export type EventChange = {
+  status: "draft" | "waiting_approval";
+  title: string;
+  description: string | null;
+  image_path: string | null;
+  starts_at: string;
+  ends_at: string;
+  venue_id: string | null;
+  venue_name: string | null;
+  capacity: number;
+  age_min: number | null;
+  age_max: number | null;
+  target_women_share: number | null;
+  price_paise: number;
 };
 
 export type Guest = {
@@ -65,6 +83,11 @@ export type Dashboard = {
     city_code: string;
     share_bps: number;
     share_months: number;
+    /** All four checks done. */
+    vetted: boolean;
+    on_hold: boolean;
+    /** False: members can't see this host's events. */
+    events_visible: boolean;
   };
   month: Figures;
   all_time: Figures;
@@ -148,4 +171,24 @@ export type WaitingEvent = {
   price_paise: number;
   is_test: boolean;
   submitted_at: string;
+  /** A change to an event members already see; the values are the proposed ones. */
+  change_of_live: boolean;
+  /** Which of them differ from the live event. */
+  changed: string[] | null;
+};
+
+/** An approved event that isn't over yet (`admin_events`). */
+export type LiveEvent = {
+  event_id: string;
+  title: string;
+  city_code: string;
+  host: { id: string; name: string };
+  venue_name: string;
+  starts_at: string;
+  ends_at: string;
+  capacity: number;
+  going: number;
+  waitlisted: number;
+  change_waiting: boolean;
+  is_test: boolean;
 };

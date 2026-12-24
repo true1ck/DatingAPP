@@ -10,6 +10,7 @@ import { Figures } from "@/components/figures";
 import { GuestList } from "@/components/guest-list";
 import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
+import { Standing } from "@/components/standing";
 import { SubmitButton } from "@/components/submit-button";
 import { requirePartner } from "@/lib/auth";
 import { supabaseEnv } from "@/lib/env";
@@ -18,6 +19,8 @@ import { eventImageUrl } from "@/lib/event-images";
 import { ageWords, balanceWords, eventWhen, priceWords } from "@/lib/events";
 import { getCodes, findEvent } from "@/lib/partner/data";
 import {
+  changedTerms,
+  changeState,
   doorState,
   eventState,
   isCancellable,
@@ -31,7 +34,7 @@ import {
 import type { Guest, PartnerEvent } from "@/lib/rpc/partners";
 import { createClient } from "@/lib/supabase/server";
 import { makeEventCode } from "../../codes/actions";
-import { cancelEvent, sendEvent } from "../actions";
+import { cancelEvent, dropChange, sendEvent } from "../actions";
 
 export const metadata: Metadata = { title: "Event" };
 
@@ -67,6 +70,43 @@ async function EventCodes({ event }: { event: PartnerEvent }) {
           <SubmitButton className={button.quiet}>Make an invite link</SubmitButton>
         </ActionForm>
       )}
+    </section>
+  );
+}
+
+/** The change to a live event that members don't see yet. */
+function Change({ event }: { event: PartnerEvent }) {
+  const state = changeState(event);
+  if (!state || !event.change) return null;
+  const draft = event.change.status === "draft";
+  return (
+    <section aria-labelledby="change" className="max-w-xl space-y-3 border-y border-ink py-4">
+      <h2 id="change" className={heading}>
+        Your change
+      </h2>
+      <p className="flex flex-wrap items-center gap-2 text-sm">
+        <Badge tone={state.tone}>{state.label}</Badge>
+        <span>Members see the event as it was.</span>
+      </p>
+      {needsChanges(event) ? (
+        <p className="border-y border-t-danger border-b-hairline py-3 text-sm break-words">
+          <span className="font-medium">What to change: </span>
+          {event.review_note}
+        </p>
+      ) : null}
+      <Terms items={changedTerms(event)} />
+      <div className="flex flex-wrap items-start gap-2">
+        {draft ? (
+          <ActionForm action={sendEvent}>
+            <input type="hidden" name="event_id" value={event.event_id} />
+            <SubmitButton className={button.primary}>Send the change for approval</SubmitButton>
+          </ActionForm>
+        ) : null}
+        <ActionForm action={dropChange}>
+          <input type="hidden" name="event_id" value={event.event_id} />
+          <SubmitButton className={button.quiet}>Drop this change</SubmitButton>
+        </ActionForm>
+      </div>
     </section>
   );
 }
@@ -145,12 +185,13 @@ export default async function EventPage({
       />
       {notice ? <Notice>{notice}</Notice> : null}
       {message ? <ErrorNotice>{message}</ErrorNotice> : null}
+      <Standing />
       <div className="space-y-2">
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <Badge tone={state.tone}>{state.label}</Badge>
           {event.status === "waiting_approval" ? <span>Members can&apos;t see it yet.</span> : null}
         </p>
-        {needsChanges(event) ? (
+        {event.status === "draft" && needsChanges(event) ? (
           <p className="max-w-prose border-y border-t-danger border-b-hairline py-3 text-sm break-words">
             <span className="font-medium">What to change: </span>
             {event.review_note}
@@ -163,6 +204,8 @@ export default async function EventPage({
           </ActionForm>
         ) : null}
       </div>
+
+      <Change event={event} />
 
       <Terms
         items={[

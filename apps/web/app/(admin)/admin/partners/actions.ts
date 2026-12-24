@@ -112,6 +112,28 @@ export async function invitePartnerUser(_: InviteState, data: FormData): Promise
   return { invited: { email, link: answer?.link ?? null } };
 }
 
+/** A new sign-in link for someone who is already on this partner. */
+export async function resendPartnerLink(_: InviteState, data: FormData): Promise<InviteState> {
+  await requireStaff(ownerOnly);
+  const id = field(data, "partner_id");
+  const userId = field(data, "user_id");
+  if (!isUuid(id) || !isUuid(userId)) return { error: partnerError("not_found")! };
+
+  const supabase = await createClient();
+  // The address comes from the database, not from the page.
+  const users = await supabase.rpc("admin_partner_users", { partner_id: id });
+  if (users.error) return { error: partnerError(rpcCode(users.error))! };
+  const user = (users.data as unknown as PartnerUser[]).find((u) => u.user_id === userId);
+  if (!user) return { error: "They no longer have access. Invite them again." };
+
+  const { data: answer, error } = await supabase.functions.invoke<{ link?: string }>(
+    "admin-invite-user",
+    { body: { email: user.email, kind: "partner", partner_id: id, resend: true } },
+  );
+  if (error) return { error: partnerInviteError(await functionCode(error))! };
+  return { invited: { email: user.email, link: answer?.link ?? null } };
+}
+
 export async function removePartnerUser(_: FormState, data: FormData): Promise<FormState> {
   await requireStaff(ownerOnly);
   const id = field(data, "partner_id");

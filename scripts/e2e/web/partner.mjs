@@ -301,11 +301,35 @@ try {
   check("approved", await says(owner.page, "Approved. Members in that city can see it now."));
 
   await page.goto(`${web}/partner/events/${eventId}`);
-  check("it is live, and can no longer be edited",
-    (await visible(page.getByText("Live", { exact: true }))) &&
-      (await page.getByRole("link", { name: "Edit" }).count()) === 0);
-  await page.goto(`${web}/partner/events/${eventId}/edit`);
-  check("not even by its address", await says(page, "can't be changed any more"));
+  check("it is live", await visible(page.getByText("Live", { exact: true })));
+  const change = () =>
+    psql(`select concat_ws('|', capacity, coalesce(pending_change ->> 'description', '-'),
+            (pending_submitted_at is not null)::text) from public.events where id = '${eventId}'`);
+  const edit = async (label, value, button) => {
+    await page.goto(`${web}/partner/events/${eventId}/edit`);
+    await page.getByLabel(label, { exact: true }).fill(value);
+    await page.getByRole("button", { name: button }).click();
+    await page.waitForURL(/done=/);
+  };
+  await edit("Places", "12", "Save and send for approval");
+  check("more places open at once", change() === "12|-|false" && /done=applied/.test(page.url()), change());
+  await edit("Ends", "09:30", "Save without sending");
+  check("a change can be written and not sent", await says(page, "Change not sent"));
+  await page.getByRole("button", { name: "Drop this change" }).click();
+  await page.waitForURL(/done=dropped/);
+  check("and dropped", change() === "12|-|false", change());
+  const words = "Five easy kilometres, then filter coffee.";
+  await edit("Description (optional)", words, "Save and send for approval");
+  check("other changes wait, while members see the event as it was",
+    (await says(page, "Change waiting for approval")) && change() === `12|${words}|true` &&
+      psql(`select description from public.events where id = '${eventId}'`) !== words, change());
+  await look(page, "partner-event-change");
+  await owner.page.goto(`${web}/admin/events`);
+  check("staff are told what changed", await visible(card.locator("strong", { hasText: "description" })));
+  await card.getByRole("button", { name: "Approve the change" }).click();
+  check("and approve the change", await says(owner.page, "Change approved"));
+  check("which members then see",
+    psql(`select description from public.events where id = '${eventId}'`) === words, change());
   await page.goto(`${web}/partner/events/${eventId}`);
   await page.getByRole("button", { name: "Make an invite link" }).click();
   await page.waitForURL(/done=code/);
@@ -440,9 +464,46 @@ try {
   await plain.page.getByLabel(/^Or type the ticket code/).fill(tickets.Kiran);
   await plain.page.getByRole("button", { name: "Check in" }).click();
   check("without scripts a typed code works too", await says(plain.page, "Kiran is in"));
-  check("four are in",
+  const present = () =>
     psql(`select count(*) from public.event_rsvps where event_id = '${eventId}'
-          and checked_in_at is not null`) === "4");
+          and checked_in_at is not null`);
+  check("four are in", present() === "4", present());
+
+  // A phone left at home: found by name, with a second press.
+  await page.goto(`${web}/partner/events/${eventId}/door`);
+  const farah = page.getByRole("listitem").filter({ hasText: "Farah" });
+  await farah.locator("summary").click();
+  await farah.getByRole("button", { name: "Yes, Farah is here" }).click();
+  await visible(result.filter({ hasText: "Farah is in" }));
+  check("a guest without a ticket is checked in by name",
+    (await says(page, "5 of 5 in")) && present() === "5", present());
+
+  // ------------------------------------------------------- a new sign-in link
+  await owner.page.goto(partnerUrl);
+  await owner.page.getByRole("button", { name: "Send a new sign-in link to host@e2e.test" }).click();
+  const again = await invitedLink(owner.page, "host@e2e.test");
+  check("someone who has signed in can be sent a new link",
+    again.startsWith(`${web}/auth/callback?token_hash=`) && again !== link, again.split("?")[0]);
+
+  // ------------------------------------------------------------ a hidden host
+  const vetting = psql(`select vetting::text from public.partners where id = '${partnerId}'`);
+  psql(`update public.partners set vetting = '{}', vetted_at = null where id = '${partnerId}'`);
+  await page.goto(`${web}/partner`);
+  check("a host whose checks aren't finished is told members can't see their events",
+    (await says(page, "Members can't see your events.")) && (await says(page, "haven't finished checking")));
+  psql(`update public.partners set vetting = '${vetting.replaceAll("'", "''")}'::jsonb,
+          vetted_at = now() where id = '${partnerId}'`);
+
+  // --------------------------------------------------- staff take an event down
+  await owner.page.goto(`${web}/admin/events`);
+  const second = owner.page.getByRole("listitem").filter({ hasText: "E2E Second Run" });
+  await second.locator("summary", { hasText: "Cancel this event" }).click();
+  await second.getByLabel("Why (the host reads this)").fill("The venue asked us to.");
+  await second.getByRole("button", { name: "Cancel the event" }).click();
+  await owner.page.waitForURL(/done=cancelled/);
+  check("staff can cancel a live event",
+    psql(`select (cancelled_at is not null)::text from public.events
+          where title = 'E2E Second Run' and partner_id = '${partnerId}'`) === "true");
 
   // -------------------------------------------------------------------- money
   psql(`insert into public.partner_ledger (partner_id, amount_paise, created_at) values

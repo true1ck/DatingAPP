@@ -14,6 +14,16 @@ export function supabaseEnv() {
   return { url: process.env.SUPABASE_INTERNAL_URL || publicUrl, publicUrl, key };
 }
 
+/**
+ * Whether this server is part of a `mila` install: deploy/compose.yml is the one
+ * place SUPABASE_INTERNAL_URL is set. There the proxy in front is the only way
+ * in, and some settings are the host's to make. Never set it on a server that
+ * browsers can reach directly.
+ */
+export function onMilaHost() {
+  return Boolean(process.env.SUPABASE_INTERNAL_URL);
+}
+
 export function siteUrl() {
   const url = process.env.SITE_URL;
   if (url) return url.replace(/\/$/, "");

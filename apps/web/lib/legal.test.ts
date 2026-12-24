@@ -47,3 +47,9 @@ test("a build with blanks is refused unless it says it won't be published", () =
   assert.doesNotThrow(() => assertNoBlanks({ LEGAL_BLANKS: "allow" }, read));
   assert.doesNotThrow(() => assertNoBlanks(everything, read));
 });
+
+test("the community rules page lists the same rules as the terms", () => {
+  const rules = (file: string, heading: string) =>
+    read(file).split(`## ${heading}\n`)[1]!.split("\n## ")[0]!.trim();
+  assert.equal(rules("community-rules.md", "The rules"), rules("terms.md", "Community rules"));
+});

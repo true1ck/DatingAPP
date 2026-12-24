@@ -53,3 +53,19 @@ export async function passCheck(_: FormState, data: FormData): Promise<FormState
 export async function failCheck(_: FormState, data: FormData): Promise<FormState> {
   return decide(readFail, data);
 }
+
+/** A call nobody answered. It isn't one of their tries. */
+export async function missedCall(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(safetyRoles);
+  const id = String(data.get("verification_id") ?? "");
+  if (!isUuid(id)) return { error: verificationError("not_pending")! };
+  const note = String(data.get("note") ?? "").trim();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_verification_missed", {
+    verification_id: id,
+    ...(note ? { note } : {}),
+  });
+  if (error) return { error: verificationError(rpcCode(error))! };
+  revalidatePath("/admin/verification");
+  redirect(`/admin/verification/${id}?done=missed`);
+}

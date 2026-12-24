@@ -61,6 +61,7 @@ const queued = (item_type: string, fields: Partial<ModerationItem>): ModerationI
   company: null,
   education: null,
   photo_path: null,
+  photos: null,
   prompt_answer: null,
   note_text: null,
   message_text: null,

@@ -46,6 +46,13 @@ export async function createUser(email) {
   return (await response.json()).id;
 }
 
+/** A member who can really sign in by phone code. */
+export async function createPhoneUser(phone) {
+  const response = await admin("/auth/v1/admin/users", JSON.stringify({ phone, phone_confirm: true }));
+  if (!response.ok) throw new Error(`could not create ${phone}: ${response.status}`);
+  return (await response.json()).id;
+}
+
 export async function createStaff(email, role) {
   const id = await createUser(email);
   psql(`insert into public.staff_roles (user_id, role) values ('${id}', '${role}')`);
@@ -77,6 +84,16 @@ export async function linkFromNewestMail() {
     await sleep(500);
   }
   throw new Error("no sign-in mail arrived");
+}
+
+/** Runs SQL as a member, through the same functions the app calls. */
+export function as(id, expression) {
+  const out = psql(`begin;
+    select set_config('request.jwt.claims', '{"sub":"${id}","role":"authenticated"}', true);
+    set local role authenticated;
+    select 'answer:' || coalesce((${expression})::text, '');
+    commit;`);
+  return out.split("\n").find((line) => line.startsWith("answer:")).slice(7);
 }
 
 // A small plain JPEG, enough for a photo to load.

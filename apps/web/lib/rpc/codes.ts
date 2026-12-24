@@ -1,4 +1,7 @@
+import { headers } from "next/headers";
+import { visitorHeaders } from "@/lib/client-ip";
 import { BAD_CODE_ERRORS, normalizeCode, type CodeAnswer, type CodeKind } from "@/lib/codes";
+import { onMilaHost } from "@/lib/env";
 import { createAnonymousClient } from "@/lib/supabase/anonymous";
 
 // Every answer takes at least this long, so timing doesn't tell codes apart.
@@ -7,7 +10,9 @@ const FLOOR_MS = 300;
 async function ask(raw: string): Promise<CodeAnswer> {
   const code = normalizeCode(raw);
   if (!code) return { state: "invalid" };
-  const { data, error } = await createAnonymousClient().rpc("check_code", { code });
+  // Wrong codes are counted per address: the visitor's, not this server's.
+  const client = createAnonymousClient(visitorHeaders(await headers(), onMilaHost()));
+  const { data, error } = await client.rpc("check_code", { code });
   if (error) {
     if (BAD_CODE_ERRORS.includes(error.message)) return { state: "invalid" };
     console.error("check_code failed", { code: error.code });

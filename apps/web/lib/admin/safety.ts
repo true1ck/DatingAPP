@@ -62,8 +62,40 @@ export type ClaimantPayment = {
   refundable_paise: number;
 };
 
+/** A disputed or penalised no-show claim on the report's date. */
+export type NoShowClaim = {
+  date_id: string;
+  claimant_id: string;
+  outcome: "disputed" | "penalty" | "upheld" | "lifted";
+};
+
+/** The event a report was raised from. */
+export type ReportedEvent = {
+  event_id: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  city_code: string;
+  venue_name: string;
+  host: { id: string; name: string };
+  status: "not_approved" | "live" | "past" | "cancelled";
+  going: number;
+};
+
+export function eventStateWords(status: ReportedEvent["status"]): string {
+  const known = {
+    not_approved: "Not approved",
+    live: "Live: members can see it",
+    past: "Over",
+    cancelled: "Cancelled",
+  };
+  return known[status];
+}
+
 export type ReportDetail = SafetyItem & {
   resolution: string | null;
+  no_show?: NoShowClaim | null;
+  event?: ReportedEvent | null;
   /** Disputed no-shows only: what the person who raised it paid. */
   claimant_payment?: ClaimantPayment | null;
   evidence: { messages: EvidenceMessage[]; profile: EvidenceProfile };
@@ -247,6 +279,10 @@ const messages: ErrorTable = {
   invalid_action: "Choose what to do.",
   invalid_outcome: "Choose how it ended.",
   not_open: "That date has started or is already cancelled.",
+  no_claim: "There is no no-show claim on this report.",
+  invalid_decision: "Uphold the claim or lift it.",
+  already_claimed: "Someone else is on this. Take it over only if they can't be reached.",
+  not_allowed: "Your role can't do this, or it concerns you.",
 };
 
 export function safetyError(code: unknown): string | null {
@@ -260,7 +296,10 @@ const notices: Record<string, string> = {
   suspend: "Member suspended and the report closed.",
   ban: "Member banned and the report closed.",
   checkin_closed: "Incident closed.",
-  acknowledged: "Acknowledged: the repeat alerts have stopped. The incident stays open.",
+  taken: "It's yours, and the repeat alerts have stopped. The incident stays open.",
+  noshow_upheld: "Upheld. Both are told, and the date pass, if there was one, is refunded.",
+  noshow_lifted: "Lifted. Nobody is penalised, and both are told.",
+  event_cancelled: "Event cancelled. The guests and the host are told.",
   date_cancelled: "Date cancelled. Both people are told and refunded.",
   refunded: "Refund queued. It goes to the payment provider within a minute.",
 };
