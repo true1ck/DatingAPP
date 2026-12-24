@@ -13,11 +13,15 @@ class WelcomeScreen extends StatelessWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) => const PhotoScaffold(
-    photo: WelcomeArt(),
-    header: _Wordmark(),
-    child: _Ways(),
-  );
+  Widget build(BuildContext context) {
+    // Asked here: inside the picture only the picture's own half is known.
+    final window = MilaWindow.of(context);
+    return PhotoScaffold(
+      photo: WelcomeArt(underWords: !window.sideBySide && !window.tabletop),
+      header: const _Wordmark(),
+      child: const _Ways(),
+    );
+  }
 }
 
 class _Wordmark extends StatelessWidget {
