@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:mila/core/session.dart';
@@ -27,5 +28,8 @@ final FutureProviderFamily<bool, String?> sameGenderProvider = FutureProvider
 Future<void> saveBasics(WidgetRef ref, ProfileChanges changes) async {
   await ref.read(onboardingRepositoryProvider).updateProfile(changes);
   await ref.read(sessionProvider.notifier).refresh();
+  // The router has just read its pages again. They are rebuilt with the next
+  // frame, and a screen closed before that comes straight back.
+  await WidgetsBinding.instance.endOfFrame;
   if (ref.context.mounted) ref.invalidate(ownProfileProvider);
 }

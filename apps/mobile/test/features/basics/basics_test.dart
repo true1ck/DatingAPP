@@ -398,6 +398,18 @@ void main() {
     expect(app.location, Paths.edit);
   });
 
+  testWidgets('saving closes a screen opened from the editor', (tester) async {
+    final app = _app(has: _done, state: 'active')
+      ..onboarding.current = onboardingAt('active', '/intros');
+    await app.pump(tester);
+    await goTo(tester, app, Paths.edit);
+    await tapOn(tester, find.text('More about you'));
+    expect(app.router.state.uri.path, Paths.editBasics(5));
+    await tapOn(tester, find.text('Save'));
+    expect(app.router.state.uri.path, Paths.edit);
+    expect(find.text('A bit more'), findsNothing);
+  });
+
   for (final step in [1, 2, 3, 4, 5]) {
     fitsEverywhere(
       'step $step',
