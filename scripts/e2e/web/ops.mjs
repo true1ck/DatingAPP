@@ -294,6 +294,11 @@ async function twoPairs() {
 async function handPick(page) {
   reset();
   const people = await twoPairs();
+  // A long one-word name must wrap, not push the page sideways.
+  psql(`update public.profiles set first_name = 'Venkatanarasimharajuvaripeta' where id = '${people.Dev}'`);
+  await page.goto(`${web}/admin/matches?city=pnq`);
+  await look(page, "matches-long-name");
+  psql(`update public.profiles set first_name = 'Dev' where id = '${people.Dev}'`);
   await page.goto(`${web}/admin/matches?city=pnq`);
   await page.getByRole("link", { name: "Introduce by hand" }).click();
   await page.waitForURL(/introduce/);
