@@ -35,6 +35,11 @@ void main() {
         expect(screen.expandToInclude(rect), screen, reason: '$finder');
         expect(rect.height, greaterThan(16));
       }
+      // The oval the instructions speak of lies over the picture.
+      expect(
+        tester.getRect(find.byKey(const ValueKey('face-guide'))),
+        tester.getRect(find.byKey(const ValueKey('preview'))),
+      );
     });
   }
 }
