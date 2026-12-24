@@ -120,22 +120,32 @@ async function settings(page) {
   await page.getByRole("searchbox", { name: "Find a setting" }).fill("website");
   await page.getByRole("button", { name: "Find", exact: true }).click();
   await page.waitForURL(/q=website/);
+  const address = page
+    .locator("tr")
+    .filter({ has: page.locator('td[data-label="Setting"]', { hasText: "Website address" }) });
   check(
     "a setting is found by its words",
-    (await page.getByRole("link", { name: "Change Website address" }).count()) === 1 &&
+    (await address.count()) === 1 &&
       (await page.getByRole("link", { name: "Change SMS IP hourly cap" }).count()) === 0,
     page.url(),
   );
-  await page.getByRole("link", { name: "Change Website address" }).click();
-  await page.waitForURL(/config\/site_url/);
-  await page.getByLabel("New value").fill("http://example.com");
-  await page.getByRole("button", { name: "Review the change" }).click();
-  await page.getByRole("main").getByRole("alert").waitFor();
-  check(
-    "an address the database would refuse is refused before there is anything to save",
-    (await page.getByRole("button", { name: "Save this change" }).count()) === 0,
-    await page.getByRole("main").innerText(),
-  );
+  // On an install made by `mila` the address follows the host's domains, so it isn't changed here.
+  const change = address.getByRole("link", { name: "Change Website address" });
+  if (await change.count()) {
+    await change.click();
+    await page.waitForURL(/config\/site_url/);
+    await page.getByLabel("New value").fill("http://example.com");
+    await page.getByRole("button", { name: "Review the change" }).click();
+    await page.getByRole("main").getByRole("alert").waitFor();
+    check(
+      "an address the database would refuse is refused before there is anything to save",
+      (await page.getByRole("button", { name: "Save this change" }).count()) === 0,
+      await page.getByRole("main").innerText(),
+    );
+  } else {
+    const words = await address.innerText();
+    check("on a host the address is set there, and the page says so", /Set on the host/.test(words), words);
+  }
   await page.goto(`${web}/admin/config`);
   await page.getByRole("link", { name: "Change SMS IP hourly cap" }).click();
   await page.waitForURL(/config\/sms_ip_hourly_cap/);
