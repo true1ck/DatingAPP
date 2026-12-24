@@ -255,6 +255,31 @@ export function entryDate(entry: Pick<AuditEntry, "date">): string | null {
   return date.with ? `${when}${where} with ${date.with.first_name || "Unnamed"}` : `${when}${where}`;
 }
 
+/** A date still to come, which can be cancelled. */
+export function isToCome(
+  date: Pick<MemberDetail["dates"][number], "status" | "starts_at">,
+  now: Date = new Date(),
+): boolean {
+  return (
+    ["pending_slot", "pending_payment", "booked"].includes(date.status) &&
+    (date.starts_at === null || new Date(date.starts_at) > now)
+  );
+}
+
+/** What closing an account does to its dates, said before it is done; empty when it has none. */
+export function datesLostWords(dates: MemberDetail["dates"], now: Date = new Date()): string {
+  const coming = dates.filter((date) => isToCome(date, now));
+  if (coming.length === 0) return "";
+  const listed = coming
+    .map((d) => `${d.starts_at ? formatDateTime(d.starts_at) : "no time yet"} with ${d.with.first_name || "Unnamed"}`)
+    .join("; ");
+  const what =
+    coming.length === 1
+      ? `Their date (${listed}) is cancelled at once and the other person refunded`
+      : `Their ${coming.length} dates (${listed}) are cancelled at once and the other people refunded`;
+  return `${what}. Taking the account back does not bring a date back.`;
+}
+
 /** Who cancelled a date and what was written, where either is known. */
 export function cancelledWords(
   date: Pick<MemberDetail["dates"][number], "cancelled_by" | "cancel_note" | "closed_account">,

@@ -7,6 +7,7 @@ import {
   auditWords,
   cancelledWords,
   canLift,
+  datesLostWords,
   entryDate,
   exportEffect,
   noShowWords,
@@ -102,4 +103,27 @@ test("a copy says who will get it before it is asked for", () => {
   assert.match(exportEffect("active"), /download it in the app/);
   assert.match(exportEffect("active"), /number has changed/);
   for (const state of ["banned", "deleted"]) assert.match(exportEffect(state), /an owner downloads it/);
+});
+
+test("deleting an account says which dates go with it", () => {
+  const now = new Date("2027-01-01T00:00:00Z");
+  const date = {
+    date_id: "d",
+    status: "booked",
+    starts_at: "2027-01-02T13:30:00Z",
+    venue_name: "Chai",
+    cancel_kind: null,
+    cancelled_at: null,
+    cancelled_by: null,
+    cancel_note: null,
+    with: { id: "r", first_name: "Ravi" },
+  };
+  assert.equal(datesLostWords([], now), "");
+  assert.equal(datesLostWords([{ ...date, status: "cancelled" }], now), "");
+  assert.equal(datesLostWords([{ ...date, starts_at: "2026-12-30T13:30:00Z" }], now), "");
+  assert.match(datesLostWords([date], now), /^Their date \(Sat 2 Jan, 7:00 PM with Ravi\) is cancelled/);
+  assert.match(
+    datesLostWords([date, { ...date, status: "pending_slot", starts_at: null }], now),
+    /^Their 2 dates \(.*no time yet with Ravi\) are cancelled.*does not bring a date back/,
+  );
 });

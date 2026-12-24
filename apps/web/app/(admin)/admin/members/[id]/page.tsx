@@ -18,9 +18,11 @@ import {
   auditWords,
   cancelledWords,
   canLift,
+  datesLostWords,
   entryDate,
   exportEffect,
   isBanned,
+  isToCome,
   memberError,
   memberNotice,
   noShowWords,
@@ -278,9 +280,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
   const history = member.audit.filter((entry) => entry.action !== "member_viewed");
 
   const now = new Date().toISOString();
-  const cancellable = (date: MemberDetail["dates"][number]) =>
-    ["pending_slot", "pending_payment", "booked"].includes(date.status) &&
-    (date.starts_at === null || new Date(date.starts_at) > new Date(now));
+  const lost = datesLostWords(member.dates, new Date(now));
 
   const title = [profile.first_name || "No name yet", profile.age].filter(Boolean).join(", ");
   const notice = memberNotice(done);
@@ -480,7 +480,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
               <ReasonForm
                 id="delete-note"
                 summary="Delete their account"
-                effect={`The same as if they had asked in the app: they are signed out now and erased after ${account.deletion_days} days. Until then they can take it back by signing in again. Use it when they ask and can't do it themselves.`}
+                effect={`The same as if they had asked in the app: they are signed out now and erased after ${account.deletion_days} days. Until then they can take it back by signing in again. Use it when they ask and can't do it themselves. ${lost}`.trim()}
                 confirm="Delete the account"
                 danger
                 fields={fields}
@@ -516,7 +516,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
             <ReasonForm
               id="erase-note"
               summary="Erase their data"
-              effect="The account is erased tonight: profile, photos, messages and answers. Payment and safety records stay without them. It can't be undone."
+              effect={`The account is erased tonight: profile, photos, messages and answers. Payment and safety records stay without them. It can't be undone. ${lost}`.trim()}
               confirm="Erase their data"
               danger
               fields={fields}
@@ -597,7 +597,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
                 {cancelledWords(date) ? (
                   <p className="break-words text-ink2">{cancelledWords(date)}</p>
                 ) : null}
-                {safety && cancellable(date) ? (
+                {safety && isToCome(date, new Date(now)) ? (
                   <CancelDateForm dateId={date.date_id} fields={fields} />
                 ) : null}
               </li>
