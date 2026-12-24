@@ -12,6 +12,11 @@ import 'package:mila/ui/mila_ui.dart';
 
 const _maxName = 30;
 
+/// Letters of any script, with the spaces, full stops, hyphens and apostrophes
+/// names have. The server refuses digits, emoji and symbols too.
+final _letters = RegExp(r"^[\p{L}\p{M}\u200C\u200D .'’\-]+$", unicode: true);
+final _letter = RegExp(r'\p{L}', unicode: true);
+
 /// First name and gender.
 class NameStep extends ConsumerStatefulWidget {
   const new({required this.profile, required this.editing, super.key});
@@ -34,8 +39,16 @@ class _NameStepState extends ConsumerState<NameStep> {
   bool get _nameSet => widget.profile.onboardingState.isMember;
 
   String get _trimmed => _name.text.trim();
+
+  /// Judged only while it can still be changed.
+  bool get _notAName =>
+      !_nameSet &&
+      _trimmed.isNotEmpty &&
+      !(_letters.hasMatch(_trimmed) && _letter.hasMatch(_trimmed));
+
   bool get _ready =>
       _trimmed.isNotEmpty &&
+      !_notAName &&
       _trimmed.characters.length <= _maxName &&
       _gender != null;
 
@@ -97,7 +110,9 @@ class _NameStepState extends ConsumerState<NameStep> {
           textInputAction: TextInputAction.done,
           autofillHints: const [AutofillHints.givenName],
           helperText: _nameSet ? l10n.basicsNameLocked : l10n.basicsNameHelp,
-          errorText: _trimmed.characters.length > _maxName
+          errorText: _notAName
+              ? l10n.basicsNameLetters
+              : _trimmed.characters.length > _maxName
               ? l10n.basicsNameTooLong
               : null,
           onChanged: (_) => setState(() => _error = null),

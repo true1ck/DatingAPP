@@ -160,6 +160,34 @@ void main() {
     );
   });
 
+  testWidgets('a name is letters, in any script', (tester) async {
+    final app = _app();
+    await app.pump(tester);
+    await tapOn(tester, find.text('Woman'));
+    final name = find.byType(TextField);
+    const refusal = 'Use letters only, without numbers or emoji.';
+    for (final typed in ['😎 123', '12345', 'Asha2', 'Asha ❤', '...']) {
+      await tester.enterText(name, typed);
+      await tester.pumpAndSettle();
+      expect(find.text(refusal), findsOneWidget, reason: typed);
+      expect(_button(tester, 'Next').onPressed, isNull, reason: typed);
+    }
+    for (final typed in [
+      'Mary-Jane',
+      "O'Brien",
+      'D’Souza',
+      'A. R.',
+      'José',
+      'अनीता',
+      'ரவி',
+    ]) {
+      await tester.enterText(name, typed);
+      await tester.pumpAndSettle();
+      expect(find.text(refusal), findsNothing, reason: typed);
+      expect(_button(tester, 'Next').onPressed, isNotNull, reason: typed);
+    }
+  });
+
   testWidgets('a gender already set is shown, not offered again', (
     tester,
   ) async {
