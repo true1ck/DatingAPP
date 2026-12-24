@@ -461,9 +461,9 @@ try {
   // Without scripts the typed code still checks someone in.
   const plain = await visitor(browser, { storageState: signedIn, javaScriptEnabled: false });
   await plain.page.goto(`${web}/partner/events/${eventId}/door`);
-  await plain.page.getByLabel(/^Or type the ticket code/).fill(tickets.Kiran);
+  await plain.page.getByLabel(/^Or type the ticket code/).fill(tickets.Kiran.toLowerCase());
   await plain.page.getByRole("button", { name: "Check in" }).click();
-  check("without scripts a typed code works too", await says(plain.page, "Kiran is in"));
+  check("without scripts a typed code works too, in small letters", await says(plain.page, "Kiran is in"));
   const present = () =>
     psql(`select count(*) from public.event_rsvps where event_id = '${eventId}'
           and checked_in_at is not null`);
@@ -471,12 +471,20 @@ try {
 
   // A phone left at home: found by name, with a second press.
   await page.goto(`${web}/partner/events/${eventId}/door`);
-  const farah = page.getByRole("listitem").filter({ hasText: "Farah" });
+  await enter(tickets.Dev, "Not a valid ticket");
+  const rows = page.getByRole("list", { name: "Guest list" }).getByRole("listitem");
+  await page.getByLabel("Find a guest by name").fill("far");
+  check("a guest is found by typing part of their name",
+    (await rows.count()) === 1 && (await rows.textContent()).includes("Farah"));
+  const farah = rows.filter({ hasText: "Farah" });
   await farah.locator("summary").click();
   await farah.getByRole("button", { name: "Yes, Farah is here" }).click();
   await visible(result.filter({ hasText: "Farah is in" }));
   check("a guest without a ticket is checked in by name",
     (await says(page, "5 of 5 in")) && present() === "5", present());
+  check("and the answer replaces what the last ticket said",
+    (await result.count()) === 1 && !(await says(page, "Not a valid ticket")),
+    await result.allTextContents());
 
   // ------------------------------------------------------- a new sign-in link
   await owner.page.goto(partnerUrl);

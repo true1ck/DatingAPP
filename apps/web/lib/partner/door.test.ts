@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { admitted, AGAIN_AFTER_MS, freshScan, refused, ticketCode } from "./door.ts";
+import { admitted, AGAIN_AFTER_MS, findGuests, freshScan, refused, ticketCode } from "./door.ts";
 
 test("keeps a ticket code's capitals and drops typed spaces", () => {
   assert.equal(ticketCode(" a4QU goMS t4j9 "), "a4QUgoMSt4j9");
@@ -44,4 +44,21 @@ test("sends a ticket held in front of the camera once", () => {
   assert.equal(freshScan(seen, "two", 3 * AGAIN_AFTER_MS), true);
   // Taken away and shown again later.
   assert.equal(freshScan(seen, "one", 5 * AGAIN_AFTER_MS), true);
+});
+
+test("takes a short code however it was typed, and leaves the rest to the database", () => {
+  assert.equal(ticketCode("k7p 2mq"), "k7p2mq");
+  assert.equal(ticketCode("K7P-2MQ"), "K7P-2MQ");
+  assert.match(refused("unreadable").detail, /under the QR/);
+});
+
+test("finds a guest by part of their name", () => {
+  const guests = [
+    { first_name: "Priya", initial: "S" },
+    { first_name: "Kabir", initial: null },
+  ];
+  assert.deepEqual(findGuests(guests, " pri"), [guests[0]]);
+  assert.deepEqual(findGuests(guests, "bir"), [guests[1]]);
+  assert.deepEqual(findGuests(guests, ""), guests);
+  assert.deepEqual(findGuests(guests, "zed"), []);
 });
