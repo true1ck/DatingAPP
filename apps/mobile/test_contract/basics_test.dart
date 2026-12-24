@@ -66,12 +66,16 @@ void main() {
       expect(me.education, 'B.Com 2015-2019');
     });
 
-    test('gender can be set only once', () async {
+    test('gender can be corrected until the profile is sent', () async {
       final onboarding = SupabaseOnboardingRepository(
         member.rpc,
         scratchCache(),
       );
+      await onboarding.updateProfile(ProfileChanges()..gender(Gender.woman));
       await onboarding.updateProfile(ProfileChanges()..gender(Gender.man));
+      await setProfile(member, {
+        'profile_submitted_at': DateTime.now().toUtc().toIso8601String(),
+      });
       await expectLater(
         onboarding.updateProfile(ProfileChanges()..gender(Gender.woman)),
         rule('protected_field'),

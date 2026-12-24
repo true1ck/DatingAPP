@@ -234,7 +234,7 @@ async function throughTheWaitlist(context, returning) {
   await app.tap("Join the waitlist");
   await app.see("You're on the list for Pune");
   await app.shot("19-waitlist-place");
-  await app.tap("News about events", "switch");
+  await app.tap("News and offers", "switch");
   const news = await until(
     () => psql(`select granted from public.consents where user_id = '${idOf(digits)}'
                 and purpose = 'marketing' order by created_at desc, id desc limit 1`) === "t",

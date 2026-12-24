@@ -188,15 +188,54 @@ void main() {
     }
   });
 
-  testWidgets('a gender already set is shown, not offered again', (
+  for (final state in ['id_verified', 'interview_done']) {
+    testWidgets('a mistaken gender can be put right ($state)', (tester) async {
+      // The waitlist's answer, or a stray tap here.
+      final app = _app(has: _named, state: state);
+      if (state == 'interview_done') {
+        app.onboarding.current = onboardingAt(state, '/onboarding/profile');
+      }
+      await app.pump(tester);
+      await goTo(tester, app, Paths.basics(1));
+      expect(
+        tester.widget<RadioRow>(find.widgetWithText(RadioRow, 'Woman')).selected,
+        isTrue,
+      );
+      await tapOn(tester, find.text('Man'));
+      await tapOn(tester, find.text('Next'));
+      expect(find.text('You are: Man'), findsOneWidget);
+      expect(
+        find.text('You can change this until your profile is sent for review.'),
+        findsOneWidget,
+      );
+      await tapOn(tester, find.text("Yes, that's right"));
+      expect(app.onboarding.updates.single.toJson()['gender'], 'man');
+    });
+  }
+
+  testWidgets('a gender left as it was is neither asked about nor sent', (
     tester,
   ) async {
     final app = _app(has: _named);
     await app.pump(tester);
     await goTo(tester, app, Paths.basics(1));
+    await tapOn(tester, find.text('Next'));
+    expect(app.onboarding.updates.single.toJson(), {'first_name': 'Asha'});
+    expect(app.location, Paths.basics(2));
+  });
+
+  testWidgets('after review a gender is shown, with the way to ask', (
+    tester,
+  ) async {
+    final app = _app(has: _done, state: 'rejected')
+      ..onboarding.current = onboardingAt('rejected', '/onboarding/review');
+    await app.pump(tester);
+    await goTo(tester, app, Paths.profileBasics(1));
     expect(find.byType(RadioRow), findsNothing);
     expect(find.text('Woman'), findsOneWidget);
-    expect(find.textContaining("can't be changed here"), findsOneWidget);
+    expect(find.textContaining("can't be changed once"), findsOneWidget);
+    await tapOn(tester, find.text('Contact us'));
+    expect(app.router.state.uri.path, Paths.earlyContact);
   });
 
   testWidgets('going back from the question saves nothing', (tester) async {
@@ -392,7 +431,8 @@ void main() {
     await goTo(tester, app, Paths.editBasics(1));
     // Both are fixed for a member.
     expect(tester.widget<TextField>(find.byType(TextField)).enabled, isFalse);
-    expect(find.textContaining('Contact support'), findsWidgets);
+    expect(find.textContaining('contact support'), findsWidgets);
+    expect(find.text('Contact us'), findsOneWidget);
     await tapOn(tester, find.text('Save'));
     expect(app.onboarding.updates.single.isEmpty, isTrue);
     expect(app.location, Paths.edit);

@@ -264,13 +264,13 @@ void main() {
     testWidgets('news about events is a choice of its own', (tester) async {
       final app = _waiting()..join.entry = _entry('soon');
       await app.pump(tester);
-      await tapOn(tester, find.text('News about events'));
+      await tapOn(tester, find.text('News and offers'));
       expect(app.consent.calls, contains('setConsent marketing true'));
       expect(tester.widget<SwitchRow>(find.byType(SwitchRow)).value, isTrue);
 
       // A change the server didn't take is undone.
       app.consent.failWith = const NetworkError();
-      await tapOn(tester, find.text('News about events'));
+      await tapOn(tester, find.text('News and offers'));
       expect(tester.widget<SwitchRow>(find.byType(SwitchRow)).value, isTrue);
     });
 

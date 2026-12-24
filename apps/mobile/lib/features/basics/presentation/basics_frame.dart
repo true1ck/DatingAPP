@@ -112,7 +112,7 @@ class BasicsFrame extends ConsumerWidget {
   }
 }
 
-/// A line that asks once before something that can't be changed later.
+/// A line that asks once before something that is not easily changed later.
 Future<bool> confirmForever(
   BuildContext context, {
   required String title,

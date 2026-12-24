@@ -304,6 +304,11 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
             selected: _gender == gender,
             onTap: () => setState(() => _gender = gender),
           ),
+        const SizedBox(height: 8),
+        Text(
+          l10n.joinGenderHelp,
+          style: context.type.small.copyWith(color: colors.ink2),
+        ),
         if (_joinError case final error?) ...[
           const SizedBox(height: 12),
           _ErrorLine(errorText(error, l10n)),

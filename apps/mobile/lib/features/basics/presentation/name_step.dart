@@ -1,10 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mila/app/links.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/labels.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/domain/onboarding.dart';
 import 'package:mila/features/basics/application/basics.dart';
 import 'package:mila/features/basics/presentation/basics_frame.dart';
 import 'package:mila/l10n/app_localizations.dart';
@@ -34,8 +37,12 @@ class _NameStepState extends ConsumerState<NameStep> {
   bool _busy = false;
   Object? _error;
 
-  /// The server keeps both once set: gender at once, the name after approval.
-  bool get _genderSet => widget.profile.gender != null;
+  /// The server keeps the name after approval, and the gender once the profile
+  /// has been sent for review: until then a mistake can be put right here.
+  bool get _genderLocked =>
+      widget.profile.gender != null &&
+      widget.profile.onboardingState != OnboardingState.idVerified &&
+      widget.profile.onboardingState != OnboardingState.interviewDone;
   bool get _nameSet => widget.profile.onboardingState.isMember;
 
   String get _trimmed => _name.text.trim();
@@ -62,7 +69,8 @@ class _NameStepState extends ConsumerState<NameStep> {
     final gender = _gender;
     if (!_ready || gender == null || _busy) return;
     final l10n = AppLocalizations.of(context);
-    if (!_genderSet) {
+    final changed = gender != widget.profile.gender;
+    if (changed) {
       final sure = await confirmForever(
         context,
         title: l10n.basicsConfirmGender(genderLabel(gender, l10n)),
@@ -76,7 +84,7 @@ class _NameStepState extends ConsumerState<NameStep> {
     });
     final changes = ProfileChanges();
     if (!_nameSet) changes.firstName(_trimmed);
-    if (!_genderSet) changes.gender(gender);
+    if (changed) changes.gender(gender);
     try {
       await saveBasics(ref, changes);
       if (mounted) leaveStep(context, step: 1, editing: widget.editing);
@@ -119,9 +127,9 @@ class _NameStepState extends ConsumerState<NameStep> {
         ),
         const SizedBox(height: 24),
         Text(l10n.basicsGender, style: type.label.copyWith(color: colors.ink2)),
-        // Once set it is shown, not offered: radios that ignore a tap read as
+        // Once locked it is shown, not offered: radios that ignore a tap read as
         // broken.
-        if (widget.profile.gender case final kept?)
+        if (widget.profile.gender case final kept? when _genderLocked)
           MergeSemantics(
             child: MilaRow(
               title: genderLabel(kept, l10n),
@@ -138,6 +146,23 @@ class _NameStepState extends ConsumerState<NameStep> {
               selected: _gender == gender,
               onTap: () => setState(() => _gender = gender),
             ),
+        // What only Mila can change has the way to ask beside it.
+        if (_nameSet || _genderLocked)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: MilaButton(
+              label: l10n.youContactTitle,
+              variant: MilaButtonVariant.text,
+              expand: false,
+              onPressed: () => unawaited(
+                context.push(
+                  widget.profile.onboardingState.isMember
+                      ? Paths.contact
+                      : Paths.earlyContact,
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

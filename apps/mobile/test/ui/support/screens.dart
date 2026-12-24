@@ -510,7 +510,7 @@ Widget waitlistScreen() => Builder(
         ),
         const SizedBox(height: 24),
         SwitchRow(
-          title: 'News about events',
+          title: 'News and offers',
           subtitle: 'Now and then, by message',
           value: false,
           onChanged: (_) {},
