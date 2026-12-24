@@ -21,7 +21,9 @@ RouterConfig<RouteMatchList> historyRouterConfig(GoRouter router) =>
 /// * on the way to or from a page that only waits and then moves on, which
 ///   Back would otherwise return to, to be sent forward again;
 /// * when Back arrives somewhere the member may no longer be and is sent on,
-///   which would otherwise put them back in front of where they came from.
+///   which would otherwise put them back in front of where they came from;
+/// * on leaving the payment sheet, or the booking screen for the sheet or the
+///   date: Back would otherwise ask for payment again, then for a time.
 final class BackHistory extends RouteInformationProvider
     with WidgetsBindingObserver {
   new(this._inner);
@@ -33,6 +35,9 @@ final class BackHistory extends RouteInformationProvider
     Paths.maintenance,
     Paths.update,
   };
+
+  /// A date's own page, and the payment sheet over it.
+  static final _datePage = RegExp(r'^/dates/[^/]+(/pay)?$');
 
   final RouteInformationProvider _inner;
   bool _watching = false;
@@ -77,8 +82,15 @@ final class BackHistory extends RouteInformationProvider
     final to = routeInformation.uri.path;
     final refused =
         _arrived != null && _inner.value.uri.path == _arrived && to != _arrived;
+    final from = _entry;
+    // Not when the platform brought the app here: that entry already is this.
+    final done =
+        from != null &&
+        from != to &&
+        (from.endsWith('/pay') ||
+            (from.startsWith('/dates/book/') && _datePage.hasMatch(to)));
     final replace =
-        refused || _passing.contains(to) || _passing.contains(_entry);
+        refused || done || _passing.contains(to) || _passing.contains(from);
     _arrived = null;
     _entry = to;
     _inner.routerReportsNewRouteInformation(

@@ -2,6 +2,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../features/dates/cards.dart';
 import '../support/app.dart';
 import '../support/json.dart';
 
@@ -83,6 +84,33 @@ void main() {
       for (final r in reports)
         if (!r.replace) r.path,
     ], isEmpty);
+  });
+
+  testWidgets('after paying, Back returns to neither the sheet nor booking', (
+    tester,
+  ) async {
+    final reports = _history(tester);
+    final app = TestApp.member();
+    app.dates.card = card(heldJson('pay', payer: 'me'));
+    await app.pump(tester);
+    app.router.go('/dates');
+    await tester.pumpAndSettle();
+    reports.clear();
+
+    app.router.go('/dates/book/$introId');
+    await tester.pumpAndSettle();
+    app.router.go('/dates/$dateId/pay');
+    await tester.pumpAndSettle();
+    app.router.pop();
+    await tester.pumpAndSettle();
+
+    // The sheet takes the booking screen's place, and the date takes the
+    // sheet's: Back from the date goes to the Dates list.
+    expect(reports.map((r) => (r.path, r.replace)), [
+      ('/dates/book/$introId', false),
+      ('/dates/$dateId/pay', true),
+      ('/dates/$dateId', true),
+    ]);
   });
 
   testWidgets('Back to a page since closed to them does not add one', (
