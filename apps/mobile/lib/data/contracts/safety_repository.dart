@@ -1,3 +1,4 @@
+import 'package:mila/domain/date.dart';
 import 'package:mila/domain/safety.dart';
 
 export 'package:mila/domain/safety.dart';
@@ -14,6 +15,13 @@ abstract interface class SafetyRepository {
   Future<DateTime?> sharedUntil(String dateId);
 
   Future<FeedbackResult> submitFeedback(String dateId, DateFeedback feedback);
+
+  /// For one said not to have come: whether they were there.
+  Future<DateCard> answerNoShow(
+    String dateId, {
+    required bool wasThere,
+    String? note,
+  });
 
   /// Blocking and reporting also drop the person from the local cache.
   Future<ReportReceipt> report({

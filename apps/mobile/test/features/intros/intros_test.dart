@@ -398,18 +398,29 @@ void main() {
     expect(app.location, '/dates/$dateId/feedback');
   });
 
-  testWidgets('after a missed date the pause is said, not the next drop', (
-    tester,
-  ) async {
-    final app = _app(
-      week: {..._week(), 'paused_until': '2027-01-07T09:00:00+00:00'},
-    );
-    await app.pump(tester);
+  for (final (question, words) in [
+    ('open', 'If you were there, tell us from Dates.'),
+    ('checking', "We're checking what you told us about your date."),
+    (null, 'after a date was marked as missed.'),
+  ]) {
+    testWidgets('after a missed date the pause is said, question $question', (
+      tester,
+    ) async {
+      final app = _app(
+        week: {
+          ..._week(),
+          'paused_until': '2027-01-07T09:00:00+00:00',
+          'pause_question': question,
+        },
+      );
+      await app.pump(tester);
 
-    expect(find.text('New introductions are paused'), findsOneWidget);
-    expect(find.textContaining('Until Thursday 7 January'), findsOneWidget);
-    expect(find.text('Next introductions'), findsNothing);
-  });
+      expect(find.text('New introductions are paused'), findsOneWidget);
+      expect(find.textContaining('Until Thursday 7 January'), findsOneWidget);
+      expect(find.textContaining(words), findsOneWidget);
+      expect(find.text('Next introductions'), findsNothing);
+    });
+  }
 
   for (final (step, row) in [
     ('cancelled', 'Ravi · date cancelled'),

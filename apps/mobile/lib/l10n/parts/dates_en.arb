@@ -439,6 +439,15 @@
   "datesMissedConfirmedThem": "They didn't come. We're sorry.",
   "datesMissedClosed": "We looked into this date. Thank you for telling us.",
   "datesMissedCheckingMine": "We've got your side and we're checking.",
+  "datesMissedCheckingUnanswered": "We're checking what happened on this date.",
+  "datesMissedCheckingPaused": "We've got your side. New introductions stay paused until {date} unless we lift it.",
+  "@datesMissedCheckingPaused": {"placeholders": {"date": {"type": "String"}}},
+  "datesMissedPausedUntil": "New introductions are paused until {date}.",
+  "@datesMissedPausedUntil": {"placeholders": {"date": {"type": "String"}}},
+  "datesMissedAskedThem": "You told us {name} didn't come. We've asked for their side; they have until {when}.",
+  "@datesMissedAskedThem": {"placeholders": {"name": {"type": "String"}, "when": {"type": "String"}}},
+  "datesSideTitle": "Were you there?",
+  "datesSideHint": "Give your side",
   "datesMissedAsked": "{name} told us you didn't make it. Tell us your side by {when}.",
   "@datesMissedAsked": {
     "placeholders": {

@@ -54,6 +54,8 @@
   "youMatching": "Matching",
   "youMatchingOn": "On. You can get new introductions.",
   "youMatchingOff": "Paused. You won't get new introductions.",
+  "youMatchingMissed": "Paused until {date}, after a date was marked as missed.",
+  "@youMatchingMissed": {"placeholders": {"date": {"type": "String"}}},
   "youMatters": "What matters to you",
   "youAnswers": "Your interview answers",
   "youHelpSafety": "Help and safety",

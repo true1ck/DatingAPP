@@ -47,6 +47,8 @@ int daysUntil(DateTime then, DateTime now) {
 String matchLine(DateCard? date, AppLocalizations l10n) => switch (date?.step) {
   DateStep.booked || DateStep.today => l10n.introsStatusBooked,
   // It has happened: no longer "booked".
+  DateStep.feedbackDue when date?.missed?.state == MissedState.asked =>
+    l10n.introsStatusAsked(date!.other.firstName),
   DateStep.feedbackDue => l10n.introsStatusFeedback,
   DateStep.cancelled => l10n.introsStatusCancelled,
   DateStep.completed ||
@@ -67,6 +69,8 @@ String matchAction(DateCard? date, AppLocalizations l10n) =>
       null || DateStep.chooseSlot => l10n.introsPickTime,
       DateStep.confirmSlot => l10n.introsConfirmTime,
       DateStep.pay => l10n.introsPay,
+      DateStep.feedbackDue when date?.missed?.state == MissedState.asked =>
+        l10n.introsGiveSide,
       DateStep.feedbackDue => l10n.introsGiveFeedback,
       _ => l10n.introsSeeDate,
     };

@@ -149,6 +149,16 @@ enum DropOutcome implements Wire {
   final String wire;
 }
 
+/// Whether a member whose introductions are paused can still say they were
+/// there, or has and nobody has decided.
+enum PauseQuestion implements Wire {
+  open,
+  checking;
+
+  @override
+  String get wire => name;
+}
+
 /// `get_week_intros`.
 final class WeekIntros {
   new fromJson(Json json)
@@ -161,6 +171,7 @@ final class WeekIntros {
       onHold = json['on_hold'] == true || json['suspended'] == true,
       suspended = json.containsKey('on_hold') && json['suspended'] == true,
       pausedUntil = asTimeOrNull(json['paused_until']),
+      pauseQuestion = wireOrNull(PauseQuestion.values, json['pause_question']),
       lastDrop = json['last_drop'] == null
           ? null
           : LastDrop.fromJson(asJson(json['last_drop'])),
@@ -187,6 +198,9 @@ final class WeekIntros {
 
   /// After a missed date: no new introductions until then.
   final DateTime? pausedUntil;
+
+  /// Where the member's own word about that date stands.
+  final PauseQuestion? pauseQuestion;
   final LastDrop? lastDrop;
 
   /// Set until `mark_drop_seen`; drives the reveal once.

@@ -3,6 +3,7 @@ library;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/painting.dart';
+import 'package:intl/intl.dart';
 import 'package:mila/core/formats.dart';
 import 'package:mila/domain/date.dart';
 import 'package:mila/l10n/app_localizations.dart';
@@ -81,21 +82,45 @@ String refundWords(RefundSummary refund, AppLocalizations l10n) {
   };
 }
 
+/// "Thursday 7 January", for how long introductions are paused.
+String _pausedDay(DateTime until, AppLocalizations l10n) =>
+    DateFormat('EEEE d MMMM', l10n.localeName).format(toIst(until));
+
 /// What happened to a date that did not go ahead as planned.
-String missedStatus(DateCard date, AppLocalizations l10n) {
+String missedStatus(DateCard date, DateTime now, AppLocalizations l10n) {
   final other = date.other;
-  return switch ((date.missed?.by, date.missed?.state)) {
+  final missed = date.missed;
+  final paused = missed?.pausedUntil;
+  return switch ((missed?.by, missed?.state)) {
     (MissedBy.them, MissedState.checking) =>
       other.isBlank
           ? l10n.datesMissedCheckingThem
-          : l10n.datesMissedChecking(other.firstName),
+          : switch (missed?.answerBy) {
+              final by? => l10n.datesMissedAskedThem(
+                other.firstName,
+                byWhen(by, now, l10n),
+              ),
+              null => l10n.datesMissedChecking(other.firstName),
+            },
     (MissedBy.them, MissedState.confirmed) =>
       other.isBlank
           ? l10n.datesMissedConfirmedThem
           : l10n.datesMissedConfirmed(other.firstName),
     (MissedBy.them, MissedState.closed) => l10n.datesMissedClosed,
-    (MissedBy.me, MissedState.checking) => l10n.datesMissedCheckingMine,
-    _ => l10n.datesStatusNoShow,
+    // "We've got your side" only once they have given it.
+    (MissedBy.me, MissedState.checking) when !(missed?.answered ?? false) =>
+      l10n.datesMissedCheckingUnanswered,
+    (MissedBy.me, MissedState.checking) =>
+      paused == null
+          ? l10n.datesMissedCheckingMine
+          : l10n.datesMissedCheckingPaused(_pausedDay(paused, l10n)),
+    _ =>
+      paused == null
+          ? l10n.datesStatusNoShow
+          : [
+              l10n.datesStatusNoShow,
+              l10n.datesMissedPausedUntil(_pausedDay(paused, l10n)),
+            ].join(' '),
   };
 }
 

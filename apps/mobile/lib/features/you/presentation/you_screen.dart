@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/analytics.dart';
 import 'package:mila/core/clock.dart';
@@ -62,6 +63,7 @@ class _YouScreenState extends ConsumerState<YouScreen> {
   Future<void> _refresh() async {
     ref
       ..invalidate(meProvider)
+      ..invalidate(missedPauseProvider)
       ..invalidate(myPhotosProvider)
       ..invalidate(receiptsProvider);
     await ref.read(badgesProvider.notifier).refresh();
@@ -120,6 +122,8 @@ class _YouScreenState extends ConsumerState<YouScreen> {
         ? session.onboarding.state == OnboardingState.paused
         : me.value?.pausedAt != null;
     final badges = ref.watch(badgesProvider);
+    // A missed date pauses introductions whatever this switch says.
+    final missedUntil = ref.watch(missedPauseProvider).value;
     final config = ref.watch(configProvider).value;
     final receipts =
         (config?.datePassEnabled ?? false) ||
@@ -140,7 +144,17 @@ class _YouScreenState extends ConsumerState<YouScreen> {
           const SizedBox(height: 16),
           SwitchRow(
             title: l10n.youMatching,
-            subtitle: paused ? l10n.youMatchingOff : l10n.youMatchingOn,
+            subtitle: paused
+                ? l10n.youMatchingOff
+                : switch (missedUntil) {
+                    final until? => l10n.youMatchingMissed(
+                      DateFormat(
+                        'EEEE d MMMM',
+                        l10n.localeName,
+                      ).format(toIst(until)),
+                    ),
+                    null => l10n.youMatchingOn,
+                  },
             value: !paused,
             onChanged: _changing
                 ? null

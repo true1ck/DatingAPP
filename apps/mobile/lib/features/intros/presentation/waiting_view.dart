@@ -141,11 +141,17 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
       );
     }
     if (week.pausedUntil case final until?) {
+      final day = DateFormat(
+        'EEEE d MMMM',
+        l10n.localeName,
+      ).format(toIst(until));
       return MilaHeading(
         title: l10n.introsMissedTitle,
-        subtitle: l10n.introsMissedMessage(
-          DateFormat('EEEE d MMMM', l10n.localeName).format(toIst(until)),
-        ),
+        subtitle: switch (week.pauseQuestion) {
+          PauseQuestion.open => l10n.introsMissedMessage(day),
+          PauseQuestion.checking => l10n.introsMissedChecking(day),
+          null => l10n.introsMissedDecided(day),
+        },
         large: true,
       );
     }

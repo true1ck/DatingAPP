@@ -156,28 +156,168 @@ void main() {
     expect(find.textContaining('Your answers are private'), findsNothing);
   });
 
-  testWidgets('one said not to have come is asked, then told it was taken', (
-    tester,
-  ) async {
-    final app = _app(
-      card: DateCard.fromJson({
-        ...dateCardJson(step: 'feedback_due', status: 'completed'),
-        'missed': {'by': 'me', 'state': 'asked', 'can_contest': true},
-      }),
-    );
-    await _open(tester, app);
-    expect(
-      find.text(
-        "Ravi told us you didn't make this date. If you were there, say so.",
-      ),
-      findsOneWidget,
-    );
+  group('said not to have come', () {
+    DateCard said(Map<String, Object?> missed, {String step = 'no_show'}) =>
+        DateCard.fromJson({
+          ...dateCardJson(step: step, status: 'completed'),
+          'missed': {'by': 'me', ...missed},
+        });
 
-    await _answer(tester, safe: true);
-    await _tap(tester, find.text('Send'));
+    const asked = {
+      'state': 'asked',
+      'can_contest': true,
+      // Tomorrow at 9:30 AM in India, by the test's clock.
+      'answer_by': '2026-12-29T04:00:00+00:00',
+    };
 
-    expect(find.text("We've got your side."), findsOneWidget);
-    expect(find.textContaining('Thank you'), findsNothing);
+    testWidgets('they are asked whether they were there, and nothing else', (
+      tester,
+    ) async {
+      final app = _app(card: said(asked, step: 'feedback_due'));
+      app.safety.answered = said({
+        'state': 'checking',
+        'can_contest': false,
+        'answered': true,
+        'was_there': true,
+      });
+      await _open(tester, app);
+      expect(
+        find.text("Ravi told us you didn't make this date."),
+        findsOneWidget,
+      );
+      expect(find.text('Were you there?'), findsOneWidget);
+      expect(
+        find.text(
+          "If you couldn't make it, or we don't hear from you by Tue, 29 Dec, "
+          '9:30 AM, new introductions pause for two weeks.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Did Ravi come?'), findsNothing);
+      expect(find.text('Would you meet Ravi again?'), findsNothing);
+      expect(_enabled(tester, 'Send'), isFalse);
+
+      await _tap(tester, find.text('Yes, I was there'));
+      // Said before it is sent.
+      expect(
+        find.text(
+          'Someone on our team will check. Ravi is only told what we decide.',
+        ),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byType(TextField), 'By the window.');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Send'));
+
+      expect(
+        app.safety.calls,
+        contains('answerNoShow $dateId true By the window.'),
+      );
+      expect(find.text("We've got your side."), findsOneWidget);
+      expect(
+        find.text("We're checking what happened. Nothing changes while we do."),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('they can say they could not make it', (tester) async {
+      final app = _app(card: said(asked, step: 'feedback_due'));
+      app.safety.answered = said({
+        'state': 'confirmed',
+        'can_contest': false,
+        'answered': true,
+        'was_there': false,
+        'paused_until': '2027-01-07T09:00:00+00:00',
+      });
+      await _open(tester, app);
+
+      await _tap(tester, find.text("No, I couldn't make it"));
+      expect(
+        find.text(
+          "Ravi will be told you didn't make it, and new introductions pause "
+          'for two weeks.',
+        ),
+        findsOneWidget,
+      );
+      await _tap(tester, find.text('Send'));
+
+      expect(app.safety.calls, contains('answerNoShow $dateId false '));
+      expect(find.text('Thank you for saying so.'), findsOneWidget);
+      expect(
+        find.text('New introductions are paused until Thursday 7 January.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a check-in is acknowledged', (tester) async {
+      final app = _app(
+        card: said({...asked, 'checked_in': true}, step: 'feedback_due'),
+      );
+      await _open(tester, app);
+      expect(
+        find.textContaining('Your check-in says you were'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('pause for two weeks'), findsNothing);
+    });
+
+    testWidgets('a pause already on is not denied', (tester) async {
+      const marked = {
+        'state': 'confirmed',
+        'can_contest': true,
+        'paused_until': '2027-01-07T09:00:00+00:00',
+      };
+      final app = _app(card: said(marked));
+      app.safety.answered = said({
+        'state': 'checking',
+        'can_contest': false,
+        'answered': true,
+        'was_there': true,
+        'paused_until': '2027-01-07T09:00:00+00:00',
+      });
+      await _open(tester, app);
+      expect(
+        find.textContaining(
+          'New introductions are paused until Thursday 7 January. If you were',
+        ),
+        findsOneWidget,
+      );
+      await _tap(tester, find.text('Yes, I was there'));
+      await _tap(tester, find.text('Send'));
+      expect(
+        find.text(
+          "We're checking what happened. New introductions stay paused until "
+          'Thursday 7 January unless we lift it.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Nothing changes'), findsNothing);
+    });
+
+    testWidgets('once answered it says how it stands', (tester) async {
+      final app = _app(
+        card: said({
+          'state': 'checking',
+          'can_contest': false,
+          'answered': true,
+        }),
+      );
+      await _open(tester, app);
+      expect(find.text("We've got your side."), findsOneWidget);
+      expect(find.text('Send'), findsNothing);
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('fits a small window at $scale', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        final app = _app(card: said(asked, step: 'feedback_due'));
+        await _open(tester, app, on: Devices.small);
+        await _tap(tester, find.text("No, I couldn't make it"));
+        expectNoBareText(tester);
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   testWidgets('a refusal keeps the answers', (tester) async {

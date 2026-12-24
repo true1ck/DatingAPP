@@ -280,7 +280,11 @@ final class Missed {
     : by = wire(MissedBy.values, json['by'], MissedBy.unknown),
       state = wire(MissedState.values, json['state'], MissedState.unknown),
       canContest = json['can_contest'] == true,
-      answerBy = asTimeOrNull(json['answer_by']);
+      answerBy = asTimeOrNull(json['answer_by']),
+      answered = json['answered'] == true,
+      wasThere = json['was_there'] as bool?,
+      checkedIn = json['checked_in'] == true,
+      pausedUntil = asTimeOrNull(json['paused_until']);
 
   final MissedBy by;
   final MissedState state;
@@ -288,8 +292,20 @@ final class Missed {
   /// Until when an `asked` member can give their side.
   final DateTime? answerBy;
 
-  /// The member can still say they were there, in their feedback.
+  /// The member can still say whether they were there.
   final bool canContest;
+
+  /// They have told us about this date.
+  final bool answered;
+
+  /// What they said of themselves, when asked.
+  final bool? wasThere;
+
+  /// They checked in on the day.
+  final bool checkedIn;
+
+  /// New introductions are paused until then because of this date.
+  final DateTime? pausedUntil;
 }
 
 final class DateCard {

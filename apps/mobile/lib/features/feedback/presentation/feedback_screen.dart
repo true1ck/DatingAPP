@@ -22,6 +22,7 @@ import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/stale.dart';
 import 'package:mila/data/dates_revision.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/features/feedback/presentation/side_view.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
 
@@ -185,6 +186,15 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
     }
 
     final name = card.other.firstName;
+    // Said not to have come: they are asked that, and nothing about the other.
+    if (card.missed?.by == MissedBy.me) {
+      return SideView(
+        date: card,
+        onBack: _close,
+        onReport: () => _report(card),
+        onAnswered: () => ref.invalidate(_dateProvider(widget.dateId)),
+      );
+    }
     final result = _result;
     if (result != null) return _sent(card, result);
     if (_alreadySent || card.feedbackGiven) {
@@ -236,8 +246,6 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
   Widget _form(BuildContext context, AppLocalizations l10n, DateCard date) {
     final name = date.other.firstName;
     final slot = date.slot!;
-    // Said not to have come: the question is put to them as that.
-    final asked = date.missed?.state == MissedState.asked;
     final colors = context.colors;
     final type = context.type;
     final online = ref.watch(connectivityProvider);
@@ -251,16 +259,6 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 8),
-          if (asked) ...[
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                l10n.feedbackAsked(name),
-                style: type.bodyStrong.copyWith(color: colors.ink),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
           MilaHeading(
             kicker: l10n.feedbackKicker(
               slot.venue.name,
@@ -420,10 +418,6 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
           ),
         ],
       );
-    }
-    // Whatever they answered about a claim that they didn't come.
-    if (date.missed?.by == MissedBy.me) {
-      return _note(l10n.feedbackSideTitle, message: l10n.feedbackSideMessage);
     }
     if (result.bothYes) {
       return _note(
