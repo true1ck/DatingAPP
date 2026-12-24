@@ -34,9 +34,11 @@ Building and releasing the app: [apps/mobile/README.md](apps/mobile/README.md).
 
 ## Where things stand
 
-Built and tested on a local stack: sign-up through verification and review, introductions, booking,
-chat, date-day safety, events, payments, privacy requests, the staff and partner sites and the
-single-host install. Final checks are in progress.
+Sign-up through verification and review, introductions, booking, chat, date-day safety, events,
+payments, privacy requests, the staff and partner sites and the single-host install are built.
+GitHub checks the database, server and browser journeys, the Android release build, the iPhone
+compile, and an install from nothing with backup, restore and update. Rounds of end-user testing
+come next.
 
 Not proven: real SMS, email, push, payment and identity vendors (only stand-ins so far), real
 Android and iOS devices, and the runbook on a real Ubuntu host.
