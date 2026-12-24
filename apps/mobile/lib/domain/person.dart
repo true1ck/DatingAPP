@@ -41,6 +41,10 @@ final class Person {
   final bool verified;
   final bool privatePhotos;
   final Picture? photo;
+
+  /// The card of someone this member can no longer see: they ended contact, or
+  /// their account is gone. The name the server sends stands for nobody.
+  bool get isBlank => firstName == 'A member' && !verified && photo == null;
 }
 
 final class PromptItem {

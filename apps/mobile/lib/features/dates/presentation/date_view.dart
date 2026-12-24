@@ -169,7 +169,9 @@ class DateView extends ConsumerWidget {
                   ].join('\n'),
                 ),
               MilaRow(
-                title: l10n.datesReport(name),
+                title: other.isBlank
+                    ? l10n.datesReportPerson
+                    : l10n.datesReport(name),
                 onTap: () => unawaited(
                   context.push(
                     Paths.report(
@@ -177,7 +179,7 @@ class DateView extends ConsumerWidget {
                       contextId: id,
                       userId: other.id,
                     ),
-                    extra: name,
+                    extra: other.isBlank ? null : name,
                   ),
                 ),
               ),

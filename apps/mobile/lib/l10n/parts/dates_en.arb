@@ -7,6 +7,8 @@
   "datesEmptyMessage": "When you both say yes, you'll pick a café here.",
   "datesPickOne": "Choose a date to see it here.",
   "datesNotFound": "We couldn't find this date.",
+  "datesNotFoundAction": "See your dates",
+  "datesReportPerson": "Report or block this person",
   "datesSectionAlso": "Also coming up",
   "datesSectionEarlier": "Earlier",
   "datesUnread": "{count, plural, one{1 new message} other{{count} new messages}}",

@@ -90,6 +90,7 @@
       }
     }
   },
+  "chatReportPerson": "Report or block this person",
   "chatReportHint": "They aren't told who reported them.",
   "chatDaySafety": "Safety for the day",
   "chatDaySafetyHint": "Share it with a friend, check in, get help",

@@ -151,7 +151,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 dateId: dateId,
                 conversationId: conversation.id,
                 otherId: conversation.other.id,
-                otherName: name,
+                otherName: conversation.other.isBlank ? null : name,
                 dateIsOn:
                     date?.step == DateStep.booked ||
                     date?.step == DateStep.today,

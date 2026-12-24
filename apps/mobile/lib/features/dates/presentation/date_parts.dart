@@ -3,6 +3,8 @@ library;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mila/app/links.dart';
 import 'package:mila/core/error_text.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/photo_urls.dart';
@@ -137,7 +139,12 @@ class DateMissing extends StatelessWidget {
       onBack: onBack,
       backLabel: l10n.datesBack,
       body: gone
-          ? EmptyBlock(title: l10n.datesNotFound)
+          // An old notification can point at a date that is gone: go on.
+          ? EmptyBlock(
+              title: l10n.datesNotFound,
+              actionLabel: l10n.datesNotFoundAction,
+              onAction: () => context.go(Paths.dates),
+            )
           : ErrorBlock(
               message: errorText(error!, l10n),
               retryLabel: l10n.coreRetry,

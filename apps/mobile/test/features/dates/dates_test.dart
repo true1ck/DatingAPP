@@ -309,10 +309,34 @@ void main() {
       await t.pump(tester);
       await open(tester, t, '/dates/$dateId');
       expect(find.text("We couldn't find this date."), findsOneWidget);
+      await tap(tester, 'See your dates');
+      expect(t.location, '/dates');
     });
   });
 
   group('a booked date', () {
+    // What the other one did is not said; reporting them is still possible.
+    testWidgets('with someone no longer shown, offers to report them', (
+      tester,
+    ) async {
+      final blank = bookedJson()
+        ..['other'] = {
+          'id': otherId,
+          'first_name': 'A member',
+          'age': 29,
+          'area': null,
+          'verified': false,
+          'private_photos': false,
+          'photo': null,
+        };
+      final t = app(date: blank);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      await tap(tester, 'Report or block this person');
+      expect(t.router.state.uri.queryParameters['user'], otherId);
+      expect(t.router.state.uri.queryParameters['type'], 'date');
+    });
+
     testWidgets('says where and when, and helps one get there', (tester) async {
       final t = app(date: bookedJson());
       await t.pump(tester);
