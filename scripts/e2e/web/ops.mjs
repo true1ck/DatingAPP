@@ -93,6 +93,7 @@ async function cafes(page) {
   await page.getByLabel("Street address").fill("North Main Road, Koregaon Park");
   await page.getByLabel(/Map position/).fill("next to the park");
   await page.getByLabel(/First-date menu/).fill("Two chais and a bun maska");
+  await page.getByLabel("Contact email").fill("manager@e2e.test");
   await page.getByRole("button", { name: "Add café" }).click();
   const alert = page.getByRole("main").getByRole("alert");
   await alert.waitFor();
@@ -118,6 +119,9 @@ async function cafes(page) {
   await page.waitForURL(/notice=created/);
   const id = venueRow("id");
   check("the café is saved in its area's city", venueRow("city_code") === "pnq", venueRow("city_code"));
+  check("with who hears of its bookings",
+    psql(`select contact_email from public.venue_contacts where venue_id = '${id}'`) ===
+      "manager@e2e.test");
   check(
     "with its map position and picture",
     venueRow("round(extensions.st_y(location::extensions.geometry)::numeric, 4)") === "18.5362" &&

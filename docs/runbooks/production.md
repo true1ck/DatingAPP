@@ -180,6 +180,9 @@ with `sudo mila config set <KEY>`; to go back to calls, set it to `manual`.
 
 **Cafés.** Dates are booked at cafés and times that an owner adds on the staff site, under
 `/admin/venues`. Until a city has a café with free times, a mutual yes there has nothing to book.
+Give each café a contact email, or link it to its partner account: it is how the café hears that a
+date is booked or cancelled, and linked partners also see their times in the portal and can say they
+can't host one. A booking at a café with neither raises an alert, so someone can ring them.
 
 **The date pass (off).** Nothing mentions money until you switch it on. Setup asks for
 `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`; once you have the account

@@ -66,7 +66,7 @@ const stored = (path) =>
 
 /** Follows the sign-in link in a mail. */
 async function signInByLink(mail) {
-  const token = new URL(mail.text.match(/https?:\/\/\S+\/auth\/callback\S+/)[0])
+  const token = new URL(mail.text.match(/https?:\/\/\S+\/auth\/confirm\?\S+/)[0])
     .searchParams.get("token_hash");
   const verified = await call("/auth/v1/verify",
     { body: { type: "magiclink", token_hash: token } });

@@ -5,6 +5,7 @@ import { requirePartner } from "@/lib/auth";
 
 const sections = [
   { href: "/partner", label: "Overview" },
+  { href: "/partner/dates", label: "Dates" },
   { href: "/partner/events", label: "Events" },
   { href: "/partner/codes", label: "Codes" },
   { href: "/partner/earnings", label: "Earnings" },

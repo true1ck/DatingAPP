@@ -403,8 +403,13 @@ Without a partner account, or with the partner switched off, every call answers 
 | `partner_guest_list(event_id uuid)` | `[{"guest_ref","first_name","initial"?,"verified": bool,"status": "going"\|"waitlisted","checked_in_at": ts?}]`; `initial` is the surname's from the ID, else `null`; no user ids, no gender per person | `not_found, not_allowed` |
 | `partner_check_in(event_id uuid, ticket_code text)` | `{"first_name","initial"?,"checked_in_at","already": bool}` | `ticket_invalid` (also someone on hold or waiting), `wrong_event` (another of your events), `not_open` (from 2 h before to the end, approved events only), `not_found, not_allowed` |
 | `partner_check_in_guest(event_id uuid, guest_ref text)` for a flat or forgotten phone: pick the guest from the list | as `partner_check_in`; noted in the audit log | `not_found, not_open, ticket_invalid, not_allowed` |
-| `partner_codes_list()` / `partner_code_create(code text=null, event_id uuid=null, max_uses int=null 1..100000)` | `[{"code","event_id"?,"uses","max_uses"?,"is_active","url"?}]` / one. `url` is `{site_url}/p/{code}`, or `/e/{code}` for an event. A chosen code is 4..20 letters and digits (spaces and dashes are dropped); at most 100 per partner | `code_taken, invalid_code, not_allowed` |
+| `partner_codes_list()` / `partner_code_create(code text=null, event_id uuid=null, max_uses int=null 1..100000, label text=null ≤40)` | `[{"code","event_id"?,"uses","max_uses"?,"is_active","url"?,"label"?,"can_switch_on"?}]` / one. `url` is `{site_url}/p/{code}`, or `/e/{code}` for an event. A chosen code is 4..20 letters and digits (spaces and dashes are dropped); `label` is the host's own name for it; at most 100 per partner | `code_taken, invalid_code, invalid_limit, invalid_label, invalid_event, too_many_codes, not_allowed` |
+| `partner_code_set_active(code text, active boolean)` switches one of the host's codes off, or back on | the code, as above | `not_found, code_stopped` (stopped because its event was cancelled), `not_allowed` |
+| `partner_dates()` first dates at the partner's cafés | `{"venues":[{"name","menu"?}],"times":[{"slot_id","venue","starts_at","booked":[[first name, first name]],"being_booked": int}]}`: times for the next three weeks, nothing else about anyone | `not_allowed` |
+| `partner_slot_cancel(slot_id uuid, reason text 5..500)` the café can't host that time: as `admin_slot_cancel`, and staff get an alert | `{"dates_moved": int}` | `reason_required, not_found, too_late` (started), `not_allowed` |
 | `partner_ledger_list(month date=null)` any day of the month; `null` = this month | `{"months":[{"month","total_paise"}],"lines":[{"id","at","kind":"share"\|"reversal","amount_paise"}]}`: all months with totals, the lines of one | `not_allowed` |
+
+A café is mailed when a first date there is booked or cancelled: two first names, the time, the fixed menu and, for a partner's café, a link to `/partner/dates`. The mail goes to the café's `contact_email`, else to its partner's addresses; with neither, staff get a `cafe_not_told` alert.
 
 Event pictures: upload after the first save to Storage `event-assets/{event_id}/{uuid}.jpg` (JPEG, PNG or WebP, ≤ 8 MB, public bucket, only the host, until a live event starts, no overwrite), then save `image_path` = `{event_id}/{uuid}.jpg`. Show it with the bucket's public URL. Pictures that no event shows or is waiting to show are removed a day after upload.
 
@@ -425,7 +430,7 @@ A `checkin` item's `category` is `missed`, `need_help` or `missed_offline`, its 
 
 **Staff sessions** stop counting as staff 12 hours after sign-in, however often the token was refreshed, and at once when the session is signed out: `is_staff` is false and `staff_session_current()` says which it is. The web then sends the person to `/login?status=expired`. A token without a `session_id` claim (server calls, database tests) is not limited.
 
-Staff and partners sign in by email at `/login`; only invited addresses get an account. A link is `{site_url}/auth/callback?token_hash=…&type=magiclink`; `auth-verify` passes a `token_hash` only for an account with an email address and no phone number.
+Staff and partners sign in by email at `/login`; only invited addresses get an account. A link, asked for or in an invitation, is `{site_url}/auth/confirm?token_hash=…&type=magiclink` and works on any device; `auth-verify` passes a `token_hash` only for an account with an email address and no phone number.
 
 ### Existing [EXISTS]
 ```
@@ -499,13 +504,14 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 ### Cafés [owner] [EXISTS]
 ```
 AdminVenue = Venue + {"city_code","area_id","photo_path"?,"partner_id"?,"partner_name"?,"is_active","is_test",
+                      "contact_name"?,"contact_email"?,"contact_phone"?,"can_be_told": bool,
                       "created_at","free_slots_7d": int}
 AdminSlot  = {"id","starts_at","duration_min","capacity","booked","cancelled_at"?}
 ```
 | RPC | Returns | Errors |
 | --- | --- | --- |
 | `admin_venues()` | `[AdminVenue]`, by city and name | `not_allowed` |
-| `admin_venue_save(venue jsonb)` without `id` creates; with `id` changes only the keys sent. Keys: `name` 1..80, `city_code`, `area_id`, `address` 1..300, `lat` + `lng` (both, or both `null`), `first_date_menu` ≤500, `partner_id`, `is_active`, `is_test` (only when creating), `photo_path` | `AdminVenue` | `invalid_venue` (`hint` = JSON array of fields), `not_found` |
+| `admin_venue_save(venue jsonb)` without `id` creates; with `id` changes only the keys sent. Keys: `name` 1..80, `city_code`, `area_id`, `address` 1..300, `lat` + `lng` (both, or both `null`), `first_date_menu` ≤500, `partner_id`, `contact_name` ≤80, `contact_email`, `contact_phone`, `is_active`, `is_test` (only when creating), `photo_path` | `AdminVenue` | `invalid_venue` (`hint` = JSON array of fields), `not_found` |
 | `admin_venue_slots(venue_id uuid, from date=null)` from that day, else from yesterday; up to 500 | `[AdminSlot]` | `not_found` |
 | `admin_venue_slots_bulk(venue_id uuid, weekdays int[] 1=Monday..7, times text[] "HH:MM" city time, from_date date, weeks int 1..8, capacity int 1..20, duration_min int=75 15..240)` past times and existing ones are skipped; a cancelled one comes back | `{"created","skipped","free_next_7_days": int?}` | `invalid_venue` (bad input; see `details`), `not_found` |
 | `admin_slot_cancel(slot_id uuid, reason text 5..500)` dates on it go back to choosing, with full refunds | `{"dates_moved": int}` | `reason_required, not_found, too_late` (started) |

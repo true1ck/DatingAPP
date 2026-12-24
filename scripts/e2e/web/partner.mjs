@@ -39,11 +39,16 @@ const OURS = `(select id from public.partners where contact_email in ('cafe@e2e.
 
 function clean() {
   psql(`set storage.allow_delete_query = 'true';
+        delete from public.dates where slot_id in (select s.id from public.venue_slots s
+          join public.venues v on v.id = s.venue_id where v.name = '${CAFE}');
         delete from storage.objects where bucket_id = 'event-assets' and split_part(name, '/', 1) in (
           select id::text from public.events where partner_id in ${OURS});
         delete from public.partner_ledger where partner_id in ${OURS};
         delete from public.partner_codes where partner_id in ${OURS};
         delete from public.events where partner_id in ${OURS};
+        delete from public.ops_alerts where context ->> 'venue_id' in (
+          select id::text from public.venues where name = '${CAFE}');
+        delete from public.notifications where kind like 'cafe%';
         delete from public.venues where name = '${CAFE}';`);
   cleanUp(PHONES);
 }
@@ -580,6 +585,47 @@ try {
       psql(`select (cancelled_at is not null)::text from public.events where id = '${eventId}'`) === "true");
   await page.goto(`${web}/partner/events/${eventId}/door`);
   check("a cancelled event has no check-in", await says(page, "Check-in works once an event is approved"));
+
+  // ----------------------------------------------- first dates at their café
+  psql(`update public.venues set partner_id = '${partnerId}', first_date_menu = 'Two chais'
+        where name = '${CAFE}'`);
+  const [one, two] = [guests.Asha, guests.Ravi].sort();
+  const slot = psql(`insert into public.venue_slots (venue_id, starts_at)
+    select id, date_trunc('hour', now()) + interval '50 hours' from public.venues
+    where name = '${CAFE}' returning id`).split("\n")[0];
+  psql(`with i as (
+          insert into public.introductions (city_code, a_id, b_id, status, note_for_a,
+            note_for_b, final_score, sent_at, expires_at)
+          values ('blr', '${one}', '${two}', 'mutual', 'a', 'b', 0.8, now(),
+            now() + interval '48 hours') returning id)
+        insert into public.dates (intro_id, slot_id, offered_slot_ids, status)
+        select id, '${slot}', array['${slot}']::uuid[], 'booked' from i;
+        update public.venue_slots set booked = 1 where id = '${slot}'`);
+  const booking = psql(`select payload ->> 'to_email' from public.notifications
+                        where kind = 'cafe_date_booked' order by 1`);
+  check("the café is mailed about the booking", booking.includes("host@e2e.test"), booking);
+  await page.goto(`${web}/partner`);
+  await page.getByRole("navigation", { name: "Sections" }).filter({ visible: true })
+    .getByRole("link", { name: "Dates" }).click();
+  await page.waitForURL(/\/partner\/dates$/);
+  const tables = page.locator("section[aria-labelledby=booked]").getByRole("listitem");
+  const seen = await tables.first().innerText();
+  check("and sees who is coming, by first name, with the order",
+    /Asha and Ravi|Ravi and Asha/.test(seen) && (await says(page, "Two chais")), seen);
+  const source = await page.content();
+  check("and nothing else about them",
+    ![guests.Asha, guests.Ravi, ...PHONES].some((v) => source.includes(v)));
+  await look(page, "partner-dates");
+  await tables.first().locator("summary", { hasText: "We can't host this" }).click();
+  await tables.first().getByLabel(/^Why/).fill("Closed for a private party.");
+  await tables.first().getByRole("button", { name: /^Take .* off$/ }).click();
+  await page.waitForURL(/done=moved/);
+  check("saying they can't host frees the time and tells the pair",
+    (await says(page, "offered other times")) &&
+      psql(`select status || ' ' || coalesce(slot_id::text, 'none') from public.dates
+            where offered_slot_ids is not null and intro_id in (
+              select id from public.introductions where a_id = '${one}')`) === "pending_slot none" &&
+      psql(`select (cancelled_at is not null)::text from public.venue_slots where id = '${slot}'`) === "true");
 
   // ------------------------------------------------------- who can see what
   const rival = await visitor(browser);
