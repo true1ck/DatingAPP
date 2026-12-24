@@ -5,6 +5,7 @@ import { button, input, textLink } from "@/components/button";
 import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { SubmitButton } from "@/components/submit-button";
+import { Summary } from "@/components/summary";
 import { VenueForm, type Area } from "@/components/venue-form";
 import {
   addDays,
@@ -37,8 +38,6 @@ export const metadata: Metadata = { title: "Café" };
 const DAYS_SHOWN = 7;
 const label = "mb-1 block text-xs font-medium text-ink2";
 const heading = "mb-2 font-serif text-[28px] leading-tight";
-const summary =
-  "flex min-h-11 cursor-pointer items-center border-b border-hairline text-sm font-medium side:min-h-9";
 
 /** "Dates at once" and "minutes per date", the same in both forms. */
 function Size({ form }: { form: string }) {
@@ -83,8 +82,8 @@ function AddTimes({ venueId, open }: { venueId: string; open: boolean }) {
   const tomorrow = addDays(today, 1);
   return (
     <div className="max-w-xl border-t border-ink">
-      <details open={open}>
-        <summary className={summary}>Add weekly times</summary>
+      <details open={open} className="group">
+        <Summary className="border-b border-hairline">Add weekly times</Summary>
         <ActionForm action={addTimes} className="py-4">
           <input type="hidden" name="venue_id" value={venueId} />
           <input type="hidden" name="repeat" value="weekly" />
@@ -149,8 +148,8 @@ function AddTimes({ venueId, open }: { venueId: string; open: boolean }) {
           <SubmitButton className={button.primary}>Add weekly times</SubmitButton>
         </ActionForm>
       </details>
-      <details>
-        <summary className={summary}>Add one time</summary>
+      <details className="group">
+        <Summary className="border-b border-hairline">Add one time</Summary>
         <ActionForm action={addTimes} className="py-4">
           <input type="hidden" name="venue_id" value={venueId} />
           <input type="hidden" name="repeat" value="once" />
@@ -319,10 +318,10 @@ function Times({ venueId, slots, chosen }: { venueId: string; slots: AdminSlot[]
     <div className="border-t border-ink">
       <Days venueId={venueId} days={days.slice(0, DAYS_SHOWN)} chosen={chosen} />
       {later.length > 0 ? (
-        <details open={later.some((d) => d.slots.some((slot) => slot.id === chosen))}>
-          <summary className={summary}>
+        <details open={later.some((d) => d.slots.some((slot) => slot.id === chosen))} className="group">
+          <Summary className="border-b border-hairline">
             Later times ({later.length} more {later.length === 1 ? "day" : "days"})
-          </summary>
+          </Summary>
           <Days venueId={venueId} days={later} chosen={chosen} />
         </details>
       ) : null}
@@ -333,8 +332,8 @@ function Times({ venueId, slots, chosen }: { venueId: string; slots: AdminSlot[]
 /** How long members of each area take to get here, as used to choose what to offer. */
 function Travel({ areas, minutes }: { areas: Area[]; minutes: { from_area: string; minutes: number }[] }) {
   return (
-    <details className="max-w-xl border-t border-ink">
-      <summary className={summary}>Travel times to this area</summary>
+    <details className="group max-w-xl border-t border-ink">
+      <Summary className="border-b border-hairline">Travel times to this area</Summary>
       <p className="py-3 text-sm text-ink2">
         Members are offered the cafés that are quickest for both of them. These are the estimates
         used; they can&apos;t be changed here yet.
