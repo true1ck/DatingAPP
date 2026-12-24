@@ -149,6 +149,48 @@ void main() {
       expect(controller.text, '98450 12345');
     });
 
+    // People write their number the way they say it.
+    for (final written in [
+      '+919820000101',
+      '+91 98200 00101',
+      '09820000101',
+      '919820000101',
+      '9820000101',
+    ]) {
+      testWidgets('a mobile number typed as $written', (tester) async {
+        final controller = TextEditingController();
+        addTearDown(controller.dispose);
+        await pumpUi(
+          tester,
+          _page(PhoneField(controller: controller, label: 'Mobile')),
+        );
+        await tester.showKeyboard(find.byType(EditableText));
+        // One key at a time, each added to what the field shows by then.
+        for (final key in written.split('')) {
+          final text = '${controller.text}$key';
+          tester.testTextInput.updateEditingValue(
+            TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+            ),
+          );
+          await tester.pump();
+        }
+        expect(controller.text, '98200 00101');
+      });
+    }
+
+    testWidgets('a number that starts 91 is still a number', (tester) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await pumpUi(
+        tester,
+        _page(PhoneField(controller: controller, label: 'Mobile')),
+      );
+      await tester.enterText(find.byType(EditableText), '9198200001');
+      expect(controller.text, '91982 00001');
+    });
+
     testWidgets('a counter warns past the limit', (tester) async {
       await pumpUi(
         tester,

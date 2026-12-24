@@ -53,7 +53,11 @@ void main() {
       await tester.enterText(find.byType(TextField), '12345 67890');
       await tester.pumpAndSettle();
       await tapOn(tester, find.text('Send code'));
-      expect(find.text('Enter a 10-digit mobile number.'), findsOneWidget);
+      // Ten digits were typed: say what is wrong with them.
+      expect(
+        find.text('A mobile number starts with 6, 7, 8 or 9.'),
+        findsOneWidget,
+      );
       expect(app.auth.calls, isEmpty);
     });
 

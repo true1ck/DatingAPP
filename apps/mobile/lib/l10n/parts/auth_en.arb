@@ -4,6 +4,7 @@
   "authPhoneHelp": "We'll text you a code to sign you in.",
   "authPhoneLabel": "Mobile number",
   "authPhoneInvalid": "Enter a 10-digit mobile number.",
+  "authPhoneNotMobile": "A mobile number starts with 6, 7, 8 or 9.",
   "authLegal": "By continuing you agree to our terms and have read the privacy notice.",
   "authTerms": "Terms",
   "authPrivacy": "Privacy notice",

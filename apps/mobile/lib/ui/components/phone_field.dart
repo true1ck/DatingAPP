@@ -105,8 +105,9 @@ class PhoneField extends StatelessWidget {
   }
 }
 
-/// Keeps ten digits and a space after the fifth. A pasted number with a
-/// country code or leading zero keeps its last ten digits.
+/// Keeps ten digits and a space after the fifth, however the number is written:
+/// a country code (`+91`, or `91` in front of ten digits) and a leading zero
+/// are dropped, typed or pasted.
 class _PhoneFormatter extends TextInputFormatter {
   const new();
 
@@ -122,26 +123,37 @@ class _PhoneFormatter extends TextInputFormatter {
         newValue.selection.end.clamp(0, newValue.text.length),
       ),
     ).length;
-    if (digits.length > 10) {
-      final pasted = digits.length - PhoneField.digitsOf(oldValue.text).length;
-      final prefixed =
-          (digits.length == 12 && digits.startsWith('91')) ||
-          (digits.length == 11 && digits.startsWith('0'));
-      if (prefixed && pasted > 1) {
-        final drop = digits.length - 10;
-        digits = digits.substring(drop);
-        before = (before - drop).clamp(0, 10);
+    void drop(int count) {
+      digits = digits.substring(count);
+      before = (before - count).clamp(0, digits.length);
+    }
+
+    if (newValue.text.trimLeft().startsWith('+')) {
+      if (digits.startsWith('91') && digits.length > 2) {
+        drop(2);
       } else {
-        return oldValue;
+        // Part of the way through typing a country code.
+        return digits.length > 12 ? oldValue : _at('+$digits', before + 1);
       }
     }
-    final text = digits.length > 5
-        ? '${digits.substring(0, 5)} ${digits.substring(5)}'
-        : digits;
-    final offset = before > 5 ? before + 1 : before;
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: offset.clamp(0, text.length)),
+    // Test numbers start 00; no real one starts with a zero.
+    if (RegExp('^0[6-9]').hasMatch(digits)) drop(1);
+    // Ten digits may start 91; only a twelfth shows it was the country code.
+    if (digits.length == 12 && digits.startsWith('91')) drop(2);
+    final tooMany =
+        digits.length > 10 &&
+        !(digits.length == 11 && digits.startsWith('91'));
+    if (tooMany) return oldValue;
+    return _at(
+      digits.length > 5
+          ? '${digits.substring(0, 5)} ${digits.substring(5)}'
+          : digits,
+      before > 5 ? before + 1 : before,
     );
   }
+
+  static TextEditingValue _at(String text, int offset) => TextEditingValue(
+    text: text,
+    selection: TextSelection.collapsed(offset: offset.clamp(0, text.length)),
+  );
 }
