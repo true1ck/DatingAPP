@@ -298,7 +298,7 @@
   "youUnblockMessage": "This doesn't bring back your chat or a cancelled date.",
   "youKeepBlocked": "Keep blocked",
   "youDeleteHidden": "Your profile is hidden at once and erased after 30 days. Until then you can sign in to restore it.",
-  "youDeleteDates": "A date you've booked is cancelled.",
+  "youDeleteDates": "A date you've booked is cancelled. Your introductions and chats close for good, even if you restore the account.",
   "youDeleteKept": "Payment and invoice records are kept as long as tax law requires, usually eight years. Security records are kept for at least a year.",
   "youDeleteType": "Type {word} to confirm",
   "@youDeleteType": {

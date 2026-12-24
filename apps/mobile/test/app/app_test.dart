@@ -169,6 +169,10 @@ void main() {
       });
     await app.pump(tester);
     expect(find.textContaining('22 January'), findsOneWidget);
+    expect(
+      find.textContaining('Introductions and chats that closed stay closed.'),
+      findsOneWidget,
+    );
 
     app.onboarding.current = _onboarding('active', '/intros');
     await tester.tap(find.text('Bring it back'));

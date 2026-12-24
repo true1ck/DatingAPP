@@ -465,6 +465,11 @@ void main() {
       final app = TestApp.member();
       await _open(tester, app, '/you/privacy/delete');
       expect(_enabled(tester, 'Delete my account'), isFalse);
+      // Restoring does not bring these back, so it is said before.
+      expect(
+        find.textContaining('Your introductions and chats close for good'),
+        findsOneWidget,
+      );
 
       await tester.enterText(find.byType(EditableText), 'DELETE');
       await tester.pumpAndSettle();

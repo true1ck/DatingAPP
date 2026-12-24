@@ -25,7 +25,7 @@
     }
   },
   "systemRestoreTitle": "Your account is set to be erased",
-  "systemRestoreBody": "It will be erased on {date}. You can still bring it back.",
+  "systemRestoreBody": "It will be erased on {date}. You can still bring it back. Introductions and chats that closed stay closed.",
   "@systemRestoreBody": {
     "placeholders": {
       "date": {
@@ -33,7 +33,7 @@
       }
     }
   },
-  "systemRestoreBodySoon": "You can still bring it back.",
+  "systemRestoreBodySoon": "You can still bring it back. Introductions and chats that closed stay closed.",
   "systemRestoreButton": "Bring it back",
   "systemRestoreLeave": "Leave it and sign out",
   "systemLegalPrivacy": "Privacy notice",
