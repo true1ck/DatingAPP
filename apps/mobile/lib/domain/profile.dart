@@ -41,6 +41,7 @@ final class OwnProfile {
       pausedAt = asTimeOrNull(json['paused_at']),
       invitesLeft = asIntOrNull(json['invites_left']) ?? 0,
       reviewNote = json['review_note'] as String?,
+      refused = json['rejected_final_at'] != null,
       createdAt = asTime(json['created_at']),
       updatedAt = asTime(json['updated_at']);
 
@@ -48,8 +49,8 @@ final class OwnProfile {
       'id,first_name,gender,interested_in,birth_date,city_code,area_id,'
       'intent,job_title,company,education,height_cm,languages,religion,diet,'
       'smoking,drinking,has_children,wants_children,onboarding_state,'
-      'private_photos,paused_at,invites_left,review_note,created_at,'
-      'updated_at';
+      'private_photos,paused_at,invites_left,review_note,rejected_final_at,'
+      'created_at,updated_at';
 
   final Json raw;
   final String id;
@@ -78,6 +79,9 @@ final class OwnProfile {
   final DateTime? pausedAt;
   final int invitesLeft;
   final String? reviewNote;
+
+  /// Staff have refused the profile for good: it can't be sent in again.
+  final bool refused;
   final DateTime createdAt;
   final DateTime updatedAt;
 

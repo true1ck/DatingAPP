@@ -91,6 +91,7 @@ class _PreviewScreenState extends ConsumerState<PreviewScreen> {
     final canSubmit =
         !widget.editing &&
         builder != null &&
+        !builder.me.refused &&
         (state == OnboardingState.interviewDone ||
             state == OnboardingState.rejected) &&
         builder.hasEnoughPhotos &&

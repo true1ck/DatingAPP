@@ -39,14 +39,17 @@ String _who(AppLocalizations l10n, SupportMessage message) =>
     message.mine ? l10n.youFromYou : l10n.youFromMila;
 
 class MessagesScreen extends ConsumerWidget {
-  const new({super.key});
+  const new({this.early = false, super.key});
+
+  /// For someone still joining, who has no You tab.
+  final bool early;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return YouPage(
       title: l10n.youMessages,
-      backTo: Paths.help,
+      backTo: early ? Paths.root : Paths.help,
       onRefresh: () => _refresh(ref),
       children: [
         Loaded<List<SupportThread>>(
@@ -56,6 +59,10 @@ class MessagesScreen extends ConsumerWidget {
               ? EmptyBlock(
                   title: l10n.youMessagesEmpty,
                   message: l10n.youMessagesEmptyHint,
+                  actionLabel: l10n.youContactTitle,
+                  onAction: () => unawaited(
+                    context.push(early ? Paths.earlyContact : Paths.contact),
+                  ),
                 )
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,16 +88,23 @@ class MessagesScreen extends ConsumerWidget {
         subtitle: last == null
             ? null
             : l10n.youSaid(_who(l10n, last), last.body),
-        onTap: () => unawaited(context.push(Paths.message(thread.reference))),
+        onTap: () => unawaited(
+          context.push(
+            early
+                ? Paths.earlyMessage(thread.reference)
+                : Paths.message(thread.reference),
+          ),
+        ),
       ),
     );
   }
 }
 
 class ThreadScreen extends ConsumerStatefulWidget {
-  const new({required this.reference, super.key});
+  const new({required this.reference, this.early = false, super.key});
 
   final String reference;
+  final bool early;
 
   @override
   ConsumerState<ThreadScreen> createState() => _ThreadScreenState();
@@ -146,7 +160,7 @@ class _ThreadScreenState extends ConsumerState<ThreadScreen> {
     return YouPage(
       title: thread == null ? l10n.youMessages : _topic(l10n, thread.topic),
       subtitle: thread?.reference,
-      backTo: Paths.messages,
+      backTo: widget.early ? Paths.earlyMessages : Paths.messages,
       onRefresh: () => _refresh(ref),
       footer: thread == null
           ? null

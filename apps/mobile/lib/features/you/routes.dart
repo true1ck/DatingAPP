@@ -96,6 +96,27 @@ List<RouteBase> earlyUpdatesRoutes() => [
   ),
 ];
 
+/// Writing to Mila for someone still joining, and reading the answers.
+List<RouteBase> earlySupportRoutes() => [
+  GoRoute(
+    path: Paths.earlyContact,
+    builder: (context, state) => const ContactScreen(early: true),
+  ),
+  GoRoute(
+    path: Paths.earlyMessages,
+    builder: (context, state) => const MessagesScreen(early: true),
+    routes: [
+      GoRoute(
+        path: ':reference',
+        builder: (context, state) => ThreadScreen(
+          reference: state.pathParameters['reference']!,
+          early: true,
+        ),
+      ),
+    ],
+  ),
+];
+
 /// Deleting the account of someone still joining.
 List<RouteBase> earlyDeleteRoutes() => [
   GoRoute(

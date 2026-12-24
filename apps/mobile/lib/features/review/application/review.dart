@@ -25,13 +25,21 @@ final class Marked {
 
 @immutable
 final class ReviewData {
-  const new({required this.firstName, this.note, this.marked = const []});
+  const new({
+    required this.firstName,
+    this.note,
+    this.marked = const [],
+    this.refused = false,
+  });
 
   final String firstName;
 
   /// The reviewer's words about the whole profile.
   final String? note;
   final List<Marked> marked;
+
+  /// Refused for good: there is nothing to change and send again.
+  final bool refused;
 }
 
 final AsyncNotifierProvider<ReviewNotifier, ReviewData> reviewProvider =
@@ -65,6 +73,7 @@ class ReviewNotifier extends AsyncNotifier<ReviewData> {
     return ReviewData(
       firstName: me.firstName,
       note: me.reviewNote,
+      refused: me.refused,
       marked: [
         for (final (index, photo) in photos.indexed)
           if (photo.moderation == ModerationStatus.rejected)

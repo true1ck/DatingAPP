@@ -59,11 +59,11 @@ class UpdatesScreen extends ConsumerWidget {
     router.go(location);
   }
 
-  /// An answer from Mila is read, and replied to, in the member's messages;
-  /// someone still joining has no such page.
-  String _leadsTo(NotificationItem item) =>
-      item.kind == 'staff_message' && backTo != Paths.root
-      ? Paths.messages
+  /// An answer from Mila is read, and replied to, in the messages.
+  String _leadsTo(NotificationItem item) => item.kind == 'staff_message'
+      ? backTo == Paths.root
+            ? Paths.earlyMessages
+            : Paths.messages
       : locationForNotification(item.route);
 
   @override

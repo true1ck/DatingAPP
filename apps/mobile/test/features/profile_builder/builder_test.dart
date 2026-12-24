@@ -372,6 +372,35 @@ void main() {
     expect(app.location, '/onboarding/profile');
   });
 
+  testWidgets('a profile refused for good cannot be sent again', (
+    tester,
+  ) async {
+    final app = _app(
+      state: 'rejected',
+      photos: _three(),
+      answers: _allAnswers(),
+    );
+    app.onboarding.current = Onboarding.fromJson(
+      onboardingJson('rejected', '/onboarding/review'),
+    );
+    app.profile.profile = OwnProfile.fromJson({
+      ...profileJson(state: 'rejected'),
+      'rejected_final_at': '2026-12-22T10:00:00+00:00',
+    });
+    await app.pump(tester);
+    app.router.go('/onboarding/profile');
+    await tester.pumpAndSettle();
+    expect(_at(app), '/onboarding/profile');
+    expect(find.text('Send again'), findsNothing);
+    expect(
+      find.textContaining("We can't accept this profile."),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Write to us'));
+    await tester.pumpAndSettle();
+    expect(_at(app), '/account/contact');
+  });
+
   testWidgets('the preview shows the profile as it will be', (tester) async {
     final app = _app(photos: _three(), answers: _allAnswers());
     await app.pump(tester);

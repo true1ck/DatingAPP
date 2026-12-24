@@ -102,6 +102,11 @@ class _BuilderScreenState extends ConsumerState<BuilderScreen> {
                   ),
                 ),
               MilaRow(
+                title: l10n.youContactTitle,
+                onTap: () =>
+                    leave(() => unawaited(router.push(Paths.earlyContact))),
+              ),
+              MilaRow(
                 title: l10n.profileBuilderUpdates,
                 onTap: () =>
                     leave(() => unawaited(router.push(Paths.earlyUpdates))),
@@ -172,6 +177,30 @@ class _BuilderScreenState extends ConsumerState<BuilderScreen> {
       onRefresh: () => ref.read(builderProvider.notifier).reload(),
       footer: widget.editing
           ? null
+          : data.me.refused
+          // Refused for good: sending it again is not offered.
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      l10n.profileBuilderRefused,
+                      style: context.type.body.copyWith(
+                        color: context.colors.danger,
+                      ),
+                    ),
+                  ),
+                ),
+                MilaButton(
+                  label: l10n.profileBuilderWriteToUs,
+                  onPressed: () => unawaited(context.push(Paths.earlyContact)),
+                ),
+              ],
+            )
           : Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

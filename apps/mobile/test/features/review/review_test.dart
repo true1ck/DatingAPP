@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/data/providers.dart';
@@ -12,12 +13,17 @@ import '../../support/surfaces.dart';
 Onboarding _at(String state, String route) =>
     Onboarding.fromJson(onboardingJson(state, route));
 
-TestApp _app({String state = 'profile_submitted', String? note}) {
+TestApp _app({
+  String state = 'profile_submitted',
+  String? note,
+  bool refused = false,
+}) {
   final app = TestApp.member();
   app.onboarding.current = _at(state, '/onboarding/review');
   app.profile.profile = OwnProfile.fromJson({
     ...profileJson(state: state),
     'review_note': note,
+    if (refused) 'rejected_final_at': '2026-12-22T10:00:00+00:00',
   });
   return app;
 }
@@ -192,6 +198,54 @@ void main() {
     expect(app.profile.calls, contains('submitProfile'));
     expect(_path(app), '/onboarding/review');
     expect(find.text('Thank you, Asha.'), findsOneWidget);
+  });
+
+  testWidgets('a final refusal offers no resend, only a way to write', (
+    tester,
+  ) async {
+    final app = _app(
+      state: 'rejected',
+      note: 'We could not verify this account.',
+      refused: true,
+    );
+    await app.pump(tester);
+    expect(find.text("We can't accept your profile."), findsOneWidget);
+    expect(find.text('We could not verify this account.'), findsOneWidget);
+    expect(find.text('Edit and send again'), findsNothing);
+    expect(find.text('See your profile'), findsNothing);
+    expect(find.text('Delete my account'), findsOneWidget);
+
+    await tester.tap(find.text('Write to us'));
+    await tester.pumpAndSettle();
+    expect(_path(app), '/account/contact');
+    await tester.tap(find.text('Help with the app'));
+    await tester.enterText(find.byType(TextField), 'Please look again.');
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Send message'));
+    await tester.tap(find.text('Send message'));
+    await tester.pumpAndSettle();
+    expect(
+      app.account.calls.where((c) => c.startsWith('contactSupport')),
+      isNotEmpty,
+    );
+    await tester.ensureVisible(find.text('Your messages'));
+    await tester.tap(find.text('Your messages'));
+    await tester.pumpAndSettle();
+    expect(_path(app), '/account/messages');
+  });
+
+  testWidgets('while it waits there is a way to write and to delete', (
+    tester,
+  ) async {
+    final app = _app();
+    await app.pump(tester);
+    for (final row in ['Contact us', 'Your messages', 'Delete my account']) {
+      expect(find.text(row), findsOneWidget);
+    }
+    await tester.ensureVisible(find.text('Contact us'));
+    await tester.tap(find.text('Contact us'));
+    await tester.pumpAndSettle();
+    expect(_path(app), '/account/contact');
   });
 
   testWidgets('sign out leaves', (tester) async {

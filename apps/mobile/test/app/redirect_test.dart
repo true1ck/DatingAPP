@@ -341,6 +341,28 @@ void main() {
     expect(_go(out, '/account/delete'), '/welcome');
   });
 
+  test('anyone on the way to joining can write and read the answers', () {
+    for (final joining in [
+      _at('interview_done', '/onboarding/profile'),
+      _at('rejected', '/onboarding/review'),
+    ]) {
+      for (final path in [
+        '/account/contact',
+        '/account/messages',
+        '/account/messages/ML-ABC123',
+      ]) {
+        expect(_go(joining, path), path);
+      }
+    }
+    expect(_go(member, '/account/contact'), '/you/help/contact');
+    expect(
+      _go(member, '/account/messages/ML-ABC123'),
+      '/you/help/messages/ML-ABC123',
+    );
+    expect(_go(out, '/account/contact'), '/welcome');
+    expect(_go(_at('deleted', '/restore'), '/account/contact'), '/restore');
+  });
+
   test('updates are open to anyone on the way to joining', () {
     for (final joining in [
       _at('phone_verified', '/join'),

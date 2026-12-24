@@ -106,6 +106,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final review = ref.watch(reviewProvider);
     final data = review.value;
     final rejected = state == OnboardingState.rejected;
+    final refused = rejected && (data?.refused ?? false);
 
     if (data == null) {
       final error = review.error;
@@ -126,7 +127,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     final error = _error;
     return MilaScaffold(
       onRefresh: _check,
-      footer: rejected
+      footer: refused
+          ? MilaButton(
+              label: l10n.reviewWriteToUs,
+              onPressed: () => context.push(Paths.earlyContact),
+            )
+          : rejected
           ? MilaButton(
               label: l10n.reviewEdit,
               onPressed: () => context.push(Paths.profile),
@@ -141,19 +147,38 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 40),
-          if (rejected) ..._changes(l10n, data) else ..._waiting(l10n, data),
+          if (refused)
+            ..._refused(l10n, data)
+          else if (rejected)
+            ..._changes(l10n, data)
+          else
+            ..._waiting(l10n, data),
           if (error != null)
             _Line(text: errorText(error, l10n), danger: true)
           else if (_checked && !rejected)
             _Line(text: l10n.reviewStillWaiting),
           const SizedBox(height: 16),
-          MilaRow(
-            title: l10n.reviewSeeProfile,
-            onTap: () => context.push(Paths.preview),
-          ),
+          if (!refused)
+            MilaRow(
+              title: l10n.reviewSeeProfile,
+              onTap: () => context.push(Paths.preview),
+            ),
           MilaRow(
             title: l10n.youUpdatesTitle,
             onTap: () => unawaited(context.push(Paths.earlyUpdates)),
+          ),
+          if (!refused)
+            MilaRow(
+              title: l10n.youContactTitle,
+              onTap: () => unawaited(context.push(Paths.earlyContact)),
+            ),
+          MilaRow(
+            title: l10n.youMessages,
+            onTap: () => unawaited(context.push(Paths.earlyMessages)),
+          ),
+          MilaRow(
+            title: l10n.youDeleteTitle,
+            onTap: () => unawaited(context.push(Paths.earlyDelete)),
           ),
           Align(
             alignment: AlignmentDirectional.centerStart,
@@ -210,6 +235,31 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
       PushPermission.denied => [_Line(text: l10n.reviewNotificationsOff)],
       PushPermission.unavailable => [_Line(text: l10n.reviewNoPush)],
     };
+  }
+
+  List<Widget> _refused(AppLocalizations l10n, ReviewData data) {
+    final colors = context.colors;
+    final type = context.type;
+    return [
+      MilaHeading(
+        title: l10n.reviewRefusedTitle,
+        subtitle: l10n.reviewRefusedMessage,
+        large: true,
+      ),
+      if (data.note case final note? when note.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 28, bottom: 8),
+          child: Semantics(
+            header: true,
+            child: Text(
+              l10n.reviewNoteLabel,
+              style: type.label.copyWith(color: colors.ink2),
+            ),
+          ),
+        ),
+        Text(note, style: type.promptAnswer.copyWith(color: colors.ink)),
+      ],
+    ];
   }
 
   List<Widget> _changes(AppLocalizations l10n, ReviewData data) {

@@ -63,6 +63,12 @@ Redirect redirect({
   if (member && path == Paths.earlyDelete) {
     return (to: Paths.deleteAccount, remember: null);
   }
+  if (member && _isEarlySupport(path)) {
+    return (
+      to: path.replaceFirst('/account/', '${Paths.help}/'),
+      remember: null,
+    );
+  }
   var kept = remembered;
   if (kept != null && !member) {
     if (_codeOfEventLink(Uri.parse(kept)) case final code?) {
@@ -102,6 +108,12 @@ bool _isContent(String path) =>
       Paths.events,
       Paths.you,
     ].any((root) => path == root || path.startsWith('$root/'));
+
+/// Writing to Mila before membership.
+bool _isEarlySupport(String path) =>
+    path == Paths.earlyContact ||
+    path == Paths.earlyMessages ||
+    path.startsWith('${Paths.earlyMessages}/');
 
 bool _isSignUp(String path) =>
     path == Paths.consent || path == Paths.phone || path == Paths.otp;
@@ -199,7 +211,9 @@ bool _allowed(Session session, Uri uri) {
             ].any((root) => path == root || path.startsWith('$root/'));
       }
       if (path == target) return true;
-      if (path == Paths.earlyUpdates || path == Paths.earlyDelete) {
+      if (path == Paths.earlyUpdates ||
+          path == Paths.earlyDelete ||
+          _isEarlySupport(path)) {
         return _isJoining(session);
       }
       // While a profile is being reviewed the server refuses edits.
