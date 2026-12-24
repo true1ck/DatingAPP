@@ -65,6 +65,9 @@
   .prose h2 {
     @apply mt-10 mb-3 font-serif text-[28px] leading-tight;
   }
+  .prose h3 {
+    @apply mt-6 mb-2 text-base font-semibold;
+  }
   .prose p,
   .prose ul,
   .prose ol {
