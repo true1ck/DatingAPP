@@ -54,11 +54,17 @@ export async function checkAlerts({ call, staffToken }) {
     check("an unacknowledged P0 repeats",
       alert().sent_count === 2 && (await webhooks()).length === 2, alert());
 
-    const ack = await call("/rest/v1/rpc/admin_ack_alert", {
-      token: staffToken,
-      body: { alert_id: alert().id },
-    });
-    check("staff can acknowledge it", ack.status === 204, ack.body);
+    const acknowledge = () =>
+      call("/rest/v1/rpc/admin_ack_alert", { token: staffToken, body: { alert_id: alert().id } });
+    // The caller signs in as a reviewer: only the owner or safety may quiet a P0.
+    const early = await acknowledge();
+    check("a reviewer cannot quiet a P0", early.body?.message === "not_allowed" && !alert().acked_at,
+      early.body);
+    const staffId = JSON.parse(Buffer.from(staffToken.split(".")[1], "base64url")).sub;
+    psql(`insert into public.staff_roles (user_id, role) values ('${staffId}', 'safety')`);
+
+    const ack = await acknowledge();
+    check("safety staff can acknowledge it", ack.status === 204, ack.body);
     due();
     await sleep(3000);
     check("and then it stops",
