@@ -320,7 +320,7 @@ Tickets are paid at the door in v1: `price_paise > 0` is shown with a note that 
 
 | RPC | Returns | Errors |
 | --- | --- | --- |
-| `list_events()` states approved, active, paused | `{"upcoming": [Event], "past": [Event]}`. Upcoming: the caller's city, approved, not ended or cancelled. Past: those they checked in to, 60 days | |
+| `list_events()` states approved, active, paused | `{"upcoming": [Event], "past": [Event]}`. Upcoming: the caller's city, approved, not ended or cancelled, and their age group (or one they have a place or waiting-list spot in). Past: those they checked in to, 60 days | |
 | `get_event(event_id uuid)` also a cancelled or finished one the caller had a place at | `Event` | `not_found` |
 | `rsvp_event(event_id uuid, going bool)` safe to repeat. `going: false` gives the place up | `Event`; full or balance reached → `waitlisted`, not an error | `not_found` (also cancelled, or not taking names), `not_eligible` (on hold, paused, not yet approved; show `details`), `age_out_of_range, too_late` (started), `consent_required` |
 | `get_event_people(event_id uuid)` checked-in callers, while picks are open | `[{"person": Person, "picked": bool}]`: others who checked in; blocked pairs, and anyone on hold or paused, are left out | `not_attended, picks_closed` (not yet open, or over; show `details`), `suspended, not_eligible` (paused) |
@@ -339,7 +339,7 @@ Tickets are paid at the door in v1: `price_paise > 0` is shown with a note that 
 | `set_pause(paused bool)` [EXISTS] | `{"state"}` | `suspended` (a member staff suspended can't resume) |
 | `register_device(fcm_token text 20..4096, platform 'ios'\|'android', app_version text?)` [EXISTS] after sign-in and on token refresh | void | `invalid_device` |
 | `unregister_device(fcm_token text)` [EXISTS] call **before** sign-out. Only removes the caller's own token | void | |
-| `get_notifications(before ts=null, page_size int=30)` [EXISTS] newest first. For the next page pass the last row's `at` as `before`. `page_size` 1 to 100; a page can hold a few more when several rows share one instant | `[{"id": uuid, "kind": string, "title": string, "body": string, "route": string, "at": ts, "read": bool}]` | |
+| `get_notifications(before ts=null, page_size int=30)` [EXISTS] newest first. A notice is listed when it happens, even in quiet hours; `at` is that time. For the next page pass the last row's `at` as `before`. `page_size` 1 to 100; a page can hold a few more when several rows share one instant | `[{"id": uuid, "kind": string, "title": string, "body": string, "route": string, "at": ts, "read": bool}]` | |
 | `mark_notifications_read(ids uuid[]=null)` null = all [EXISTS] | `{"unread": int}` | |
 | `notification_settings` table, own row (every member has one): `select`, and `update` of `reminders bool, events bool` [EXISTS] | | |
 | `get_consents()` [EXISTS] | `[{"purpose", "granted", "notice_version", "at"}]`, the latest answer for each purpose | |
@@ -358,7 +358,7 @@ Tickets are paid at the door in v1: `price_paise > 0` is shown with a note that 
 ### Push [EXISTS]
 Data keys, all strings: `kind`, `route`, `notification_id`; `notification.title/body` is set by the server. Tapping opens `route`; validate it against the route table. Text never includes message bodies or the other person's note. A check-in push carries the Android tag and `apns-collapse-id` `checkin:{date_id}`, a chat one `chat:{conversation_id}`, so each replaces the last.
 
-The list (`get_notifications`) is the other copy of every push, and the only copy while Firebase isn't configured; there is no realtime channel for it. The `notifications` table itself can't be read or written by clients. Turning a category off stops its pushes; the rows still appear in the list. Quiet hours (22:00 to 08:00 IST) hold everything except safety check-ins and messages the server marks urgent. Some kinds that must not be missed are sent by SMS when no push gets through.
+The list (`get_notifications`) is the other copy of every push, and the only copy while Firebase isn't configured; there is no realtime channel for it. The `notifications` table itself can't be read or written by clients. Turning a category off stops its pushes; the rows still appear in the list. Quiet hours (22:00 to 08:00 IST) hold pushes and texts, never the list, for everything except safety check-ins and messages the server marks urgent. Some kinds that must not be missed are sent by SMS when no push gets through.
 
 | kind | route | Opt-out |
 | --- | --- | --- |
