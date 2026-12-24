@@ -141,6 +141,9 @@ class _PromptScreenState extends ConsumerState<PromptScreen> {
         final length = _answer.text.trim().runes.length;
         final fits = length >= answerMin && length <= answerMax;
         final saved = data.answerAt(widget.position);
+        final turnedDown = saved?.moderation == ModerationStatus.rejected
+            ? saved!.rejectionReason ?? l10n.profileBuilderRejected
+            : null;
         final replacing =
             saved != null &&
             saved.moderation == ModerationStatus.approved &&
@@ -163,6 +166,15 @@ class _PromptScreenState extends ConsumerState<PromptScreen> {
               MilaHeading(
                 title: l10n.profileBuilderPromptN(widget.position + 1),
               ),
+              // Why the saved answer was not accepted, where it is rewritten.
+              if (turnedDown != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    turnedDown,
+                    style: type.bodyStrong.copyWith(color: colors.danger),
+                  ),
+                ),
               const SizedBox(height: 16),
               MilaRow(
                 title: question ?? l10n.profileBuilderChoosePrompt,
