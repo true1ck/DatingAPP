@@ -412,7 +412,7 @@ async function moderation(page) {
   const words = await first.innerText();
   check(
     "a held message is shown with what was said before it",
-    /Gautam · Chat message/.test(words) && /The other person/.test(words) &&
+    /Gautam, \d+ · Chat message/.test(words) && /to Farah/.test(words) && /Farah · /.test(words) &&
       /Looking forward to Saturday/.test(words) && /Not delivered yet/.test(words),
     words,
   );
@@ -426,8 +426,8 @@ async function moderation(page) {
   check("approving a held message delivers it", held(ids.one) === "f", held(ids.one));
   const other = card("UPI me the booking money");
   await other.getByRole("button", { name: "Reject" }).click();
-  await page.waitForURL(/error=reason_required/);
-  check("rejecting needs a reason", held(ids.two) === "t", held(ids.two));
+  await other.getByRole("alert").waitFor();
+  check("rejecting needs a reason, said on the item itself", held(ids.two) === "t", held(ids.two));
   await other.getByLabel(/Reason/).fill("Asking for money");
   await other.getByRole("button", { name: "Reject" }).click();
   await other.waitFor({ state: "detached" });
