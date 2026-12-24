@@ -45,11 +45,16 @@ async function reviewAProfile(page, path) {
   check("with its photos", loaded === 3, loaded);
 
   await card.getByRole("button", { name: "Request changes" }).click();
-  await page.waitForURL(/error=reason_required/);
+  await card.getByRole("alert").waitFor();
   check("changes need a reason", state() === "profile_submitted", state());
   await card.getByRole("textbox").fill("Add a photo without sunglasses.");
+  await card.getByRole("button", { name: "Reject" }).click();
+  await card.getByRole("alert").filter({ hasText: "Tick the box" }).waitFor();
+  check("a refusal for good takes its own tick, and keeps the words",
+    state() === "profile_submitted" &&
+      (await card.getByRole("textbox").inputValue()) === "Add a photo without sunglasses.", state());
   await card.getByRole("button", { name: "Request changes" }).click();
-  await page.waitForURL((url) => url.pathname === "/admin/review" && !url.search);
+  await page.waitForURL((url) => url.pathname === "/admin/review" && url.searchParams.has("done"));
   check("requesting changes sends it back", state() === "rejected", state());
 
   psql(`update public.profiles set onboarding_state = 'profile_submitted' where id = '${applicant}'`);
@@ -72,12 +77,13 @@ async function reviewAMatch(page) {
 
   await card.getByLabel(/Note Meera/).fill("Call me on 98765 43210");
   await card.getByRole("button", { name: "Save notes" }).click();
-  await page.waitForURL(/error=contains_contact_details/);
-  check("a note with a number is refused", status() === "proposed", status());
+  await card.getByRole("alert").waitFor();
+  check("a note with a number is refused and stays in its box",
+    status() === "proposed" &&
+      (await card.getByLabel(/Note Meera/).inputValue()) === "Call me on 98765 43210", status());
 
   await card.getByLabel(/Note Meera/).fill("You both bake on Sundays.");
   await card.getByRole("button", { name: "Approve", exact: true }).click();
-  await page.waitForURL((url) => !url.searchParams.has("error"));
   await card.getByRole("heading", { name: /approved/ }).waitFor();
   check("approving the pair approves it", status() === "approved", status());
   check("with the note as typed", column("note_for_a") === "You both bake on Sundays.",
