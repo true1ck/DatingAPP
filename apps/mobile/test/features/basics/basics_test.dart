@@ -251,6 +251,48 @@ void main() {
     semantics.dispose();
   });
 
+  for (final detail in const [
+    'Leave out phone numbers, handles and links.',
+    'Leave out phone numbers, handles and links. Take out "98100 00201".',
+  ]) {
+    testWidgets('a refused detail is shown at its field: $detail', (
+      tester,
+    ) async {
+      final app = _app(has: _done)
+        ..onboarding.current = onboardingAt(
+          'id_verified',
+          '/onboarding/interview/1',
+        );
+      await app.pump(tester);
+      await goTo(tester, app, Paths.basics(5));
+      app.onboarding.failWith = RuleError(
+        'contains_contact_details',
+        message: detail,
+      );
+      Finder field(String label) => find.widgetWithText(MilaField, label);
+      final job = find.descendant(
+        of: field('Job title'),
+        matching: find.byType(TextField),
+      );
+      await tester.ensureVisible(job);
+      await tester.enterText(job, 'Call 98100 00201');
+      await tapOn(tester, find.text('Save and continue'));
+
+      expect(
+        find.descendant(of: field('Job title'), matching: find.text(detail)),
+        findsOneWidget,
+      );
+      expect(find.text('Look at Job title above.'), findsOneWidget);
+      expect(
+        find.descendant(of: field('Company'), matching: find.text(detail)),
+        findsNothing,
+      );
+      await tester.enterText(job, 'Designer');
+      await tester.pumpAndSettle();
+      expect(find.text(detail), findsNothing);
+    });
+  }
+
   testWidgets('the optional step saves what was chosen', (tester) async {
     final app = _app(has: _done)
       ..onboarding.current = onboardingAt(

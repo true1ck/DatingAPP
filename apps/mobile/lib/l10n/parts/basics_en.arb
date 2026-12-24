@@ -57,5 +57,7 @@
   "basicsReligion": "Religion",
   "basicsJob": "Job title",
   "basicsCompany": "Company",
-  "basicsEducation": "Education"
+  "basicsEducation": "Education",
+  "basicsCheckField": "Look at {field} above.",
+  "@basicsCheckField": {"placeholders": {"field": {"type": "String"}}}
 }

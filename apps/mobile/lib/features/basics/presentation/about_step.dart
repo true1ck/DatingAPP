@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mila/core/error_text.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/labels.dart';
 import 'package:mila/data/providers.dart';
@@ -44,6 +45,51 @@ class _AboutStepState extends ConsumerState<AboutStep> {
   bool _busy = false;
   Object? _error;
 
+  /// The written field a refusal is about, when it can be told.
+  TextEditingController? _refused;
+  String? _refusal;
+  final Map<TextEditingController, GlobalKey> _keys = {};
+
+  GlobalKey _keyOf(TextEditingController field) =>
+      _keys.putIfAbsent(field, GlobalKey.new);
+
+  void _edited(String _) => setState(() {
+    _error = null;
+    _refused = null;
+  });
+
+  /// The server does not say which field it is refusing, only, at most, the
+  /// words it would not take.
+  void _refuse(RuleError error) {
+    final l10n = AppLocalizations.of(context);
+    final words = RegExp('"(.+)"').firstMatch(error.message)?.group(1);
+    for (final (field, label) in [
+      (_job, l10n.basicsJob),
+      (_company, l10n.basicsCompany),
+      (_education, l10n.basicsEducation),
+    ]) {
+      final text = field.text;
+      if (words == null ? !_contact.hasMatch(text) : !text.contains(words)) {
+        continue;
+      }
+      _refused = field;
+      _refusal = errorText(error, l10n);
+      _error = RuleError(error.code, message: l10n.basicsCheckField(label));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final at = _keys[field]?.currentContext;
+        if (at != null) Scrollable.ensureVisible(at, alignment: 0.5);
+      });
+      return;
+    }
+    _error = error;
+  }
+
+  /// A long number, a handle or a web address.
+  static final _contact = RegExp(
+    r'(\d[\s().-]*){7,}|@|https?:|www\.|\.(com|in|me)\b',
+    caseSensitive: false,
+  );
+
   @override
   void dispose() {
     _job.dispose();
@@ -84,6 +130,14 @@ class _AboutStepState extends ConsumerState<AboutStep> {
       await saveBasics(ref, changes);
       if (mounted) {
         leaveStep(context, step: basicsSteps, editing: widget.editing);
+      }
+    } on RuleError catch (error) {
+      if (mounted) {
+        setState(
+          () => error.code == 'contains_contact_details'
+              ? _refuse(error)
+              : _error = error,
+        );
       }
     } on AppError catch (error) {
       if (mounted) setState(() => _error = error);
@@ -305,28 +359,34 @@ class _AboutStepState extends ConsumerState<AboutStep> {
         ),
         const SizedBox(height: 24),
         MilaField(
+          key: _keyOf(_job),
           controller: _job,
           label: l10n.basicsJob,
+          errorText: _refused == _job ? _refusal : null,
           maxLength: 60,
           textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() => _error = null),
+          onChanged: _edited,
         ),
         const SizedBox(height: 16),
         MilaField(
+          key: _keyOf(_company),
           controller: _company,
           label: l10n.basicsCompany,
+          errorText: _refused == _company ? _refusal : null,
           maxLength: 60,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() => _error = null),
+          onChanged: _edited,
         ),
         const SizedBox(height: 16),
         MilaField(
+          key: _keyOf(_education),
           controller: _education,
           label: l10n.basicsEducation,
+          errorText: _refused == _education ? _refusal : null,
           maxLength: 80,
           textInputAction: TextInputAction.done,
-          onChanged: (_) => setState(() => _error = null),
+          onChanged: _edited,
         ),
       ],
     );
