@@ -7,6 +7,7 @@ import { EventList } from "@/components/event-list";
 import { Figures } from "@/components/figures";
 import { Empty } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
+import { PlaceEvents } from "@/components/place-events";
 import { QrCode } from "@/components/qr-code";
 import { Standing } from "@/components/standing";
 import { SubmitButton } from "@/components/submit-button";
@@ -85,6 +86,8 @@ export default async function PartnerHome() {
           </p>
         </section>
       ) : null}
+
+      <PlaceEvents />
 
       <section aria-labelledby="link" className="space-y-3">
         <h2 id="link" className={heading}>

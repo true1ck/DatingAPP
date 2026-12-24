@@ -166,6 +166,8 @@ export type WaitingEvent = {
   partner: { id: string; name: string; kind: PartnerKind; live: boolean; vetted: boolean };
   city_code: string;
   venue: { id: string; name: string; area: string; address: string } | null;
+  /** Set when the place is run by a partner other than the host. */
+  place?: { partner: string; can_be_told: boolean } | null;
   starts_at: string;
   ends_at: string;
   capacity: number;

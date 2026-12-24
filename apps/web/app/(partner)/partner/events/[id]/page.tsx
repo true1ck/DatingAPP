@@ -237,7 +237,7 @@ export default async function EventPage({
           <BalanceLine counts={event.counts} capacity={event.capacity} />
           <Terms
             items={[
-              ["Who is going", splitWords(event.counts)],
+              ["Women and men", splitWords(event.counts)],
               ["Picks", picksWords(event.picks)],
             ]}
           />

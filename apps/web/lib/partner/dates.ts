@@ -57,6 +57,42 @@ export function closedWords(times: number, moved: number): string {
   return `${off} ${moved === 1 ? "One date was" : `${moved} dates were`} on them: those people have been told and offered other times.`;
 }
 
+const counted = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** What `partner_days_preview` found on the days asked about. */
+export type DaysHeld = { times: number; booked: number; being_booked: number };
+
+/** What closing those days will do, said before it is done. */
+export function closingWords(held: DaysHeld, first: string, last: string): string[] {
+  const day = (value: string) => formatDate(`${value}T12:00:00+05:30`);
+  const days = first === last ? day(first) : `${day(first)} to ${day(last)}`;
+  return [
+    `This takes off ${counted(held.times, "time")}: ${days}.`,
+    held.booked === 0
+      ? "No booked dates are on them."
+      : `${counted(held.booked, "booked date")} will be cancelled at those times. Everyone on them is told, refunded what they paid and offered another time.`,
+    held.being_booked === 0
+      ? null
+      : `${counted(held.being_booked, "date")} still being booked will lose the time too.`,
+    "You can't undo this: a time taken off doesn't come back. If you close the wrong days, write to us.",
+  ].filter((line) => line !== null);
+}
+
+/** What taking one time off will do. */
+export function takeOffWords(time: Pick<CafeTime, "booked" | "being_booked">): string {
+  const booked = time.booked.length;
+  const on = [
+    booked > 0 ? counted(booked, "booked date") : null,
+    time.being_booked > 0 ? `${counted(time.being_booked, "date")} still being booked` : null,
+  ]
+    .filter(Boolean)
+    .join(" and ");
+  const what = on
+    ? `The time is taken off, with ${on} on it. Everyone on it is told, refunded what they paid and offered other times.`
+    : "Nobody is on this time. It comes off the list.";
+  return `${what} You can't undo this: if you press it by mistake, write to us.`;
+}
+
 const errors: ErrorTable = {
   invalid_days: "Choose the first and last day, from today on, at most 31 days.",
   not_found: "That time isn't there any more.",

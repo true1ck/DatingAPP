@@ -1,6 +1,6 @@
 /** Cafés and their times: form parsing, grouping and the low-supply rule. */
 import { errorText, type ErrorTable } from "../errors.ts";
-import { formatClock } from "../format.ts";
+import { formatClock, formatDateTime, words } from "../format.ts";
 import type { AdminSlot, AdminVenue } from "../rpc/venues.ts";
 
 /**
@@ -311,6 +311,10 @@ export type SlotHistory = {
     date_id: string;
     /** How far the date had got with this time. */
     was: string;
+    /** Where it stands today, and the time it has now where it has one. */
+    status: string;
+    starts_at: string | null;
+    venue_name: string | null;
     members: { id: string; first_name: string | null }[];
   }[];
 };
@@ -320,7 +324,29 @@ export function cancelledBy(cancellation: { by_kind: string; by: string | null }
   return cancellation.by ? `${who} (${cancellation.by})` : who;
 }
 
-export function heldWords(was: string): string {
-  if (was === "booked") return "booked";
-  return was === "pending_payment" ? "waiting for payment" : "being chosen";
+/** What a date had got to with a cancelled time, and where it stands today. */
+export function heldWords(date: {
+  was: string;
+  status: string;
+  starts_at: string | null;
+  venue_name: string | null;
+}): string {
+  const had =
+    date.was === "booked"
+      ? "had booked"
+      : date.was === "pending_payment"
+        ? "was paying for it"
+        : "was choosing it";
+  const at = date.starts_at
+    ? `${formatDateTime(date.starts_at)}${date.venue_name ? ` at ${date.venue_name}` : ""}`
+    : null;
+  const now: Record<string, string> = {
+    pending_slot: at ? `now holding ${at}, not yet confirmed` : "now picking another time",
+    pending_payment: at ? `now paying for ${at}` : "now picking another time",
+    booked: at ? `now booked for ${at}` : "now booked for another time",
+    cancelled: "the date was called off afterwards",
+    completed: "the date took place at another time",
+    no_show: "the date was marked as a no-show",
+  };
+  return `${had}, moved off; ${Object.hasOwn(now, date.status) ? now[date.status]! : words(date.status)}`;
 }
