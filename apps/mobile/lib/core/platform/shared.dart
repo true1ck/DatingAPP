@@ -77,7 +77,12 @@ final class SystemSharer implements Sharer {
           : ShareOutcome.shared;
     } on Exception {
       // No share sheet.
-      await Clipboard.setData(ClipboardData(text: text));
+      try {
+        await Clipboard.setData(ClipboardData(text: text));
+      } on Exception {
+        // A browser may refuse the clipboard too, as after waiting on a server.
+        return ShareOutcome.failed;
+      }
       return ShareOutcome.copied;
     }
   }

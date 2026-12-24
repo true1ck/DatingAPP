@@ -134,10 +134,13 @@ final class FakePhotoEncoder implements PhotoEncoder {
 final class FakeSharer implements Sharer {
   final shared = <String>[];
 
+  /// What sharing words comes to.
+  ShareOutcome outcome = ShareOutcome.shared;
+
   @override
   Future<ShareOutcome> text(String text, {String? subject}) async {
     shared.add(text);
-    return ShareOutcome.shared;
+    return outcome;
   }
 
   @override
