@@ -186,6 +186,14 @@ try {
     await type("g");
     const title = await job.inputValue();
     check(`${platform}: a one-line field keeps its words and its caret`, title === "Designer", title);
+    // The keyboard's "Done" and a tap again: nor is anything replaced then.
+    await page.evaluate(() => document.activeElement.blur());
+    await sleep(700);
+    await tap(job);
+    await type("X");
+    const after = await job.inputValue();
+    check(`${platform}: and after "Done" and a tap, adds to them`, after.replace("X", "") === "Designer" && after !== title, after);
+
     check(`${platform}: no script errors while folding`, !page.problems.some((p) => !/^\d{3} /.test(p)), page.problems);
     await page.context().close();
     psql(`delete from public.messages where conversation_id in

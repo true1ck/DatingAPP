@@ -128,9 +128,15 @@ void _repair(web.Event event) {
   if (!(lost.$1 as JSObject).strictEquals(element! as JSObject).toDart) return;
   // Let go and take it again: the framework then opens a new connection, and
   // the engine listens to the element once more.
-  final node = lost.$2..unfocus();
+  final node = lost.$2;
+  final restoreCaret = keptCaret(node);
+  node.unfocus();
   SchedulerBinding.instance.addPostFrameCallback((_) {
-    if (node.context?.mounted ?? false) node.requestFocus();
+    if (!(node.context?.mounted ?? false)) return;
+    node.requestFocus();
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) => restoreCaret())
+      ..scheduleFrame();
   });
   SchedulerBinding.instance.scheduleFrame();
 }
