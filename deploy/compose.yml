@@ -87,6 +87,10 @@ services:
       # `mila migrate` turns this on once the function exists.
       GOTRUE_HOOK_BEFORE_USER_CREATED_ENABLED: ${HOOK_BEFORE_USER_CREATED:-false}
       GOTRUE_HOOK_BEFORE_USER_CREATED_URI: pg-functions://postgres/public/hook_before_user_created
+      # A limit on wrong two-step codes for each account. On from the start: until
+      # the database has the function, no code is accepted.
+      GOTRUE_HOOK_MFA_VERIFICATION_ATTEMPT_ENABLED: "true"
+      GOTRUE_HOOK_MFA_VERIFICATION_ATTEMPT_URI: pg-functions://postgres/public/hook_mfa_verification_attempt
 
   rest:
     <<: *mila
