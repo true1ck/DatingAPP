@@ -1521,14 +1521,14 @@ isOneToOne: false
                   ]
                 },"payments": {
                   Row: {
-                    "amount_paise": number,"checked_at": string | null,"created_at": string,"date_id": string | null,"event_id": string | null,"id": string,"idempotency_key": string,"invoice_number": string | null,"order_created_at": string | null,"pay_by": string | null,"problem": string | null,"purpose": string,"raw": Json | null,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"released_at": string | null,"slot_id": string | null,"status": Database["public"]['Enums']["payment_status"],"updated_at": string,"user_id": string | null
+                    "amount_paise": number,"checked_at": string | null,"created_at": string,"date_id": string | null,"event_id": string | null,"id": string,"idempotency_key": string,"invoice_number": string | null,"order_created_at": string | null,"pay_by": string | null,"problem": string | null,"purpose": string,"raw": Json | null,"razorpay_order_id": string | null,"razorpay_payment_id": string | null,"receipt_seller": Json | null,"released_at": string | null,"slot_id": string | null,"status": Database["public"]['Enums']["payment_status"],"updated_at": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_paise": number,"checked_at"?: string | null,"created_at"?: string,"date_id"?: string | null,"event_id"?: string | null,"id"?: string,"idempotency_key": string,"invoice_number"?: string | null,"order_created_at"?: string | null,"pay_by"?: string | null,"problem"?: string | null,"purpose": string,"raw"?: Json | null,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"released_at"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"updated_at"?: string,"user_id"?: string | null
+                    "amount_paise": number,"checked_at"?: string | null,"created_at"?: string,"date_id"?: string | null,"event_id"?: string | null,"id"?: string,"idempotency_key": string,"invoice_number"?: string | null,"order_created_at"?: string | null,"pay_by"?: string | null,"problem"?: string | null,"purpose": string,"raw"?: Json | null,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_seller"?: Json | null,"released_at"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "amount_paise"?: number,"checked_at"?: string | null,"created_at"?: string,"date_id"?: string | null,"event_id"?: string | null,"id"?: string,"idempotency_key"?: string,"invoice_number"?: string | null,"order_created_at"?: string | null,"pay_by"?: string | null,"problem"?: string | null,"purpose"?: string,"raw"?: Json | null,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"released_at"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"updated_at"?: string,"user_id"?: string | null
+                    "amount_paise"?: number,"checked_at"?: string | null,"created_at"?: string,"date_id"?: string | null,"event_id"?: string | null,"id"?: string,"idempotency_key"?: string,"invoice_number"?: string | null,"order_created_at"?: string | null,"pay_by"?: string | null,"problem"?: string | null,"purpose"?: string,"raw"?: Json | null,"razorpay_order_id"?: string | null,"razorpay_payment_id"?: string | null,"receipt_seller"?: Json | null,"released_at"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["payment_status"],"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -2906,6 +2906,9 @@ isOneToOne: false
 "get_public_config":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"get_receipt":
+{ Args: { "payment_id": string }; Returns: Json
+                           },
 "get_shared_date":
 { Args: { "token": string }; Returns: Json
                            },
@@ -3089,6 +3092,7 @@ isOneToOne: false
 "raw": Json | null,
 "razorpay_order_id": string | null,
 "razorpay_payment_id": string | null,
+"receipt_seller": Json | null,
 "released_at": string | null,
 "slot_id": string | null,
 "status": Database["public"]['Enums']["payment_status"],
@@ -3327,6 +3331,9 @@ isOneToOne: false
                            },
 "random_token":
 { Args: { "p_bytes": number }; Returns: string
+                           },
+"receipt_seller_now":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "record_access_change":
 { Args: { "p_error"?: string,"p_id": string,"p_ok": boolean,"p_phone_hash"?: string }; Returns: undefined
