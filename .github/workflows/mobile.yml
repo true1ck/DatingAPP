@@ -48,7 +48,8 @@ jobs:
 
   # Proves the iOS project compiles. Signing and TestFlight are in mobile-release.
   ios:
-    runs-on: macos-26
+    # The Intel image: the Apple silicon pool is often too full to hand out a machine.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     defaults:
       run:
