@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/ui/adaptive/window.dart';
 import 'package:mila/ui/components/icons.dart';
+import 'package:mila/ui/components/sheet.dart';
 import 'package:mila/ui/tokens/context.dart';
 import 'package:mila/ui/tokens/motion.dart';
 import 'package:mila/ui/tokens/palette.g.dart';
@@ -313,7 +314,9 @@ class _SheetFrameState extends State<_SheetFrame> {
               ),
             ),
           ),
-          Expanded(child: ContentColumn(child: content)),
+          Expanded(
+            child: ContentColumn(child: ClosingFrame(child: content)),
+          ),
         ],
       ),
     ),

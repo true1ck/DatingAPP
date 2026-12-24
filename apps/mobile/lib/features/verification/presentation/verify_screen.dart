@@ -377,6 +377,7 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
       closeLabel: l10n.coreClose,
       builder: (context) => MilaSheet(
         title: l10n.verificationWhy,
+        closeLabel: l10n.coreClose,
         child: Text(
           l10n.verificationWhyBody,
           style: context.type.body.copyWith(color: context.colors.ink2),

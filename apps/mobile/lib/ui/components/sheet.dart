@@ -1,4 +1,5 @@
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mila/ui/components/icons.dart';
 import 'package:mila/ui/tokens/context.dart';
 
 /// The content of a sheet: a serif title, a body that scrolls, and the actions
@@ -12,6 +13,7 @@ class MilaSheet extends StatefulWidget {
     this.actionsInRow = false,
     this.scrollable = true,
     this.footnote,
+    this.closeLabel,
     super.key,
   });
 
@@ -32,6 +34,10 @@ class MilaSheet extends StatefulWidget {
 
   /// A quiet line under the actions, such as "In danger now? Call 112."
   final String? footnote;
+
+  /// Puts a close button beside the title, for a sheet whose actions offer no
+  /// way out. The words are its name.
+  final String? closeLabel;
 
   @override
   State<MilaSheet> createState() => _MilaSheetState();
@@ -91,18 +97,40 @@ class _MilaSheetState extends State<MilaSheet> {
             ],
           );
 
-    final head = title == null
+    final close = ClosingFrame.of(context) ? null : widget.closeLabel;
+    final words = title == null
+        ? null
+        : Semantics(
+            header: true,
+            namesRoute: true,
+            child: Text(
+              title,
+              style: context.type.title.copyWith(color: colors.ink),
+            ),
+          );
+    final head = words == null
         ? null
         : Padding(
-            padding: EdgeInsets.fromLTRB(side, 0, side, 12),
-            child: Semantics(
-              header: true,
-              namesRoute: true,
-              child: Text(
-                title,
-                style: context.type.title.copyWith(color: colors.ink),
-              ),
+            padding: EdgeInsetsDirectional.fromSTEB(
+              side,
+              0,
+              // The button's own margin stands in for the side's.
+              close == null ? side : 8,
+              12,
             ),
+            child: close == null
+                ? words
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: words),
+                      IconButton(
+                        tooltip: close,
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: MilaIcon(MilaIcons.close, color: colors.ink),
+                      ),
+                    ],
+                  ),
           );
     final tail = [
       if (actions != null)
@@ -156,10 +184,12 @@ class _MilaSheetState extends State<MilaSheet> {
             ?head,
             Flexible(
               child: scrollable
-                  ? SingleChildScrollView(
-                      primary: false,
-                      padding: padded,
-                      child: child,
+                  ? _MoreBelow(
+                      child: SingleChildScrollView(
+                        primary: false,
+                        padding: padded,
+                        child: child,
+                      ),
                     )
                   : Padding(padding: padded, child: child),
             ),
@@ -183,6 +213,75 @@ class _MilaSheetState extends State<MilaSheet> {
           ],
         );
       },
+    );
+  }
+}
+
+/// Set by a frame that has a close button of its own, so the sheet in it adds
+/// none.
+class ClosingFrame extends InheritedWidget {
+  const new({required super.child, super.key});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ClosingFrame>() != null;
+
+  @override
+  bool updateShouldNotify(ClosingFrame oldWidget) => false;
+}
+
+/// Fades the foot of a body with more below it, so that what is cut off does
+/// not read as the end.
+class _MoreBelow extends StatefulWidget {
+  const new({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_MoreBelow> createState() => _MoreBelowState();
+}
+
+class _MoreBelowState extends State<_MoreBelow> {
+  bool _more = false;
+
+  bool _look(ScrollMetrics metrics) {
+    // Not the fields inside, which scroll too.
+    if (metrics.axis != Axis.vertical) return false;
+    final more = metrics.extentAfter > 8;
+    if (more != _more) setState(() => _more = more);
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final paper = context.colors.paper;
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) => n.depth == 0 && _look(n.metrics),
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (n) => n.depth == 0 && _look(n.metrics),
+        child: Stack(
+          children: [
+            widget.child,
+            if (_more)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: 40,
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [paper.withAlpha(0), paper],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
