@@ -9,14 +9,21 @@ import { PageHead } from "@/components/page-head";
 import { CancelEventForm } from "@/components/cancel-event-form";
 import { ReasonForm } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
-import { changedWords, eventError, eventNotice } from "@/lib/admin/events";
+import {
+  changedWords,
+  endedWords,
+  eventError,
+  eventNotice,
+  type EventSummary,
+  type SentBack,
+} from "@/lib/admin/events";
 import { kindLabel } from "@/lib/admin/partners";
 import { requireStaff } from "@/lib/auth";
 import { supabaseEnv } from "@/lib/env";
 import { rpcCode } from "@/lib/errors";
 import { onPublicApi } from "@/lib/event-images";
 import { ageWords, balanceWords, eventWhen, priceWords } from "@/lib/events";
-import { waitingFor } from "@/lib/format";
+import { formatDate, waitingFor } from "@/lib/format";
 import { eventRoles, hasRole, ownerOnly, reviewerRoles } from "@/lib/roles";
 import type { LiveEvent, WaitingEvent } from "@/lib/rpc/partners";
 import { createClient } from "@/lib/supabase/server";
@@ -29,7 +36,7 @@ function Waiting({
   city,
   owner,
 }: {
-  event: WaitingEvent;
+  event: WaitingEvent & SentBack;
   city: string;
   owner: boolean;
 }) {
@@ -89,6 +96,18 @@ function Waiting({
         <p className="text-sm text-ink2">No description.</p>
       )}
       {image ? <EventPicture src={image} title={event.title} /> : null}
+      {event.history.length > 0 ? (
+        <div className="max-w-prose border-l border-ink pl-3 text-sm">
+          <p className="font-medium">Sent back before</p>
+          <ul>
+            {event.history.map((entry) => (
+              <li key={entry.at} className="break-words">
+                {formatDate(entry.at)}: {entry.note ?? "no note"}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <ActionForm action={approveEvent}>
         <input type="hidden" name="event_id" value={event.event_id} />
         <input type="hidden" name="change" value={event.change_of_live ? "yes" : "no"} />
@@ -141,6 +160,15 @@ function Live({ event, city, owner }: { event: LiveEvent; city: string; owner: b
         · {event.going} of {event.capacity} going
         {event.waitlisted > 0 ? `, ${event.waitlisted} waiting` : ""}
       </p>
+      <p>
+        <Link
+          href={`/admin/events/${event.event_id}`}
+          aria-describedby={heading}
+          className={`${textLink} inline-flex min-h-11 items-center text-sm side:min-h-9`}
+        >
+          Guests and details
+        </Link>
+      </p>
       <div className="max-w-xl [&>details]:border-b-0">
         <CancelEventForm eventId={event.event_id} />
       </div>
@@ -155,17 +183,20 @@ export default async function EventsPage({ searchParams }: PageProps<"/admin/eve
   const reviews = hasRole(viewer.roles, reviewerRoles);
   const owner = hasRole(viewer.roles, ownerOnly);
   const supabase = await createClient();
-  const [queue, live, cities] = await Promise.all([
+  const [queue, live, past, cities] = await Promise.all([
     reviews ? supabase.rpc("admin_events_queue") : null,
     supabase.rpc("admin_events"),
+    supabase.rpc("admin_events_past"),
     supabase.from("cities").select("code, name"),
   ]);
   if (queue?.error) return <ErrorNotice>{eventError(rpcCode(queue.error))}</ErrorNotice>;
   if (live.error) return <ErrorNotice>{eventError(rpcCode(live.error))}</ErrorNotice>;
+  if (past.error) return <ErrorNotice>{eventError(rpcCode(past.error))}</ErrorNotice>;
   if (cities.error) throw new Error(`could not list cities: ${cities.error.code}`);
 
-  const events = (queue?.data ?? []) as unknown as WaitingEvent[];
+  const events = (queue?.data ?? []) as unknown as (WaitingEvent & SentBack)[];
   const on = live.data as unknown as LiveEvent[];
+  const ended = past.data as unknown as EventSummary[];
   const cityName = (cityCode: string) =>
     cities.data.find((c) => c.code === cityCode)?.name ?? cityCode;
   const notice = eventNotice(done);
@@ -210,6 +241,29 @@ export default async function EventsPage({ searchParams }: PageProps<"/admin/eve
           <ul>
             {on.map((event) => (
               <Live key={event.event_id} event={event} city={cityName(event.city_code)} owner={owner} />
+            ))}
+          </ul>
+        )}
+      </section>
+      <section aria-labelledby="past" className="space-y-3">
+        <h2 id="past" className={heading}>
+          Past and cancelled
+        </h2>
+        {ended.length === 0 ? (
+          <p className="text-sm text-ink2">None yet.</p>
+        ) : (
+          <ul>
+            {ended.map((event) => (
+              <li key={event.event_id} className="border-b border-hairline py-2 text-sm">
+                <Link href={`/admin/events/${event.event_id}`} className={textLink}>
+                  {event.title}
+                </Link>{" "}
+                · {endedWords(event)} · {formatDate(event.starts_at)} · {event.venue_name} ·{" "}
+                {cityName(event.city_code)}
+                {event.cancel_reason ? (
+                  <span className="block break-words text-ink2">{event.cancel_reason}</span>
+                ) : null}
+              </li>
             ))}
           </ul>
         )}
