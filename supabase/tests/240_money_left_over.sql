@@ -181,9 +181,12 @@ select is(pg_temp.found('q => ''9724000201'''), 1, 'by phone number');
 select is(pg_temp.found('q => ''payerearly'''), 1, 'by first name');
 select is(pg_temp.found('q => ''order_late'''), 1, 'by order id');
 select is(pg_temp.found(format('q => %L', pg_temp.t('venue_m'))), 1, 'by member id');
--- A refund still on its way leaves the payment captured.
+-- A refund still on its way leaves the payment captured, and lists it under
+-- what it is becoming as well.
 select is(pg_temp.found('status => ''captured'', q => ''payermoved'''), 1, 'with a status');
-select is(pg_temp.found('status => ''refunded'', q => ''payermoved'''), 0, 'that filters');
+select is(pg_temp.found('status => ''refunded'', q => ''payermoved'''), 1,
+  'and as refunded from the start');
+select is(pg_temp.found('status => ''failed'', q => ''payermoved'''), 0, 'that filters');
 select pg_temp.refused(pg_temp.t('support'),
   $$ select public.admin_payments(q => 'x') $$, 'too_short', 'one letter is too few');
 select pg_temp.refused(pg_temp.t('reviewer'), 'select public.admin_payments()',

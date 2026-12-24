@@ -602,7 +602,9 @@ select ok((select bool_and(x ->> 'problem' is not null or exists (
   and count(*) >= 1 from jsonb_array_elements(pg_temp.call(pg_temp.t('support'),
   'select public.admin_payments(''problem'')')) x), 'the problem filter');
 select is((select count(*)::int from jsonb_array_elements(pg_temp.call(pg_temp.t('owner'),
-  'select public.admin_payments(''refunded'')')) x where x ->> 'status' <> 'refunded'), 0,
+  'select public.admin_payments(''refunded'')')) x
+  -- Refunded, or all of it on its way back.
+  where x ->> 'status' <> 'refunded' and x ->> 'refundable_paise' <> '0'), 0,
   'by status');
 
 -- A disputed no-show: staff see what was paid and give it back.
