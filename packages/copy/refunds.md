@@ -1,14 +1,16 @@
 <!--
 DRAFT for legal review. The table states what the database does (refund_due, start_refunds and the
-no-show rule); change them together.
+no-show rule); change them together. The website writes {{date pass}} from the payments settings
+(apps/web/lib/date-pass.ts).
 -->
 
 # Refunds
 
 Version 1, draft of 23 December 2026.
 
-Booking a date through Mila is free at present. If a date pass has a price, the app shows it, and how
-late you can cancel, before you pay. These rules then apply.
+{{date pass}}
+
+The app shows how late you can cancel before you pay. These rules apply to a date pass you pay for.
 
 ## When a date pass is refunded
 

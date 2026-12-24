@@ -124,6 +124,24 @@ async function publicPages() {
   const home = await page.getByRole("main").innerText();
   check("the home page names the open cities", /Open now in Bengaluru/.test(home), home);
   check("and says what it costs", /Free at present\./.test(home), home);
+  // With the date pass switched on, the legal texts say the price too.
+  const switched = psql(`select value from public.app_config where key = 'payments_enabled'`);
+  const keys = psql(`select value from public.app_config where key = 'payments_keys_present'`);
+  psql(`update public.app_config set value = 'true'
+        where key in ('payments_enabled', 'payments_keys_present')`);
+  try {
+    for (const path of ["/", "/terms", "/refunds"]) {
+      await page.goto(`${web}${path}`);
+      const text = await page.getByRole("main").innerText();
+      check(`${path} says the pass costs ₹399 and women aren't charged`,
+        /₹399/.test(text) && /[Ww]omen are not charged/.test(text) && !/free at present/i.test(text),
+        text.slice(0, 600));
+    }
+  } finally {
+    psql(`update public.app_config set value = '${switched}' where key = 'payments_enabled';
+          update public.app_config set value = '${keys}' where key = 'payments_keys_present'`);
+  }
+  await page.goto(`${web}/`);
   await page.getByRole("navigation", { name: "Legal" })
     .getByRole("link", { name: "For cafés and hosts" }).click();
   await page.waitForURL(/\/cafes$/);

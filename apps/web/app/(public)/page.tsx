@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { button, textLink } from "@/components/button";
+import { datePassOf, homePriceLine } from "@/lib/date-pass";
 import { downloads } from "@/lib/downloads";
-import { formatClock, rupees, weekdayName } from "@/lib/format";
+import { formatClock, weekdayName } from "@/lib/format";
 import { legalValues } from "@/lib/legal-values";
 import { getOpenCities, getPublicConfig } from "@/lib/rpc/public";
 
@@ -15,11 +16,7 @@ export default async function Home() {
   // The waitlist is in the app, so it is offered only when there is an app to get.
   const appOut = Object.values(downloads(config?.store_url, process.env)).some(Boolean);
   const email = config?.support_email || legalValues.SUPPORT_EMAIL;
-  const price = !config
-    ? null
-    : config.date_pass.enabled
-      ? `Joining is free. A first date takes a date pass of ${rupees(config.date_pass.price_paise)}, shown to you before you pay.`
-      : "Free at present.";
+  const price = homePriceLine(datePassOf(config));
 
   const steps = [
     {

@@ -60,6 +60,7 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
  "min_join_age": 21, "consent_notice_version": "v1",
  "drop_weekday": 4, "drop_time": "20:00", "intro_window_hours": 48, "note_max_chars": 140,
  "date_pass": {"enabled": false, "price_paise": 39900},
+ "date_pass_free_genders": ["woman"],
  "verification_mode": "manual",
  "site_url": "https://example.com",
  "support_email": "…", "privacy_contact": {"name": "…", "email": "…"},

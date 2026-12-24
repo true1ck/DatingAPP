@@ -1,9 +1,12 @@
+import { datePassOf, withDatePass } from "@/lib/date-pass";
 import { fillBlanks } from "@/lib/legal";
 import { legalValues } from "@/lib/legal-values";
+import { getPublicConfig } from "@/lib/rpc/public";
 import { Markdown } from "./markdown";
 
 /** A published text, marked as a draft until the owner says it is approved. */
-export function LegalPage({ sources }: { sources: string[] }) {
+export async function LegalPage({ sources }: { sources: string[] }) {
+  const pass = datePassOf(await getPublicConfig());
   return (
     <article className="max-w-2xl">
       {legalValues.LEGAL_APPROVED === "yes" ? null : (
@@ -12,7 +15,10 @@ export function LegalPage({ sources }: { sources: string[] }) {
         </p>
       )}
       {sources.map((source) => (
-        <Markdown key={source.slice(0, 80)} source={fillBlanks(source, legalValues)} />
+        <Markdown
+          key={source.slice(0, 80)}
+          source={withDatePass(fillBlanks(source, legalValues), pass)}
+        />
       ))}
     </article>
   );

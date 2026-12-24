@@ -343,6 +343,8 @@ select is(public.check_code('MIXNIGHT'),
 -- Public config
 ---------------------------------------------------------------------------
 select set_config('t.cfg', public.get_public_config()::text, true);
+select is(current_setting('t.cfg')::jsonb -> 'date_pass_free_genders', '["woman"]'::jsonb,
+  'visitors can be told who isn''t charged');
 select ok(current_setting('t.cfg')::jsonb ?& array['maintenance', 'maintenance_message',
   'min_app_version', 'store_url', 'min_join_age', 'consent_notice_version', 'drop_weekday',
   'drop_time', 'intro_window_hours', 'note_max_chars', 'date_pass', 'verification_mode',

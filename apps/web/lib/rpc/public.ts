@@ -12,6 +12,7 @@ export type PublicConfig = {
   drop_time: string;
   intro_window_hours: number;
   date_pass: { enabled: boolean; price_paise: number };
+  date_pass_free_genders: string[];
   support_email: string;
   privacy_contact: Contact;
   grievance_officer: Contact;
