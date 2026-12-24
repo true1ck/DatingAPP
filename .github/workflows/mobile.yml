@@ -42,5 +42,24 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test test_contract tool
       - run: flutter analyze
       - run: flutter test
-      - run: flutter build apk --debug --flavor dev --dart-define-from-file=config/dev.example.json
+      # Release, as users get it: code shrinking only runs here. Signed with the test key.
+      - run: flutter build apk --release --flavor dev --dart-define-from-file=config/dev.example.json
       - run: flutter build web --release --base-href /app/ --no-web-resources-cdn --dart-define-from-file=config/dev.example.json
+
+  # Proves the iOS project compiles. Signing and TestFlight are in mobile-release.
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.4"
+          cache: true
+      - run: tool/gen.sh --enforce-lockfile
+      - run: flutter gen-l10n
+      - run: flutter build ios --release --no-codesign --dart-define-from-file=config/dev.example.json
