@@ -57,7 +57,18 @@ export class App {
   async tap(words, role = "button") {
     const target = this.find(words, role);
     await target.waitFor({ state: "attached", timeout: 30_000 });
+    await this.#press(target);
+  }
+
+  /**
+   * Presses no faster than a person: the app takes a second press on the same
+   * spot, just after a screen has changed, for a double tap and drops it.
+   */
+  async #press(target) {
+    const early = (this.pressed ?? 0) + 750 - Date.now();
+    if (early > 0) await this.page.waitForTimeout(early);
     await target.click();
+    this.pressed = Date.now();
   }
 
   /** Picks an answer, whichever kind of control offers it. */
@@ -68,7 +79,7 @@ export class App {
       .reduce((all, one) => all.or(one))
       .first();
     await target.waitFor({ state: "attached", timeout: 30_000 });
-    await target.click();
+    await this.#press(target);
   }
 
   async type(label, text) {
