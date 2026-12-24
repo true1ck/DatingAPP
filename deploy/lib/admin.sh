@@ -32,8 +32,6 @@ auth_admin() {
     });'
 }
 
-valid_email() { [[ $1 =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; }
-
 user_id_for() {
   db_psql -At -v "email=$1" -f - <<'SQL'
 select id from auth.users where lower(email) = lower(:'email');
@@ -89,6 +87,9 @@ cmd_staff() {
 }
 
 TEST_NUMBER='^\+?(9100[0-9]{8})$'
+# seed-test takes three; the rest are for whoever else needs one (a store's
+# reviewer, say).
+MAX_TEST_CODES=5
 
 # Auth reads the list as number:code,number:code.
 set_test_codes() {
@@ -115,11 +116,12 @@ cmd_test_login() {
       for entry in ${CFG[SMS_TEST_OTP]//,/ }; do
         [ "${entry%%:*}" = "$number" ] || codes+=("$entry")
       done
-      [ ${#codes[@]} -lt 3 ] || die "at most three test numbers: mila test-login off"
+      [ ${#codes[@]} -lt "$MAX_TEST_CODES" ] ||
+        die "at most $MAX_TEST_CODES test numbers at once: mila test-login off removes them all"
       code=$(new_code)
       codes+=("$number:$code")
       set_test_codes "$(IFS=,; echo "${codes[*]}")" "$days"
-      say "+$number signs in with code $code for $days day(s)."
+      say "+$number signs in with code $code. Every fixed code now lasts $days day(s)."
       ;;
     *) die "usage: mila test-login add <+9100number> [days] | mila test-login off" ;;
   esac
@@ -141,7 +143,7 @@ unmarked_test_members() {
 }
 
 cmd_seed_test() {
-  local city=blr count=8 first made codes=() phone code line days=30
+  local city=blr count=8 first made codes=() phone code line entry days=30
   while [ $# -gt 0 ]; do
     case $1 in
       --city)
@@ -180,6 +182,11 @@ cmd_seed_test() {
   if has_column profiles is_test && [ "$(unmarked_test_members)" != 0 ]; then
     die "the database did not mark them as test members: run mila purge-test now"
   fi
+  # Codes added by hand stay, as far as there is room.
+  for entry in ${CFG[SMS_TEST_OTP]//,/ }; do
+    [ ${#codes[@]} -lt "$MAX_TEST_CODES" ] || break
+    [[ " ${codes[*]} " == *" ${entry%%:*}:"* ]] || codes+=("$entry")
+  done
   set_test_codes "$(IFS=,; echo "${codes[*]}")" "$days"
   say "The numbers above sign in with those codes for $days days. Remove everything: mila purge-test"
 }
@@ -224,45 +231,38 @@ SQL
   if [ -n "$(cfg SMS_TEST_OTP)" ]; then set_test_codes "" 0; fi
 }
 
-# Changes one answer or vendor key without it showing on screen or in the shell
-# history, then restarts what uses it.
-cmd_config() {
-  local key value settable
-  { [ "${1:-}" = set ] && [ -n "${2:-}" ]; } || die "usage: mila config set <KEY>"
-  key=$2
-  settable=$(sed -n '/^# -- Your answers/,/^# -- Generated/s/^\([A-Z0-9_]*\)=.*/\1/p' "$MILA_DEPLOY/env.example")
-  grep -qx -- "$key" <<<"$settable" || die "'$key' can't be set this way (see deploy/env.example)"
-  case $key in
-    MILA_DOMAIN | MILA_API_DOMAIN | MILA_MODE) die "edit $MILA_ENV_FILE, then run: sudo mila setup" ;;
-    SMS_TEST_OTP*) die "use: mila test-login" ;;
-  esac
-  if [ -t 0 ] && [ "$key" = FCM_SERVICE_ACCOUNT ]; then
-    read -r -p "Full path of the service account .json file (empty to clear): " value
-  elif [ -t 0 ]; then
-    read -r -s -p "$key (empty to clear): " value
-    echo
-  else
-    IFS= read -r value || true
-  fi
-  if [ "$key" = FCM_SERVICE_ACCOUNT ] && [ -n "$value" ]; then
-    value=$(service_account_value "$value") ||
-      die "that is not a Firebase service account (give the full path of the .json file)"
-  fi
-  if publishes_legal_texts && [ -z "$value" ] && [ "$(cfg LEGAL_BLANKS)" != allow ] &&
-    [[ " ${LEGAL_SETTINGS[*]} " == *" $key "* ]]; then
-    die "the legal pages need $key"
-  fi
-  if [ "$key" = LEGAL_BLANKS ]; then
-    case $value in
-      allow) warn "THE LEGAL PAGES MAY NOW SHOW BLANKS: private testing only, never for real people" ;;
-      '') [ -z "$(legal_missing)" ] || die "fill these first: $(legal_missing)" ;;
-      *) die "LEGAL_BLANKS is 'allow' or empty" ;;
-    esac
-  fi
-  env_set "$key" "$value"
-  export_derived
+# One value for KEY, from the terminal (hidden if it is a secret) or standard
+# input, into CLEANED. A value that can't be used is turned down at once.
+read_setting() {
+  local key=$1 value='' quiet=()
+  if is_secret "$key"; then quiet=(-s); fi
+  while :; do
+    if [ -t 0 ] && [ "$key" = FCM_SERVICE_ACCOUNT ]; then
+      read -r -p "Full path of the service account .json file (empty to clear): " value || die "nothing was changed"
+    elif [ -t 0 ]; then
+      read -r "${quiet[@]}" -p "$key (empty to clear): " value || die "nothing was changed"
+      [ ${#quiet[@]} = 0 ] || echo
+    else
+      IFS= read -r value || true
+    fi
+    CLEANED=$value
+    if [ "$key" = FCM_SERVICE_ACCOUNT ]; then
+      [ -n "$value" ] || return 0
+      if CLEANED=$(service_account_value "$value"); then return 0; fi
+      WRONG="that is not a Firebase service account (give the full path of the .json file)"
+    elif clean_setting "$key" "$value" && check_place "$key" "$CLEANED"; then
+      return 0
+    fi
+    [ -t 0 ] || die "$key was not changed: $WRONG"
+    say "$WRONG (Ctrl-C leaves $key as it was)"
+  done
+}
+
+# Puts a changed setting to work. A command of its own (mila config-apply), so
+# that it stops at its first failure and `config set` can put the old value back.
+cmd_config_apply() {
   # Some settings are compiled into an image.
-  case $key in
+  case $1 in
     APP_SENTRY_DSN) compose build caddy ;;
     LEGAL_* | GRIEVANCE_* | PRIVACY_EMAIL | SUPPORT_EMAIL)
       if publishes_legal_texts; then compose build web; fi
@@ -270,5 +270,66 @@ cmd_config() {
   esac
   compose_up
   apply_app_config
-  say "$key saved. Check with: mila doctor"
+}
+
+run_config_apply() { "$MILA_DEPLOY/mila" config-apply "$1"; }
+
+# Changes one answer or vendor key without a secret showing on screen or in the
+# shell history, then restarts what uses it.
+cmd_config() {
+  local key value old settable
+  { [ "${1:-}" = set ] && [ -n "${2:-}" ]; } || die "usage: mila config set <KEY>"
+  key=$2
+  settable=$(typed_settings)
+  grep -qx -- "$key" <<<"$settable" || die "'$key' can't be set this way (see deploy/env.example)"
+  case $key in
+    MILA_DOMAIN | MILA_API_DOMAIN | MILA_MODE) die "edit $MILA_ENV_FILE, then run: sudo mila setup" ;;
+    SMS_TEST_OTP*) die "use: mila test-login" ;;
+  esac
+  read_setting "$key"
+  value=$CLEANED
+  if [ -z "$value" ]; then
+    case $key in
+      OWNER_EMAIL) die "OWNER_EMAIL can't be empty; nothing was changed" ;;
+      TUNNEL_TOKEN) [ "$(cfg MILA_MODE)" != tunnel ] || die "the tunnel needs its token; nothing was changed" ;;
+      # Clearing one of these goes back to what a new install has.
+      SMS_PROVIDER | MSG91_OTP_VAR | PHOTO_MODERATION | AWS_REGION | SMTP_PORT | SMTP_SENDER_NAME)
+        value=$(default_setting "$key")
+        ;;
+    esac
+  fi
+  if publishes_legal_texts && [ -z "$value" ] && [ "$(cfg LEGAL_BLANKS)" != allow ] &&
+    [[ " ${LEGAL_SETTINGS[*]} " == *" $key "* ]]; then
+    die "the legal pages need $key"
+  fi
+  if [ "$key" = LEGAL_BLANKS ]; then
+    if [ -n "$value" ]; then
+      warn "THE LEGAL PAGES MAY NOW SHOW BLANKS: private testing only, never for real people"
+    else
+      [ -z "$(legal_missing)" ] || die "fill these first: $(legal_missing)"
+    fi
+  fi
+  old=$(cfg "$key")
+  env_set "$key" "$value"
+  case $key in BACKUP_LOCAL | BACKUP_OFFSITE) forget_repository "$value" ;; esac
+  export_derived
+  if ! run_config_apply "$key"; then
+    env_set "$key" "$old"
+    export_derived
+    warn "it did not start with the new value: putting the old one back"
+    run_config_apply "$key" ||
+      die "$key is back to what it was, but Mila still does not start: run sudo mila doctor"
+    die "$key was NOT changed: Mila did not start with the new value. Check it and try again; sudo mila logs shows why."
+  fi
+  if [ -z "$value" ]; then clear_database_setting "$key"; fi
+  case $key in
+    SMTP_HOST | SMTP_PORT) check_mail_server ;;
+  esac
+  if [ -z "$value" ]; then
+    say "$key cleared. Check with: mila doctor"
+  elif is_secret "$key" || [ "$key" = FCM_SERVICE_ACCOUNT ]; then
+    say "$key saved. Check with: mila doctor"
+  else
+    say "$key saved as '$value'. Check with: mila doctor"
+  fi
 }

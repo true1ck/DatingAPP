@@ -166,7 +166,8 @@ try {
   const capped = await call("/auth/v1/otp", { body: { phone: newPhone() } });
   check("and there is a daily limit for everyone", capped.status === 503, capped.body);
   check("which raises an alert", psql(`select count(*) from public.ops_alerts
-    where kind = 'sms_cap_reached' and resolved_at is null`) === "1");
+    where dedupe_key like 'sms_cap:%' and resolved_at is null`) === "1",
+    psql("select kind, dedupe_key from public.ops_alerts where kind like 'sms%'"));
   set("sms_daily_cap", "100000");
   psql("delete from public.ops_alerts where kind like 'sms_cap%'");
 

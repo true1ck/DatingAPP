@@ -9,7 +9,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_ui/material_ui.dart' show Theme;
+import 'package:material_ui/material_ui.dart' show SelectableText, Theme;
 import 'package:mila/app/links.dart';
 import 'package:mila/core/clock.dart';
 import 'package:mila/core/config.dart';
@@ -172,6 +172,8 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
           _sharing = false;
           if (outcome == ShareOutcome.copied) {
             _shareNote = l10n.dateDayShareCopied;
+          } else if (outcome == ShareOutcome.failed) {
+            _shareNote = l10n.dateDayShareNotCopied(value.url);
           }
         });
       case Failed(:final error):
@@ -474,7 +476,8 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
             padding: const EdgeInsets.only(bottom: 10),
             child: Semantics(
               liveRegion: true,
-              child: Text(
+              // Selectable, so that an unshared link can still be taken.
+              child: SelectableText(
                 error != null ? errorText(error, l10n) : note!,
                 style: type.small.copyWith(
                   color: error != null ? colors.danger : colors.ink2,

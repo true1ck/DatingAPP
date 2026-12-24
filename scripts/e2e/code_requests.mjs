@@ -204,7 +204,9 @@ try {
     const [key, value] = pair.split("=");
     setting(key, value);
   }
+  // The alerts raised here would be counted by a later journey.
   psql(`delete from public.sms_sends;
+        delete from public.ops_alerts where kind like 'sms%';
         delete from public.blocked_phones;
         delete from auth.users where phone like '9198%' and not exists (
           select 1 from public.profiles p where p.id = users.id and p.onboarding_state <> 'phone_verified');`);

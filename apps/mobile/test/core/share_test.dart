@@ -33,6 +33,18 @@ void main() {
     expect(copied, isEmpty);
   });
 
+  test('words that can neither be shared nor copied are said to be', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            throw PlatformException(code: 'copy_fail');
+          }
+          return null;
+        });
+    final sharer = SystemSharer((_) => throw Exception('no share sheet'));
+    expect(await sharer.text('Join me'), ShareOutcome.failed);
+  });
+
   test('without a share sheet the words are copied, not mailed', () async {
     ShareParams? sent;
     final sharer = SystemSharer((params) {

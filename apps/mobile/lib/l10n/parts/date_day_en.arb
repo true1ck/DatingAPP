@@ -62,6 +62,14 @@
     }
   },
   "dateDayShareCopied": "Link copied. Paste it to a friend.",
+  "dateDayShareNotCopied": "Couldn't share or copy it here. Copy this link and send it: {url}",
+  "@dateDayShareNotCopied": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
   "dateDayShareOffline": "Sharing needs a connection.",
   "dateDayCheckinAt": "Check-in at {time}",
   "@dateDayCheckinAt": {

@@ -10,6 +10,8 @@ import {
   matchNotice,
   medianScore,
   nameQuery,
+  noPairsWords,
+  sameNotes,
   wantsWords,
   notStarted,
   PAGE_SIZE,
@@ -142,4 +144,21 @@ test("says who someone wants to meet before a note is written", () => {
   );
   assert.equal(wantsWords({ ...wants, age_min: null }), "wants men");
   assert.equal(wantsWords(undefined), "");
+});
+
+test("identical notes are a problem only when they are not written to both", () => {
+  const both = (note: string) => sameNotes({ note_for_a: note, note_for_b: note });
+  // What the engine writes without a model: fit to approve for both.
+  assert.equal(both("You both like a good café."), false);
+  assert.equal(both("You have enough in common to be worth a conversation."), false);
+  assert.equal(both("She loves long walks."), true);
+  assert.equal(sameNotes({ note_for_a: "She hikes.", note_for_b: "He cooks." }), false);
+  assert.equal(sameNotes({ note_for_a: null, note_for_b: null }), false);
+});
+
+test("an empty run says why", () => {
+  assert.match(noPairsWords({ pool_size: 0, pairs_considered: 0 }), /profile is approved/);
+  assert.match(noPairsWords({ pool_size: 1, pairs_considered: 0 }), /takes two/);
+  assert.match(noPairsWords({ pool_size: 2, pairs_considered: 0 }), /None of the 2 members/);
+  assert.match(noPairsWords({ pool_size: 9, pairs_considered: 4 }), /^4 possible pairs/);
 });

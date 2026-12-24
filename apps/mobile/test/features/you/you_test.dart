@@ -385,6 +385,23 @@ void main() {
       expect(find.text('Invite someone'), findsNothing);
     });
 
+    testWidgets('a code that cannot be shared or copied is pointed to', (
+      tester,
+    ) async {
+      final app = TestApp.member();
+      app.sharer.outcome = ShareOutcome.failed;
+      await _open(tester, app, '/you/invites');
+
+      await _tap(tester, find.text('Invite someone'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      expect(find.textContaining("Couldn't share or copy it"), findsOneWidget);
+      // The button is free again.
+      await _tap(tester, find.text('Invite someone'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(app.account.calls.where((c) => c == 'createInvite'), hasLength(2));
+    });
+
     testWidgets('a double tap makes one invite', (tester) async {
       final app = TestApp.member();
       await _open(tester, app, '/you/invites');

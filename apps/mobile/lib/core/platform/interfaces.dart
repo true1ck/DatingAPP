@@ -162,7 +162,8 @@ abstract interface class PhotoEncoder {
   });
 }
 
-enum ShareOutcome { shared, copied, dismissed }
+/// `failed`: neither shared nor copied, so the screen has to show the words.
+enum ShareOutcome { shared, copied, dismissed, failed }
 
 abstract interface class Sharer {
   Future<ShareOutcome> text(String text, {String? subject});

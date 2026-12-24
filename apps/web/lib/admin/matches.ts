@@ -68,6 +68,29 @@ export type SwapCandidate = {
   at_cap: boolean;
 };
 
+/**
+ * Two identical notes matter only when they are about one of the two. The plain
+ * template speaks to both ("You both ...", services/engine/mila_engine/notes.py)
+ * and can be approved as it is.
+ */
+export function sameNotes(pair: Pick<ReviewPair, "note_for_a" | "note_for_b">): boolean {
+  const { note_for_a: a, note_for_b: b } = pair;
+  return !!a && a === b && !/^(You both |You have enough in common )/.test(a);
+}
+
+/** Why a run proposed nobody, from its own counts. */
+export function noPairsWords(run: Pick<MatchRun["run"], "pool_size" | "pairs_considered">): string {
+  const pool = run.pool_size ?? 0;
+  if (pool === 0) {
+    return "Nobody was ready to be matched: members join in once their profile is approved.";
+  }
+  if (pool === 1) return "Only 1 member was ready to be matched, and it takes two.";
+  if (run.pairs_considered === 0) {
+    return `None of the ${pool} members in the pool can be introduced to each other: for every two of them, one is not who the other wants to meet, fails a must-have such as age or distance, or they have been introduced before. Introduce by hand shows what each wants.`;
+  }
+  return `${run.pairs_considered ?? "Some"} possible pairs pass the must-haves, but none scored high enough, or those members already have their introductions for this week.`;
+}
+
 export const PAGE_SIZE = 25;
 export const BULK_APPROVE_SCORE = 0.75;
 

@@ -26,6 +26,7 @@ class InvitesScreen extends ConsumerStatefulWidget {
 class _InvitesScreenState extends ConsumerState<InvitesScreen> {
   bool _making = false;
   bool _copied = false;
+  bool _unsent = false;
   AppError? _error;
 
   Future<void> _share(String code) async {
@@ -38,7 +39,11 @@ class _InvitesScreenState extends ConsumerState<InvitesScreen> {
               ? l10n.youInviteCode(code)
               : l10n.youInviteMessage('$site/i/$code'),
         );
-    if (mounted) setState(() => _copied = outcome == ShareOutcome.copied);
+    if (!mounted) return;
+    setState(() {
+      _copied = outcome == ShareOutcome.copied;
+      _unsent = outcome == ShareOutcome.failed;
+    });
   }
 
   Future<void> _create() async {
@@ -49,6 +54,7 @@ class _InvitesScreenState extends ConsumerState<InvitesScreen> {
     setState(() {
       _making = true;
       _copied = false;
+      _unsent = false;
       _error = null;
     });
     final repository = ref.read(accountRepositoryProvider);
@@ -85,6 +91,7 @@ class _InvitesScreenState extends ConsumerState<InvitesScreen> {
             ),
       children: [
         if (_copied) Note(l10n.youCopied),
+        if (_unsent) Note(l10n.youInviteNotCopied),
         if (_error case final error?) Problem(error),
         Loaded<List<InviteRecord>>(
           value: ref.watch(invitesProvider),

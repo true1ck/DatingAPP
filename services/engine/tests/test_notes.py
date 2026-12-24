@@ -152,3 +152,14 @@ def test_templates_pass_their_own_rules() -> None:
     other.intent, other.answers = "not_sure", {}
     for note in (template_note(one, one), template_note(one, other)):
         assert is_acceptable(note, 140)
+
+
+def test_every_template_speaks_to_both_so_it_can_be_approved_as_it_is() -> None:
+    # Match review takes two identical notes that open this way as fine
+    # (sameNotes in apps/web/lib/admin/matches.ts).
+    one, other = member("a"), member("b")
+    other.intent, other.answers = "not_sure", {}
+    wants_only = member("c")
+    wants_only.answers = {}
+    for reader, met in ((one, one), (one, other), (other, one), (one, wants_only)):
+        assert template_note(reader, met).startswith(("You both ", "You have enough in common "))

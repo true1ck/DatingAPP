@@ -267,6 +267,19 @@ void main() {
     expect(find.text('Share my date'), findsOneWidget);
   });
 
+  testWidgets('a link that cannot be shared or copied is shown', (
+    tester,
+  ) async {
+    final app = _app()..sharer.outcome = ShareOutcome.failed;
+    await _open(tester, app);
+
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('https://site.test/s/token'), findsOneWidget);
+    expect(find.text('Send the link again'), findsOneWidget);
+  });
+
   testWidgets('a link that cannot be made says why', (tester) async {
     final app = _app();
     await _open(tester, app);

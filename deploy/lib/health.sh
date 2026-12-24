@@ -100,11 +100,12 @@ caddy_address() {
   docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$id"
 }
 
-# Status code Caddy gives for a path on the API name, as a member would get it.
+# Status code Caddy gives for a path on a name (the API's, unless another is
+# given), as a member would get it. Fails with curl's own error if it can't.
 proxy_status() {
   local method=$1 path=$2 ip host port url args
   ip=$(caddy_address) || return 1
-  host=$(cfg MILA_API_DOMAIN)
+  host=${3:-$(cfg MILA_API_DOMAIN)}
   case $(cfg MILA_MODE) in
     tunnel) port=$(cfg MILA_HTTP_PORT) url="http://$host:$port$path" args=() ;;
     internal) port=$(cfg MILA_HTTPS_PORT) url="https://$host:$port$path" args=(--cacert "$MILA_DATA/state/test-ca.crt") ;;
@@ -112,6 +113,21 @@ proxy_status() {
   esac
   curl -s -o /dev/null -w '%{http_code}' -m 10 --noproxy '*' --path-as-is \
     --resolve "$host:$port:$ip" -X "$method" "${args[@]}" "$url"
+}
+
+# Whether the proxy serves a name at all; if not, PROXY_WRONG says what to do.
+PROXY_WRONG=''
+proxy_serves() {
+  local host=$1 status=0
+  proxy_status GET / "$host" >/dev/null || status=$?
+  case $status in
+    0) return 0 ;;
+    35 | 51 | 58 | 60)
+      PROXY_WRONG="no certificate for $host: check that its DNS record points to this PC and that ports 80 and 443 reach it (sudo mila logs caddy)"
+      ;;
+    *) PROXY_WRONG="the proxy does not answer for $host: see sudo mila logs caddy" ;;
+  esac
+  return 1
 }
 
 closed_paths_answer_404() {
@@ -265,6 +281,9 @@ doctor_vendors() {
     *) note "identity checks: a live server has no '$provider' provider (members can't finish signing up)" ;;
   esac
   vendor "sign-in email" "no sign-in mail for staff and partners" SMTP_HOST SMTP_ADMIN_EMAIL
+  if [ -n "$(cfg SMTP_HOST)" ] && ! mail_server_answers; then
+    note "sign-in email: nothing answers at $(cfg SMTP_HOST) port $(cfg SMTP_PORT): check SMTP_HOST and SMTP_PORT"
+  fi
   vendor "app email (Resend)" "no receipts and no alert email" RESEND_API_KEY
   if [ -n "$(cfg RESEND_API_KEY)" ] && [ -z "$(cfg EMAIL_FROM)$(cfg SMTP_ADMIN_EMAIL)" ]; then
     note "app email (Resend): no sender address: set EMAIL_FROM"
@@ -290,7 +309,12 @@ check_release() {
   if [ -z "${1:-}" ] || [ -z "$(cfg MILA_EXTRA_COMPOSE)" ]; then
     check "functions run as production, with no stand-ins" "remove MILA_EXTRA_COMPOSE and run mila up" production_functions
   fi
-  check "the proxy refuses everything it should" "see deploy/caddy/Caddyfile" closed_paths_answer_404
+  # A missing certificate is not the Caddyfile's doing, so it is said apart.
+  if proxy_serves "$(cfg MILA_API_DOMAIN)"; then
+    check "the proxy refuses everything it should" "see deploy/caddy/Caddyfile" closed_paths_answer_404
+  else
+    fail "$PROXY_WRONG"
+  fi
   if [ -n "$(container_of db)" ]; then
     compare_migrations
     check "database migrations are up to date" "run: mila migrate" \
@@ -332,6 +356,51 @@ doctor_database_calls() {
   fi
 }
 
+# Values typed by hand that a service could not use.
+doctor_settings() {
+  local key saved how
+  while read -r key; do
+    saved=$(cfg "$key")
+    case $key in FCM_SERVICE_ACCOUNT | SMS_TEST_OTP*) continue ;; esac
+    [ -n "$saved" ] || continue
+    how="sudo mila config set $key"
+    case $key in MILA_DOMAIN | MILA_API_DOMAIN | MILA_MODE) how="edit $MILA_ENV_FILE, then sudo mila setup" ;; esac
+    if ! clean_setting "$key" "$saved"; then
+      fail "$key can't be used: $WRONG ($how)"
+    elif [ "$CLEANED" != "$saved" ]; then
+      is_secret "$key" || how+=", and type $CLEANED"
+      fail "$key is not written the way it is used: $how"
+    fi
+  done <<<"$(typed_settings)"
+}
+
+doctor_cities() {
+  local open broken
+  open=$(sql_value "select count(*) from public.cities where is_open") || return 0
+  broken=$(sql_value "select string_agg(name, ', ' order by name) from public.cities
+    where weekly_matching_open and not is_open")
+  if [ -n "$broken" ]; then
+    fail "weekly introductions are on for a city that is not open ($broken), so nobody can join there: on the staff site, /admin/config, Change the city, tick Open to members"
+  elif [ "$open" = 0 ]; then
+    note "no city is open, so everyone waits: on the staff site, /admin/config, Change the city, tick Open to members"
+  else
+    pass "a city is open"
+  fi
+}
+
+doctor_backup_folders() {
+  local key repo
+  for key in BACKUP_LOCAL BACKUP_OFFSITE; do
+    repo=$(cfg "$key")
+    [[ -n $repo && $repo != s3:* ]] || continue
+    if knows_repository "$repo" && [ ! -f "$repo/config" ]; then
+      fail "the backups in $repo ($key) are not there: is its disk or share plugged in and mounted?"
+    elif [ "$key" = BACKUP_OFFSITE ] && ! internal_mode && [ -d "$repo" ] && same_disk "$repo"; then
+      fail "BACKUP_OFFSITE ($repo) is on this PC's own disk, so it is lost with it: use another disk or a network share"
+    fi
+  done
+}
+
 cmd_doctor() {
   local last failed_jobs free send_alert=
   DOCTOR_FAILED=0
@@ -343,8 +412,11 @@ cmd_doctor() {
   if [ "${1:-}" = --alert ]; then send_alert=1; fi
 
   check_release
+  # The website's own name needs its certificate too.
+  if [ "$(cfg MILA_MODE)" != tunnel ] && ! proxy_serves "$(cfg MILA_DOMAIN)"; then fail "$PROXY_WRONG"; fi
   check "the settings file is private" "chmod 600 $MILA_ENV_FILE" \
     test "$(stat -c %a "$MILA_ENV_FILE")" = 600
+  doctor_settings
 
   if [ -n "$(container_of db)" ]; then
     failed_jobs=$(sql_value "select count(*) from cron.job_run_details
@@ -359,6 +431,7 @@ cmd_doctor() {
       pass "scheduled jobs are running"
     fi
     doctor_database_calls
+    doctor_cities
     if [ "$(cfg HOOK_BEFORE_USER_CREATED)" != true ]; then
       note "anyone can create an email account through the API: the sign-up check arrives with a later migration"
     fi
@@ -375,6 +448,7 @@ cmd_doctor() {
   else
     fail "no recent backup: run mila backup and check the timers"
   fi
+  doctor_backup_folders
   if [ "$(age_of "$MILA_DATA/state/last-drill")" -gt 1209600 ]; then
     note "no restore drill in two weeks: run mila restore drill"
   else

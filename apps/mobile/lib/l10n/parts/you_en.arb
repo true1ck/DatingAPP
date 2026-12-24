@@ -157,6 +157,7 @@
   "youInviteExpired": "Expired",
   "youSend": "Send",
   "youCopied": "Copied. Paste it to a friend.",
+  "youInviteNotCopied": "Couldn't share or copy it here. Your invite is below: press Send next to it, or give your friend its code.",
   "youReceiptsEmpty": "No payments yet.",
   "youReceipt": "Receipt",
   "youTaxInvoice": "Tax invoice",
