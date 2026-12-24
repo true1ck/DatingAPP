@@ -87,6 +87,12 @@ begin
     when p_key = 'safety_phone' then
       return case when v_nil or public.json_text(v, '^\+?[0-9]{3,15}$') then null
                   else 'A phone number, or nothing.' end;
+    when p_key = 'legal_entity_name' then
+      return case when jsonb_typeof(v) = 'string' and char_length(v #>> '{}') <= 160 then null
+                  else 'Up to 160 characters, or empty.' end;
+    when p_key = 'legal_entity_address' then
+      return case when jsonb_typeof(v) = 'string' and char_length(v #>> '{}') <= 400 then null
+                  else 'Up to 400 characters, or empty.' end;
     when p_key = 'gstin' then
       return case when public.json_text(v,
                     '^([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z])?$')
