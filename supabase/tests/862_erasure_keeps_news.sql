@@ -1,5 +1,6 @@
--- Closing or erasing an account keeps what the other person still has to hear,
--- without the erased member's name; what would open nothing goes.
+-- Closing or erasing an account, or blocking someone, keeps what the other person
+-- still has to hear; after an erasure without the erased member's name. What
+-- would open nothing goes.
 begin;
 select no_plan();
 
@@ -101,6 +102,34 @@ select is((select count(*)::int from public.notifications
       and payload ->> 'about' not like 'no_show_penalty:%'), 0,
   'the text left is the one about his own news');
 select is(pg_temp.naming('kiran', 'Test8623'), 0, 'without her name');
+
+---------------------------------------------------------------------------
+-- Blocked or reported: what is on its way to either still arrives
+---------------------------------------------------------------------------
+select set_config('t.' || x.name, tests.create_member(x.phone, 'active', x.gender)::text, true)
+from (values ('nina', '919800008625', 'woman'::public.gender), ('om', '919800008626', 'man'),
+  ('tara', '919800008627', 'woman'), ('dev', '919800008628', 'man')) as x(name, phone, gender);
+select pg_temp.pair('nina', 'om');
+select pg_temp.pair('tara', 'dev');
+-- Each calls the date off herself; the refund's notice to him waits to go.
+select public.cancel_booking(pg_temp.t('om_date'), 'member', pg_temp.t('nina'));
+select public.cancel_booking(pg_temp.t('dev_date'), 'member', pg_temp.t('tara'));
+select is(pg_temp.told(w), 'date_cancelled, payment_refunded', w || ' has his news waiting')
+from unnest(array['om', 'dev']) w;
+
+create function pg_temp.does(p_who text, p_sql text) returns void language plpgsql as $$
+begin
+  perform tests.authenticate(pg_temp.t(p_who));
+  execute p_sql;
+  perform tests.as_postgres();
+end $$;
+select pg_temp.does('om', format('select public.block_user(%L)', pg_temp.t('nina')));
+select pg_temp.does('dev', format(
+  'select public.report_user(%L, ''profile'', %L, ''harassment'', null)',
+  pg_temp.t('tara'), pg_temp.t('tara')));
+select is(pg_temp.told(w), 'date_cancelled, payment_refunded',
+  w || ' still hears of the refund after ' || how)
+from (values ('om', 'blocking'), ('dev', 'reporting')) as x(w, how);
 
 select ok(not has_function_privilege(r, 'public.notice_outlives(text,jsonb)', 'execute'),
   r || ' may not ask')
