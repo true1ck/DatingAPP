@@ -97,14 +97,13 @@ final class UrlHostedPage implements HostedPage {
   const new();
 
   @override
-  Future<bool> open(Uri uri) => launchUrl(
+  Future<bool> open(Uri uri, {bool beside = false}) => launchUrl(
     uri,
     // An in-app browser shows web pages only; a mail link needs the mail app.
     mode: kIsWeb || uri.isScheme('mailto')
         ? LaunchMode.platformDefault
         : LaunchMode.inAppBrowserView,
-    // In a browser stay in this tab; the page returns to the app itself.
-    webOnlyWindowName: '_self',
+    webOnlyWindowName: beside ? '_blank' : '_self',
   );
 }
 

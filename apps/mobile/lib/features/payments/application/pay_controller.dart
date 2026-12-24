@@ -35,6 +35,9 @@ enum PayPhase {
   /// The checkout said it did not go through.
   failed,
 
+  /// The payment page could not be opened.
+  unopened,
+
   /// The held time ran out.
   released,
 }
@@ -105,6 +108,8 @@ class PayController extends Notifier<PayState> {
     // A finished checkout is checked even if the member stopped waiting.
     if (result.outcome == CheckoutOutcome.finished) {
       await _confirm(order);
+    } else if (result.outcome == CheckoutOutcome.unavailable) {
+      if (attempt == _attempt) state = const PayState(PayPhase.unopened);
     } else if (attempt == _attempt) {
       final failed = result.outcome == CheckoutOutcome.failed;
       if (failed) _track(AnalyticsEvent.paymentFailed, order);

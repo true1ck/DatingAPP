@@ -69,37 +69,41 @@ class _ComposerState extends State<Composer> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Focus(
-                canRequestFocus: false,
-                skipTraversal: true,
-                onKeyEvent: _onKey,
-                child: MilaField(
-                  controller: _text,
-                  hintText: l10n.chatHint,
-                  maxLines: 4,
+        // Send belongs to the field: without this, a browser counts it as a
+        // tap elsewhere and puts the keyboard away after every message.
+        TextFieldTapRegion(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onKeyEvent: _onKey,
+                  child: MilaField(
+                    controller: _text,
+                    hintText: l10n.chatHint,
+                    maxLines: 4,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            IconButton(
-              tooltip: l10n.chatSend,
-              onPressed: _canSend ? _send : null,
-              style: IconButton.styleFrom(
-                backgroundColor: colors.ink,
-                disabledBackgroundColor: colors.soft,
-                minimumSize: const Size.square(MilaSizes.touch),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: l10n.chatSend,
+                onPressed: _canSend ? _send : null,
+                style: IconButton.styleFrom(
+                  backgroundColor: colors.ink,
+                  disabledBackgroundColor: colors.soft,
+                  minimumSize: const Size.square(MilaSizes.touch),
+                ),
+                icon: MilaIcon(
+                  MilaIcons.arrowUp,
+                  size: 22,
+                  color: _canSend ? colors.paper : colors.ink2,
+                ),
               ),
-              icon: MilaIcon(
-                MilaIcons.arrowUp,
-                size: 22,
-                color: _canSend ? colors.paper : colors.ink2,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
         // Only near the limit; pasted text is never cut off.
         if (length > chatMaxLength - 100)

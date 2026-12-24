@@ -13,11 +13,15 @@ class WelcomeScreen extends StatelessWidget {
   const new({super.key});
 
   @override
-  Widget build(BuildContext context) => const PhotoScaffold(
-    photo: WelcomeArt(),
-    header: _Wordmark(),
-    child: _Ways(),
-  );
+  Widget build(BuildContext context) {
+    // Asked here: inside the picture only the picture's own half is known.
+    final window = MilaWindow.of(context);
+    return PhotoScaffold(
+      photo: WelcomeArt(underWords: !window.sideBySide && !window.tabletop),
+      header: const _Wordmark(),
+      child: const _Ways(),
+    );
+  }
 }
 
 class _Wordmark extends StatelessWidget {
@@ -57,9 +61,12 @@ class _Ways extends ConsumerWidget {
       open.isEmpty ? [for (final city in cities) city.name] : open,
     );
 
-    // A fresh start: nothing agreed or typed on an earlier try carries over.
+    // A fresh start: nothing agreed or typed on an earlier try carries over,
+    // except that someone who turns out to be new keeps the invite they gave.
     void enter(String path) {
-      ref.read(pendingSignupProvider.notifier).clear();
+      ref
+          .read(pendingSignupProvider.notifier)
+          .clear(keepCode: path == Paths.phone);
       context.go(path);
     }
 

@@ -127,7 +127,7 @@ class _IntroProfileScreenState extends ConsumerState<IntroProfileScreen> {
     _last = profile;
 
     final name = profile.person.firstName;
-    final open = intro.status == IntroStatus.open && !data.suspended;
+    final open = intro.status == IntroStatus.open && !data.onHold;
     void report() => context.push(
       Paths.report(
         context: ContextType.intro,
@@ -162,7 +162,7 @@ class _IntroProfileScreenState extends ConsumerState<IntroProfileScreen> {
               ).toString(),
             )
           : null,
-      footer: _footer(l10n, intro, name, open),
+      footer: _footer(l10n, intro, name, open, _dateOf(intro)),
       onBack: _back,
       backLabel: l10n.introsBack,
       onMore: report,
@@ -170,6 +170,13 @@ class _IntroProfileScreenState extends ConsumerState<IntroProfileScreen> {
       onReport: report,
       reportLabel: l10n.introsReport(name),
     );
+  }
+
+  /// The date of a mutual one, once read.
+  DateCard? _dateOf(Intro intro) {
+    if (intro.status != IntroStatus.mutual) return null;
+    final dates = ref.watch(introDatesProvider).value;
+    return dates?[intro.introId];
   }
 
   String? _theirYes(AppLocalizations l10n, Intro intro) {
@@ -189,11 +196,20 @@ class _IntroProfileScreenState extends ConsumerState<IntroProfileScreen> {
     ].join('\n');
   }
 
-  Widget? _footer(AppLocalizations l10n, Intro intro, String name, bool open) {
+  Widget? _footer(
+    AppLocalizations l10n,
+    Intro intro,
+    String name,
+    bool open,
+    DateCard? date,
+  ) {
     if (open) {
       return ProfileActionBar(
         passLabel: l10n.introsPass,
-        yesLabel: l10n.introsYesTo(name),
+        yesLabel: switch (buttonName(name)) {
+          final short? => l10n.introsYesTo(short),
+          null => l10n.introsSayYes,
+        },
         onPass: () => context.push(Paths.introPass(intro.introId)),
         onYes: () => context.push(Paths.introYes(intro.introId)),
       );
@@ -201,10 +217,10 @@ class _IntroProfileScreenState extends ConsumerState<IntroProfileScreen> {
     return switch (intro.status) {
       IntroStatus.waiting => _Standing(text: l10n.introsStatusWaiting),
       IntroStatus.mutual => _Standing(
-        text: l10n.introsStatusMutual,
+        text: matchLine(date, l10n),
         action: MilaButton(
-          label: l10n.introsPickTime,
-          onPressed: () => context.go(Paths.book(intro.introId)),
+          label: matchAction(date, l10n),
+          onPressed: () => context.go(matchPath(intro.introId, date)),
         ),
       ),
       IntroStatus.closed => _Standing(

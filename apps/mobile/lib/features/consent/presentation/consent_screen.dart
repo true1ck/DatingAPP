@@ -28,6 +28,15 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
   bool _busy = false;
   Object? _error;
 
+  /// The switch nothing can go on without, which starts below the fold.
+  final GlobalKey _core = GlobalKey();
+
+  void _showCore() => Scrollable.ensureVisible(
+    _core.currentContext!,
+    alignment: 0.5,
+    duration: MilaMotion.of(context, MilaMotion.sheet),
+  );
+
   @override
   void initState() {
     super.initState();
@@ -77,6 +86,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
           .read(consentRepositoryProvider)
           .accept(noticeVersion: version, purposes: {..._chosen});
       ref.read(signupErrorProvider.notifier).report(null);
+      await ref.read(sessionProvider.notifier).redeemPendingCode();
       if (mounted) await goToNextStep(context, ref);
     } on AppError catch (error) {
       if (error.code == 'notice_outdated') {
@@ -177,6 +187,16 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                   ),
                 ),
               ),
+            // A greyed button alone does not say what it is waiting for.
+            if (!_chosen.contains(ConsentPurpose.coreService))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: MilaButton(
+                  label: l10n.consentNeedsCore,
+                  variant: MilaButtonVariant.text,
+                  onPressed: _showCore,
+                ),
+              ),
             MilaButton(
               label: l10n.consentAgree,
               loading: _busy,
@@ -204,6 +224,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
             ),
             const SizedBox(height: 16),
             SwitchRow(
+              key: _core,
               title: l10n.consentCoreTitle,
               subtitle: l10n.consentCoreBody,
               value: _chosen.contains(ConsentPurpose.coreService),

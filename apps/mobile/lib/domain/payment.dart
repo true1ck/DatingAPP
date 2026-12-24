@@ -1,7 +1,7 @@
 import 'package:mila/domain/date.dart';
 import 'package:mila/domain/json.dart';
 
-export 'package:mila/domain/date.dart' show PaymentStatus, RefundStatus;
+export 'package:mila/domain/date.dart' show PaymentStatus, RefundStatus, Venue;
 
 /// `payments-create-order`, passed to the payment sheet as it is.
 final class PaymentOrder {
@@ -79,4 +79,63 @@ final class PaymentRecord {
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<RefundRecord> refunds;
+}
+
+/// One payment written out, as `get_receipt` answers.
+final class Receipt {
+  new fromJson(Json json)
+    : paymentId = json['payment_id']! as String,
+      number = json['receipt_number']! as String,
+      taxInvoice = json['tax_invoice'] == true,
+      paidAt = asTime(json['paid_at']),
+      amountPaise = asInt(json['amount_paise']),
+      method = json['method'] as String?,
+      reference = json['reference'] as String?,
+      purpose = json['purpose'] as String? ?? '',
+      startsAt = asTimeOrNull(json['starts_at']),
+      venue = json['venue'] == null
+          ? null
+          : Venue.fromJson(asJson(json['venue'])),
+      eventTitle = json['event_title'] as String?,
+      sellerName = asJsonOrNull(json['seller'])?['name'] as String? ?? '',
+      sellerAddress = asJsonOrNull(json['seller'])?['address'] as String? ?? '',
+      gstin = asJsonOrNull(json['seller'])?['gstin'] as String? ?? '',
+      gstRateBps = asIntOrNull(json['gst_rate_bps']),
+      taxablePaise = asIntOrNull(json['taxable_paise']),
+      gstPaise = asIntOrNull(json['gst_paise']),
+      refunds = asList(
+        json['refunds'],
+        (refund) => (
+          amountPaise: asInt(refund['amount_paise']),
+          status: wire(
+            RefundStatus.values,
+            refund['status'],
+            RefundStatus.unknown,
+          ),
+          at: asTime(refund['at']),
+        ),
+      );
+
+  final String paymentId;
+  final String number;
+  final bool taxInvoice;
+  final DateTime paidAt;
+  final int amountPaise;
+
+  /// Razorpay's word, such as `upi`.
+  final String? method;
+  final String? reference;
+  final String purpose;
+
+  /// The time and café paid for.
+  final DateTime? startsAt;
+  final Venue? venue;
+  final String? eventTitle;
+  final String sellerName;
+  final String sellerAddress;
+  final String gstin;
+  final int? gstRateBps;
+  final int? taxablePaise;
+  final int? gstPaise;
+  final List<({int amountPaise, RefundStatus status, DateTime at})> refunds;
 }

@@ -361,13 +361,19 @@ final class FakeDatesRepository extends Faked implements DatesRepository {
     }),
   );
 
+  /// Like the live channel, it says "connected" as soon as it is listened to.
   @override
-  Stream<void> changes() => changed.stream;
+  Stream<void> changes() => Stream.multi((listener) {
+    listener.add(null);
+    final heard = changed.stream.listen(listener.add);
+    listener.onCancel = heard.cancel;
+  });
 }
 
 final class FakePaymentsRepository extends Faked implements PaymentsRepository {
   PaymentOrder? order;
   List<PaymentRecord> records = [];
+  Receipt? written;
 
   @override
   Future<PaymentOrder> createOrder(
@@ -377,6 +383,10 @@ final class FakePaymentsRepository extends Faked implements PaymentsRepository {
 
   @override
   Future<List<PaymentRecord>> history() => answer('history', () => records);
+
+  @override
+  Future<Receipt> receipt(String paymentId) =>
+      answer('receipt $paymentId', () => need(written, 'receipt'));
 }
 
 final class FakeChatRepository extends Faked implements ChatRepository {
@@ -602,6 +612,27 @@ final class FakeAccountRepository extends Faked implements AccountRepository {
   @override
   Future<String> contactSupport(SupportTopic topic, String message) =>
       answer('contactSupport ${topic.wire}', () => 'S-0001');
+
+  /// The JSON of the threads, so a reply can be added to one.
+  List<Map<String, Object?>> threads = [];
+
+  @override
+  Future<List<SupportThread>> supportThreads() => answer(
+    'supportThreads',
+    () => [for (final thread in threads) SupportThread.fromJson(thread)],
+  );
+
+  @override
+  Future<SupportThread> replySupport(String reference, String body) =>
+      answer('replySupport $reference $body', () {
+        final thread = threads.firstWhere((t) => t['reference'] == reference);
+        thread['status'] = 'open';
+        thread['messages'] = [
+          ...thread['messages']! as List<Object?>,
+          {'from': 'you', 'body': body, 'at': '2026-12-23T09:00:00+00:00'},
+        ];
+        return SupportThread.fromJson(thread);
+      });
 }
 
 final class FakeDeviceRepository extends Faked implements DeviceRepository {

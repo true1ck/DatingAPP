@@ -15,6 +15,44 @@ enum MessageTip implements Wire {
   final String wire;
 }
 
+/// What the safety words under a flagged message should be about, worst first.
+/// The server says only that it was flagged, so its words are read here.
+enum TipKind {
+  money,
+  link,
+  elsewhere,
+  number;
+
+  static final _money = RegExp(
+    r'₹|\brs\.? ?\d|\b(inr|rupees?|paise|paisa|money|loan|cash|funds|upi|g ?pay|'
+    'google ?pay|phone ?pe|paytm|bank|account|ifsc|neft|imps|rtgs|wallet|otp|'
+    r'crypto|bitcoin|btc|usdt|forex|trading|invest\w*|gift ?cards?|qr)\b|'
+    // A UPI id: like an e-mail address with no dot after the at.
+    r'[a-z0-9._-]{2,}@[a-z]{2,}(?![a-z0-9]|\.[a-z])',
+    caseSensitive: false,
+  );
+  static final _app = RegExp(
+    r'@[a-z0-9-]+\.[a-z]{2,}|'
+    r'\b(whats ?app|watsapp|telegram|insta\w*|snapchat|signal|e-?mail)\b',
+    caseSensitive: false,
+  );
+  static final _link = RegExp(
+    r'https?:|\bwww\.|\b[a-z0-9-]{2,}\.'
+    r'(com|net|org|io|xyz|link|top|online|shop|site|info|app|gg|ly|in|me|co)\b',
+    caseSensitive: false,
+  );
+  static final _number = RegExp(r'(\d[\s().-]*){8,}');
+
+  /// Money when nothing tells it apart: the warning that matters most.
+  static TipKind of(String body) {
+    if (_money.hasMatch(body)) return money;
+    if (_app.hasMatch(body)) return elsewhere;
+    if (_link.hasMatch(body)) return link;
+    if (_number.hasMatch(body)) return number;
+    return money;
+  }
+}
+
 /// There is deliberately no "delivered" state: it would show a held message.
 final class Message {
   new fromJson(Json json)

@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -97,6 +99,38 @@ void main() {
     expect(t.chat.calls, contains('send With the keyboard'));
   });
 
+  // In a browser a button pressed through the accessibility tree counts as a
+  // tap outside a field, unless the button belongs to it.
+  testWidgets('Send leaves the field focused, so the keyboard stays', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final t = app();
+    await open(tester, t);
+    await tester.enterText(find.byType(TextField), 'On my way');
+    await tester.pump();
+    // The way the engine delivers it; `tester.semantics` goes around the
+    // listeners that tap regions use.
+    tester.platformDispatcher.onSemanticsActionEvent!(
+      SemanticsActionEvent(
+        type: SemanticsAction.tap,
+        viewId: tester.view.viewId,
+        nodeId: find.semantics
+            .byPredicate((node) => node.tooltip == 'Send')
+            .evaluate()
+            .single
+            .id,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(sends(t), 1);
+    expect(
+      tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+      isTrue,
+    );
+    semantics.dispose();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('waits for a connection and then sends', (tester) async {
     final t = app();
     await open(tester, t);
@@ -180,6 +214,51 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('Never send money or codes'), findsOneWidget);
+  });
+
+  testWidgets('warns once for a run of flagged messages, about the worst', (
+    tester,
+  ) async {
+    Message flagged(String id, String body, int minute) => theirs(
+      id,
+      body,
+      '2026-12-23T08:$minute:00+00:00',
+      tip: 'never_send_money',
+    );
+    final t = app(
+      stored: [
+        flagged('a', 'My number is 98200 00101', 10),
+        mine('b', 'Thanks', '2026-12-23T08:11:00+00:00'),
+        flagged('c', 'The menu: www.cafe.in/menu', 12),
+        mine('d', 'Looks good', '2026-12-23T08:13:00+00:00'),
+        flagged('e', 'Call 98200 00101', 14),
+        flagged('f', 'Or gpay me 500 rupees', 15),
+        flagged('g', 'At www.pay-here.in', 16),
+      ],
+    );
+    await open(tester, t, on: Devices.tabletPortrait);
+    // One each: the number, the link, and money for the last three together.
+    final number = find.textContaining('Sharing numbers is up to you');
+    final link = find.textContaining('Take care with links');
+    final money = find.textContaining('Never send money or codes to someone');
+    for (final one in [number, link, money]) {
+      expect(one, findsOneWidget);
+    }
+    expect(find.text('Report'), findsNWidgets(3));
+
+    await tester.tap(find.text('Report').last);
+    await tester.pumpAndSettle();
+    expect(t.router.state.uri.path, '/report');
+  });
+
+  test('reads what a flagged message was about', () {
+    expect(TipKind.of('call me on 98200-00101'), TipKind.number);
+    expect(TipKind.of('see bit.ly/abc'), TipKind.link);
+    expect(TipKind.of('add me on WhatsApp'), TipKind.elsewhere);
+    expect(TipKind.of('asha@example.com'), TipKind.elsewhere);
+    expect(TipKind.of('asha@okaxis'), TipKind.money);
+    expect(TipKind.of('send ₹500 to 9820000101'), TipKind.money);
+    expect(TipKind.of('nine eight two, call'), TipKind.money);
   });
 
   testWidgets('catches up when the live channel comes back', (tester) async {

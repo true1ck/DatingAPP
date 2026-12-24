@@ -206,6 +206,20 @@ try {
   await press(his, "Send");
   await expectText(hers, "his answer reaches her live", /get there early/);
 
+  // Sent by the button, then again without touching the field, several times:
+  // the words have to reach the server every time.
+  for (const round of [1, 2, 3]) {
+    const bodies = [`By the button, ${round}.`, `Straight after, ${round}.`];
+    await write(his, bodies[0]);
+    await press(his, "Send");
+    await sleep(500);
+    await his.keyboard.type(bodies[1], { delay: 8 });
+    await press(his, "Send");
+    const stored = () =>
+      psql(`select count(*) from public.messages where body in ('${bodies.join("', '")}')`);
+    check(`sent by the button twice, round ${round}`, await until(() => stored() === "2", 20), stored());
+  }
+
   // Offline: kept, then sent once.
   await hers.context().setOffline(true);
   await write(hers, "Lost signal in the metro.");

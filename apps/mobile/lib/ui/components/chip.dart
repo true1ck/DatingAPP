@@ -13,11 +13,16 @@ class MilaChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onSelected,
+    this.exclusive = false,
     super.key,
   });
 
   final String label;
   final bool selected;
+
+  /// One of a set of which only one can be chosen, read as a radio button
+  /// rather than a checkbox.
+  final bool exclusive;
 
   /// Null disables the chip.
   final ValueChanged<bool>? onSelected;
@@ -30,8 +35,8 @@ class MilaChip extends StatelessWidget {
     return PressScale(
       enabled: enabled,
       child: Semantics(
-        button: true,
-        selected: selected,
+        checked: selected,
+        inMutuallyExclusiveGroup: exclusive,
         enabled: enabled,
         child: Material(
           type: MaterialType.transparency,

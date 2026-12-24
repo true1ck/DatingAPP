@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:mila/ui/components/icons.dart';
+import 'package:mila/ui/components/pressable.dart';
 import 'package:mila/ui/tokens/context.dart';
 import 'package:mila/ui/tokens/motion.dart';
 import 'package:mila/ui/tokens/type.dart';
@@ -127,12 +128,15 @@ class _InitialTile extends StatelessWidget {
     );
     final retry = onRetry;
     if (retry != null) {
-      tile = Semantics(
-        button: true,
-        label: [?semanticLabel, ?retryLabel].join(', '),
-        onTap: retry,
-        excludeSemantics: true,
-        child: GestureDetector(onTap: retry, child: tile),
+      tile = MergeSemantics(
+        child: Semantics(
+          button: true,
+          label: [?semanticLabel, ?retryLabel].join(', '),
+          child: Pressable(
+            onTap: retry,
+            child: ExcludeSemantics(child: tile),
+          ),
+        ),
       );
     } else if (semanticLabel != null) {
       tile = Semantics(

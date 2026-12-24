@@ -129,6 +129,14 @@ void main() {
         find.textContaining('between 10:00 AM and 8:00 PM'),
         findsOneWidget,
       );
+      // How long, who is calling, and what to do at a bad moment.
+      for (final said in [
+        'usually within a day',
+        "says they're from Mila",
+        "we'll try again",
+      ]) {
+        expect(find.textContaining(said), findsOneWidget);
+      }
       final before = _count(app, 'status');
       await tapOn(tester, find.text('Check again'));
       expect(_count(app, 'status'), greaterThan(before));

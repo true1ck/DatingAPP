@@ -7,7 +7,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mila/core/analytics.dart';
 import 'package:mila/core/cache.dart';
+import 'package:mila/core/clock.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/kept.dart';
 import 'package:mila/core/logger.dart';
 import 'package:mila/core/notifications.dart';
 import 'package:mila/core/photo_urls.dart';
@@ -71,24 +73,64 @@ final pendingSignupProvider =
     );
 
 class PendingSignupNotifier extends Notifier<PendingSignup> {
+  /// Long enough to read the terms and the text message, and no longer: the
+  /// next person on the same phone starts afresh.
+  static const _keptFor = Duration(minutes: 30);
+
   @override
-  PendingSignup build() => const PendingSignup();
+  PendingSignup build() {
+    final kept = keptEntry(
+      ref.read(keptProvider),
+      pendingSignupKey,
+      now: ref.read(clockProvider)(),
+      keep: _keptFor,
+    );
+    if (kept == null) return const PendingSignup();
+    return PendingSignup(
+      noticeVersion: kept['notice'] as String?,
+      purposes: {
+        for (final name in asStrings(kept['purposes']))
+          ?wireOrNull(ConsentPurpose.values, name),
+      },
+      code: kept['code'] as String?,
+    );
+  }
 
-  void agree(String noticeVersion, Set<ConsentPurpose> purposes) =>
-      state = PendingSignup(
-        noticeVersion: noticeVersion,
-        purposes: purposes,
-        code: state.code,
-      );
+  void agree(String noticeVersion, Set<ConsentPurpose> purposes) => _set(
+    PendingSignup(
+      noticeVersion: noticeVersion,
+      purposes: purposes,
+      code: state.code,
+    ),
+  );
 
-  void code(String? code) => state = PendingSignup(
-    noticeVersion: state.noticeVersion,
-    purposes: state.purposes,
-    code: code,
+  void code(String? code) => _set(
+    PendingSignup(
+      noticeVersion: state.noticeVersion,
+      purposes: state.purposes,
+      code: code,
+    ),
   );
 
   void clear({bool keepCode = false}) =>
-      state = PendingSignup(code: keepCode ? state.code : null);
+      _set(PendingSignup(code: keepCode ? state.code : null));
+
+  void _set(PendingSignup next) {
+    state = next;
+    final empty = next.noticeVersion == null && next.code == null;
+    keep(
+      ref.read(secureStoreProvider),
+      pendingSignupKey,
+      empty
+          ? null
+          : {
+              'notice': next.noticeVersion,
+              'purposes': [for (final purpose in next.purposes) purpose.wire],
+              'code': next.code,
+            },
+      now: ref.read(clockProvider)(),
+    );
+  }
 }
 
 /// Why the consent or code from before sign-in could not be recorded, for the
@@ -211,6 +253,13 @@ class SessionNotifier extends Notifier<Session> {
       // The app works without its memory.
       logError('onboarding cache', error);
     }
+    // The code was used: there is nothing left to come back to.
+    keep(
+      ref.read(secureStoreProvider),
+      sentCodeKey,
+      null,
+      now: ref.read(clockProvider)(),
+    );
     await _applyPendingSignup();
     try {
       await _read(userId);
@@ -221,28 +270,45 @@ class SessionNotifier extends Notifier<Session> {
     }
   }
 
+  /// Records what was agreed and typed before signing in. A code entered by
+  /// someone who has not agreed yet waits for [redeemPendingCode].
   Future<void> _applyPendingSignup() async {
     final pending = ref.read(pendingSignupProvider);
     final version = pending.noticeVersion;
-    final code = pending.code;
-    if (version == null && code == null) return;
+    if (version == null) {
+      await redeemPendingCode();
+      return;
+    }
     try {
-      if (version != null) {
-        await ref
-            .read(consentRepositoryProvider)
-            .accept(noticeVersion: version, purposes: pending.purposes);
-      }
-      if (code != null) {
-        await ref.read(joinRepositoryProvider).redeemCode(code);
-      }
-      ref.read(signupErrorProvider.notifier).report(null);
-      ref.read(pendingSignupProvider.notifier).clear();
+      await ref
+          .read(consentRepositoryProvider)
+          .accept(noticeVersion: version, purposes: pending.purposes);
     } on AppError catch (error) {
       // `next_route` brings the member back to whatever is still missing.
       ref.read(signupErrorProvider.notifier).report(error);
       ref
           .read(pendingSignupProvider.notifier)
           .clear(keepCode: error is NetworkError);
+      return;
+    }
+    ref.read(pendingSignupProvider.notifier).clear(keepCode: true);
+    await redeemPendingCode();
+  }
+
+  /// Also after agreeing on a later screen.
+  Future<void> redeemPendingCode() async {
+    final code = ref.read(pendingSignupProvider).code;
+    if (code == null) return;
+    try {
+      await ref.read(joinRepositoryProvider).redeemCode(code);
+      ref.read(signupErrorProvider.notifier).report(null);
+      ref.read(pendingSignupProvider.notifier).clear();
+    } on AppError catch (error) {
+      final waits = error is RuleError && error.code == 'consent_required';
+      if (!waits) ref.read(signupErrorProvider.notifier).report(error);
+      ref
+          .read(pendingSignupProvider.notifier)
+          .clear(keepCode: waits || error is NetworkError);
     }
   }
 

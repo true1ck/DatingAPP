@@ -23,6 +23,9 @@ const onboardingPushKinds = {
   'waitlist_admitted',
 };
 
+/// Told when staff suspend an account or lift that: what is on screen is old.
+const accountPushKinds = {'account_suspended', 'account_restored'};
+
 final deviceRegistrarProvider = Provider<DeviceRegistrar>(
   (ref) => DeviceRegistrar(
     ref.watch(pushProvider),

@@ -16,6 +16,7 @@ import 'package:mila/core/photo_urls.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/domain/chat.dart';
 import 'package:mila/domain/date.dart';
+import 'package:mila/domain/safety.dart';
 import 'package:mila/features/chat/application/chat_controller.dart';
 import 'package:mila/features/chat/application/outbox.dart';
 import 'package:mila/features/chat/presentation/composer.dart';
@@ -151,7 +152,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 dateId: dateId,
                 conversationId: conversation.id,
                 otherId: conversation.other.id,
-                otherName: name,
+                otherName: conversation.other.isBlank ? null : name,
                 dateIsOn:
                     date?.step == DateStep.booked ||
                     date?.step == DateStep.today,
@@ -171,6 +172,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               onRetry: (id) => unawaited(controller.retry(id)),
               openUntil: open ? closesAt : null,
               controller: _scroll,
+              onReport: () => unawaited(
+                context.push(
+                  Paths.report(
+                    context: ContextType.chat,
+                    contextId: conversation.id,
+                    userId: conversation.other.id,
+                  ),
+                  extra: conversation.other.isBlank ? null : name,
+                ),
+              ),
               after: askAgain
                   ? MilaRow(
                       title: l10n.chatMeetAgain(name),

@@ -246,14 +246,12 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
       ReportCategory.other => l10n.reportOther,
     };
 
-    final effect = category != null && _severe.contains(category)
-        ? l10n.reportEffectSevere(who)
-        : _alsoBlock
-        ? l10n.reportEffectBlock(who)
-        : l10n.reportEffectNone;
+    // These end contact whatever is ticked, so there is nothing to tick.
+    final severe = category != null && _severe.contains(category);
 
     return MilaSheet(
       title: l10n.reportHeading(who),
+      closeLabel: l10n.coreClose,
       // The block that goes with a report, and why one did not go, stay beside
       // the button: the list of reasons is longer than most screens.
       primaryAction: Column(
@@ -264,14 +262,21 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
             _Say(errorText(error, l10n), danger: true, live: true)
           else if (!online)
             _Say(l10n.reportOffline, quiet: true),
-          CheckRow(
-            title: l10n.reportAlsoBlock(who),
-            subtitle: effect,
-            checked: _alsoBlock,
-            onChanged: _busy
-                ? null
-                : (value) => setState(() => _alsoBlock = value),
-          ),
+          // Nothing to say until there is a reason, and the reasons need the
+          // room.
+          if (severe)
+            _Say(l10n.reportEffectSevere(who), live: true)
+          else if (category != null)
+            CheckRow(
+              title: l10n.reportAlsoBlock(who),
+              subtitle: _alsoBlock
+                  ? l10n.reportEffectBlock(who)
+                  : l10n.reportEffectNone,
+              checked: _alsoBlock,
+              onChanged: _busy
+                  ? null
+                  : (value) => setState(() => _alsoBlock = value),
+            ),
           const SizedBox(height: 8),
           MilaButton(
             label: l10n.reportSend,
@@ -330,6 +335,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
     final error = _error;
     return MilaSheet(
       title: l10n.reportBlockTitle(who),
+      closeLabel: l10n.coreClose,
       primaryAction: MilaButton(
         label: l10n.reportBlock,
         variant: MilaButtonVariant.destructive,

@@ -219,8 +219,7 @@ class _NextDate extends ConsumerWidget {
         Semantics(
           button: true,
           selected: selected,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+          child: Pressable(
             onTap: () => context.go(Paths.date(date.dateId)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,

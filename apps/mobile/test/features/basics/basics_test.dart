@@ -160,6 +160,45 @@ void main() {
     );
   });
 
+  testWidgets('a name is letters, in any script', (tester) async {
+    final app = _app();
+    await app.pump(tester);
+    await tapOn(tester, find.text('Woman'));
+    final name = find.byType(TextField);
+    const refusal = 'Use letters only, without numbers or emoji.';
+    for (final typed in ['😎 123', '12345', 'Asha2', 'Asha ❤', '...']) {
+      await tester.enterText(name, typed);
+      await tester.pumpAndSettle();
+      expect(find.text(refusal), findsOneWidget, reason: typed);
+      expect(_button(tester, 'Next').onPressed, isNull, reason: typed);
+    }
+    for (final typed in [
+      'Mary-Jane',
+      "O'Brien",
+      'D’Souza',
+      'A. R.',
+      'José',
+      'अनीता',
+      'ரவி',
+    ]) {
+      await tester.enterText(name, typed);
+      await tester.pumpAndSettle();
+      expect(find.text(refusal), findsNothing, reason: typed);
+      expect(_button(tester, 'Next').onPressed, isNotNull, reason: typed);
+    }
+  });
+
+  testWidgets('a gender already set is shown, not offered again', (
+    tester,
+  ) async {
+    final app = _app(has: _named);
+    await app.pump(tester);
+    await goTo(tester, app, Paths.basics(1));
+    expect(find.byType(RadioRow), findsNothing);
+    expect(find.text('Woman'), findsOneWidget);
+    expect(find.textContaining("can't be changed here"), findsOneWidget);
+  });
+
   testWidgets('going back from the question saves nothing', (tester) async {
     final app = _app();
     await app.pump(tester);
@@ -221,6 +260,77 @@ void main() {
     await tapOn(tester, find.text('Try again'));
     expect(find.text('About you'), findsOneWidget);
   });
+
+  testWidgets('a height is found as people write it, and the list opens in '
+      'the middle', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = _app(has: _done)
+      ..onboarding.current = onboardingAt(
+        'id_verified',
+        '/onboarding/interview/1',
+      );
+    await app.pump(tester);
+    await goTo(tester, app, Paths.basics(5));
+    await tapOn(tester, find.text('Height'));
+    expect(find.text('165 cm (5 ft 5 in)'), findsOneWidget);
+    expect(find.text('120 cm (3 ft 11 in)'), findsNothing);
+
+    final search = find.byType(EditableText).last;
+    for (final written in ["5'4", '5’4"', '5 ft 4 in', '5 feet 4', '5.4']) {
+      await tester.enterText(search, written);
+      await tester.pumpAndSettle();
+      expect(find.text('163 cm (5 ft 4 in)'), findsOneWidget, reason: written);
+      expect(find.textContaining('5 ft 6'), findsNothing, reason: written);
+    }
+    // Typed into, the box keeps its name.
+    expect(tester.getSemantics(search).label, contains('Search'));
+    await tester.enterText(search, '5 feet');
+    await tester.pumpAndSettle();
+    expect(find.text('153 cm (5 ft 0 in)'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  for (final detail in const [
+    'Leave out phone numbers, handles and links.',
+    'Leave out phone numbers, handles and links. Take out "98100 00201".',
+  ]) {
+    testWidgets('a refused detail is shown at its field: $detail', (
+      tester,
+    ) async {
+      final app = _app(has: _done)
+        ..onboarding.current = onboardingAt(
+          'id_verified',
+          '/onboarding/interview/1',
+        );
+      await app.pump(tester);
+      await goTo(tester, app, Paths.basics(5));
+      app.onboarding.failWith = RuleError(
+        'contains_contact_details',
+        message: detail,
+      );
+      Finder field(String label) => find.widgetWithText(MilaField, label);
+      final job = find.descendant(
+        of: field('Job title'),
+        matching: find.byType(TextField),
+      );
+      await tester.ensureVisible(job);
+      await tester.enterText(job, 'Call 98100 00201');
+      await tapOn(tester, find.text('Save and continue'));
+
+      expect(
+        find.descendant(of: field('Job title'), matching: find.text(detail)),
+        findsOneWidget,
+      );
+      expect(find.text('Look at Job title above.'), findsOneWidget);
+      expect(
+        find.descendant(of: field('Company'), matching: find.text(detail)),
+        findsNothing,
+      );
+      await tester.enterText(job, 'Designer');
+      await tester.pumpAndSettle();
+      expect(find.text(detail), findsNothing);
+    });
+  }
 
   testWidgets('the optional step saves what was chosen', (tester) async {
     final app = _app(has: _done)

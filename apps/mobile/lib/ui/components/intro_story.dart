@@ -4,6 +4,7 @@ import 'package:mila/ui/components/button.dart';
 import 'package:mila/ui/components/full_bleed_photo.dart';
 import 'package:mila/ui/components/icons.dart';
 import 'package:mila/ui/components/verified_tick.dart';
+import 'package:mila/ui/components/whole_words.dart';
 import 'package:mila/ui/theme.dart';
 import 'package:mila/ui/tokens/context.dart';
 import 'package:mila/ui/tokens/motion.dart';
@@ -260,25 +261,29 @@ class _IntroStoryState extends State<IntroStory> {
             children: [
               Semantics(
                 header: true,
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: intro.name),
-                      if (intro.age case final age?)
-                        TextSpan(
-                          text: '\u2009 $age',
-                          style: type.age.copyWith(color: photo.ink),
-                        ),
-                      if (intro.verifiedLabel case final label?) ...[
-                        const TextSpan(text: '\u00A0\u00A0'),
-                        WidgetSpan(
-                          alignment: PlaceholderAlignment.middle,
-                          child: VerifiedTick(semanticLabel: label),
-                        ),
-                      ],
-                    ],
-                  ),
+                child: WholeWords(
+                  intro.name,
                   style: type.displayXL.copyWith(color: photo.ink),
+                  builder: (style) => Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: intro.name),
+                        if (intro.age case final age?)
+                          TextSpan(
+                            text: '\u2009 $age',
+                            style: type.age.copyWith(color: photo.ink),
+                          ),
+                        if (intro.verifiedLabel case final label?) ...[
+                          const TextSpan(text: '\u00A0\u00A0'),
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: VerifiedTick(semanticLabel: label),
+                          ),
+                        ],
+                      ],
+                    ),
+                    style: style,
+                  ),
                 ),
               ),
               if (intro.details case final text?)

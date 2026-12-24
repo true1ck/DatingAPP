@@ -12,6 +12,11 @@ import 'package:mila/ui/mila_ui.dart';
 
 const _maxName = 30;
 
+/// Letters of any script, with the spaces, full stops, hyphens and apostrophes
+/// names have. The server refuses digits, emoji and symbols too.
+final _letters = RegExp(r"^[\p{L}\p{M}\u200C\u200D .'’\-]+$", unicode: true);
+final _letter = RegExp(r'\p{L}', unicode: true);
+
 /// First name and gender.
 class NameStep extends ConsumerStatefulWidget {
   const new({required this.profile, required this.editing, super.key});
@@ -34,8 +39,16 @@ class _NameStepState extends ConsumerState<NameStep> {
   bool get _nameSet => widget.profile.onboardingState.isMember;
 
   String get _trimmed => _name.text.trim();
+
+  /// Judged only while it can still be changed.
+  bool get _notAName =>
+      !_nameSet &&
+      _trimmed.isNotEmpty &&
+      !(_letters.hasMatch(_trimmed) && _letter.hasMatch(_trimmed));
+
   bool get _ready =>
       _trimmed.isNotEmpty &&
+      !_notAName &&
       _trimmed.characters.length <= _maxName &&
       _gender != null;
 
@@ -97,27 +110,34 @@ class _NameStepState extends ConsumerState<NameStep> {
           textInputAction: TextInputAction.done,
           autofillHints: const [AutofillHints.givenName],
           helperText: _nameSet ? l10n.basicsNameLocked : l10n.basicsNameHelp,
-          errorText: _trimmed.characters.length > _maxName
+          errorText: _notAName
+              ? l10n.basicsNameLetters
+              : _trimmed.characters.length > _maxName
               ? l10n.basicsNameTooLong
               : null,
           onChanged: (_) => setState(() => _error = null),
         ),
         const SizedBox(height: 24),
         Text(l10n.basicsGender, style: type.label.copyWith(color: colors.ink2)),
-        for (final gender in Gender.values)
-          RadioRow(
-            title: genderLabel(gender, l10n),
-            selected: _gender == gender,
-            onTap: _genderSet ? null : () => setState(() => _gender = gender),
-          ),
-        if (_genderSet)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              l10n.basicsGenderLocked,
-              style: type.small.copyWith(color: colors.ink2),
+        // Once set it is shown, not offered: radios that ignore a tap read as
+        // broken.
+        if (widget.profile.gender case final kept?)
+          MergeSemantics(
+            child: MilaRow(
+              title: genderLabel(kept, l10n),
+              subtitle: l10n.basicsGenderLocked,
+              trailing: MilaIcon(MilaIcons.lock, size: 20, color: colors.ink2),
+              chevron: false,
+              stackTrailing: false,
             ),
-          ),
+          )
+        else
+          for (final gender in Gender.values)
+            RadioRow(
+              title: genderLabel(gender, l10n),
+              selected: _gender == gender,
+              onTap: () => setState(() => _gender = gender),
+            ),
       ],
     );
   }

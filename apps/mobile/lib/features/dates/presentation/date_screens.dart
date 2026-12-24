@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mila/app/links.dart';
+import 'package:mila/domain/date.dart';
 import 'package:mila/features/dates/application/dates_providers.dart';
 import 'package:mila/features/dates/presentation/booking_view.dart';
 import 'package:mila/features/dates/presentation/date_parts.dart';
@@ -112,10 +113,13 @@ class BookScreen extends ConsumerWidget {
             }
             return _Loading(onBack: onBack);
           }
-          return BookingView(
-            card: ref.watch(dateProvider(found.dateId)).value ?? found,
-            onBack: onBack,
-          );
+          final card = ref.watch(dateProvider(found.dateId)).value ?? found;
+          // An introduction stays mutual after its date: what is met or
+          // cancelled is shown as it is, not as something to book.
+          return card.isOver && !isLapsed(card) ||
+                  card.step == DateStep.feedbackDue
+              ? DateView(card: card, onBack: onBack)
+              : BookingView(card: card, onBack: onBack);
         },
       ),
     );

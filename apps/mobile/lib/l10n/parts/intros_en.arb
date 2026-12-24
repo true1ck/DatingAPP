@@ -9,6 +9,11 @@
   "introsBack": "Back",
   "introsSuspendedTitle": "Your introductions are on hold",
   "introsSuspendedMessage": "We're looking into something. We'll be in touch.",
+  "introsAccountSuspendedTitle": "Your account is suspended.",
+  "introsAccountSuspendedMessage": "Introductions, chat and booking are off while we look into a concern. If we cancel a date you paid for, you get all of it back. If you think we've got this wrong, write to us to appeal.",
+  "introsSuspendedDates": "Your dates",
+  "introsSuspendedMessages": "Your messages to us",
+  "introsAppeal": "Write to us to appeal",
   "introsContactSupport": "Contact support",
   "introsRevealTitle": "{count, plural, =1{Someone, chosen for you.} =2{Two people, chosen for you.} other{{count} people, chosen for you.}}",
   "@introsRevealTitle": {
@@ -75,6 +80,28 @@
     }
   },
   "introsPickTime": "Pick a time",
+  "introsSeeTheirProfile": "See their profile",
+  "introsSayYes": "Say yes",
+  "introsSeeDate": "See your date",
+  "introsStatusBooked": "It's mutual. Your date is booked.",
+  "introsStatusCancelled": "The date was cancelled.",
+  "introsStatusMet": "Your date is over.",
+  "introsPastCancelled": "{name} · date cancelled",
+  "@introsPastCancelled": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "introsPastMet": "{name} · date over",
+  "@introsPastMet": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "introsPass": "Pass",
   "introsStatusWaiting": "You said yes. We'll tell you if it's mutual.",
   "introsStatusMutual": "It's mutual.",
@@ -121,7 +148,7 @@
   },
   "introsWillNotify": "We'll send a notification.",
   "introsCheckBack": "Check back then.",
-  "introsRecent": "Last week",
+  "introsRecent": "Recent introductions",
   "introsPastPassed": "{name} · you passed",
   "@introsPastPassed": {
     "placeholders": {

@@ -156,7 +156,9 @@ final class WeekIntros {
       nextDropAt = asTimeOrNull(json['next_drop_at']),
       matchingOpen = json['matching_open'] == true,
       paused = json['paused'] == true,
-      suspended = json['suspended'] == true,
+      // A server without `on_hold` said "on hold" with `suspended`.
+      onHold = json['on_hold'] == true || json['suspended'] == true,
+      suspended = json.containsKey('on_hold') && json['suspended'] == true,
       lastDrop = json['last_drop'] == null
           ? null
           : LastDrop.fromJson(asJson(json['last_drop'])),
@@ -171,6 +173,11 @@ final class WeekIntros {
   final DateTime? nextDropAt;
   final bool matchingOpen;
   final bool paused;
+
+  /// Introductions are stopped: a suspension, or staff checking something.
+  final bool onHold;
+
+  /// Staff have suspended the account.
   final bool suspended;
   final LastDrop? lastDrop;
 

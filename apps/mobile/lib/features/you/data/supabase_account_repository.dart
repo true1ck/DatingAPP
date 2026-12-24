@@ -157,4 +157,20 @@ final class SupabaseAccountRepository implements AccountRepository {
         parse: (data) => asJson(data)['reference']! as String,
         optional: true,
       );
+
+  @override
+  Future<List<SupportThread>> supportThreads() => _rpc.call(
+    'get_support_threads',
+    parse: (data) => asList(data, SupportThread.fromJson),
+    optional: true,
+  );
+
+  @override
+  Future<SupportThread> replySupport(String reference, String body) =>
+      _rpc.call(
+        'reply_support',
+        params: {'reference': reference, 'body': body},
+        parse: (data) => SupportThread.fromJson(asJson(data)),
+        optional: true,
+      );
 }

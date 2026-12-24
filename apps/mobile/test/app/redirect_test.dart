@@ -282,6 +282,25 @@ void main() {
     );
   });
 
+  test('a reload part of the way through signing up stays there', () {
+    for (final path in ['/consent', '/auth/phone', '/auth/otp']) {
+      final loading = redirect(
+        gate: AppGate.loading,
+        session: out,
+        uri: Uri.parse(path),
+      );
+      expect(loading, (to: '/loading', remember: path));
+      expect(_go(out, '/loading', remembered: loading.remember), path);
+    }
+    // Not once signed in: there is nothing to come back to.
+    final signedIn = redirect(
+      gate: AppGate.loading,
+      session: member,
+      uri: Uri.parse('/auth/otp'),
+    );
+    expect(signedIn.remember, isNull);
+  });
+
   test('a link that a member cannot open is dropped', () {
     final step = redirect(
       gate: AppGate.open,
@@ -309,6 +328,39 @@ void main() {
       _go(out, '/loading', remembered: loading.remember),
       '/join?code=MEET1',
     );
+  });
+
+  test('an account can be deleted before joining', () {
+    for (final joining in [
+      _at('interview_done', '/onboarding/profile'),
+      _at('profile_submitted', '/onboarding/review'),
+    ]) {
+      expect(_go(joining, '/account/delete'), '/account/delete');
+    }
+    expect(_go(member, '/account/delete'), '/you/privacy/delete');
+    expect(_go(out, '/account/delete'), '/welcome');
+  });
+
+  test('anyone on the way to joining can write and read the answers', () {
+    for (final joining in [
+      _at('interview_done', '/onboarding/profile'),
+      _at('rejected', '/onboarding/review'),
+    ]) {
+      for (final path in [
+        '/account/contact',
+        '/account/messages',
+        '/account/messages/ML-ABC123',
+      ]) {
+        expect(_go(joining, path), path);
+      }
+    }
+    expect(_go(member, '/account/contact'), '/you/help/contact');
+    expect(
+      _go(member, '/account/messages/ML-ABC123'),
+      '/you/help/messages/ML-ABC123',
+    );
+    expect(_go(out, '/account/contact'), '/welcome');
+    expect(_go(_at('deleted', '/restore'), '/account/contact'), '/restore');
   });
 
   test('updates are open to anyone on the way to joining', () {

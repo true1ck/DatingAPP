@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mila/app/links.dart';
@@ -19,7 +20,10 @@ import 'package:mila/ui/mila_ui.dart';
 const _word = 'DELETE';
 
 class DeleteAccountScreen extends ConsumerStatefulWidget {
-  const new({super.key});
+  const new({this.backTo = Paths.privacy, super.key});
+
+  /// Where back goes when the page was opened by its address.
+  final String backTo;
 
   @override
   ConsumerState<DeleteAccountScreen> createState() =>
@@ -100,7 +104,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final error = _error;
     return YouPage(
       title: l10n.youDeleteTitle,
-      backTo: Paths.privacy,
+      backTo: widget.backTo,
       footer: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -114,7 +118,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             label: _dateSoon ? l10n.youDeleteAndCancel : l10n.youDeleteAction,
             variant: MilaButtonVariant.destructive,
             loading: _busy,
-            onPressed: _typed.text.trim() == _word
+            // A phone keyboard gives "Delete"; it means the same.
+            onPressed: _typed.text.trim().toUpperCase() == _word
                 ? () => unawaited(_delete())
                 : null,
           ),
@@ -128,6 +133,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         MilaField(
           controller: _typed,
           label: l10n.youDeleteType(_word),
+          textCapitalization: TextCapitalization.characters,
           enabled: !_busy,
           onChanged: (_) => setState(() {}),
         ),

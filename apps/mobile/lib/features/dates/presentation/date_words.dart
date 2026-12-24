@@ -29,15 +29,7 @@ String byWhen(DateTime instant, DateTime now, AppLocalizations l10n) {
 }
 
 /// A time is still being chosen, held or paid for.
-bool isChoosing(DateCard date) => switch (date.step) {
-  DateStep.chooseSlot ||
-  DateStep.waitForOther ||
-  DateStep.confirmSlot ||
-  DateStep.pay ||
-  DateStep.waitForPayment ||
-  DateStep.noSlotsYet => true,
-  _ => false,
-};
+bool isChoosing(DateCard date) => date.isBeingArranged;
 
 /// Nobody booked in time. It reads kinder than a cancellation.
 bool isLapsed(DateCard date) =>

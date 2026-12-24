@@ -31,6 +31,17 @@ const _opensBefore = Duration(hours: 1);
 const _closesAfter = Duration(hours: 12);
 const _dueAfter = Duration(minutes: 45);
 
+/// Whether Mila can be told that help is wanted: at any time once there is a
+/// time and a place, and for half a day after a date that was called off. With
+/// nothing read yet it is tried.
+bool _canTell(DateCard? date, DateTime now) {
+  if (date == null) return true;
+  final starts = date.slot?.startsAt;
+  return starts != null &&
+      (date.status != DateStatus.cancelled ||
+          !now.isAfter(starts.add(_closesAfter)));
+}
+
 class DateDayScreen extends ConsumerStatefulWidget {
   const new({required this.dateId, super.key});
 
@@ -116,14 +127,16 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
     if (!placed && mounted) setState(() => _cannotCall = true);
   }
 
-  void _help() {
+  void _help({required bool tell}) {
     // The call first, then the alert: neither waits for the other.
     unawaited(_call(_number));
-    unawaited(
-      ref
-          .read(checkinProvider.notifier)
-          .answer(widget.dateId, CheckinAnswer.needHelp),
-    );
+    if (tell) {
+      unawaited(
+        ref
+            .read(checkinProvider.notifier)
+            .answer(widget.dateId, CheckinAnswer.needHelp),
+      );
+    }
     ref.read(hapticsProvider).warning();
     setState(() => _askedForHelp = true);
     if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -191,7 +204,7 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
         contextId: date.dateId,
         userId: date.other.id,
       ),
-      extra: date.other.firstName,
+      extra: date.other.isBlank ? null : date.other.firstName,
     ),
   );
 
@@ -232,6 +245,7 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
               number: number,
               safetyPhone: config?.safetyPhone,
               checkin: checkin,
+              told: _canTell(card, now),
               cannotCall: _cannotCall,
               onCall: (to) => unawaited(_call(to)),
             ),
@@ -269,6 +283,17 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
         MilaHeading(
           title: cancelled ? l10n.dateDayCancelled : l10n.dateDayNoTime,
           subtitle: l10n.dateDayWithName(name),
+        ),
+        const SizedBox(height: 16),
+        MilaRowGroup(
+          children: [
+            MilaRow(
+              title: date.other.isBlank
+                  ? l10n.dateDayReportPerson
+                  : l10n.dateDayReport(name),
+              onTap: () => _report(date),
+            ),
+          ],
         ),
       ];
     }
@@ -361,7 +386,12 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
             title: l10n.dateDaySafetyTips,
             onTap: () => unawaited(context.push(Paths.help)),
           ),
-          MilaRow(title: l10n.dateDayReport(name), onTap: () => _report(date)),
+          MilaRow(
+            title: date.other.isBlank
+                ? l10n.dateDayReportPerson
+                : l10n.dateDayReport(name),
+            onTap: () => _report(date),
+          ),
         ],
       ),
     ];
@@ -387,7 +417,7 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
         MilaRow(
           title: on ? l10n.dateDayShareOnTitle : l10n.dateDayShareTitle,
           subtitle: on
-              ? l10n.dateDayShareOnHint(formatTime(until))
+              ? l10n.dateDayShareOnHint(formatTime(until), formatDay(until))
               : l10n.dateDayShareHint,
           divider: false,
           trailing: on
@@ -525,15 +555,16 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
         !now.isAfter(starts.add(_closesAfter));
     final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
 
+    final tell = _canTell(date, now);
     final help = MilaButton(
       label: l10n.dateDayHelp,
       variant: MilaButtonVariant.accent,
-      onPressed: _help,
+      onPressed: () => _help(tell: tell),
     );
     final note = Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Text(
-        l10n.dateDayHelpNote(number),
+        tell ? l10n.dateDayHelpNote(number) : l10n.dateDayHelpCallOnly(number),
         textAlign: TextAlign.center,
         style: context.type.label.copyWith(color: colors.ink2),
       ),

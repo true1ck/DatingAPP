@@ -296,6 +296,7 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: MustNiceToggle(
+                label: attributeLabel(attribute, l10n),
                 value: switch (importance) {
                   Importance.must => PreferenceWeight.must,
                   Importance.nice => PreferenceWeight.nice,

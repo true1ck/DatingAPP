@@ -48,4 +48,10 @@ abstract interface class AccountRepository {
 
   /// Works for closed accounts too. Returns the reference.
   Future<String> contactSupport(SupportTopic topic, String message);
+
+  /// The member's own messages and the answers, the one that moved last first.
+  Future<List<SupportThread>> supportThreads();
+
+  /// Adds to a thread, opening it again if it was closed.
+  Future<SupportThread> replySupport(String reference, String body);
 }

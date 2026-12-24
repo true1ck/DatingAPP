@@ -19,6 +19,7 @@
   "basicsNameHelp": "The name people will see.",
   "basicsNameLocked": "To change your name, contact support.",
   "basicsNameTooLong": "Keep it to 30 characters.",
+  "basicsNameLetters": "Use letters only, without numbers or emoji.",
   "basicsGender": "You are",
   "basicsGenderLocked": "This can't be changed here. Contact support if it's wrong.",
   "basicsConfirmGender": "You are: {gender}",
@@ -57,5 +58,7 @@
   "basicsReligion": "Religion",
   "basicsJob": "Job title",
   "basicsCompany": "Company",
-  "basicsEducation": "Education"
+  "basicsEducation": "Education",
+  "basicsCheckField": "Look at {field} above.",
+  "@basicsCheckField": {"placeholders": {"field": {"type": "String"}}}
 }

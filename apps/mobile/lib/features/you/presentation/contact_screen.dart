@@ -18,7 +18,10 @@ const _min = 10;
 const _max = 2000;
 
 class ContactScreen extends ConsumerStatefulWidget {
-  const new({super.key});
+  const new({this.early = false, super.key});
+
+  /// For someone still joining, who has no You tab.
+  final bool early;
 
   @override
   ConsumerState<ContactScreen> createState() => _ContactScreenState();
@@ -62,20 +65,27 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final reference = _reference;
+    final home = widget.early ? Paths.root : Paths.help;
     if (reference != null) {
       return YouPage(
         title: l10n.youSentTitle,
-        backTo: Paths.help,
+        backTo: home,
         footer: MilaButton(
           label: l10n.youDone,
-          onPressed: () =>
-              context.canPop() ? context.pop() : context.go(Paths.help),
+          onPressed: () => context.canPop() ? context.pop() : context.go(home),
         ),
         children: [
           Semantics(
             liveRegion: true,
             child: Note(l10n.youSentReference(reference)),
           ),
+          if (widget.early)
+            MilaRow(
+              title: l10n.youMessages,
+              onTap: () => unawaited(context.push(Paths.earlyMessages)),
+            )
+          else
+            Note(l10n.youSentFind),
         ],
       );
     }
@@ -85,7 +95,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
     final email = ref.watch(configProvider).value?.supportEmail ?? '';
     return YouPage(
       title: l10n.youContactTitle,
-      backTo: Paths.help,
+      backTo: home,
       // A message that did not go says so beside the button, with the other
       // way to reach someone.
       footer: Column(

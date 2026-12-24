@@ -121,7 +121,9 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
               label: l10n.authPhoneLabel,
               autofocus: true,
               errorText: _invalid
-                  ? l10n.authPhoneInvalid
+                  ? _digits.length == 10
+                        ? l10n.authPhoneNotMobile
+                        : l10n.authPhoneInvalid
                   : error == null
                   ? null
                   : errorText(error, l10n),

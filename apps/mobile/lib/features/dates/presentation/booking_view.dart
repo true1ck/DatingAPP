@@ -87,6 +87,34 @@ class BookingView extends ConsumerWidget {
       if (result.needsPayment && context.mounted) context.go(Paths.pay(id));
     }
 
+    /// Asked first: the other person has already agreed to this time.
+    Future<void> letGo() async {
+      final sure = await showMilaSheet<bool>(
+        context,
+        closeLabel: l10n.coreClose,
+        builder: (context) => MilaSheet(
+          title: slot == null
+              ? l10n.datesLetGo
+              : l10n.datesLetGoTitle(dayTime(slot.startsAt, l10n)),
+          primaryAction: MilaButton(
+            label: l10n.datesLetGo,
+            variant: MilaButtonVariant.destructive,
+            onPressed: () => Navigator.of(context).pop(true),
+          ),
+          secondaryAction: MilaButton(
+            label: l10n.datesKeepTime,
+            variant: MilaButtonVariant.text,
+            onPressed: () => Navigator.of(context).pop(false),
+          ),
+          child: Text(
+            l10n.datesLetGoBody(name),
+            style: context.type.body.copyWith(color: context.colors.ink2),
+          ),
+        ),
+      );
+      if (sure ?? false) await controller.release(say: true);
+    }
+
     switch (card.step) {
       case DateStep.chooseSlot:
         title = l10n.datesMutualTitle;
@@ -102,6 +130,11 @@ class BookingView extends ConsumerWidget {
             : open.firstOrNull;
         if (card.bookBy case final by?) {
           body.add(DeadlineText(l10n.datesBookBy(byWhen(by, now, l10n))));
+        }
+        if (state.released) {
+          body.add(
+            Semantics(liveRegion: true, child: note(l10n.datesReleased(name))),
+          );
         }
         if (state.newTimes) body.add(note(l10n.datesNewTimes));
         if (options.value == null) {
@@ -233,7 +266,7 @@ class BookingView extends ConsumerWidget {
         }
         secondary = button(
           l10n.datesLetGo,
-          () => unawaited(controller.release()),
+          () => unawaited(letGo()),
           action: BookingAction.release,
           variant: MilaButtonVariant.text,
         );

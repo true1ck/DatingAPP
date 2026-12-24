@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/ui/tokens/context.dart';
@@ -143,7 +144,12 @@ class _CodeFieldState extends State<CodeField> {
                   focusNode: _focus,
                   enabled: widget.enabled,
                   autofocus: widget.autofocus,
-                  keyboardType: TextInputType.number,
+                  // In a browser only a telephone field asks for the number
+                  // pad: one that grows to fill its box is a `textarea`, and a
+                  // number one is plain text there.
+                  keyboardType: kIsWeb
+                      ? TextInputType.phone
+                      : TextInputType.number,
                   textInputAction: TextInputAction.done,
                   autofillHints: widget.enabled
                       ? const [AutofillHints.oneTimeCode]
@@ -153,8 +159,6 @@ class _CodeFieldState extends State<CodeField> {
                     LengthLimitingTextInputFormatter(widget.length),
                   ],
                   showCursor: false,
-                  expands: true,
-                  maxLines: null,
                   style: digit.copyWith(color: colors.ink.withAlpha(0)),
                   decoration: const InputDecoration(
                     border: InputBorder.none,

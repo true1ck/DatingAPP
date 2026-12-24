@@ -30,7 +30,12 @@ Redirect redirect({
     AppGate.offline => Paths.offline,
   };
   if (blockedBy != null) {
-    return (to: path == blockedBy ? null : blockedBy, remember: wanted);
+    // A reload part of the way through signing up comes back to that step.
+    final step = session is SignedOut && _isSignUp(path);
+    return (
+      to: path == blockedBy ? null : blockedBy,
+      remember: step ? uri.toString() : wanted,
+    );
   }
 
   if (session is SessionLoading) {
@@ -54,6 +59,15 @@ Redirect redirect({
   }
   if (member && path == Paths.earlyUpdates) {
     return (to: Paths.updates, remember: null);
+  }
+  if (member && path == Paths.earlyDelete) {
+    return (to: Paths.deleteAccount, remember: null);
+  }
+  if (member && _isEarlySupport(path)) {
+    return (
+      to: path.replaceFirst('/account/', '${Paths.help}/'),
+      remember: null,
+    );
   }
   var kept = remembered;
   if (kept != null && !member) {
@@ -94,6 +108,15 @@ bool _isContent(String path) =>
       Paths.events,
       Paths.you,
     ].any((root) => path == root || path.startsWith('$root/'));
+
+/// Writing to Mila before membership.
+bool _isEarlySupport(String path) =>
+    path == Paths.earlyContact ||
+    path == Paths.earlyMessages ||
+    path.startsWith('${Paths.earlyMessages}/');
+
+bool _isSignUp(String path) =>
+    path == Paths.consent || path == Paths.phone || path == Paths.otp;
 
 String? _codeOfEventLink(Uri uri) => switch (uri.pathSegments) {
   ['e', final code] => code,
@@ -188,7 +211,11 @@ bool _allowed(Session session, Uri uri) {
             ].any((root) => path == root || path.startsWith('$root/'));
       }
       if (path == target) return true;
-      if (path == Paths.earlyUpdates) return _isJoining(session);
+      if (path == Paths.earlyUpdates ||
+          path == Paths.earlyDelete ||
+          _isEarlySupport(path)) {
+        return _isJoining(session);
+      }
       // While a profile is being reviewed the server refuses edits.
       if (onboarding.state == OnboardingState.profileSubmitted) {
         return path == Paths.preview;

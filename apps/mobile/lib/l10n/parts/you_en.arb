@@ -157,6 +157,35 @@
   "youSend": "Send",
   "youCopied": "Copied. Paste it to a friend.",
   "youReceiptsEmpty": "No payments yet.",
+  "youReceipt": "Receipt",
+  "youTaxInvoice": "Tax invoice",
+  "youReceiptNumber": "Number",
+  "youReceiptSeller": "Sold by",
+  "youReceiptGstin": "GSTIN",
+  "youReceiptPaidOn": "Paid on",
+  "youReceiptAmount": "Amount",
+  "youReceiptMethod": "Paid by",
+  "youMethodUpi": "UPI",
+  "youMethodCard": "Card",
+  "youMethodNetbanking": "Net banking",
+  "youMethodWallet": "Wallet",
+  "youReceiptReference": "Payment reference",
+  "youReceiptFor": "For",
+  "youReceiptDatePass": "Date pass",
+  "youReceiptTicket": "Event ticket",
+  "youReceiptTaxable": "Value before tax",
+  "youReceiptGst": "GST at {rate}%",
+  "@youReceiptGst": {
+    "placeholders": {
+      "rate": {
+        "type": "String"
+      }
+    }
+  },
+  "youReceiptRefunds": "Refunds",
+  "youReceiptShare": "Share or save",
+  "youReceiptNotShared": "Couldn't share the receipt. Take a screenshot instead.",
+  "youReceiptCopied": "Copied to the clipboard.",
   "youPayment": "{amount} {what}",
   "@youPayment": {
     "placeholders": {
@@ -334,6 +363,21 @@
   "youLicences": "Licences",
   "youSentTitle": "Message sent.",
   "youSentReference": "Your reference is {reference}.",
+  "youSentFind": "Our answer appears under Help and safety, in Your messages.",
+  "youMessages": "Your messages",
+  "youMessagesEmpty": "You haven't written to us.",
+  "youMessagesEmptyHint": "What you send under Contact us, and our answers, are kept here.",
+  "youFromYou": "You",
+  "youFromMila": "Mila",
+  "youSaid": "{who}: {text}",
+  "@youSaid": {"placeholders": {"who": {"type": "String"}, "text": {"type": "String"}}},
+  "youSaidWhen": "{who}, {day}, {time}",
+  "@youSaidWhen": {"placeholders": {"who": {"type": "String"}, "day": {"type": "String"}, "time": {"type": "String"}}},
+  "youThreadClosed": "We've closed this. A reply opens it again.",
+  "youThreadGone": "That message isn't here.",
+  "youReplyLabel": "Your reply",
+  "youSendReply": "Send reply",
+  "youReplySent": "Sent. We'll answer here.",
   "@youSentReference": {
     "placeholders": {
       "reference": {

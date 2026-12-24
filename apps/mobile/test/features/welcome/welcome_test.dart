@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/app.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/domain/config.dart';
 import 'package:mila/domain/consent.dart';
+import 'package:mila/features/welcome/presentation/welcome_art.dart';
 
 import '../../support/app.dart';
 import '../../support/devices.dart';
@@ -52,7 +54,8 @@ void main() {
       await tapOn(tester, find.text(label));
       expect(app.location, path);
       final pending = _providers(tester).read(pendingSignupProvider);
-      expect(pending.code, isNull);
+      // Someone who turns out to be new keeps the invite they gave.
+      expect(pending.code, path == '/auth/phone' ? 'OLD' : isNull);
       expect(pending.noticeVersion, isNull);
     });
   }
@@ -68,6 +71,24 @@ void main() {
     await TestApp().pump(tester, on: Devices.landscape);
     expect(tester.getTopLeft(find.text('Mila')).dy, lessThan(60));
   });
+
+  for (final size in const [Size(884, 1104), Size(1104, 884)]) {
+    testWidgets('beside the words the picture leaves no gap at $size', (
+      tester,
+    ) async {
+      await TestApp().pump(tester, on: Device('unfolded', size));
+      final art = tester.getRect(find.byType(WelcomeArt));
+      final picture = tester.getRect(
+        find.descendant(
+          of: find.byType(WelcomeArt),
+          matching: find.byType(Image),
+        ),
+      );
+      expect(art.width, size.width / 2);
+      expect(picture.top, lessThanOrEqualTo(art.top));
+      expect(picture.bottom, greaterThanOrEqualTo(art.bottom));
+    });
+  }
 
   fitsEverywhere('welcome', TestApp.new);
 }

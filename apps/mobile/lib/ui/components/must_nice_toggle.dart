@@ -20,8 +20,12 @@ class MustNiceToggle extends StatelessWidget {
     required this.mustLabel,
     required this.niceLabel,
     this.anyLabel,
+    this.label,
     super.key,
   });
+
+  /// What is being weighed, read as the name of the three choices.
+  final String? label;
 
   final PreferenceWeight value;
   final ValueChanged<PreferenceWeight>? onChanged;
@@ -35,6 +39,7 @@ class MustNiceToggle extends StatelessWidget {
     final index = value.index;
     final change = onChanged;
     return TextOptions(
+      label: label,
       options: options,
       selected: index < options.length ? index : null,
       onSelected: change == null

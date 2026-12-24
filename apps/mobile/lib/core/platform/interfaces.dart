@@ -93,7 +93,14 @@ abstract interface class LocalReminders {
   Future<void> replaceAll(List<Reminder> reminders);
 }
 
-enum CheckoutOutcome { finished, dismissed, failed }
+enum CheckoutOutcome {
+  finished,
+  dismissed,
+  failed,
+
+  /// The payment page never opened: nothing can have been paid.
+  unavailable,
+}
 
 final class CheckoutResult {
   const new(this.outcome, [this.message]);
@@ -128,7 +135,10 @@ abstract interface class SelfieCamera {
 
 /// A web page shown without leaving the app for good.
 abstract interface class HostedPage {
-  Future<bool> open(Uri uri);
+  /// In a browser the page takes over this tab, for one that sends the member
+  /// back when done. With [beside], for one to read, it opens in another tab
+  /// and the app stays as it was.
+  Future<bool> open(Uri uri, {bool beside = false});
 }
 
 enum PhotoSource { camera, library }

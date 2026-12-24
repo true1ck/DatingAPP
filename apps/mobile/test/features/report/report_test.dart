@@ -6,6 +6,7 @@ import 'package:mila/app/links.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/data/dates_revision.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/ui/mila_ui.dart';
 
 import '../../support/app.dart';
 import '../../support/devices.dart';
@@ -128,11 +129,34 @@ void main() {
     await _open(tester, app);
 
     await _tap(tester, find.text('Made me feel unsafe'));
-    await _tap(tester, find.text('Also block Ravi'));
+    // Nothing to tick: it would change nothing.
+    expect(find.text('Also block Ravi'), findsNothing);
     expect(
       find.text('A report like this ends your chat and any plans with Ravi.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the sheet can be closed, and shows there is more below', (
+    tester,
+  ) async {
+    final app = TestApp.member();
+    await _open(tester, app, type: ContextType.date, on: Devices.small);
+    // Cut off at the foot: the fade says so.
+    final fade = find.descendant(
+      of: find.byType(MilaSheet),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            (w.decoration as BoxDecoration?)?.gradient != null,
+      ),
+    );
+    expect(fade, findsOneWidget);
+
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MilaSheet), findsNothing);
+    expect(app.safety.calls, isEmpty);
   });
 
   testWidgets('a report that did not go says so and can be sent again', (
@@ -164,10 +188,10 @@ void main() {
     ) async {
       final app = TestApp.member();
       await _open(tester, app, type: ContextType.date, on: device);
-      // In view as the sheet opens: nobody blocks without seeing it.
+      await _tap(tester, find.text('Something else'));
+      // In view beside the button: nobody blocks without seeing it.
       expect(find.text('Also block Ravi').hitTestable(), findsOneWidget);
 
-      await _tap(tester, find.text('Something else'));
       app.safety.failWith = const NetworkError();
       await _tap(tester, find.text('Send report'));
 

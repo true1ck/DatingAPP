@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/kept.dart';
 import 'package:mila/features/auth/application/sent_code.dart';
 import 'package:mila/ui/mila_ui.dart';
 
@@ -50,7 +53,11 @@ void main() {
       await tester.enterText(find.byType(TextField), '12345 67890');
       await tester.pumpAndSettle();
       await tapOn(tester, find.text('Send code'));
-      expect(find.text('Enter a 10-digit mobile number.'), findsOneWidget);
+      // Ten digits were typed: say what is wrong with them.
+      expect(
+        find.text('A mobile number starts with 6, 7, 8 or 9.'),
+        findsOneWidget,
+      );
       expect(app.auth.calls, isEmpty);
     });
 
@@ -71,6 +78,52 @@ void main() {
       await tapOn(tester, find.text('Send code'));
       expect(app.location, '/auth/phone');
       expect(find.textContaining('connection'), findsOneWidget);
+    });
+  });
+
+  group('after a reload', () {
+    /// Starts again with what the device kept, at the address it was on.
+    Future<void> reload(WidgetTester tester, TestApp app, String path) async {
+      await tester.pumpWidget(const SizedBox());
+      tester.platformDispatcher.defaultRouteNameTestValue = path;
+      addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+      await app.pump(tester);
+    }
+
+    testWidgets('the code screen still knows the number', (tester) async {
+      final app = await _atCode(tester);
+      await reload(tester, app, '/auth/otp');
+      expect(app.location, '/auth/otp');
+      expect(find.text('We sent it to +91 98765 43210.'), findsOneWidget);
+    });
+
+    testWidgets('an old code is not asked for again', (tester) async {
+      final app = await _atCode(tester);
+      app.now = app.now.add(const Duration(minutes: 16));
+      await reload(tester, app, '/auth/otp');
+      expect(app.location, '/auth/phone');
+    });
+
+    testWidgets('what was agreed and typed is still there', (tester) async {
+      final app = await _atPhone(tester);
+      app.secure.values[pendingSignupKey] = jsonEncode({
+        'notice': 'v1',
+        'purposes': ['core_service'],
+        'code': 'QAMA2345',
+        'at': app.now.toIso8601String(),
+      });
+      await reload(tester, app, '/auth/phone');
+      await tester.enterText(find.byType(TextField), _number);
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.text('Send code'));
+      app.onboarding.current = onboardingAt('phone_verified', '/join');
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.pumpAndSettle();
+      expect(app.consent.calls, contains('accept v1 core_service'));
+      expect(app.join.calls, contains('redeemCode QAMA2345'));
+      // Used, so nothing of it stays on the device.
+      expect(app.secure.values, isNot(contains(pendingSignupKey)));
+      expect(app.secure.values, isNot(contains(sentCodeKey)));
     });
   });
 

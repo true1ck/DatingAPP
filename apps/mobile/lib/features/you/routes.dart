@@ -8,8 +8,10 @@ import 'package:mila/features/you/presentation/contact_screen.dart';
 import 'package:mila/features/you/presentation/delete_screen.dart';
 import 'package:mila/features/you/presentation/help_screen.dart';
 import 'package:mila/features/you/presentation/invites_screen.dart';
+import 'package:mila/features/you/presentation/messages_screen.dart';
 import 'package:mila/features/you/presentation/notification_settings_screen.dart';
 import 'package:mila/features/you/presentation/privacy_screen.dart';
+import 'package:mila/features/you/presentation/receipt_screen.dart';
 import 'package:mila/features/you/presentation/receipts_screen.dart';
 import 'package:mila/features/you/presentation/updates_screen.dart';
 import 'package:mila/features/you/presentation/you_screen.dart';
@@ -39,6 +41,14 @@ List<RouteBase> youRoutes({required List<RouteBase> children}) => [
         path: 'receipts',
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const ReceiptsScreen(),
+        routes: [
+          GoRoute(
+            path: ':paymentId',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) =>
+                ReceiptScreen(state.pathParameters['paymentId']!),
+          ),
+        ],
       ),
       GoRoute(
         path: 'privacy',
@@ -67,6 +77,19 @@ List<RouteBase> youRoutes({required List<RouteBase> children}) => [
             parentNavigatorKey: rootNavigatorKey,
             builder: (context, state) => const ContactScreen(),
           ),
+          GoRoute(
+            path: 'messages',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) => const MessagesScreen(),
+            routes: [
+              GoRoute(
+                path: ':reference',
+                parentNavigatorKey: rootNavigatorKey,
+                builder: (context, state) =>
+                    ThreadScreen(reference: state.pathParameters['reference']!),
+              ),
+            ],
+          ),
         ],
       ),
       ...children,
@@ -79,5 +102,34 @@ List<RouteBase> earlyUpdatesRoutes() => [
   GoRoute(
     path: Paths.earlyUpdates,
     builder: (context, state) => const UpdatesScreen(backTo: Paths.root),
+  ),
+];
+
+/// Writing to Mila for someone still joining, and reading the answers.
+List<RouteBase> earlySupportRoutes() => [
+  GoRoute(
+    path: Paths.earlyContact,
+    builder: (context, state) => const ContactScreen(early: true),
+  ),
+  GoRoute(
+    path: Paths.earlyMessages,
+    builder: (context, state) => const MessagesScreen(early: true),
+    routes: [
+      GoRoute(
+        path: ':reference',
+        builder: (context, state) => ThreadScreen(
+          reference: state.pathParameters['reference']!,
+          early: true,
+        ),
+      ),
+    ],
+  ),
+];
+
+/// Deleting the account of someone still joining.
+List<RouteBase> earlyDeleteRoutes() => [
+  GoRoute(
+    path: Paths.earlyDelete,
+    builder: (context, state) => const DeleteAccountScreen(backTo: Paths.root),
   ),
 ];

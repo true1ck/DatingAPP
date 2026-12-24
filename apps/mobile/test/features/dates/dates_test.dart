@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/domain/config.dart';
 import 'package:mila/domain/json.dart';
+import 'package:mila/domain/payment.dart';
 
 import '../../support/app.dart';
 import '../../support/devices.dart';
@@ -263,6 +264,33 @@ void main() {
       expect(t.dates.calls, contains('releaseSlot $dateId'));
     });
 
+    testWidgets('letting an agreed time go is asked first, then said', (
+      tester,
+    ) async {
+      final t = app(
+        date: heldJson('pay', payer: 'me', status: 'pending_payment'),
+        datePass: true,
+      );
+      t.dates.dateOptions = options(cardJson('choose_slot'));
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+
+      await tap(tester, 'Let this time go');
+      expect(find.textContaining('Release Sun, 27 Dec'), findsOneWidget);
+      expect(find.textContaining('Ravi agreed to this time'), findsOneWidget);
+      await tap(tester, 'Keep this time');
+      expect(t.dates.calls, isNot(contains('releaseSlot $dateId')));
+
+      await tap(tester, 'Let this time go');
+      t.dates.card = card(cardJson('choose_slot'));
+      await tap(tester, 'Let this time go');
+      expect(t.dates.calls, contains('releaseSlot $dateId'));
+      expect(
+        find.text('That time was released. Ravi has been told.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('waiting for a payment has nothing to press', (tester) async {
       final t = app(
         date: heldJson('wait_for_payment', status: 'pending_payment'),
@@ -309,10 +337,34 @@ void main() {
       await t.pump(tester);
       await open(tester, t, '/dates/$dateId');
       expect(find.text("We couldn't find this date."), findsOneWidget);
+      await tap(tester, 'See your dates');
+      expect(t.location, '/dates');
     });
   });
 
   group('a booked date', () {
+    // What the other one did is not said; reporting them is still possible.
+    testWidgets('with someone no longer shown, offers to report them', (
+      tester,
+    ) async {
+      final blank = bookedJson()
+        ..['other'] = {
+          'id': otherId,
+          'first_name': 'A member',
+          'age': 29,
+          'area': null,
+          'verified': false,
+          'private_photos': false,
+          'photo': null,
+        };
+      final t = app(date: blank);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      await tap(tester, 'Report or block this person');
+      expect(t.router.state.uri.queryParameters['user'], otherId);
+      expect(t.router.state.uri.queryParameters['type'], 'date');
+    });
+
     testWidgets('says where and when, and helps one get there', (tester) async {
       final t = app(date: bookedJson());
       await t.pump(tester);
@@ -337,6 +389,23 @@ void main() {
         find.textContaining('Cancel free until Sun, 27 Dec, 11:00 AM'),
         findsOneWidget,
       );
+      t.payments.written = Receipt.fromJson(const {
+        'payment_id': 'payment-1',
+        'receipt_number': 'M-1',
+        'tax_invoice': false,
+        'paid_at': '2026-12-20T10:00:00+00:00',
+        'amount_paise': 39900,
+        'purpose': 'date_pass',
+        'seller': {'name': '', 'address': '', 'gstin': ''},
+      });
+      await tap(tester, 'Receipt M-1');
+      expect(t.payments.calls, contains('receipt payment-1'));
+      expect(find.text('Share or save'), findsOneWidget);
+      // Nothing to say about a seller who isn't set up.
+      expect(find.text('Sold by'), findsNothing);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('Date pass, ₹399'), findsOneWidget);
     });
 
     testWidgets('shows what cancelling does before it does it', (tester) async {

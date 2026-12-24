@@ -136,6 +136,22 @@ void main() {
     expect(find.text('Payment failed'), findsNothing);
   });
 
+  testWidgets('a payment page that will not open is not a failed payment', (
+    tester,
+  ) async {
+    final t = app();
+    t.paymentSheet.result = const CheckoutResult(CheckoutOutcome.unavailable);
+    await open(tester, t);
+    await tapPay(tester);
+    await tester.pumpAndSettle();
+    expect(find.text('Payment failed'), findsNothing);
+    expect(find.textContaining("Couldn't open the payment page"), findsOne);
+    expect(find.textContaining('5 to 7 working days'), findsNothing);
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(t.payments.calls, hasLength(2));
+  });
+
   testWidgets('a failed payment can be tried again', (tester) async {
     final t = app();
     t.paymentSheet.result = const CheckoutResult(CheckoutOutcome.failed);

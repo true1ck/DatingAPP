@@ -49,6 +49,10 @@
   },
   "chatOlderRetry": "Load earlier messages",
   "chatTipMoney": "Never send money or codes to someone you're dating. Report this chat if they ask.",
+  "chatTipLink": "Take care with links from someone you haven't met. Never enter a password, code or card details.",
+  "chatTipElsewhere": "Moving to another app leaves Mila's safety tools behind. Never send money or codes.",
+  "chatTipNumber": "Sharing numbers is up to you. In Mila's chat, yours stays private.",
+  "chatTipReport": "Report",
   "chatSending": "Sending…",
   "chatWaiting": "Waiting for a connection",
   "chatNotSent": "Not sent. Tap to try again.",
@@ -90,6 +94,7 @@
       }
     }
   },
+  "chatReportPerson": "Report or block this person",
   "chatReportHint": "They aren't told who reported them.",
   "chatDaySafety": "Safety for the day",
   "chatDaySafetyHint": "Share it with a friend, check in, get help",

@@ -19,6 +19,13 @@ final class SupabasePaymentsRepository implements PaymentsRepository {
   );
 
   @override
+  Future<Receipt> receipt(String paymentId) => _rpc.call(
+    'get_receipt',
+    params: {'payment_id': paymentId},
+    parse: (data) => Receipt.fromJson(asJson(data)),
+  );
+
+  @override
   Future<List<PaymentRecord>> history() => _rpc.run('payments', () async {
     final payments = await _rpc.client
         .from('payments')

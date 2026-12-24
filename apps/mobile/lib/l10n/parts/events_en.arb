@@ -163,6 +163,7 @@
   "eventsTicketQr": "Your ticket as a square code to scan",
   "eventsTicketCode": "Ticket code",
   "eventsTicketOffline": "Your ticket works without a connection.",
+  "eventsTicketScreenshot": "Take a screenshot in case there's no signal at the door.",
   "eventsCheckedIn": "You're checked in.",
   "eventsNoTicketTitle": "No ticket",
   "eventsNoTicketMessage": "You don't have a place at this event.",

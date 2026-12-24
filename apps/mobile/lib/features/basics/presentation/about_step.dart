@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mila/core/error_text.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/labels.dart';
 import 'package:mila/data/providers.dart';
@@ -14,6 +15,9 @@ import 'package:mila/ui/mila_ui.dart';
 
 const _minHeight = 120;
 const _maxHeight = 230;
+
+/// Where the list of heights opens before one is chosen.
+const _commonHeight = 165;
 
 /// Everything here may be left empty.
 class AboutStep extends ConsumerStatefulWidget {
@@ -40,6 +44,51 @@ class _AboutStepState extends ConsumerState<AboutStep> {
   late final _education = TextEditingController(text: widget.profile.education);
   bool _busy = false;
   Object? _error;
+
+  /// The written field a refusal is about, when it can be told.
+  TextEditingController? _refused;
+  String? _refusal;
+  final Map<TextEditingController, GlobalKey> _keys = {};
+
+  GlobalKey _keyOf(TextEditingController field) =>
+      _keys.putIfAbsent(field, GlobalKey.new);
+
+  void _edited(String _) => setState(() {
+    _error = null;
+    _refused = null;
+  });
+
+  /// The server does not say which field it is refusing, only, at most, the
+  /// words it would not take.
+  void _refuse(RuleError error) {
+    final l10n = AppLocalizations.of(context);
+    final words = RegExp('"(.+)"').firstMatch(error.message)?.group(1);
+    for (final (field, label) in [
+      (_job, l10n.basicsJob),
+      (_company, l10n.basicsCompany),
+      (_education, l10n.basicsEducation),
+    ]) {
+      final text = field.text;
+      if (words == null ? !_contact.hasMatch(text) : !text.contains(words)) {
+        continue;
+      }
+      _refused = field;
+      _refusal = errorText(error, l10n);
+      _error = RuleError(error.code, message: l10n.basicsCheckField(label));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final at = _keys[field]?.currentContext;
+        if (at != null) Scrollable.ensureVisible(at, alignment: 0.5);
+      });
+      return;
+    }
+    _error = error;
+  }
+
+  /// A long number, a handle or a web address.
+  static final _contact = RegExp(
+    r'(\d[\s().-]*){7,}|@|https?:|www\.|\.(com|in|me)\b',
+    caseSensitive: false,
+  );
 
   @override
   void dispose() {
@@ -82,6 +131,14 @@ class _AboutStepState extends ConsumerState<AboutStep> {
       if (mounted) {
         leaveStep(context, step: basicsSteps, editing: widget.editing);
       }
+    } on RuleError catch (error) {
+      if (mounted) {
+        setState(
+          () => error.code == 'contains_contact_details'
+              ? _refuse(error)
+              : _error = error,
+        );
+      }
     } on AppError catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -95,12 +152,26 @@ class _AboutStepState extends ConsumerState<AboutStep> {
         .basicsHeightValue(cm, inches ~/ 12, inches % 12);
   }
 
+  /// As people type it: 5'4.
+  static String _feet(int cm) {
+    final inches = (cm / 2.54).round();
+    return "${inches ~/ 12}'${inches % 12}";
+  }
+
+  /// Reads "5'4", "5.4", "5 ft 4 in" and "5 feet 4" alike.
+  static String _asFeet(String query) => query
+      .replaceAll(RegExp(r'\s*(feet|foot|ft|[’′‘.])\s*'), "'")
+      .replaceAll(RegExp(r'\s*(inches|inch|in|"|”|″)'), '')
+      .replaceAll(' ', '');
+
   Future<void> _pick({
     required String title,
     required List<PickerOption> options,
     required Set<String> selected,
     required ValueChanged<Set<String>> onChosen,
     bool multiple = false,
+    String? startAt,
+    String Function(String query)? tidy,
   }) async {
     final l10n = AppLocalizations.of(context);
     await showMilaSheet<void>(
@@ -111,6 +182,8 @@ class _AboutStepState extends ConsumerState<AboutStep> {
         options: options,
         selected: selected,
         multiple: multiple,
+        startAt: startAt,
+        tidy: tidy,
         doneLabel: multiple ? l10n.basicsDone : null,
         searchLabel: l10n.basicsSearch,
         emptyLabel: l10n.basicsNoMatch,
@@ -144,6 +217,7 @@ class _AboutStepState extends ConsumerState<AboutStep> {
             for (final value in values)
               MilaChip(
                 label: text(value),
+                exclusive: true,
                 selected: value == chosen,
                 onSelected: (selected) =>
                     setState(() => onChanged(selected ? value : null)),
@@ -190,9 +264,16 @@ class _AboutStepState extends ConsumerState<AboutStep> {
                   options: [
                     PickerOption(value: '', label: l10n.basicsNotShared),
                     for (var cm = _minHeight; cm <= _maxHeight; cm++)
-                      PickerOption(value: '$cm', label: _heightText(cm)),
+                      PickerOption(
+                        value: '$cm',
+                        label: _heightText(cm),
+                        alsoFoundBy: [_feet(cm)],
+                      ),
                   ],
                   selected: {'${height ?? ''}'},
+                  // Not the shortest the server takes, a long way from most.
+                  startAt: '${height ?? _commonHeight}',
+                  tidy: _asFeet,
                   onChosen: (chosen) =>
                       _height = int.tryParse(chosen.firstOrNull ?? ''),
                 ),
@@ -278,28 +359,34 @@ class _AboutStepState extends ConsumerState<AboutStep> {
         ),
         const SizedBox(height: 24),
         MilaField(
+          key: _keyOf(_job),
           controller: _job,
           label: l10n.basicsJob,
+          errorText: _refused == _job ? _refusal : null,
           maxLength: 60,
           textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() => _error = null),
+          onChanged: _edited,
         ),
         const SizedBox(height: 16),
         MilaField(
+          key: _keyOf(_company),
           controller: _company,
           label: l10n.basicsCompany,
+          errorText: _refused == _company ? _refusal : null,
           maxLength: 60,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() => _error = null),
+          onChanged: _edited,
         ),
         const SizedBox(height: 16),
         MilaField(
+          key: _keyOf(_education),
           controller: _education,
           label: l10n.basicsEducation,
+          errorText: _refused == _education ? _refusal : null,
           maxLength: 80,
           textInputAction: TextInputAction.done,
-          onChanged: (_) => setState(() => _error = null),
+          onChanged: _edited,
         ),
       ],
     );

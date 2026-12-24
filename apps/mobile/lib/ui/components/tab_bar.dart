@@ -111,49 +111,57 @@ class MilaTabItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final color = selected ? colors.ink : colors.ink2;
-    return Semantics(
-      role: SemanticsRole.tab,
-      selected: selected,
-      label: [tab.label, ?tab.badgeLabel].join(', '),
-      onTap: onTap,
-      excludeSemantics: true,
-      child: InkResponse(
-        onTap: onTap,
-        containedInkWell: true,
-        highlightShape: BoxShape.rectangle,
-        borderRadius: MilaBorders.button,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: MilaSizes.tabBar - 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
+    // The ink response stays in the semantics tree: it is what says where the
+    // keyboard is.
+    return MergeSemantics(
+      child: Semantics(
+        role: SemanticsRole.tab,
+        selected: selected,
+        label: [tab.label, ?tab.badgeLabel].join(', '),
+        child: InkResponse(
+          onTap: onTap,
+          containedInkWell: true,
+          highlightShape: BoxShape.rectangle,
+          borderRadius: MilaBorders.button,
+          child: ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: MilaSizes.tabBar - 4,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  MilaIcon(tab.icon, color: color),
-                  if (tab.badgeLabel != null)
-                    PositionedDirectional(
-                      top: -1,
-                      end: -3,
-                      child: _Dot(color: colors.accent, size: 7),
-                    ),
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      MilaIcon(tab.icon, color: color),
+                      if (tab.badgeLabel != null)
+                        PositionedDirectional(
+                          top: -1,
+                          end: -3,
+                          child: _Dot(color: colors.accent, size: 7),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    tab.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.fade,
+                    softWrap: false,
+                    style: context.type.tab.copyWith(color: color),
+                  ),
+                  const SizedBox(height: 4),
+                  _Dot(
+                    color: selected
+                        ? colors.accent
+                        : colors.accent.withAlpha(0),
+                    size: 4,
+                  ),
                 ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                tab.label,
-                maxLines: 1,
-                overflow: TextOverflow.fade,
-                softWrap: false,
-                style: context.type.tab.copyWith(color: color),
-              ),
-              const SizedBox(height: 4),
-              _Dot(
-                color: selected ? colors.accent : colors.accent.withAlpha(0),
-                size: 4,
-              ),
-            ],
+            ),
           ),
         ),
       ),

@@ -16,7 +16,7 @@ Future<void> showChatSafety(
   required String dateId,
   required String conversationId,
   required String otherId,
-  required String otherName,
+  required String? otherName,
   required bool dateIsOn,
 }) {
   final l10n = AppLocalizations.of(context);
@@ -41,7 +41,9 @@ Future<void> showChatSafety(
         child: MilaRowGroup(
           children: [
             MilaRow(
-              title: l10n.chatReport(otherName),
+              title: otherName == null
+                  ? l10n.chatReportPerson
+                  : l10n.chatReport(otherName),
               subtitle: l10n.chatReportHint,
               onTap: () => leave(
                 () => unawaited(

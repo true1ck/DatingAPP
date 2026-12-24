@@ -112,6 +112,7 @@ class PaySheet extends ConsumerWidget {
     final slot = card.slot;
     final until = card.heldUntil;
     final failed = state.phase == PayPhase.failed;
+    final unopened = state.phase == PayPhase.unopened;
     final problem = state.problem;
 
     Widget line(String label, String value, {bool total = false}) =>
@@ -171,7 +172,9 @@ class PaySheet extends ConsumerWidget {
           state.phase == PayPhase.checkout || state.phase == PayPhase.confirming
           ? null
           : MilaButton(
-              label: failed ? l10n.paymentsTryAgain : l10n.paymentsPay(price),
+              label: failed || unopened
+                  ? l10n.paymentsTryAgain
+                  : l10n.paymentsPay(price),
               loading: state.phase == PayPhase.creating,
               onPressed: online ? () => unawaited(controller.pay()) : null,
             ),
@@ -191,13 +194,15 @@ class PaySheet extends ConsumerWidget {
           if (state.phase == PayPhase.checkout) waiting(l10n.paymentsWaiting),
           if (state.phase == PayPhase.confirming)
             waiting(l10n.paymentsConfirming),
-          if (failed)
+          if (failed || unopened)
             Semantics(
               liveRegion: true,
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(
-                  l10n.paymentsFailedMessage,
+                  failed
+                      ? l10n.paymentsFailedMessage
+                      : l10n.paymentsUnopenedMessage,
                   style: type.body.copyWith(color: colors.ink),
                 ),
               ),

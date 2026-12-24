@@ -12,4 +12,7 @@ abstract interface class PaymentsRepository {
 
   /// The member's payments with their refunds, newest first.
   Future<List<PaymentRecord>> history();
+
+  /// One of them written out, once it has a receipt number.
+  Future<Receipt> receipt(String paymentId);
 }

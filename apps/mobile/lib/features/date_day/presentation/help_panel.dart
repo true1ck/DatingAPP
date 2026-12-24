@@ -12,6 +12,7 @@ class HelpPanel extends StatelessWidget {
   const new({
     required this.number,
     required this.checkin,
+    required this.told,
     required this.cannotCall,
     required this.onCall,
     this.safetyPhone,
@@ -25,6 +26,9 @@ class HelpPanel extends StatelessWidget {
   final String? safetyPhone;
   final CheckinState checkin;
 
+  /// False when Mila can't be told about this date any more: only call.
+  final bool told;
+
   /// The device could not start a call.
   final bool cannotCall;
   final ValueChanged<String> onCall;
@@ -35,7 +39,9 @@ class HelpPanel extends StatelessWidget {
     final colors = context.colors;
     final type = context.type;
     final refusal = checkin.refusal;
-    final status = checkin.helpWaiting
+    final status = !told
+        ? l10n.dateDayNotSent
+        : checkin.helpWaiting
         ? checkin.retrying
               ? l10n.dateDayNotTold(number)
               : l10n.dateDayTelling

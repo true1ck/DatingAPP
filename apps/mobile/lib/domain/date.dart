@@ -29,6 +29,14 @@ final class Venue {
 
   /// An absolute public URL.
   final String? photoUrl;
+
+  /// The street address, with the area when the address doesn't already say it.
+  String get fullAddress {
+    if (area.isEmpty || address.toLowerCase().contains(area.toLowerCase())) {
+      return address;
+    }
+    return address.isEmpty ? area : '$address, $area';
+  }
 }
 
 final class Slot {
@@ -220,6 +228,23 @@ final class DateCard {
           : Checkin.fromJson(asJson(json['checkin'])),
       feedbackGiven = json['feedback_given'] == true,
       createdAt = asTime(json['created_at']);
+
+  /// Met, missed or cancelled: nothing more happens with it.
+  bool get isOver =>
+      step == DateStep.completed ||
+      step == DateStep.noShow ||
+      step == DateStep.cancelled;
+
+  /// Still to be arranged: no time, café or payment is settled.
+  bool get isBeingArranged => switch (step) {
+    DateStep.chooseSlot ||
+    DateStep.waitForOther ||
+    DateStep.confirmSlot ||
+    DateStep.pay ||
+    DateStep.waitForPayment ||
+    DateStep.noSlotsYet => true,
+    _ => false,
+  };
 
   final String dateId;
   final String introId;

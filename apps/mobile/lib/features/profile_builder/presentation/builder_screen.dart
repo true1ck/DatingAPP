@@ -7,8 +7,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mila/app/links.dart';
+import 'package:mila/core/config.dart';
 import 'package:mila/core/error_text.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/platform/platform.dart';
+import 'package:mila/core/session.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/domain/enums.dart';
 import 'package:mila/features/profile_builder/application/builder.dart';
@@ -62,7 +65,66 @@ class _BuilderScreenState extends ConsumerState<BuilderScreen> {
           ? Paths.you
           : state == OnboardingState.rejected
           ? Paths.review
-          : Paths.root,
+          : Paths.preferences,
+    );
+  }
+
+  /// Someone still making a profile has no You tab: what they may need from it
+  /// is here.
+  Future<void> _help() {
+    final l10n = AppLocalizations.of(context);
+    final email = ref.read(configProvider).value?.supportEmail ?? '';
+    final router = GoRouter.of(context);
+    final session = ref.read(sessionProvider.notifier);
+    final page = ref.read(hostedPageProvider);
+    return showMilaSheet<void>(
+      context,
+      closeLabel: l10n.coreClose,
+      builder: (sheet) {
+        void leave(VoidCallback then) {
+          Navigator.of(sheet).pop();
+          then();
+        }
+
+        return MilaSheet(
+          title: l10n.profileBuilderHelpTitle,
+          closeLabel: l10n.coreClose,
+          child: MilaRowGroup(
+            children: [
+              if (email.isNotEmpty)
+                MilaRow(
+                  title: l10n.profileBuilderEmailUs,
+                  subtitle: email,
+                  onTap: () => leave(
+                    () => unawaited(
+                      page.open(Uri(scheme: 'mailto', path: email)),
+                    ),
+                  ),
+                ),
+              MilaRow(
+                title: l10n.youContactTitle,
+                onTap: () =>
+                    leave(() => unawaited(router.push(Paths.earlyContact))),
+              ),
+              MilaRow(
+                title: l10n.profileBuilderUpdates,
+                onTap: () =>
+                    leave(() => unawaited(router.push(Paths.earlyUpdates))),
+              ),
+              MilaRow(
+                title: l10n.profileBuilderSignOut,
+                onTap: () => leave(() => unawaited(session.signOut())),
+              ),
+              MilaRow(
+                title: l10n.profileBuilderDelete,
+                danger: true,
+                onTap: () =>
+                    leave(() => unawaited(router.push(Paths.earlyDelete))),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -72,8 +134,6 @@ class _BuilderScreenState extends ConsumerState<BuilderScreen> {
     final builder = ref.watch(builderProvider);
     final data = builder.value;
     final state = data?.me.onboardingState;
-    // The first screen after the interview has nothing to go back to.
-    final showBack = widget.editing || state == OnboardingState.rejected;
 
     if (data == null) {
       final error = builder.error;
@@ -103,12 +163,44 @@ class _BuilderScreenState extends ConsumerState<BuilderScreen> {
         data.hasEnoughPhotos && data.hasMainPhoto && data.hasEnoughAnswers;
 
     return MilaScaffold(
-      onBack: showBack ? () => _back(state) : null,
+      onBack: () => _back(state),
       backLabel: l10n.profileBuilderBack,
+      trailing: widget.editing
+          ? null
+          : MilaButton(
+              label: l10n.profileBuilderHelp,
+              variant: MilaButtonVariant.text,
+              expand: false,
+              onPressed: () => unawaited(_help()),
+            ),
       notice: builder.hasError ? errorText(builder.error!, l10n) : null,
       onRefresh: () => ref.read(builderProvider.notifier).reload(),
       footer: widget.editing
           ? null
+          : data.me.refused
+          // Refused for good: sending it again is not offered.
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      l10n.profileBuilderRefused,
+                      style: context.type.body.copyWith(
+                        color: context.colors.danger,
+                      ),
+                    ),
+                  ),
+                ),
+                MilaButton(
+                  label: l10n.profileBuilderWriteToUs,
+                  onPressed: () => unawaited(context.push(Paths.earlyContact)),
+                ),
+              ],
+            )
           : Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

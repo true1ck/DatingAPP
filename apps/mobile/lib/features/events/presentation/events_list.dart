@@ -240,6 +240,7 @@ class _EventCard extends ConsumerWidget {
         ),
         if (event.host.isNotEmpty)
           Text(l10n.eventsHost(event.host), style: quiet),
+        if (agesLine(event, l10n) case final ages?) Text(ages, style: quiet),
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Text(

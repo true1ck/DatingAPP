@@ -105,6 +105,64 @@ export async function rpc(user, name, args = {}) {
   return answer.body;
 }
 
+/**
+ * Two members with a booked date, so that they can message, set up through the
+ * calls the app and the admin site make.
+ */
+export async function bookedPair() {
+  const staff = async (role) => {
+    const user = await createReviewer();
+    psql(`update public.staff_roles set role = ${quote(role)} where user_id = ${quote(user.id)}`);
+    return user;
+  };
+  const [open_, matching] = psql(
+    "select is_open || ',' || weekly_matching_open from public.cities where code = 'blr'",
+  ).split(",");
+  const owner = await staff("owner");
+  const reviewer = await staff("reviewer");
+  const asha = await createMember({ name: "Asha", gender: "woman", state: "active" });
+  const ravi = await createMember({ name: "Ravi", gender: "man", state: "active" });
+  const area = psql("select id from public.areas where city_code = 'blr' and name = 'Indiranagar'");
+  psql(`update public.profiles set area_id = '${area}' where id in ('${asha.id}', '${ravi.id}')`);
+  const venue = (
+    await rpc(owner, "admin_venue_save", {
+      venue: {
+        name: "Filter House", address: "12 80 Feet Road", city_code: "blr", area_id: area,
+        lat: 12.9719, lng: 77.6412, first_date_menu: "Two coffees and a slice",
+      },
+    })
+  ).id;
+  psql(`update public.venues set is_test = true where id = '${venue}'`);
+  await rpc(owner, "admin_venue_slots_bulk", {
+    venue_id: venue,
+    weekdays: [1, 2, 3, 4, 5, 6, 7],
+    times: ["11:00", "19:00"],
+    from_date: psql("select (now() at time zone 'Asia/Kolkata')::date + 2"),
+    weeks: 1,
+    capacity: 2,
+  });
+  const intro = (
+    await rpc(reviewer, "admin_create_intro", {
+      a_id: asha.id, b_id: ravi.id, note_for_a: "You both like long walks.", note_for_b: "You both cook.",
+    })
+  ).intro_id;
+  await rpc(ravi, "respond_to_intro", { intro_id: intro, kind: "yes" });
+  const dateId = (await rpc(asha, "respond_to_intro", { intro_id: intro, kind: "yes" })).date_id;
+  const slot = (await rpc(asha, "get_date_options", { date_id: dateId })).options[0].slot_id;
+  await rpc(asha, "book_date", { date_id: dateId, slot_id: slot });
+  await rpc(ravi, "book_date", { date_id: dateId, slot_id: slot });
+  return { asha, ravi, dateId, intro, venue, staff: [owner, reviewer], city: { open: open_, matching } };
+}
+
+export function cleanUpPair({ asha, ravi, venue, staff, city }) {
+  const ids = [asha.id, ravi.id, ...staff.map((s) => s.id)].map(quote).join(",");
+  psql(`delete from public.introductions where a_id in (${ids}) or b_id in (${ids});
+        delete from public.venues where id = ${quote(venue)};
+        delete from auth.users where id in (${ids});
+        update public.cities set is_open = ${city.open}, weekly_matching_open = ${city.matching}
+        where code = 'blr';`);
+}
+
 /** A made-up picture, drawn in the browser. `hue` tells them apart. */
 export async function picture(page, hue, { width = 1080, height = 1350 } = {}) {
   const data = await page.evaluate(

@@ -40,6 +40,7 @@ abstract final class MilaIcons {
     'M4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6',
   );
   static const plus = MilaIconData('M12 5v14M5 12h14');
+  static const minus = MilaIconData('M5 12h14');
   static const lock = MilaIconData(
     'M6.5 10.5h11v10h-11zM8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3',
   );

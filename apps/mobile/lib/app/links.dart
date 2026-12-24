@@ -80,13 +80,26 @@ abstract final class Paths {
 
   /// The same list for someone signed in and still joining, who has no You tab.
   static const earlyUpdates = '/updates';
+
+  /// Deleting the account, for the same person.
+  static const earlyDelete = '/account/delete';
+
+  /// Writing to Mila and reading the answers, for the same person.
+  static const earlyContact = '/account/contact';
+  static const earlyMessages = '/account/messages';
+  static String earlyMessage(String reference) => '$earlyMessages/$reference';
   static const notificationSettings = '/you/notifications';
   static const receipts = '/you/receipts';
+  static String receipt(String paymentId) => '$receipts/$paymentId';
   static const privacy = '/you/privacy';
   static const blockedPeople = '/you/privacy/blocked';
   static const deleteAccount = '/you/privacy/delete';
   static const help = '/you/help';
   static const contact = '/you/help/contact';
+
+  /// What the member has written to Mila, and one thread of it.
+  static const messages = '/you/help/messages';
+  static String message(String reference) => '$messages/$reference';
 
   static const gallery = '/gallery';
 
@@ -159,7 +172,7 @@ final List<RegExp> _pushable = [
   r'/dates/book/[\w-]+',
   r'/events(/[\w-]+(/(ticket|picks))?)?',
   '/you(/(edit|preferences|answers|invites|updates|notifications))?',
-  '/you/(receipts|privacy|help)',
+  '/you/(receipts|privacy|help(/messages)?)',
   '/onboarding/(verify|profile|preferences|review)',
 ].map((pattern) => RegExp('^$pattern\$')).toList();
 

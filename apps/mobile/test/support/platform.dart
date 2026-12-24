@@ -100,9 +100,13 @@ final class FakeSelfieCamera implements SelfieCamera {
 final class FakeHostedPage implements HostedPage {
   final opened = <Uri>[];
 
+  /// Those opened beside the app rather than in its place.
+  final beside = <Uri>[];
+
   @override
-  Future<bool> open(Uri uri) async {
+  Future<bool> open(Uri uri, {bool beside = false}) async {
     opened.add(uri);
+    if (beside) this.beside.add(uri);
     return true;
   }
 }

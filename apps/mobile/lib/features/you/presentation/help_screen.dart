@@ -72,6 +72,7 @@ class HelpScreen extends ConsumerWidget {
 
         Section(l10n.youTouch),
         MilaRow(title: l10n.youContactTitle, onTap: () => go(Paths.contact)),
+        MilaRow(title: l10n.youMessages, onTap: () => go(Paths.messages)),
         if (email.isNotEmpty)
           MilaRow(
             title: l10n.youEmail,

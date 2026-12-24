@@ -29,6 +29,7 @@
   "consentResearchTitle": "Research",
   "consentResearchBody": "Help improve how we choose introductions.",
   "consentAgree": "Agree and continue",
+  "consentNeedsCore": "To continue, turn on \u201cRun my account\u201d.",
   "consentOutdatedTitle": "Update Mila to continue",
   "consentOutdatedBody": "Our privacy notice has changed, and this version of the app can't show the new one.",
   "consentUpdate": "Update the app",

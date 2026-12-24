@@ -139,6 +139,67 @@ void main() {
       expect(find.textContaining('Refund of ₹399 on'), findsOneWidget);
     });
 
+    testWidgets('a receipt says what was paid for and can be saved', (
+      tester,
+    ) async {
+      final app = TestApp.member();
+      app.payments
+        ..records = [_payment()]
+        ..written = Receipt.fromJson(const {
+          'payment_id': 'payment-1',
+          'receipt_number': 'MILA/26-27/000001',
+          'tax_invoice': true,
+          'paid_at': '2026-12-20T10:00:00+00:00',
+          'amount_paise': 39900,
+          'status': 'refunded',
+          'method': 'upi',
+          'reference': 'pay_abc',
+          'purpose': 'date_pass',
+          'starts_at': '2026-12-27T11:30:00+00:00',
+          'venue': {
+            'id': 'v1',
+            'name': 'Corner Cafe',
+            'address': '1 Test Road, Indiranagar',
+            'area': 'Indiranagar',
+          },
+          'seller': {
+            'name': 'Test Legal Entity',
+            'address': '1 Registered Road',
+            'gstin': '29ABCDE1234F1Z5',
+          },
+          'gst_rate_bps': 1800,
+          'taxable_paise': 33814,
+          'gst_paise': 6086,
+          'refunds': [
+            {
+              'amount_paise': 39900,
+              'status': 'processed',
+              'at': '2026-12-21T10:00:00+00:00',
+            },
+          ],
+        });
+      await _open(tester, app, '/you/receipts');
+      await _tap(tester, find.text('₹399 for a date'));
+
+      expect(find.text('Tax invoice'), findsOneWidget);
+      expect(find.text('MILA/26-27/000001'), findsOneWidget);
+      expect(find.text('Test Legal Entity\n1 Registered Road'), findsOneWidget);
+      expect(find.text('20 December 2026, 3:30 PM'), findsOneWidget);
+      // The area is in the address already, and is not said twice.
+      expect(
+        find.text(
+          'Date pass\n27 December 2026, 5:00 PM\nCorner Cafe\n'
+          '1 Test Road, Indiranagar',
+        ),
+        findsOneWidget,
+      );
+      await _show(tester, find.text('GST at 18%'));
+      expect(find.text('₹60.86'), findsOneWidget);
+
+      await _tap(tester, find.text('Share or save'));
+      expect(app.sharer.shared.single, contains('MILA-26-27-000001'));
+    });
+
     testWidgets('pausing stops new introductions', (tester) async {
       final app = TestApp.member();
       await _open(tester, app, '/you');
@@ -283,7 +344,24 @@ void main() {
 
       expect(find.text('No invites left.'), findsOneWidget);
       expect(find.text("You haven't invited anyone."), findsOneWidget);
-      expect(_enabled(tester, 'Invite someone'), isFalse);
+      // Nothing that looks like it could be pressed.
+      expect(find.text('Invite someone'), findsNothing);
+    });
+
+    testWidgets('a double tap makes one invite', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you/invites');
+      final button = find.text('Invite someone');
+      await _show(tester, button);
+      final at = tester.getCenter(button);
+
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 160));
+      await tester.tapAt(at);
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      expect(app.account.calls.where((c) => c == 'createInvite'), hasLength(1));
+      expect(app.sharer.shared, hasLength(1));
     });
   });
 
@@ -367,6 +445,22 @@ void main() {
   });
 
   group('deleting the account', () {
+    testWidgets('takes the word however a keyboard capitalises it', (
+      tester,
+    ) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you/privacy/delete');
+      for (final (typed, enough) in [
+        ('delete', true),
+        ('Delete ', true),
+        ('delet', false),
+      ]) {
+        await tester.enterText(find.byType(EditableText), typed);
+        await tester.pumpAndSettle();
+        expect(_enabled(tester, 'Delete my account'), enough, reason: typed);
+      }
+    });
+
     testWidgets('needs the word, then says when it is erased', (tester) async {
       final app = TestApp.member();
       await _open(tester, app, '/you/privacy/delete');
@@ -454,6 +548,86 @@ void main() {
     });
   });
 
+  group('your messages', () {
+    Map<String, Object?> thread({String status = 'open'}) => {
+      'reference': 'ML-ABC123',
+      'topic': 'payment',
+      'status': status,
+      'created_at': '2026-12-20T10:00:00+00:00',
+      'messages': [
+        {
+          'from': 'you',
+          'body': 'I was charged twice.',
+          'at': '2026-12-20T10:00:00+00:00',
+        },
+        {
+          'from': 'mila',
+          'body': 'Which day was it?',
+          'at': '2026-12-21T10:00:00+00:00',
+        },
+      ],
+    };
+
+    testWidgets('are kept under Help, and can be answered', (tester) async {
+      final app = TestApp.member();
+      app.account.threads = [thread(status: 'closed')];
+      await _open(tester, app, '/you/help');
+      await _tap(tester, find.text('Your messages'));
+      expect(app.router.state.uri.path, '/you/help/messages');
+      expect(find.text('Payments and refunds'), findsOneWidget);
+      expect(find.text('Mila: Which day was it?'), findsOneWidget);
+
+      await _tap(tester, find.text('Payments and refunds'));
+      expect(app.router.state.uri.path, '/you/help/messages/ML-ABC123');
+      expect(find.text('I was charged twice.'), findsOneWidget);
+      expect(find.text('Which day was it?'), findsOneWidget);
+      expect(find.textContaining('A reply opens it again'), findsOneWidget);
+      expect(_enabled(tester, 'Send reply'), isFalse);
+
+      await _show(tester, find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), ' On Friday. ');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Send reply'));
+      expect(app.account.calls, contains('replySupport ML-ABC123 On Friday.'));
+      expect(find.text('On Friday.'), findsOneWidget);
+      expect(find.text("Sent. We'll answer here."), findsOneWidget);
+      expect(find.textContaining('A reply opens it again'), findsNothing);
+    });
+
+    testWidgets('say so when there are none', (tester) async {
+      await _open(tester, TestApp.member(), '/you/help/messages');
+      expect(find.text("You haven't written to us."), findsOneWidget);
+    });
+
+    testWidgets('keep a reply that was refused', (tester) async {
+      final app = TestApp.member();
+      app.account.threads = [thread()];
+      await _open(tester, app, '/you/help/messages/ML-ABC123');
+      await _show(tester, find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), 'On Friday.');
+      await tester.pumpAndSettle();
+      app.account.failWith = const RuleError(
+        'rate_limited',
+        message: "You've sent several messages today.",
+      );
+      await _tap(tester, find.text('Send reply'));
+      expect(find.text("You've sent several messages today."), findsOneWidget);
+      expect(find.text('On Friday.'), findsOneWidget);
+    });
+
+    testWidgets('open from the answer in Updates', (tester) async {
+      final app = TestApp.member();
+      app.account
+        ..items = [
+          _item(kind: 'staff_message', title: 'Mila', route: '/you/updates'),
+        ]
+        ..threads = [thread()];
+      await _open(tester, app, '/you/updates');
+      await _tap(tester, find.text('Mila'));
+      expect(app.location, '/you/help/messages');
+    });
+  });
+
   group('fits every window', () {
     for (final device in [
       Devices.small,
@@ -470,6 +644,21 @@ void main() {
           app.payments.records = [_payment()];
           app.safety.reports = [_report()];
           app.account
+            ..threads = [
+              {
+                'reference': 'ML-ABC123',
+                'topic': 'grievance',
+                'status': 'closed',
+                'created_at': '2026-12-20T10:00:00+00:00',
+                'messages': [
+                  {
+                    'from': 'mila',
+                    'body': 'A long answer that takes a few lines to say.',
+                    'at': '2026-12-21T10:00:00+00:00',
+                  },
+                ],
+              },
+            ]
             ..items = [_item()]
             ..inviteList = [
               InviteRecord.fromJson(const {
@@ -503,6 +692,8 @@ void main() {
             '/you/privacy/delete',
             '/you/help',
             '/you/help/contact',
+            '/you/help/messages',
+            '/you/help/messages/ML-ABC123',
           ]) {
             app.router.go(path);
             await tester.pumpAndSettle();

@@ -162,6 +162,7 @@ void main() {
       expect(find.text('Sunday walk'), findsOneWidget);
       expect(find.text('18 places left'), findsOneWidget);
       expect(find.text('Hosted by Corner Cafe'), findsOneWidget);
+      expect(find.text('Ages 23 to 35'), findsOneWidget);
       expect(find.textContaining('6:00 PM at Corner Cafe'), findsOneWidget);
       expectNoBareText(tester);
 
@@ -266,6 +267,17 @@ void main() {
 
       await _tap(tester, find.textContaining('Directions'));
       expect(t.maps.opened.single, 'Corner Cafe, 1 Lane Road');
+    });
+
+    testWidgets('a browser ticket is not promised without a connection', (
+      tester,
+    ) async {
+      final t = _app(one: _event(rsvp: 'going'))
+        ..extra.add(inBrowserProvider.overrideWithValue(true));
+      await _open(tester, t, _ticket);
+
+      expect(find.textContaining('works without a connection'), findsNothing);
+      expect(find.textContaining('Take a screenshot'), findsOneWidget);
     });
 
     testWidgets('reserves a place and shows the ticket', (tester) async {
