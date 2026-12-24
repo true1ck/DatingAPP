@@ -22,7 +22,8 @@ export function SentToSafetyList({ items }: { items: SentToSafety[] }) {
         {items.map((item) => (
           <li key={item.report_id} className="border-b border-hairline py-2 text-sm">
             <p className="font-medium break-words">
-              {item.first_name || "Unnamed"} · {categoryWords(item.category)}
+              {item.user_id ? item.first_name || "Unnamed" : "An account since erased"} ·{" "}
+              {categoryWords(item.category)}
             </p>
             <p>
               {safetyOutcome(item)}

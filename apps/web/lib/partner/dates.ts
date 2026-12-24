@@ -1,5 +1,6 @@
 /** A café's first dates (`partner_dates`, `partner_slot_cancel`). */
 import { errorText, type ErrorTable } from "../errors.ts";
+import { eventWhen } from "../events.ts";
 import { formatDate, formatTime } from "../format.ts";
 
 export type CafeTime = {
@@ -50,22 +51,59 @@ export function comingTables(times: CafeTime[], now: Date = new Date()): (CafeTi
 }
 
 /** What closing days did, from the counts `partner_days_close` returns. */
-export function closedWords(times: number, moved: number): string {
-  if (times === 0) return "There was nothing to take off on those days.";
+export function closedWords(times: number, moved: number, events = 0): string {
+  if (times === 0 && events === 0) return "There was nothing to take off on those days.";
+  const told =
+    events === 0
+      ? null
+      : `${events === 1 ? "Another host's event takes" : `${events} events by other hosts take`} no new names: the host and Mila have been told.`;
+  if (times === 0) return told!;
   const off = `${times} ${times === 1 ? "time is" : "times are"} off the list.`;
-  if (moved === 0) return `${off} Nobody was booked on them.`;
-  return `${off} ${moved === 1 ? "One date was" : `${moved} dates were`} on them: those people have been told and offered other times.`;
+  const who =
+    moved === 0
+      ? "Nobody was booked on them."
+      : `${moved === 1 ? "One date was" : `${moved} dates were`} on them: those people have been told and offered other times.`;
+  return [off, who, told].filter(Boolean).join(" ");
 }
 
 const counted = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** An event at one of the café's places on a day asked about. */
+export type DayEvent = {
+  event_id: string;
+  title: string;
+  host: string;
+  venue: string;
+  starts_at: string;
+  ends_at: string;
+  /** The café's own, which closing leaves alone. */
+  own: boolean;
+};
+
 /** What `partner_days_preview` found on the days asked about. */
-export type DaysHeld = { times: number; booked: number; being_booked: number };
+export type DaysHeld = { times: number; booked: number; being_booked: number; events?: DayEvent[] };
+
+/** Whether closing those days would change anything. */
+export function closesAnything(held: DaysHeld): boolean {
+  return held.times > 0 || (held.events ?? []).some((e) => !e.own);
+}
 
 /** What closing those days will do, said before it is done. */
 export function closingWords(held: DaysHeld, first: string, last: string): string[] {
   const day = (value: string) => formatDate(`${value}T12:00:00+05:30`);
   const days = first === last ? day(first) : `${day(first)} to ${day(last)}`;
+  const events = (held.events ?? []).map((e) =>
+    e.own
+      ? `Your own event “${e.title}” (${eventWhen(e.starts_at, e.ends_at)}) stays as it is. If it can't go ahead, cancel it under Events.`
+      : `“${e.title}” by ${e.host} is listed at ${e.venue} (${eventWhen(e.starts_at, e.ends_at)}). Closing doesn't cancel it: it takes no new names, and we tell its host and Mila, who cancel it or let it go on.`,
+  );
+  if (held.times === 0) {
+    return [
+      `No first-date times are on those days: ${days}.`,
+      ...events,
+      "If you close the wrong days, write to us.",
+    ];
+  }
   return [
     `This takes off ${counted(held.times, "time")}: ${days}.`,
     held.booked === 0
@@ -74,6 +112,7 @@ export function closingWords(held: DaysHeld, first: string, last: string): strin
     held.being_booked === 0
       ? null
       : `${counted(held.being_booked, "date")} still being booked will lose the time too.`,
+    ...events,
     "You can't undo this: a time taken off doesn't come back. If you close the wrong days, write to us.",
   ].filter((line) => line !== null);
 }

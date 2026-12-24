@@ -6,6 +6,7 @@ import {
   partnerProblems,
   partnerState,
   sharePercent,
+  switchOffCafeWords,
 } from "./partners.ts";
 
 const form = (values: Record<string, string>) => {
@@ -57,4 +58,11 @@ test("says what state a partner is in, worst first", () => {
 test("explains a refused invitation", () => {
   assert.match(partnerInviteError("not_found")!, /switched off/);
   assert.match(partnerInviteError("other_partner")!, /another partner/);
+});
+
+test("switching a partner off says what becomes of its cafés", () => {
+  const cafe = { id: "v", name: "Chai", is_active: true, booked_dates: 2 };
+  assert.match(switchOffCafeWords([cafe])[0]!, /Chai is closed with them.*2 first dates booked there stay booked/);
+  assert.deepEqual(switchOffCafeWords([{ ...cafe, is_active: false, booked_dates: 0 }]), []);
+  assert.match(switchOffCafeWords([{ ...cafe, booked_dates: 1 }])[0]!, /1 first date booked there stays/);
 });

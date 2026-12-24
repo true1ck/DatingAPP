@@ -84,8 +84,8 @@ export default async function DataRequestsPage({
       {notice ? <Notice>{notice}</Notice> : null}
       <p className="max-w-prose text-sm">
         Copies and erasures run by themselves. Look here when someone asks what became of theirs, or
-        when one has failed. A copy for someone who can&apos;t sign in holds their chats and ID
-        details, so only an owner can download it.
+        when one has failed. A copy holds chats and ID details: an owner can download one only for a
+        banned or deleted account, and everyone else downloads their own in the app.
       </p>
 
       <Figures

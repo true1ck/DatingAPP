@@ -8,6 +8,7 @@ import { resendBaseUrl, sendViaResend } from "../_shared/resend.ts";
 import { smsSender } from "../_shared/sms.ts";
 import { type Env, processEnv } from "../_shared/stage.ts";
 import type { Alert, Channels } from "./handler.ts";
+import { alertTitle } from "./titles.ts";
 
 const list = (value: string | undefined) =>
   (value ?? "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -57,7 +58,7 @@ export function channelsFromEnv(env: Env = processEnv, fetchFn: typeof fetch = f
     channels.email = (alert) =>
       sendViaResend({ apiKey, from, baseUrl: resendBaseUrl(env) }, {
         to: emails,
-        subject: `[${alert.severity.toUpperCase()}] Mila alert: ${alert.kind}`,
+        subject: `[${alert.severity.toUpperCase()}] Mila alert: ${alertTitle(alert.kind)}`,
         text: line(alert),
       }, fetchFn);
   }

@@ -162,6 +162,11 @@ test("the seller printed on receipts is typed as text, under Money", () => {
 });
 
 test("a risky value says in plain words what it will do, before it is saved", () => {
+  assert.match(settingWarning("emergency_number", "112", "911")!, /ring 911.*112/);
+  assert.match(settingWarning("site_url", "https://a.in", "https://a.in:444")!, /links?/i);
+  assert.match(settingWarning("api_url", null, "https://api.a.in")!, /pictures don't show/);
+  assert.match(settingWarning("safety_phone", null, "9999999999")!, /somebody answers/);
+  assert.match(settingWarning("safety_phone", "9999999999", null)!, /only the emergency number/);
   assert.match(settingWarning("maintenance", false, true)!, /maintenance screen/);
   assert.equal(settingWarning("maintenance", true, false), null);
   assert.match(settingWarning("sms_daily_cap", 500, 0)!, /No sign-in codes/);

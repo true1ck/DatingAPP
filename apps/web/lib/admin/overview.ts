@@ -7,13 +7,13 @@ import type { Json, Setting } from "./config.ts";
 const takers: { kinds: string[]; roles: StaffRole[] }[] = [
   {
     kinds: ["report_p0", "report_p1", "chat_scam", "checkin_missed", "checkin_help",
-      "reported_has_dates", "late_refund", "erasure_held"],
+      "reported_has_dates", "late_refund", "erasure_held", "calls_late"],
     roles: ["owner", "safety"],
   },
   { kinds: ["support_safety"], roles: ["owner", "safety", "support"] },
   {
     kinds: ["match_run_failed", "match_run_missing", "match_run_slow", "drop_run_missing",
-      "drop_not_sent", "drop_unreviewed", "review_late"],
+      "drop_not_sent", "drop_unreviewed", "review_late", "cafe_event_clash"],
     roles: ["owner", "reviewer"],
   },
   {

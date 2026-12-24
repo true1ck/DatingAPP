@@ -33,6 +33,20 @@ export function partnerState(
   return { label: "Not vetted", tone: "warn" };
 }
 
+/** What switching a partner off does to the cafés it runs, before it is done. */
+export function switchOffCafeWords(cafes: AdminPartner["cafes"]): string[] {
+  return cafes
+    .filter((c) => c.is_active || c.booked_dates > 0)
+    .map((c) => {
+      const closed = c.is_active
+        ? `${c.name} is closed with them: no new first dates are offered there.`
+        : `${c.name} is already closed.`;
+      if (c.booked_dates === 0) return closed;
+      const booked = c.booked_dates === 1 ? "1 first date booked there stays" : `${c.booked_dates} first dates booked there stay`;
+      return `${closed} ${booked} booked, and they can no longer see it: cancel under Venues any that can't go ahead.`;
+    });
+}
+
 /** "25%" from 2500; "12.5%" from 1250. */
 export function sharePercent(bps: number): string {
   return `${bps / 100}%`;
@@ -123,8 +137,8 @@ const notices: Record<string, string> = {
   vetted: "Vetting recorded. The partner is live.",
   unvetted: "Vetting recorded. They stay hidden until all four checks are done.",
   removed: "Removed. They can no longer open the dashboard.",
-  off: "Switched off. Their coming events are cancelled and guests have been told.",
-  on: "Switched on again.",
+  off: "Switched off. Their coming events are cancelled and guests have been told, and their cafés are closed.",
+  on: "Switched on again. Any café of theirs stays closed until you open it under Venues.",
 };
 
 export function partnerNotice(code: unknown): string | null {

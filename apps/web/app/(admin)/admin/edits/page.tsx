@@ -7,6 +7,7 @@ import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
 import { getSentToSafety, SentToSafetyList } from "@/components/sent-to-safety";
 import { SubmitButton } from "@/components/submit-button";
+import { cityName } from "@/lib/admin/cities";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import { safetyOutcome } from "@/lib/admin/sent-to-safety";
 import {
@@ -27,6 +28,7 @@ import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { formatDateTime, waitingFor, words } from "@/lib/format";
 import { hasRole, memberLookupRoles, reviewerRoles } from "@/lib/roles";
+import { getCities } from "@/lib/rpc/cities";
 import { createClient } from "@/lib/supabase/server";
 import { moderate, queuedToSafety } from "./actions";
 
@@ -120,6 +122,7 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
   if (more.error) return <ErrorNotice>{editError(rpcCode(more.error))}</ErrorNotice>;
   const extras = more.data as unknown as Record<string, ModerationExtra>;
   const sent = await getSentToSafety();
+  const cities = await getCities();
 
   const items = data as unknown as ModerationItem[];
   const urls = await signedPhotoUrls([
@@ -175,7 +178,7 @@ export default async function EditsPage({ searchParams }: PageProps<"/admin/edit
                     </h2>
                     <p className="text-xs text-ink2">
                       {flagWords(item.reason)} · waiting {waitingFor(item.created_at)}
-                      {item.city_code ? ` · ${item.city_code.toUpperCase()}` : ""}
+                      {item.city_code ? ` · ${cityName(cities, item.city_code)}` : ""}
                       {item.other_first_name ? ` · to ${item.other_first_name}` : ""}
                     </p>
                     {opens ? (

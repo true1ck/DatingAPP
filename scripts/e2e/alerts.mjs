@@ -17,9 +17,11 @@ export async function checkAlerts({ call, staffToken }) {
   const key = `e2e:${Date.now()}`;
   const alert = () =>
     JSON.parse(psql(`select to_json(a) from public.ops_alerts a where dedupe_key = '${key}'`));
-  // What this alert caused, by channel.
+  // What this alert caused, by channel. A text carries its kind; a mail says the
+  // kind in words, so it is known by the alert's own line.
   const messages = async (channel) =>
-    (await received(channel)).filter((m) => JSON.stringify(m).includes("e2e_check"));
+    (await received(channel)).filter((m) =>
+      JSON.stringify(m).includes(channel === "email" ? `E2E ${key}` : "e2e_check"));
   const webhooks = async () =>
     (await received("webhook")).filter((m) => m.body.text?.includes(`E2E ${key}`));
 
@@ -39,8 +41,9 @@ export async function checkAlerts({ call, staffToken }) {
       sms.length === 1 && sms[0].to === "+910000000009" &&
         JSON.stringify(sms[0].variables) === '{"kind":"e2e_check"}', sms);
     const mail = await messages("email");
-    check("and the on-call inbox gets mail",
-      mail.length === 1 && mail[0].to[0] === "oncall@example.test", mail);
+    check("and the on-call inbox gets mail, under a subject in words",
+      mail.length === 1 && mail[0].to[0] === "oncall@example.test" &&
+        mail[0].subject === "[P0] Mila alert: e2e check", mail);
 
     psql("select public.invoke_edge_function('ops-alert')");
     await sleep(3000);

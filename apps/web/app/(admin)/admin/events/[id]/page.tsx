@@ -9,6 +9,7 @@ import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { labelText } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
+import { VenueShut } from "@/components/venue-shut";
 import {
   endedWords,
   eventError,
@@ -86,6 +87,7 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ad
         ) : null}
       </div>
       {notice ? <Notice>{notice}</Notice> : null}
+      {on?.venue_shut ? <VenueShut eventId={on.event_id} /> : null}
 
       {guests ? (
         <section aria-labelledby="guests" className="space-y-3">

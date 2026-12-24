@@ -9,11 +9,13 @@ import { PageHead } from "@/components/page-head";
 import { CancelEventForm } from "@/components/cancel-event-form";
 import { ReasonForm } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
+import { VenueShut } from "@/components/venue-shut";
 import {
   changedWords,
   endedWords,
   eventError,
   eventNotice,
+  firstDateWords,
   type EventSummary,
   type SentBack,
 } from "@/lib/admin/events";
@@ -98,6 +100,14 @@ function Waiting({
             : "We have no address to tell them: ring them before you approve."}
         </p>
       ) : null}
+      {event.venue_shut ? <VenueShut eventId={event.event_id} /> : null}
+      {firstDateWords(event.first_dates) ? (
+        <p className="max-w-prose border-y border-t-ink border-b-hairline py-3 text-sm">
+          <strong>First-date times at this café while it runs:</strong>{" "}
+          {firstDateWords(event.first_dates)}. They stay on offer to members: if the café can&apos;t
+          serve both, take them off under Venues or ask it to.
+        </p>
+      ) : null}
       {event.description ? (
         <p className="max-w-prose text-sm break-words whitespace-pre-line">{event.description}</p>
       ) : (
@@ -168,6 +178,7 @@ function Live({ event, city, owner }: { event: LiveEvent; city: string; owner: b
         · {event.going} of {event.capacity} going
         {event.waitlisted > 0 ? `, ${event.waitlisted} waiting` : ""}
       </p>
+      {event.venue_shut ? <VenueShut eventId={event.event_id} /> : null}
       <p>
         <Link
           href={`/admin/events/${event.event_id}`}

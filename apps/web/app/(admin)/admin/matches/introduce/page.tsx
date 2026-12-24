@@ -321,7 +321,7 @@ export default async function IntroducePage({
 
       {fromRun ? (
         <p className="text-sm text-ink2">
-          The list from the run is from {fromRun}. Find anyone else by name.
+          These come from {fromRun}. Find anyone else by name.
         </p>
       ) : null}
       {runs.length > 1 && !first ? (

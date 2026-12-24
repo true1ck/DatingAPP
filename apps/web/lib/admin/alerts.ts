@@ -25,6 +25,7 @@ export function alertLink(
     city_code?: unknown;
     venue_id?: unknown;
     slot_id?: unknown;
+    event_id?: unknown;
   };
   const may = (allowed: readonly StaffRole[]) => hasRole([...roles], allowed);
   if (may(safetyRoles)) {
@@ -59,6 +60,10 @@ export function alertLink(
       : null;
   }
   switch (alert.kind) {
+    case "cafe_event_clash":
+      return may(reviewerRoles) && typeof context.event_id === "string"
+        ? { href: `/admin/events/${context.event_id}`, label: "Open event" }
+        : null;
     case "mfa_locked":
       return may(ownerOnly) ? { href: "/admin/staff", label: "Open staff" } : null;
     case "support_safety":
@@ -81,6 +86,10 @@ export function alertLink(
       return may(moneyRoles) ? { href: paymentsPath("all"), label: "Open payments" } : null;
     case "review_late":
       return may(reviewerRoles) ? { href: "/admin/review", label: "Review profiles" } : null;
+    case "calls_late":
+      return may(safetyRoles)
+        ? { href: "/admin/verification", label: "Open identity checks" }
+        : null;
     case "match_run_failed":
     case "match_run_missing":
     case "match_run_slow":

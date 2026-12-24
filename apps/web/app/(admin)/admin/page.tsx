@@ -15,12 +15,14 @@ import type { RunSummary } from "@/lib/admin/matches";
 import type { WaitingEvent } from "@/lib/rpc/partners";
 import { OVERDUE_HOURS } from "@/lib/admin/verification";
 import { alertLink } from "@/lib/admin/alerts";
+import { cityName } from "@/lib/admin/cities";
 import type { AdminConfig } from "@/lib/admin/config";
 import { acknowledgedWords, canAcknowledge, missingSettings } from "@/lib/admin/overview";
 import { requireStaff } from "@/lib/auth";
 import { errorText, rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime, waitingFor, words } from "@/lib/format";
 import { hasRole, ownerOnly, reviewerRoles, safetyRoles, supportRoles } from "@/lib/roles";
+import { getCities } from "@/lib/rpc/cities";
 import { createClient } from "@/lib/supabase/server";
 import { acknowledgeAlert } from "./actions";
 
@@ -105,6 +107,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
   if (alerts.error) throw new Error(`ops_alerts failed: ${rpcCode(alerts.error)}`);
 
   const view = hasRole(viewer.roles, reviewerRoles) ? await reviewerView(supabase) : null;
+  const cities = view ? await getCities() : [];
   const onCall =
     hasRole(viewer.roles, safetyRoles) || hasRole(viewer.roles, supportRoles)
       ? await onCallQueues(supabase)
@@ -370,7 +373,7 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
                     <tr key={run.id}>
                       <td data-label="City">
                         <Link href={`/admin/matches?city=${run.city_code}`} className={textLink}>
-                          {run.city_code.toUpperCase()}
+                          {cityName(cities, run.city_code)}
                         </Link>
                       </td>
                       <td data-label="Week of">{formatDate(run.week_start ?? run.started_at)}</td>
