@@ -195,8 +195,10 @@ select is((select string_agg(pg_temp.reserve(), ' ') from generate_series(1, 2))
   'the fourth and fifth');
 select is(pg_temp.alerts('sms_cap_reached'), 1, 'and someone is told at once');
 select is(pg_temp.reserve(), 'held', 'no sixth text');
-select is((select string_agg(pg_temp.reserve(), ' ') from generate_series(1, 5)),
-  'held held held held daily_cap', 'and at twice as many requests nobody may ask');
+select is((select count(*)::int from generate_series(1, 20) where pg_temp.reserve() = 'held'),
+  20, 'requests with no text to go cost nothing, however many');
+insert into public.sms_sends (provider) select 'msg91' from generate_series(1, 5);
+select is(pg_temp.reserve(), 'daily_cap', 'at twice the day''s limit of texts nobody may ask');
 update public.sms_sends set created_at = now() - interval '25 hours';
 select is(pg_temp.reserve(), 'ok', 'yesterday does not count');
 
