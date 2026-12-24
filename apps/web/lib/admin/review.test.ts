@@ -2,14 +2,15 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   aboutTheMember,
+  decidedWords,
   decisionEffect,
   editError,
   flagWords,
   identityChecks,
+  intentWords,
   itemText,
   photoWords,
   READY_REASONS,
-  readyReason,
   reviewError,
   type ModerationItem,
 } from "./review.ts";
@@ -26,18 +27,18 @@ test("puts the identity check in words and marks what needs a look", () => {
     liveness_passed: true,
     name_match: false,
     face_match_score: 0.934,
+    checked_by_call: false,
+    checked_by: null,
+    selfie: true,
   });
   assert.deepEqual(
     checks.map((c) => [c.result, c.concern]),
-    [["pending", true], ["Passed", false], ["Doesn't match", true], ["93% alike", false]],
+    [["Pending", true], ["Passed", false], ["Doesn't match", true], ["93% alike", false]],
   );
   assert.equal(identityChecks(null)[0]?.concern, true);
 });
 
-test("only offers its own reasons, never text from the address bar", () => {
-  assert.match(readyReason("face"), /face is clear/);
-  assert.equal(readyReason("<b>hello</b>"), "");
-  assert.equal(readyReason("toString"), "");
+test("every ready-made reason is one the database takes", () => {
   assert.ok(READY_REASONS.every((r) => r.text.length >= 5 && r.text.length <= 500));
 });
 
@@ -94,4 +95,40 @@ test("a flag about the member can be cleared with nothing to show", () => {
   assert.equal(aboutTheMember(queued("profile", { reason: "profile_text_edited" })), false);
   assert.equal(aboutTheMember(queued("photo", { reason: "similar_to_banned" })), false);
   assert.match(decisionEffect(flagged)!, /takes them out of matching/);
+});
+
+test("a check made on a video call isn't shown as not done", () => {
+  const called = {
+    status: "passed",
+    liveness_passed: true,
+    name_match: null,
+    face_match_score: null,
+    checked_by_call: true,
+    checked_by: "safety@mila.test",
+    selfie: true,
+  };
+  const checks = identityChecks(called);
+  assert.equal(checks.some((c) => c.concern), false);
+  assert.equal(checks[3]?.result, "Checked on the call by safety@mila.test");
+  // A name that was written down and differs is still a concern.
+  assert.equal(identityChecks({ ...called, name_match: false })[2]?.concern, true);
+});
+
+test("says whose profile was decided, and by whom", () => {
+  const decided = { first_name: "Asha", by: "a@mila.test", mine: false, at: "" };
+  assert.equal(
+    decidedWords({ ...decided, decision: "approve" }),
+    "a@mila.test approved Asha's profile.",
+  );
+  assert.equal(
+    decidedWords({ ...decided, decision: "reject", mine: true }),
+    "You rejected Asha's profile for good.",
+  );
+  assert.equal(decidedWords(null), null);
+  assert.equal(decidedWords({ ...decided, decision: "constructor" }), null);
+});
+
+test("puts what someone is looking for in words", () => {
+  assert.equal(intentWords("marriage_1_2y"), "Marriage in a year or two");
+  assert.equal(intentWords(null), "Not said");
 });

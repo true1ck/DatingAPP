@@ -1,5 +1,6 @@
 import { isUuid } from "@/lib/codes";
 import { requireStaff } from "@/lib/auth";
+import { privatePictureHeaders as headers } from "@/lib/private-picture";
 import { safetyRoles } from "@/lib/roles";
 import { getVerificationQueue } from "@/lib/rpc/verification";
 import { createClient } from "@/lib/supabase/server";
@@ -7,12 +8,6 @@ import { createClient } from "@/lib/supabase/server";
 // The selfie of someone waiting for a call, read with the staff member's own
 // token, so the storage policy decides. It is passed through here and not
 // linked, so there is no address to copy and nothing may keep it.
-const headers = {
-  "Cache-Control": "private, no-store",
-  "Content-Disposition": "inline",
-  "X-Content-Type-Options": "nosniff",
-};
-
 export async function GET(_: Request, { params }: RouteContext<"/admin/verification/[id]/selfie">) {
   await requireStaff(safetyRoles);
   const { id } = await params;
