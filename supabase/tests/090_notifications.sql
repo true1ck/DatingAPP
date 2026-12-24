@@ -220,7 +220,7 @@ values (current_setting('t.asha')::uuid, repeat('1', 40), 'android'),
 select set_config('t.plain', (pg_temp.note(current_setting('t.asha')::uuid, 'weekly_drop', '{}',
   'push', now(), true)).id::text, true);
 select set_config('t.critical', (pg_temp.note(current_setting('t.ravi')::uuid, 'date_cancelled',
-  '{"date_id":"d"}', 'push', now(), true)).id::text, true);
+  '{"date_id":"d","time":"today 8 PM"}', 'push', now(), true)).id::text, true);
 select pg_temp.note(current_setting('t.asha')::uuid, 'weekly_drop', '{}', 'push',
   now() + interval '1 hour', true);
 select pg_temp.note(current_setting('t.asha')::uuid, 'no_strong_match', '{}', 'in_app', now());
@@ -233,7 +233,7 @@ select is(jsonb_array_length(current_setting('t.claim')::jsonb -> 1 -> 'devices'
   'with the member''s phones');
 select is(current_setting('t.claim')::jsonb #> '{0,sms}',
   jsonb_build_object('phone', '+919900000002', 'template_id', 'tpl-cancelled', 'variables',
-    '{}'::jsonb), 'and what a text message would need');
+    '{"time": "today 8 PM"}'::jsonb), 'and what a text message would need');
 select is(current_setting('t.claim')::jsonb #> '{1,sms}', 'null'::jsonb,
   'only for what may become one');
 select is(public.claim_push(), '[]'::jsonb, 'a claimed row is left alone');

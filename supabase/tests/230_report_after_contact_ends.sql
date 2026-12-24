@@ -86,7 +86,7 @@ select ok(pg_temp.past('ravi', 'met_d') ->> 'conversation_id' is not null, 'with
 select ok(pg_temp.past('asha', 'met_d') is null, 'not for the one who ended it');
 select ok(pg_temp.past('kabir', 'old_d') is null, 'nor after three months');
 
-select is(pg_temp.past('om', 'next_d') ->> 'cancelled_by', 'mila',
+select is(pg_temp.past('om', 'next_d') ->> 'cancelled_by', 'unknown',
   'a date that was cancelled by it is listed without saying why');
 select is(pg_temp.past('om', 'next_d') -> 'other' ->> 'first_name', 'A member', 'blank too');
 

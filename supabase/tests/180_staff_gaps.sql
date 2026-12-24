@@ -304,7 +304,7 @@ select is(pg_temp.call('safety', format($$ select public.admin_report(%L) $$, pg
 -- Penalised unanswered, then "I was there": lifting gives it back.
 select pg_temp.date('d2', 'bela', 'eli', date_trunc('minute', now()) - interval '1 day 2 hours');
 select pg_temp.went('bela', 'd2', false);
-select public.date_clock(now() + interval '30 hours');
+select public.date_clock(now() + interval '50 hours');
 select is((select reliability::text from public.profiles where id = pg_temp.t('eli')), '0.800',
   'penalised');
 select pg_temp.went('eli', 'd2', true);

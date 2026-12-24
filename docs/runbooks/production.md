@@ -155,22 +155,26 @@ sudo mila config set FCM_SERVICE_ACCOUNT     # asks for the path of the .json fi
 
 **Other text messages.** Besides the sign-in code and the on-call alert, each of these needs its
 own template approved on the DLT platform: `account_erase_notice`, `action_needed`,
-`booking_due`, `checkin_due`, `checkin_followup`, `date_cancelled`, `date_changed`, `date_set`,
-`event_cancelled`, `intro_waiting`, `message_waiting`, `pick_time`, `profile_approved`,
-`verification_failed`, `verified`, `waitlist_admitted`. Until a template's id is set that text is
+`booking_due`, `call_missed`, `checkin_due`, `checkin_followup`, `date_answer`,
+`date_cancelled`, `date_changed`, `date_set`, `event_cancelled`, `intro_waiting`,
+`message_waiting`, `pick_time`, `profile_approved`, `verification_failed`, `verified`,
+`waitlist_admitted`. Until a template's id is set that text is
 not sent, and `mila doctor` names it. Members whose phone takes no push (every iPhone, which uses
-the web app) rely on `intro_waiting`, `pick_time`, `booking_due`, `date_set`, `message_waiting`
-and `action_needed` to hear about introductions, dates and messages, so register those before
-inviting anyone.
+the web app) rely on `intro_waiting`, `pick_time`, `booking_due`, `date_set`, `date_answer`,
+`message_waiting`, `action_needed` and `call_missed` to hear about introductions, dates and
+messages, so register those before inviting anyone.
 
-Three templates have one variable. Register it under this name (MSG91: `##deadline##`,
-`##time##`); its value is a weekday and a time such as "Saturday 8:30 PM", under 30 characters:
+Some templates have variables. Register each under this name (MSG91: `##deadline##`,
+`##time##`, `##place##`); a time is such as "today 8:30 PM" or "Saturday 8:30 PM", and each
+value is at most 30 characters:
 
 | template | variable | what it is |
 | --- | --- | --- |
 | `booking_due` | `deadline` | by when a held date time has to be confirmed or paid for |
-| `date_set` | `time` | when the confirmed date is |
+| `date_answer` | `deadline` | by when to say how a date went |
+| `date_set` | `time`, `place` | when the confirmed date is, and the café |
 | `date_changed` | `time` | the date time a café can no longer host |
+| `date_cancelled` | `time` | the date that was cancelled |
 
 Read the wording to register, then enter each id (setup also asks):
 

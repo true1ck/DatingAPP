@@ -134,7 +134,7 @@ select ok((select body ~ '^Mila: your date time is held\. Finish booking in Mila
   'with the time she has, and no name');
 select is((select x #>> '{sms,variables,deadline}' from jsonb_array_elements(pg_temp.claim('asha')) x
     where x ->> 'kind' = 'booking_due'),
-  (select public.format_when(held_until) from public.dates where id = pg_temp.t('d')),
+  (select public.text_when(held_until) from public.dates where id = pg_temp.t('d')),
   'the variable of the template is the deadline');
 
 ---------------------------------------------------------------------------
@@ -156,11 +156,11 @@ select is(pg_temp.claimed_texts('asha'), 'none', 'a text about a finished step i
 ---------------------------------------------------------------------------
 select public.confirm_booking(pg_temp.t('d'));
 select is(pg_temp.claimed_texts('ravi'), 'date_set', 'the pay reminder goes, the date text stays');
-select ok((select body = 'Mila: your date is confirmed for ' || public.format_when(s.starts_at)
-      || '. Open Mila for the place.'
+select ok((select body = 'Mila: your date is ' || public.text_when(s.starts_at)
+      || ' at Text Cafe. Open Mila for details.'
     from public.notifications n, public.venue_slots s
     where n.user_id = pg_temp.t('ravi') and n.kind = 'date_set' and s.id = pg_temp.t('d_s1')),
-  'with the day and time');
+  'with the day, the time and the place');
 select pg_temp.sent('ravi');
 select public.tell_date(pg_temp.t('d'), pg_temp.t('ravi'), 'date_reminder', 'soon-800', true);
 select is(pg_temp.texts('ravi', 'date_set'), 1, 'the same words are not sent twice in an hour');
@@ -179,7 +179,7 @@ select public.enqueue_notification(pg_temp.t('mira'), 'slots_ready',
   jsonb_build_object('intro_id', pg_temp.t('m_intro'), 'name', 'Kiran'));
 select is((select string_agg(body, ' | ') from public.notifications
     where user_id = pg_temp.t('mira') and channel = 'sms'),
-  'Mila: you both said yes. Open Mila to pick a time for your date.', 'said once');
+  'Mila: your date needs a time. Open Mila to pick one.', 'said once');
 select public.enqueue_notification(pg_temp.t('mira'), 'photo_rejected');
 select public.enqueue_notification(pg_temp.t('mira'), 'prompt_rejected');
 select is((select string_agg(body, ' | ') from public.notifications
@@ -275,8 +275,8 @@ exception when sqlstate 'P0001' then
 end $$;
 -- The deadline the text to nila names, and the one that holds now.
 create function pg_temp.named_deadline() returns boolean language sql as $$
-  select n.payload ->> 'deadline' = public.format_when(d.held_until)
-    and position(public.format_when(d.held_until) in n.body) > 0
+  select n.payload ->> 'deadline' = public.text_when(d.held_until)
+    and position(public.text_when(d.held_until) in n.body) > 0
   from public.notifications n, public.dates d
   where n.user_id = pg_temp.t('nila') and n.kind = 'booking_due' and n.sent_at is null
     and d.id = pg_temp.t('h');

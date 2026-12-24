@@ -319,6 +319,7 @@ const messages: ErrorTable = {
   invalid_outcome: "Choose how it ended.",
   not_open: "That date has started or is already cancelled.",
   no_claim: "There is no no-show claim on this report.",
+  answer_pending: "They have been asked for their side and still have time. Decide later.",
   invalid_decision: "Uphold the claim or lift it.",
   already_claimed: "Someone else is on this. Take it over only if they can't be reached.",
   not_allowed: "Your role can't do this, or it concerns you.",

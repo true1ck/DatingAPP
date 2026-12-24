@@ -381,10 +381,15 @@ select set_config('t.pay_l', pg_temp.pay(pg_temp.t('lila'), pg_temp.t('n1'))::te
 select pg_temp.feedback(pg_temp.t('lila'), pg_temp.t('n1'), false);
 select is((select cooldown_until from public.profiles where id = pg_temp.t('omar')), null,
   'one person''s word waits for the other');
+select is(pg_temp.told(pg_temp.t('omar'), 'no_show_claim'), 1, 'who is asked for their side');
 select public.date_clock(now() + interval '24 hours');
+select is((select cooldown_until from public.profiles where id = pg_temp.t('omar')), null,
+  'and has 48 hours to give it, even once the date is over');
+select public.date_clock(now() + interval '49 hours');
 select is((select (cooldown_until = now() + interval '14 days')::text || ':' || reliability
            from public.profiles where id = pg_temp.t('omar')), 'true:0.800',
-  'unanswered after 48 hours: two weeks off and less reliable');
+  'unanswered after that: two weeks off and less reliable');
+select is(pg_temp.told(pg_temp.t('omar'), 'no_show_penalty'), 1, 'and is told so');
 select is(pg_temp.refund(pg_temp.t('pay_l')), 'no_show', 'the one who waited is refunded');
 select is((select status::text from public.dates where id = pg_temp.t('n1')), 'completed',
   'and the date is over');
@@ -521,7 +526,8 @@ select is(pg_temp.sees(pg_temp.t('arjun'), 'select count(*)::int from public.blo
 select tests.authenticate(pg_temp.t('arjun'));
 select throws_ok($$ select * from public.report_evidence $$, '42501', null, 'no evidence');
 select throws_ok($$ select * from public.access_changes $$, '42501', null, 'no access list');
-select is(public.get_date(pg_temp.t('r1')) ->> 'cancelled_by', 'mila', 'cancelled by Mila');
+select is(public.get_date(pg_temp.t('r1')) ->> 'cancelled_by', 'unknown',
+  'cancelled, with no one named');
 select ok(public.get_notifications()::text !~* 'meera|report',
   'and no notification naming them or a report');
 select tests.as_postgres();

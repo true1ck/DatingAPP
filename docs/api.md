@@ -187,8 +187,11 @@ A locked photo is `{"id": null, "path": null, "locked": true, "width": null, "he
 {"intros": [Intro], "next_drop_at": "ts?", "matching_open": true,
  "paused": false, "suspended": false, "on_hold": false,
  "last_drop": {"at": "ts", "outcome": "introduced|no_strong_match|not_in_pool"},
- "reveal": {"run_id": "uuid", "intro_ids": ["uuid"]}}
+ "reveal": {"run_id": "uuid", "intro_ids": ["uuid"]},
+ "paused_until": "ts?"}
 ```
+`paused_until` is there only after a missed date: no new introductions until then.
+
 `intros`: everything sent in the last 7 days, newest first. `next_drop_at` null while `matching_open` is false (say that the city is still filling up, never give a date). `last_drop` is the latest weekly drop sent in the caller's city, and null until the caller has been part of one. `reveal` covers every unopened weekly drop that still has something to answer (`run_id` is the newest); null when there is none, or once `mark_drop_seen(run_id)` was called; it drives the reveal screen once on every device. Hand-picked (`manual`) introductions have no drop, so they never appear in `reveal`. `on_hold` true: say that introductions are paused while staff check something, and offer support. `suspended` true (then `on_hold` is too): staff have suspended the account; say so and that writing to support is the way to appeal.
 
 ### `mark_drop_seen(run_id uuid)` → void. Repeatable.
@@ -227,7 +230,8 @@ DateCard {"date_id": uuid, "intro_id": uuid, "other": Person, "status": date_sta
   "conversation_id": uuid?, "chat_open": bool, "unread": int,
   "cancelled_by": "me"|"other"|"venue"|"mila"|"lapsed"|"my_account"|"closed"|"unknown"|null,
   "withdrawn": {"starts_at": ts, "venue": string}?,
-  "missed": {"by": "them"|"me", "state": "checking"|"confirmed"|"closed",
+  "meet_again": true|null,
+  "missed": {"by": "them"|"me", "state": "asked"|"checking"|"confirmed"|"closed", "answer_by": ts?,
              "can_contest": bool}?,
   "cancel_policy": CancelPolicy, "checkin": Checkin?,
   "feedback_given": bool, "created_at": ts}
@@ -235,9 +239,10 @@ Checkin {"due_at": ts, "answered_at": ts?, "answer": "all_good"|"left"|"need_hel
 ```
 **Drive every screen from `step`**; `status` is for display only. `payment` is only the caller's own.
 
-- `cancelled_by`: `my_account`, the caller closed their account; `closed`, a block or report ended things before any time was agreed (call it a closed introduction, not a cancelled date); `unknown`, nobody is named (the other person closed their account).
+- `cancelled_by`: `my_account`, the caller closed their account; `closed`, a block or report ended things before any time was agreed (call it a closed introduction, not a cancelled date); `unknown`, nobody is named (the other person closed their account, or a block or report ended a booked date).
 - `withdrawn`: the café took back the time the date had; set while another is being chosen, until a time is held.
-- `missed` comes with `step: "no_show"`, once the date is 3 h past. `by: "them"`: the caller said the other didn't come (`checking` until decided, `closed` if staff found otherwise). `by: "me"`: a decided no-show against the caller, never an undecided claim; with `can_contest`, `submit_feedback` with `other_showed_up: true` disputes it.
+- `missed` comes once the date is 3 h past, with `step: "no_show"`. `by: "them"`: the caller said the other didn't come (`checking` until decided, `closed` if staff found otherwise). `by: "me"`: said of the caller. `asked`: their side is awaited until `answer_by` (48 h) and `step` stays `feedback_due`; answer with `submit_feedback`. `checking`: they answered and staff are looking. `confirmed`: a no-show was applied; with `can_contest`, `submit_feedback` with `other_showed_up: true` disputes it. No penalty is applied before `answer_by` unless the two accounts disagree, which goes to staff.
+- `meet_again` is `true` once both said they would meet again.
 
 - `slot` is the time being held, booked, or (on a finished or cancelled date) the one that had been booked; otherwise `null`. `slot.available` on a card means the café hasn't cancelled it.
 - `held_until`: in `wait_for_other`/`confirm_slot` when the hold ends; in `pay`/`wait_for_payment` when payment must have arrived. `held_by_me`: the caller picked this time. Both `null` when nothing is held (a hold that has just run out included).
@@ -254,7 +259,7 @@ Checkin {"due_at": ts, "answered_at": ts?, "answer": "all_good"|"left"|"need_hel
 | --- | --- | --- |
 | `get_dates()` | `{"upcoming": [DateCard], "past": [DateCard]}` (upcoming soonest first; past newest first, last 50; past dates with someone blocked, or ended by a serious report, are hidden unless money was paid) | |
 | `get_date(date_id uuid)` | `DateCard` | `not_found` |
-| `get_date_options(date_id uuid)` | `{"date": DateCard, "options": [Slot]}` (0 to 2, by time). While one is held only that one has `available: true` | `not_found, not_open` |
+| `get_date_options(date_id uuid)` | `{"date": DateCard, "options": [Slot], "new_times_left": 0..2}` (0 to 2 options, by time). While one is held only that one has `available: true` | `not_found, not_open` |
 | `book_date(date_id uuid, slot_id uuid)` *consented*. Safe to repeat | `{"date": DateCard, "needs_payment": bool}`; `needs_payment` true only if the caller must pay now | `not_found, not_open, not_offered, slot_taken` (also: one of the two has another date within 3 h; show `details`), `hold_expired, other_slot_held, suspended` |
 | `release_slot(date_id uuid)` *consented*; holder lets go, or the other says "that time doesn't work". With nothing held it just returns the card. Money that arrives for a released time is refunded (`late_payment`), never booked | `DateCard` | `not_found, not_open` |
 | `request_new_times(date_id uuid)` *consented*; "neither time works", only while nobody holds a slot, twice per date; never offers a time already offered for this date | `{"date": DateCard, "options": [Slot]}` | `not_found, not_open, other_slot_held, no_more_offers, suspended` |
@@ -315,7 +320,7 @@ After blocking or reporting, drop the person from local caches. The report scree
 
 **Check-ins** are made when a date is booked, due 45 minutes after the start (`DateCard.checkin`). Unanswered: a `checkin_due` push when due; at +10 minutes a `checkin_followup` push **and** text message; at +30 an urgent item for staff and the on-call alert. `need_help` does this at once; a later `all_good` does not close it. Help asked for outside the day's window is kept apart, so the check-in still runs on the day; `DateCard.checkin` shows such a request until staff close it. The other person is never told. If the server's clock was stopped for 6 hours or more, overdue ones become quiet P1 items.
 
-**Reports**: `underage`, and `safety` about someone with a date under way, are P0 (15 minutes); other `safety`, `harassment`, `scam`, `fake` are P1 (4 working hours, 08:00–23:00 IST); the rest P2 (48 h). A P0 or P1 report puts the reported member on hold and ends contact between the two (refunds in full to both): from then on neither sees the other's profile or photos, with or without `also_block`. If that refunds a reporter whom cancelling would not have (a paid date less than 6 hours away), safety staff also get a `late_refund` alert naming the report. Their dates with others stay and staff are alerted. A P2 report with `also_block: false` changes nothing between them. The reported member is never told who reported: a cancelled date reads `cancelled_by: "mila"`, or `"other"` after a plain block.
+**Reports**: `underage`, and `safety` about someone with a date under way, are P0 (15 minutes); other `safety`, `harassment`, `scam`, `fake` are P1 (4 working hours, 08:00–23:00 IST); the rest P2 (48 h). A P0 or P1 report puts the reported member on hold and ends contact between the two (refunds in full to both): from then on neither sees the other's profile or photos, with or without `also_block`. If that refunds a reporter whom cancelling would not have (a paid date less than 6 hours away), safety staff also get a `late_refund` alert naming the report. Their dates with others stay and staff are alerted. A P2 report with `also_block: false` changes nothing between them. The reported member is never told who reported: a cancelled date reads `cancelled_by: "unknown"`, or `"other"` after a plain block.
 
 **No-shows**: `other_showed_up: false` waits 48 h from the start. If the other person said anything about the date or checked in `all_good`/`left`, it goes to staff and nothing is applied; otherwise they are paused from booking for 14 days and the caller's date pass is refunded.
 
@@ -391,6 +396,9 @@ The list (`get_notifications`) is the other copy of every push, and the only cop
 | `plans_closed` (a block or report before any time was agreed) | `/intros` | no |
 | `checkin_due`, `checkin_followup` | `/dates/{dateId}/today` | never |
 | `feedback_due` | `/dates/{dateId}/feedback` | reminders |
+| `no_show_claim` (the other says the caller didn't come: answer) | `/dates/{dateId}/feedback` | no |
+| `no_show_checking`, `no_show_penalty`, `meet_again` | `/dates/{dateId}` | no |
+| `call_missed` (staff rang for the identity check) | `/onboarding/verify` | no |
 | `new_message` (collapsed per chat; not in the list) | `/dates/{dateId}/chat` | no |
 | `event_reminder`, `event_spot`, `event_changed`, `picks_open` | `/events/{eventId}`, `/events/{eventId}/picks` | events |
 | `event_cancelled` (by SMS when push can't arrive) | `/events/{eventId}` | no |
@@ -404,22 +412,28 @@ A route whose id the server doesn't have becomes `/you/updates`.
 A member with no device registered for push gets a text as well for the notices that need them.
 No text says who it is about, and each kind is its own template (the runbook has the wording):
 
-| text | stands in for | variable | how often |
+| text | stands in for | variables | how often |
 | --- | --- | --- | --- |
-| `intro_waiting` | `weekly_drop`, `event_match`, `intro_reminder` | none | once a day |
-| `message_waiting` | `new_message`; `staff_message`, `report_update` | none | chat: once a day, and again after one dropped as read; from staff: each time (one still waiting to go covers the next) |
-| `pick_time` | `intro_mutual`, `slots_ready`, `slot_released`, `booking_lapsed` | none | see below |
-| `booking_due` | `slot_held`, `payment_due` | `deadline` ("Saturday 8 PM") | at once, also in quiet hours |
-| `date_set` | `date_booked`, `date_reminder` | `time` | the reminder two hours before also goes in quiet hours |
-| `action_needed` | `profile_changes`, `photo_rejected`, `prompt_rejected`, `paused_for_inactivity`, `event_spot`, `event_changed`, `picks_open`, `account_suspended`, `account_restored` | none | see below |
+| `intro_waiting` | `weekly_drop`, `event_match`; `intro_reminder` | none | once a day, and once for the reminder |
+| `message_waiting` | `new_message`; `staff_message`, `report_update` | none | chat: once a day a chat, and again after one dropped as read; on the day of the date see below. From staff: each time (one still waiting to go covers the next) |
+| `pick_time` | `intro_mutual`, `slots_ready`; `slot_released`, `booking_lapsed` | none | a match an hour; a time that fell through has its own |
+| `booking_due` | `slot_held`, `payment_due` | `deadline` ("today 8 PM") | at once, also in quiet hours |
+| `date_set` | `date_booked`, `date_reminder` | `time`, `place` | the reminder two hours before also goes in quiet hours |
+| `date_answer` | `feedback_due`, `no_show_claim` | `deadline` | once each |
+| `call_missed` | `call_missed` | none | once in six hours |
+| `action_needed` | `profile_changes`, `photo_rejected`, `prompt_rejected`, `paused_for_inactivity`, `event_spot`, `event_changed`, `picks_open`, `account_suspended`, `account_restored`, `booking_expired`, `plans_closed`, `export_ready`, `meet_again`, `no_show_penalty`, `no_show_checking` | none | see below |
 
-The same words about the same thing go once: not while one is waiting to be sent and, except for a
-message from staff, not again within the hour. The thing is a date or a match, or for
-`action_needed` the kind of notice and its event (photos and answers taken down count as one), and a
-sent `action_needed` text covers a later notice only while what it was about is unread. A waiting text whose matter is dealt with is dropped
-(read in Updates, the time picked, the booking finished, the event called off). The acknowledgement
-of a support message is not texted. Settings and quiet hours apply. Critical notices go by text
-whenever a push can't arrive; `date_changed` carries `time`, the time that is off.
+Nothing that needs the member, has a deadline or changes a date is folded into an earlier or
+unrelated text. One text stands for more only while it is waiting to go, or for an hour after and,
+for `action_needed` and `date_answer`, only while what it was about is unread. The thing is a match
+or a date, or the kind of notice and its event (photos and answers taken down count as one). On the
+day of a date (and until 6 h after it starts) each new chat message is texted, unless one is waiting
+or went in the last 30 minutes and the chat has not been opened since. A waiting text whose matter
+is dealt with is dropped (read in Updates, the time picked, the booking finished, the feedback
+given, the event called off). Times in texts say "today" and "tomorrow". The acknowledgement of a
+support message is not texted. Settings and quiet hours apply. Critical notices go by text whenever
+a push can't arrive; `date_changed` carries `time`, the time that is off, and `date_cancelled` the
+time of the cancelled date.
 
 Screen `/dates/book/{introId}` needs the date: read it from `get_profile`/`get_week_intros` (`date_id`).
 
@@ -504,7 +518,7 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 | `admin_match_search(q text ≥2, city_code)` / `admin_match_member(user_id)` [owner, reviewer] | members who can be introduced, as the desk shows them | `too_short` |
 | `admin_unmatched(city_code)` [owner, reviewer] no introduction in 7 days | `[{"id","first_name","gender","age","area","last_intro_at"?,"joined_at"}]` | `not_allowed` |
 | `admin_verification_queue()` [owner, safety] | `[{"verification_id","user_id","first_name"?,"phone_e164","provider","step","selfie_path"?,"attempts","failure_reason"?,"waiting_since","missed_calls": int,"last_call_at": ts?,"call_note"?,"call_window": "10:00-20:00"}]`, oldest first, never yourself; reading it is audited. The selfie: Storage `createSignedUrl` on bucket `selfies`; it is deleted 30 days after the check, or 30 days after it started if unfinished; also `call_note_by`?, `claim`? | |
-| `admin_verification_missed(verification_id uuid, note text=null ≤500)` [owner, safety] nobody answered. Uses no try and tells the member nothing | `{"missed_calls","last_call_at"}` | `not_pending, not_allowed` (yourself), `too_long`, `already_claimed, just_recorded` (within 3 minutes) |
+| `admin_verification_missed(verification_id uuid, note text=null ≤500)` [owner, safety] nobody answered. Uses no try; the member is told that we rang (once a day) | `{"missed_calls","last_call_at"}` | `not_pending, not_allowed` (yourself), `too_long`, `already_claimed, just_recorded` (within 3 minutes) |
 | `admin_verify_member(verification_id uuid, decision 'pass'\|'fail', dob date=null, legal_name text=null, doc_kind 'aadhaar'\|'pan'\|'passport'\|'driving_licence'\|'voter_id'=null, doc_last4 text=null, face_matches bool=null, reason text=null 5..500, doc_gender 'woman'\|'man'=null)` [owner, safety]. The gender on the ID is compared with the profile's when it is sent in (`gender_mismatch` flag). A pass needs `dob, doc_kind, doc_last4, face_matches: true`; a fail needs `reason`. A date of birth under `min_join_age` removes the person, whichever decision was sent | `{"status": "passed"\|"failed","state"}`; `state: "removed"` when under age | `invalid_decision, not_pending, not_allowed` (yourself), `dob_required, doc_required, last4_only, face_required, reason_required`, `already_claimed` |
 | `admin_safety_holders()` [owner, safety] the sign-in address of whoever has each open report and incident | object by id | |
 | `admin_identity(user_id uuid)` [owner, safety] what the passed identity check recorded; audited | `{"dob","legal_name","doc_kind"?,"doc_gender"?,"doc_last4"?,"checked_at"}?` | |
@@ -517,7 +531,7 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 | `admin_lift_penalty(user_id, note text 5..500, date_id uuid=null)` [owner, safety] ends a pause on introductions; with `date_id`, takes back the no-show recorded on that date | `{"cooldown_until": null}` | `not_allowed, reason_required, not_found, nothing_to_lift` |
 | `admin_report_action(report_id uuid, action 'claim'\|'dismiss'\|'warn'\|'suspend'\|'ban', note text=null 5..500)`; a note is needed except to claim. `warn` sends the member a fixed warning; the reporter is told that it was reviewed or acted on | `{"status": "in_review"\|"actioned"\|"dismissed"}` | `invalid_action, not_found, already_closed, note_required, not_allowed` (a report about yourself) |
 | `admin_checkin_resolve(checkin_id uuid, outcome 'safe'\|'unreachable'\|'police', note text 5..500)` | void | `not_found, already_closed, invalid_outcome, note_required` |
-| `admin_no_show_decide(report_id uuid, decision 'uphold'\|'lift', note text 5..500)` [owner, safety]. `uphold`: the claim stands; the other is paused 14 days and less reliable, and the claimant's date pass is refunded. `lift`: nobody is penalised, and a penalty already applied is taken back (a refund already made stays). Closes the report and tells both | `{"outcome": "upheld"\|"lifted", "refunded_paise"}` | `invalid_decision, not_found, no_claim` (not a no-show report about a date), `already_closed, not_allowed` (your own date), `note_required` |
+| `admin_no_show_decide(report_id uuid, decision 'uphold'\|'lift', note text 5..500)` [owner, safety]. `uphold`: the claim stands; the other is paused 14 days and less reliable, and the claimant's date pass is refunded. `lift`: nobody is penalised, and a penalty already applied is taken back (a refund already made stays). Closes the report and tells both | `{"outcome": "upheld"\|"lifted", "refunded_paise"}` | `invalid_decision, not_found, no_claim` (not a no-show report about a date), `already_closed, not_allowed` (your own date), `note_required`, `answer_pending` (`uphold` while the other still has time to answer) |
 | `admin_restricted_members()` [owner, safety] banned and suspended members, newest first; audited | `[{"user_id","first_name"?,"phone_e164"?,"status": "banned"\|"suspended","since","reason"?,"by": {"id","email"}?,"history": [{"action","at","by"?,"reason"?}],"appeals": [{"request_id","reference","topic","message","status","created_at","replies":[{"text","at"}]}]}]`; `appeals` is what they have written to support since; answer with `admin_support_reply`, lift with `admin_unban` or `admin_unsuspend`. Refused profiles are listed too (`status` `rejected`); replies carry `from` `mila`\|`member` | `not_allowed` |
 | `admin_checkin_claim(checkin_id uuid, take_over bool=false)` [owner, safety] says who is phoning; quiets the alert. The item's `assigned_to` shows it | `{"assigned_to"}` | `not_found, already_closed, already_claimed` (pass `take_over: true`) |
 | `admin_cancel_date(date_id uuid, note text 5..300)` [owner, safety] cancels one date that hasn't started, refunding both | `{"status": "cancelled"}` | `reason_required, not_found, not_open` |

@@ -144,8 +144,9 @@ select pg_temp.run('devi', format('select public.submit_feedback(%L, false)', pg
 select is(array[pg_temp.card('devi', 'm') ->> 'step', pg_temp.card('devi', 'm') #>> '{missed,by}',
     pg_temp.card('devi', 'm') #>> '{missed,state}'], array['no_show', 'them', 'checking'],
   'she said he did not come: being looked at');
-select is(array[pg_temp.card('omar', 'm') ->> 'step', pg_temp.card('omar', 'm') ->> 'missed'],
-  array['feedback_due', null], 'he is not told of a claim nobody has decided');
+select is(array[pg_temp.card('omar', 'm') ->> 'step', pg_temp.card('omar', 'm') #>> '{missed,by}',
+    pg_temp.card('omar', 'm') #>> '{missed,state}'], array['feedback_due', 'me', 'asked'],
+  'he is asked for his side, and nothing is marked yet');
 select public.apply_no_show(pg_temp.t('m'), pg_temp.t('devi'));
 select is(pg_temp.card('devi', 'm') #>> '{missed,state}', 'confirmed', 'then it is confirmed');
 select is((pg_temp.card('omar', 'm') -> 'missed'),
