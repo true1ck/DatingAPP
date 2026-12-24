@@ -90,6 +90,26 @@ void main() {
     });
   });
 
+  testWidgets('says what the greyed button is waiting for, and leads there', (
+    tester,
+  ) async {
+    final app = _newcomer();
+    await app.pump(tester);
+    await goTo(tester, app, '/consent');
+    final hint = find.text('To continue, turn on \u201cRun my account\u201d.');
+    final core = find.text('Run my account');
+    final below = tester.getTopLeft(core).dy;
+
+    await tester.tap(hint);
+    await tester.pumpAndSettle();
+    // Brought up into the middle of the window.
+    expect(tester.getTopLeft(core).dy, lessThan(below));
+    await tester.tap(core);
+    await tester.pumpAndSettle();
+    expect(hint, findsNothing);
+    expect(_canAgree(tester), isTrue);
+  });
+
   group('signed in', () {
     testWidgets('an invite given before the account is used once agreed', (
       tester,
