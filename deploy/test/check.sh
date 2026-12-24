@@ -147,6 +147,27 @@ docker build -q -f "$MILA_DEPLOY/caddy.Dockerfile" --target server -t "$caddy_se
   --build-arg CADDY_RATELIMIT_VERSION="$(locked CADDY_RATELIMIT_VERSION)" \
   "$MILA_REPO" >/dev/null
 
+# Versions that carry fixes: the backup tool, and the libraries caddy.Dockerfile
+# replaces, none of which may be older than the one Caddy itself asks for.
+older_than() { [ "$(printf '%s\n' "$1" "$2" | sort -V | head -n 1)" != "$2" ]; }
+restic=$(locked RESTIC_IMAGE)
+restic=${restic#*:}
+old=
+! older_than "${restic%@*}" 0.20.0 || old+=" restic-${restic%@*}"
+built=$(docker run --rm --network none "$caddy_server" caddy build-info |
+  awk '$1 == "dep" { was[$2] = $3 } $1 == "=>" { print $2, was[$2], $3 }')
+for entry in golang.org/x/net=v0.64.0 github.com/klauspost/compress=v1.20.2; do
+  read -r _ asked got <<<"$(grep "^${entry%=*} " <<<"$built" || true)"
+  if [ -z "$got" ] || older_than "$got" "${entry#*=}" || older_than "$got" "$asked"; then
+    old+=" ${entry%=*}(${got:-not replaced}; Caddy asks for ${asked:-?})"
+  fi
+done
+if [ -z "$old" ]; then
+  passed "the backup tool and the proxy's libraries have their fixes"
+else
+  problem "older than the version with the fix (versions.lock, caddy.Dockerfile):$old"
+fi
+
 "$MILA_DEPLOY/test/door.sh" "$caddy_server" || failed=1
 
 # The Compose files and the Caddyfile, as each mode would use them.
