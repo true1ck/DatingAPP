@@ -141,6 +141,15 @@ done
 expect "one address posts twenty codes a minute" '* 429' POST /rest/v1/rpc/check_code \
   -H 'Cf-Connecting-Ip: 203.0.113.50'
 
+live='/realtime/v1/websocket?apikey=k&vsn=1.0.0'
+for _ in $(seq 120); do
+  door GET "$live" -H 'Cf-Connecting-Ip: 203.0.113.60' >/dev/null || true
+done
+expect "one address opens 120 live connections a minute" '* 429' GET "$live" \
+  -H 'Cf-Connecting-Ip: 203.0.113.60'
+expect "another address is not held up" 'GET /realtime/v1/websocket* 200' GET "$live" \
+  -H 'Cf-Connecting-Ip: 203.0.113.61'
+
 if [ "$failed" = 0 ]; then
   echo "ok    the front door passes on what it should, and nothing else"
 else
