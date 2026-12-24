@@ -160,6 +160,17 @@ void main() {
     );
   });
 
+  testWidgets('a gender already set is shown, not offered again', (
+    tester,
+  ) async {
+    final app = _app(has: _named);
+    await app.pump(tester);
+    await goTo(tester, app, Paths.basics(1));
+    expect(find.byType(RadioRow), findsNothing);
+    expect(find.text('Woman'), findsOneWidget);
+    expect(find.textContaining("can't be changed here"), findsOneWidget);
+  });
+
   testWidgets('going back from the question saves nothing', (tester) async {
     final app = _app();
     await app.pump(tester);

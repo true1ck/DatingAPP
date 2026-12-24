@@ -104,20 +104,25 @@ class _NameStepState extends ConsumerState<NameStep> {
         ),
         const SizedBox(height: 24),
         Text(l10n.basicsGender, style: type.label.copyWith(color: colors.ink2)),
-        for (final gender in Gender.values)
-          RadioRow(
-            title: genderLabel(gender, l10n),
-            selected: _gender == gender,
-            onTap: _genderSet ? null : () => setState(() => _gender = gender),
-          ),
-        if (_genderSet)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              l10n.basicsGenderLocked,
-              style: type.small.copyWith(color: colors.ink2),
+        // Once set it is shown, not offered: radios that ignore a tap read as
+        // broken.
+        if (widget.profile.gender case final kept?)
+          MergeSemantics(
+            child: MilaRow(
+              title: genderLabel(kept, l10n),
+              subtitle: l10n.basicsGenderLocked,
+              trailing: MilaIcon(MilaIcons.lock, size: 20, color: colors.ink2),
+              chevron: false,
+              stackTrailing: false,
             ),
-          ),
+          )
+        else
+          for (final gender in Gender.values)
+            RadioRow(
+              title: genderLabel(gender, l10n),
+              selected: _gender == gender,
+              onTap: () => setState(() => _gender = gender),
+            ),
       ],
     );
   }
