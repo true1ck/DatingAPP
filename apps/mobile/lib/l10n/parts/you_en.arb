@@ -299,6 +299,7 @@
   "youKeepBlocked": "Keep blocked",
   "youDeleteHidden": "Your profile is hidden at once and erased after 30 days. Until then you can sign in to restore it.",
   "youDeleteDates": "A date you've booked is cancelled.",
+  "youDeleteRefund": "A date pass isn't refunded if that date starts within 6 hours.",
   "youDeleteKept": "Payment and invoice records are kept as long as tax law requires, usually eight years. Security records are kept for at least a year.",
   "youDeleteType": "Type {word} to confirm",
   "@youDeleteType": {

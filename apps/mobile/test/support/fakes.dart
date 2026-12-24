@@ -438,6 +438,9 @@ final class FakeSafetyRepository extends Faked implements SafetyRepository {
   List<MyReport> reports = [];
   DateTime? shared;
 
+  /// The report goes into one already made.
+  bool added = false;
+
   @override
   Future<DateTime?> sharedUntil(String dateId) =>
       answer('sharedUntil $dateId', () => shared);
@@ -487,9 +490,10 @@ final class FakeSafetyRepository extends Faked implements SafetyRepository {
     bool alsoBlock = true,
   }) => answer(
     'report $reportedId ${category.wire} $alsoBlock',
-    () => ReportReceipt.fromJson(const {
+    () => ReportReceipt.fromJson({
       'report_id': 'report-1',
       'reference': 'R-0001',
+      'added': added,
     }),
   );
 

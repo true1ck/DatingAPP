@@ -478,6 +478,22 @@ void main() {
       expect(app.location, '/welcome');
     });
 
+    testWidgets('says what becomes of a date pass, where passes are sold', (
+      tester,
+    ) async {
+      const rule =
+          "A date pass isn't refunded if that date starts within 6 hours.";
+      final free = TestApp.member();
+      await _open(tester, free, '/you/privacy/delete');
+      expect(find.text(rule), findsNothing);
+
+      final app = TestApp.member();
+      app.config.config = PublicConfig.fromJson(configJson(datePass: true));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _open(tester, app, '/you/privacy/delete');
+      expect(find.text(rule), findsOneWidget);
+    });
+
     testWidgets('asks once more when a date is near', (tester) async {
       final app = TestApp.member();
       await _open(tester, app, '/you/privacy/delete');

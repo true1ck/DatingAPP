@@ -91,7 +91,7 @@
       }
     }
   },
-  "reportBlockMessage": "Your chat and any plans with {name} end, and a date that hasn't started is cancelled. They aren't told.",
+  "reportBlockMessage": "Your chat and any plans with {name} end, and a date that hasn't started is cancelled. They aren't told that you blocked them.",
   "@reportBlockMessage": {
     "placeholders": {
       "name": {
@@ -129,5 +129,24 @@
     }
   },
   "reportBlockedMessage": "You can unblock under You, Privacy. That doesn't bring back the chat.",
+  "reportRefundFull": "Your {price} date pass is refunded.",
+  "@reportRefundFull": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "reportRefundNone": "Your date starts within 6 hours, so your {price} date pass isn't refunded.",
+  "@reportRefundNone": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "reportMoreTitle": "Add what happened",
+  "reportMoreSend": "Add to report",
+  "reportAddedTitle": "Added to your report.",
   "reportDone": "Done"
 }
