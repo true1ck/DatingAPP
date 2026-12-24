@@ -60,6 +60,9 @@ prepare_repository() {
     # Our own folder is made; the off-site one has to be there already.
     if [ "$key" = BACKUP_LOCAL ]; then
       mkdir -p "$repo"
+    elif [ ! -d "$repo" ]; then
+      warn "there is no folder $repo: mount its disk or share, or choose another: sudo mila config set $key"
+      return 1
     elif ! check_place "$key" "$repo"; then
       warn "$WRONG"
       return 1
