@@ -23,8 +23,8 @@ String refusalText(UploadRejection reason, AppLocalizations l10n) =>
       UploadRejection.other => l10n.profileBuilderRefusedOther,
     };
 
-/// Where a photo or answer stands. Before the profile is sent, nothing is "in
-/// review" yet.
+/// Where a photo or answer stands. Before the profile is sent, and while a
+/// reviewer is waiting for changes, nothing new is "in review".
 String moderationText(
   ModerationStatus status,
   OnboardingState state,
@@ -33,7 +33,7 @@ String moderationText(
   ModerationStatus.approved => l10n.profileBuilderApproved,
   ModerationStatus.rejected => l10n.profileBuilderRejected,
   ModerationStatus.pending =>
-    state == OnboardingState.interviewDone
+    state == OnboardingState.interviewDone || state == OnboardingState.rejected
         ? l10n.profileBuilderNotReviewed
         : l10n.profileBuilderInReview,
 };

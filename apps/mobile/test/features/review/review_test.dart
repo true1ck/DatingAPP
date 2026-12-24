@@ -143,7 +143,7 @@ void main() {
       ];
     await app.pump(tester);
 
-    expect(find.text('One thing to change.'), findsOneWidget);
+    expect(find.text('Changes needed.'), findsOneWidget);
     expect(
       find.text('Please use a photo where your face is clear.'),
       findsOneWidget,

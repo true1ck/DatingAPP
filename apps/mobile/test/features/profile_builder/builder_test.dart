@@ -11,6 +11,7 @@ import '../../support/app.dart';
 import '../../support/devices.dart';
 import '../../support/json.dart';
 import '../../support/surfaces.dart';
+import '../onboarding_support.dart' show goTo;
 
 OwnPhoto _photo(
   String id,
@@ -64,7 +65,11 @@ TestApp _app({
   app.onboarding.current = Onboarding.fromJson(
     onboardingJson(
       state,
-      state == 'interview_done' ? '/onboarding/profile' : '/intros',
+      switch (state) {
+        'interview_done' => '/onboarding/profile',
+        'rejected' => '/onboarding/review',
+        _ => '/intros',
+      },
     ),
   );
   app.profile
@@ -187,6 +192,20 @@ void main() {
       find.text('That photo is too small. Choose a larger, sharper one.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('while changes are asked for, nothing says it is in review', (
+    tester,
+  ) async {
+    final app = _app(
+      state: 'rejected',
+      photos: [_photo('a', 0), _photo('b', 1), _photo('c', 2)],
+      answers: _allAnswers(),
+    );
+    await app.pump(tester);
+    await goTo(tester, app, '/onboarding/profile');
+    expect(find.textContaining('In review'), findsNothing);
+    expect(find.textContaining('Not reviewed yet'), findsWidgets);
   });
 
   testWidgets('why a photo was not added is scrolled into view', (

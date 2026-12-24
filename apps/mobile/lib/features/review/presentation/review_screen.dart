@@ -1,4 +1,4 @@
-/// Thank you and wait, or one thing to change.
+/// Thank you and wait, or changes needed.
 library;
 
 import 'dart:async';
@@ -257,7 +257,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
             ),
           ),
         ),
-        Text(note, style: type.promptAnswer.copyWith(color: colors.ink)),
+        Text(note, style: type.body.copyWith(color: colors.ink)),
       ],
     ];
   }
@@ -278,9 +278,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen> {
     return [
       MilaHeading(title: l10n.reviewChangeTitle, large: true),
       label(l10n.reviewNoteLabel),
+      // Body text: a note that asks for several things must not push the rows
+      // that follow off the screen.
       Text(
         note == null || note.isEmpty ? l10n.reviewNoteMissing : note,
-        style: type.promptAnswer.copyWith(color: colors.ink),
+        style: type.body.copyWith(color: colors.ink),
       ),
       if (data.marked.isNotEmpty) ...[
         label(l10n.reviewMarked),
