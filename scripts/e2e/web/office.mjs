@@ -35,7 +35,7 @@ async function supportInbox(page) {
   await page.waitForURL(/show=privacy/);
   check("and is not among privacy requests", (await card.count()) === 0, page.url());
   await page.goto(`${web}/admin/support`);
-  await card.getByText("Reply", { exact: true }).click();
+  await card.locator("summary", { hasText: "Reply" }).click();
   await card.getByLabel("Reply", { exact: true }).fill("Sorry. We have told the cafe.");
   await card.getByLabel("Close the message after sending").check();
   await card.getByRole("button", { name: "Send reply" }).click();
@@ -126,15 +126,27 @@ async function settings(page) {
   await page.waitForURL(/done=/);
   check("and put back to the same as everywhere", own() === "none", own());
 
-  const share = () => psql("select max_male_share::float8::text from public.cities where code = 'pnq'");
-  const shareBefore = share();
+  // Introductions on in a closed city, which the server won't save.
+  const city = () =>
+    psql(`select concat_ws('|', max_male_share::float8, weekly_matching_open::text)
+          from public.cities where code = 'pnq'`);
+  const [shareBefore, openBefore, weeklyBefore] = psql(`select concat_ws('|', max_male_share,
+      is_open::text, weekly_matching_open::text) from public.cities where code = 'pnq'`).split("|");
+  psql("update public.cities set is_open = false, weekly_matching_open = true where code = 'pnq'");
   await page.goto(`${web}/admin/config`);
   await page.locator("summary", { hasText: "Change Pune" }).click();
   await page.getByLabel("Most men among members, percent").filter({ visible: true }).fill("61");
-  await page.getByRole("button", { name: "Save Pune" }).click();
+  const saveCity = page.getByRole("button", { name: "Save Pune" });
+  await saveCity.click();
+  const refused = page.getByRole("main").getByRole("alert");
+  await refused.waitFor();
+  check("introductions need the city open", /need the city to be open/.test(await refused.innerText()), city());
+  await page.getByRole("checkbox", { name: /^Weekly introductions/ }).filter({ visible: true }).uncheck();
+  await saveCity.click();
   await page.waitForURL(/done=/);
-  check("a city's balance can be changed", share() === "0.61", share());
-  psql(`update public.cities set max_male_share = ${shareBefore} where code = 'pnq'`);
+  check("a city's balance can be changed", city() === "0.61|false", city());
+  psql(`update public.cities set max_male_share = ${shareBefore}, is_open = ${openBefore},
+          weekly_matching_open = ${weeklyBefore} where code = 'pnq'`);
 }
 
 async function travel(page) {
