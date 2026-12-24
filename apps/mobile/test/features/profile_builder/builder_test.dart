@@ -189,6 +189,28 @@ void main() {
     );
   });
 
+  testWidgets('why a photo was not added is scrolled into view', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = _app();
+    app.picker.photo = _jpeg(600, 800);
+    await app.pump(tester, on: Devices.compact);
+    await _choosePhoto(tester);
+    await tester.pumpAndSettle();
+
+    final said = find.text(
+      'That photo is too small. Choose a larger, sharper one.',
+    );
+    // Above the button that stays at the foot of the screen.
+    final button = find.widgetWithText(MilaButton, 'Send for review');
+    expect(
+      tester.getRect(said).bottom,
+      lessThanOrEqualTo(tester.getRect(button).top),
+    );
+  });
+
   testWidgets('a file that is not a picture is said to be so', (tester) async {
     final app = _app();
     app.picker.photo = Uint8List.fromList([1, 2, 3, 4]);

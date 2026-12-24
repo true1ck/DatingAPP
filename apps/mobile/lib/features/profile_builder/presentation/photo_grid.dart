@@ -37,6 +37,20 @@ class _PhotoGridState extends ConsumerState<PhotoGrid> {
   /// The last thing that did not work, already worded.
   String? _problem;
   bool _preparing = false;
+  final _noticesKey = GlobalKey();
+
+  /// The words are under the six places, often below what is on the screen:
+  /// a picture that was not added must not look like a tap that did nothing.
+  void _showNotices() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    final notices = _noticesKey.currentContext;
+    if (notices == null || !notices.mounted) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        notices,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ),
+    );
+  });
 
   Future<void> _add({String? replacing}) async {
     final l10n = AppLocalizations.of(context);
@@ -76,6 +90,7 @@ class _PhotoGridState extends ConsumerState<PhotoGrid> {
         PickProblem.unavailable => l10n.profileBuilderCantOpen,
       };
     });
+    if (_problem != null) _showNotices();
     if (picked.ready) {
       await context.push(widget.editing ? Paths.editCrop : Paths.crop);
     }
@@ -88,6 +103,7 @@ class _PhotoGridState extends ConsumerState<PhotoGrid> {
     if (!mounted) return;
     if (result case Failed(:final error)) {
       setState(() => _problem = errorText(error, l10n));
+      _showNotices();
     }
   }
 
@@ -154,6 +170,15 @@ class _PhotoGridState extends ConsumerState<PhotoGrid> {
     final type = context.type;
     final photos = widget.data.photos;
     final uploads = ref.watch(uploadsProvider);
+    ref.listen(uploadsProvider, (before, now) {
+      int stopped(List<Upload>? list) => [
+        for (final upload in list ?? const <Upload>[])
+          if (upload.stage == UploadStage.failed ||
+              upload.stage == UploadStage.refused)
+            upload,
+      ].length;
+      if (stopped(now) > stopped(before)) _showNotices();
+    });
     // New pictures take the places after the ones already there; a
     // replacement is shown over the picture it replaces.
     final added = [
@@ -200,7 +225,11 @@ class _PhotoGridState extends ConsumerState<PhotoGrid> {
             );
           },
         ),
-        ..._notices(l10n, uploads),
+        Column(
+          key: _noticesKey,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: _notices(l10n, uploads),
+        ),
       ],
     );
   }
