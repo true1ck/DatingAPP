@@ -76,6 +76,7 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
             liveRegion: true,
             child: Note(l10n.youSentReference(reference)),
           ),
+          Note(l10n.youSentFind),
         ],
       );
     }

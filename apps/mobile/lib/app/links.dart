@@ -88,6 +88,10 @@ abstract final class Paths {
   static const help = '/you/help';
   static const contact = '/you/help/contact';
 
+  /// What the member has written to Mila, and one thread of it.
+  static const messages = '/you/help/messages';
+  static String message(String reference) => '$messages/$reference';
+
   static const gallery = '/gallery';
 
   /// The report sheet about [userId], met in [context] with id [contextId].
@@ -159,7 +163,7 @@ final List<RegExp> _pushable = [
   r'/dates/book/[\w-]+',
   r'/events(/[\w-]+(/(ticket|picks))?)?',
   '/you(/(edit|preferences|answers|invites|updates|notifications))?',
-  '/you/(receipts|privacy|help)',
+  '/you/(receipts|privacy|help(/messages)?)',
   '/onboarding/(verify|profile|preferences|review)',
 ].map((pattern) => RegExp('^$pattern\$')).toList();
 

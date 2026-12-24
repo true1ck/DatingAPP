@@ -69,3 +69,32 @@ enum SupportTopic implements Wire {
   @override
   String get wire => name;
 }
+
+/// One message to Mila and everything said after it (`get_support_threads`).
+final class SupportThread {
+  new fromJson(Json json)
+    : reference = json['reference']! as String,
+      topic = wireOrNull(SupportTopic.values, json['topic']),
+      closed = json['status'] == 'closed',
+      createdAt = asTime(json['created_at']),
+      messages = asList(json['messages'], SupportMessage.fromJson);
+
+  final String reference;
+  final SupportTopic? topic;
+  final bool closed;
+  final DateTime createdAt;
+
+  /// Oldest first; the first is the one the member sent.
+  final List<SupportMessage> messages;
+}
+
+final class SupportMessage {
+  new fromJson(Json json)
+    : mine = json['from'] == 'you',
+      body = json['body'] as String? ?? '',
+      at = asTime(json['at']);
+
+  final bool mine;
+  final String body;
+  final DateTime at;
+}

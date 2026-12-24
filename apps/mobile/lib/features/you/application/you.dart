@@ -44,6 +44,12 @@ final FutureProvider<List<BlockedMember>> blocksProvider =
       (ref) => ref.watch(safetyRepositoryProvider).blocks(),
     );
 
+/// What the member has written to Mila, with the answers.
+final FutureProvider<List<SupportThread>> supportThreadsProvider =
+    FutureProvider.autoDispose(
+      (ref) => ref.watch(accountRepositoryProvider).supportThreads(),
+    );
+
 final FutureProvider<List<MyReport>> reportsProvider =
     FutureProvider.autoDispose(
       (ref) => ref.watch(safetyRepositoryProvider).myReports(),

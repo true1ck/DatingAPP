@@ -8,6 +8,7 @@ import 'package:mila/features/you/presentation/contact_screen.dart';
 import 'package:mila/features/you/presentation/delete_screen.dart';
 import 'package:mila/features/you/presentation/help_screen.dart';
 import 'package:mila/features/you/presentation/invites_screen.dart';
+import 'package:mila/features/you/presentation/messages_screen.dart';
 import 'package:mila/features/you/presentation/notification_settings_screen.dart';
 import 'package:mila/features/you/presentation/privacy_screen.dart';
 import 'package:mila/features/you/presentation/receipts_screen.dart';
@@ -66,6 +67,19 @@ List<RouteBase> youRoutes({required List<RouteBase> children}) => [
             path: 'contact',
             parentNavigatorKey: rootNavigatorKey,
             builder: (context, state) => const ContactScreen(),
+          ),
+          GoRoute(
+            path: 'messages',
+            parentNavigatorKey: rootNavigatorKey,
+            builder: (context, state) => const MessagesScreen(),
+            routes: [
+              GoRoute(
+                path: ':reference',
+                parentNavigatorKey: rootNavigatorKey,
+                builder: (context, state) =>
+                    ThreadScreen(reference: state.pathParameters['reference']!),
+              ),
+            ],
           ),
         ],
       ),

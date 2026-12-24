@@ -602,6 +602,27 @@ final class FakeAccountRepository extends Faked implements AccountRepository {
   @override
   Future<String> contactSupport(SupportTopic topic, String message) =>
       answer('contactSupport ${topic.wire}', () => 'S-0001');
+
+  /// The JSON of the threads, so a reply can be added to one.
+  List<Map<String, Object?>> threads = [];
+
+  @override
+  Future<List<SupportThread>> supportThreads() => answer(
+    'supportThreads',
+    () => [for (final thread in threads) SupportThread.fromJson(thread)],
+  );
+
+  @override
+  Future<SupportThread> replySupport(String reference, String body) =>
+      answer('replySupport $reference $body', () {
+        final thread = threads.firstWhere((t) => t['reference'] == reference);
+        thread['status'] = 'open';
+        thread['messages'] = [
+          ...thread['messages']! as List<Object?>,
+          {'from': 'you', 'body': body, 'at': '2026-12-23T09:00:00+00:00'},
+        ];
+        return SupportThread.fromJson(thread);
+      });
 }
 
 final class FakeDeviceRepository extends Faked implements DeviceRepository {

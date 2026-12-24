@@ -396,11 +396,7 @@ void main() {
       ]) {
         await tester.enterText(find.byType(EditableText), typed);
         await tester.pumpAndSettle();
-        expect(
-          _enabled(tester, 'Delete my account'),
-          enough,
-          reason: typed,
-        );
+        expect(_enabled(tester, 'Delete my account'), enough, reason: typed);
       }
     });
 
@@ -491,6 +487,86 @@ void main() {
     });
   });
 
+  group('your messages', () {
+    Map<String, Object?> thread({String status = 'open'}) => {
+      'reference': 'ML-ABC123',
+      'topic': 'payment',
+      'status': status,
+      'created_at': '2026-12-20T10:00:00+00:00',
+      'messages': [
+        {
+          'from': 'you',
+          'body': 'I was charged twice.',
+          'at': '2026-12-20T10:00:00+00:00',
+        },
+        {
+          'from': 'mila',
+          'body': 'Which day was it?',
+          'at': '2026-12-21T10:00:00+00:00',
+        },
+      ],
+    };
+
+    testWidgets('are kept under Help, and can be answered', (tester) async {
+      final app = TestApp.member();
+      app.account.threads = [thread(status: 'closed')];
+      await _open(tester, app, '/you/help');
+      await _tap(tester, find.text('Your messages'));
+      expect(app.router.state.uri.path, '/you/help/messages');
+      expect(find.text('Payments and refunds'), findsOneWidget);
+      expect(find.text('Mila: Which day was it?'), findsOneWidget);
+
+      await _tap(tester, find.text('Payments and refunds'));
+      expect(app.router.state.uri.path, '/you/help/messages/ML-ABC123');
+      expect(find.text('I was charged twice.'), findsOneWidget);
+      expect(find.text('Which day was it?'), findsOneWidget);
+      expect(find.textContaining('A reply opens it again'), findsOneWidget);
+      expect(_enabled(tester, 'Send reply'), isFalse);
+
+      await _show(tester, find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), ' On Friday. ');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Send reply'));
+      expect(app.account.calls, contains('replySupport ML-ABC123 On Friday.'));
+      expect(find.text('On Friday.'), findsOneWidget);
+      expect(find.text("Sent. We'll answer here."), findsOneWidget);
+      expect(find.textContaining('A reply opens it again'), findsNothing);
+    });
+
+    testWidgets('say so when there are none', (tester) async {
+      await _open(tester, TestApp.member(), '/you/help/messages');
+      expect(find.text("You haven't written to us."), findsOneWidget);
+    });
+
+    testWidgets('keep a reply that was refused', (tester) async {
+      final app = TestApp.member();
+      app.account.threads = [thread()];
+      await _open(tester, app, '/you/help/messages/ML-ABC123');
+      await _show(tester, find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), 'On Friday.');
+      await tester.pumpAndSettle();
+      app.account.failWith = const RuleError(
+        'rate_limited',
+        message: "You've sent several messages today.",
+      );
+      await _tap(tester, find.text('Send reply'));
+      expect(find.text("You've sent several messages today."), findsOneWidget);
+      expect(find.text('On Friday.'), findsOneWidget);
+    });
+
+    testWidgets('open from the answer in Updates', (tester) async {
+      final app = TestApp.member();
+      app.account
+        ..items = [
+          _item(kind: 'staff_message', title: 'Mila', route: '/you/updates'),
+        ]
+        ..threads = [thread()];
+      await _open(tester, app, '/you/updates');
+      await _tap(tester, find.text('Mila'));
+      expect(app.location, '/you/help/messages');
+    });
+  });
+
   group('fits every window', () {
     for (final device in [
       Devices.small,
@@ -507,6 +583,21 @@ void main() {
           app.payments.records = [_payment()];
           app.safety.reports = [_report()];
           app.account
+            ..threads = [
+              {
+                'reference': 'ML-ABC123',
+                'topic': 'grievance',
+                'status': 'closed',
+                'created_at': '2026-12-20T10:00:00+00:00',
+                'messages': [
+                  {
+                    'from': 'mila',
+                    'body': 'A long answer that takes a few lines to say.',
+                    'at': '2026-12-21T10:00:00+00:00',
+                  },
+                ],
+              },
+            ]
             ..items = [_item()]
             ..inviteList = [
               InviteRecord.fromJson(const {
@@ -540,6 +631,8 @@ void main() {
             '/you/privacy/delete',
             '/you/help',
             '/you/help/contact',
+            '/you/help/messages',
+            '/you/help/messages/ML-ABC123',
           ]) {
             app.router.go(path);
             await tester.pumpAndSettle();

@@ -51,13 +51,20 @@ class UpdatesScreen extends ConsumerWidget {
       router.go(Paths.root);
       return;
     }
-    final location = locationForNotification(item.route);
+    final location = _leadsTo(item);
     // Events have no live feed: read them again for what this is about.
     if (location.startsWith('${Paths.events}/')) {
       ref.read(listsStaleProvider.notifier).mark();
     }
     router.go(location);
   }
+
+  /// An answer from Mila is read, and replied to, in the member's messages;
+  /// someone still joining has no such page.
+  String _leadsTo(NotificationItem item) =>
+      item.kind == 'staff_message' && backTo != Paths.root
+      ? Paths.messages
+      : locationForNotification(item.route);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -109,7 +116,7 @@ class UpdatesScreen extends ConsumerWidget {
   ) {
     final when = l10n.youWhen(formatDay(item.at), formatTime(item.at));
     // An update that only says something has nowhere to go.
-    final leads = locationForNotification(item.route) != Paths.updates;
+    final leads = _leadsTo(item) != Paths.updates;
     return MergeSemantics(
       child: MilaRow(
         kicker: item.read ? when : l10n.youNew(when),
