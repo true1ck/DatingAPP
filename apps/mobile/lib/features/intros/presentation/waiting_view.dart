@@ -252,7 +252,8 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
           : expired
           ? l10n.introsStatusExpired
           : l10n.introsStatusClosed,
-      onTap: () => context.go(Paths.intro(intro.introId)),
+      // A profile that ran out of time can no longer be opened.
+      onTap: expired ? null : () => context.go(Paths.intro(intro.introId)),
     );
   }
 

@@ -533,6 +533,12 @@ void main() {
     expect(find.text('Thursday, 8 PM.'), findsOneWidget);
     expect(find.text("In 6 days. We'll send a notification."), findsOneWidget);
     expect(find.text('Ravi · time ran out'), findsOneWidget);
+    // There is nothing left to open behind it.
+    await tester.ensureVisible(find.text('Ravi · time ran out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ravi · time ran out'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/intros');
     // Not "last week": this one may have lapsed minutes ago.
     expect(find.text('Recent introductions'), findsOneWidget);
     expect(find.text('Last week'), findsNothing);
