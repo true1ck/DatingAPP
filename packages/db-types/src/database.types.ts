@@ -3089,6 +3089,9 @@ isOneToOne: false
 "finish_export":
 { Args: { "p_error": string,"p_file_path": string,"p_request_id": string }; Returns: undefined
                            },
+"first_dates_during":
+{ Args: { "p_from": string,"p_to": string,"p_venue_id": string }; Returns: Json
+                           },
 "flag":
 { Args: { "p_city"?: string,"p_key": string }; Returns: boolean
                            },
@@ -3911,7 +3914,7 @@ isOneToOne: false
 { Args: { "p_channel"?: Database["public"]['Enums']["notif_channel"],"p_date_id": string,"p_dedupe": string,"p_kind": string,"p_urgent"?: boolean,"p_user_id": string }; Returns: undefined
                            },
 "tell_event_place":
-{ Args: { "p_event_id": string,"p_kind": string,"p_starts_at": string,"p_venue_id": string }; Returns: undefined
+{ Args: { "p_ends_at": string,"p_event_id": string,"p_kind": string,"p_starts_at": string,"p_venue_id": string }; Returns: undefined
                            },
 "tell_reporter":
 { Args: { "p_report": Omit<Database["public"]['Tables']["reports"]['Row'], Database["public"]['Tables']["reports"]['ComputedFields']>,"p_text": string }; Returns: undefined

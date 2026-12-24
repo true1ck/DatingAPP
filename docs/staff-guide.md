@@ -83,7 +83,8 @@ appeals**.
 - Anything a change to the profile can't put right (looks under age, looks fake, asks for money):
   **Send to the safety team**, and say what you saw. You can't approve until they have decided.
 - An event at a place run by another partner says so on its card. The place is emailed when you
-  approve; where there is no address, ring them first.
+  approve; where there is no address, ring them first. The card also lists first-date times on
+  offer there while the event runs: they stay on offer unless the café or you take them off.
 - A café that closes a day with another host's event on it raises an alert. The event takes no new
   names and nobody moves up its waiting list. Ring the host: cancel the event (guests are told),
   or once the café agrees, press **Take names again** on the event.

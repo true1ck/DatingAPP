@@ -183,6 +183,8 @@ export type WaitingEvent = {
   submitted_at: string;
   /** The café has closed that day. */
   venue_shut?: boolean;
+  /** First-date times on offer at the café while it runs. */
+  first_dates?: { starts_at: string; booked: number; capacity: number }[];
   /** A change to an event members already see; the values are the proposed ones. */
   change_of_live: boolean;
   /** Which of them differ from the live event. */

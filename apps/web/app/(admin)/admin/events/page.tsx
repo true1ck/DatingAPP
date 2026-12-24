@@ -15,6 +15,7 @@ import {
   endedWords,
   eventError,
   eventNotice,
+  firstDateWords,
   type EventSummary,
   type SentBack,
 } from "@/lib/admin/events";
@@ -100,6 +101,13 @@ function Waiting({
         </p>
       ) : null}
       {event.venue_shut ? <VenueShut eventId={event.event_id} /> : null}
+      {firstDateWords(event.first_dates) ? (
+        <p className="max-w-prose border-y border-t-ink border-b-hairline py-3 text-sm">
+          <strong>First-date times at this café while it runs:</strong>{" "}
+          {firstDateWords(event.first_dates)}. They stay on offer to members: if the café can&apos;t
+          serve both, take them off under Venues or ask it to.
+        </p>
+      ) : null}
       {event.description ? (
         <p className="max-w-prose text-sm break-words whitespace-pre-line">{event.description}</p>
       ) : (
