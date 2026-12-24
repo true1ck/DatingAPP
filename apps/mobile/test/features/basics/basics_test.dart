@@ -276,6 +276,16 @@ void main() {
     expect(find.text('120 cm (3 ft 11 in)'), findsNothing);
 
     final search = find.byType(EditableText).last;
+    // The name and the node stay put while typing: on the web either one
+    // changing swaps the input, and the letter just typed is lost.
+    final empty = tester.getSemantics(search);
+    final node = (empty.id, empty.label);
+    await tester.enterText(search, '5');
+    await tester.pumpAndSettle();
+    final typed = tester.getSemantics(search);
+    expect((typed.id, typed.label), node);
+    await tester.enterText(search, '');
+    await tester.pumpAndSettle();
     for (final written in ["5'4", '5’4"', '5 ft 4 in', '5 feet 4', '5.4']) {
       await tester.enterText(search, written);
       await tester.pumpAndSettle();

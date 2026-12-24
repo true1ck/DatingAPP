@@ -93,16 +93,10 @@ class _MilaFieldState extends State<MilaField> {
           ExcludeSemantics(
             child: Text(text, style: type.label.copyWith(color: colors.ink2)),
           ),
-        ListenableBuilder(
-          listenable: _controller,
-          // The hint names a field with no label only while it is empty; once
-          // there is text it has to be said here or the field has no name.
-          builder: (context, field) => Semantics(
-            label:
-                widget.label ??
-                (_controller.text.isEmpty ? null : widget.hintText),
-            child: field,
-          ),
+        Semantics(
+          // The same name from the first letter to the last: on the web a name
+          // that changes while typing swaps the input, and the letter is lost.
+          label: widget.label ?? widget.hintText,
           child: TextField(
             controller: _controller,
             focusNode: widget.focusNode,
@@ -121,8 +115,21 @@ class _MilaFieldState extends State<MilaField> {
             onSubmitted: widget.onSubmitted,
             style: type.input.copyWith(color: colors.ink),
             decoration: InputDecoration(
-              hintText: widget.hintText,
-              hintMaxLines: 4,
+              // A hint that names the field is drawn, not read a second time.
+              hintText: widget.label == null ? null : widget.hintText,
+              hint: widget.label != null || widget.hintText == null
+                  ? null
+                  : ExcludeSemantics(
+                      child: Text(
+                        widget.hintText!,
+                        // What the decorator gives its own hint.
+                        style: Theme.of(context).textTheme.bodyLarge!
+                            .merge(type.input.copyWith(color: colors.ink2)),
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+              hintMaxLines: widget.label == null ? null : 4,
               prefixIcon: widget.prefixIcon == null
                   ? null
                   : Padding(
