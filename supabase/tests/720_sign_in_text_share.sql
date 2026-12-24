@@ -54,8 +54,10 @@ select is(pg_temp.open_alerts(), 'sms_cap_near:warn sms_cap_reached:p0 sms_newco
 select is(pg_temp.members(1), 'ok', 'a member is still texted past it');
 select is((select count(*)::int from public.sms_sends where member), 4,
   'requests of members are marked');
--- Thirteen so far of twice ten.
-select is(pg_temp.newcomers(8), 'held held held held held held held daily_cap', 'up to twenty');
+-- Eleven texts so far, of twice ten. A request with none to go adds nothing.
+select is(pg_temp.newcomers(10), 'held held held held held held held held held held',
+  'however often new numbers ask');
+select is(pg_temp.members(9), 'ok ok ok ok ok ok ok ok ok', 'up to twenty texts');
 select is(pg_temp.members(1) || ' ' || pg_temp.newcomers(1), 'daily_cap daily_cap',
   'then nobody may ask, whoever they are');
 

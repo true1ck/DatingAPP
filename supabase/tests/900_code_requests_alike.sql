@@ -1,15 +1,17 @@
 -- Asking for codes never tells a number with an account from one without, or a
 -- blocked one: every order of requests is run against each, and everything the
--- one asking can see must be the same.
+-- one asking can see must be the same. Only requests with a text to go count
+-- towards the day, so the one place it can differ is which request fills new
+-- numbers' part of it: there the answers still match, but whether the asker's
+-- own new number is texted may not.
 begin;
 select no_plan();
 
 delete from public.sms_sends;
 delete from public.ops_alerts where kind like 'sms%';
--- Small limits, so that a few requests reach every one of them.
-update public.app_config set value = '3' where key = 'sms_daily_cap';
-update public.app_config set value = '50' where key = 'sms_member_share_percent';
+-- A small limit per address, so that a few requests reach it.
 update public.app_config set value = '3' where key = 'sms_ip_hourly_cap';
+update public.app_config set value = '1000' where key = 'sms_daily_cap';
 
 select set_config('t.member', tests.create_member('+919100000901')::text, true);
 select set_config('t.asker', tests.create_member('+919100000902')::text, true);
@@ -24,9 +26,10 @@ create function pg_temp.about_x(p_world text, p_ip text) returns jsonb language 
 $$;
 
 -- Runs the requests from nothing and undoes them. The result is all the asker
--- can tell: each refusal, whether a text reached their own numbers, and what is
--- left of every limit.
-create function pg_temp.seen(p_world text, p_ops text[]) returns text language plpgsql as $$
+-- can tell: each refusal, whether a text reached their own numbers (unless
+-- p_new_numbers says not to look at new ones), and what is left of every limit.
+create function pg_temp.seen(p_world text, p_ops text[], p_new_numbers boolean default true)
+returns text language plpgsql as $$
 declare
   v_seen text := '';
   v_answer jsonb;
@@ -43,6 +46,12 @@ begin
       if v_what = 'wait' then
         update public.sms_sends set created_at = created_at - interval '31 seconds';
         continue;
+      elsif v_what like 'had:%' then
+        -- Earlier requests about the number, whoever it is.
+        insert into public.sms_sends (provider, ip_hash, number_hash, created_at)
+        select 'msg91', v_ip, 'number-x', now() - interval '10 minutes'
+        from generate_series(1, split_part(v_what, ':', 2)::int);
+        continue;
       end if;
       v_answer := case v_what
         when 'x' then pg_temp.about_x(p_world, v_ip)
@@ -52,7 +61,8 @@ begin
       end;
       -- Whether the number in question was texted is for its owner alone.
       v_seen := v_seen || ' ' || coalesce(v_answer ->> 'refused',
-        case when v_what = 'x' then 'sent' else v_answer ->> 'send' end);
+        case when v_what = 'x' or (v_what = 'new' and not p_new_numbers) then 'sent'
+             else v_answer ->> 'send' end);
     end loop;
     v_seen := v_seen || ' | ' || coalesce((
       select string_agg(concat_ws(':', s.number_hash, s.ip_hash), ','
@@ -64,7 +74,8 @@ begin
   return v_seen;
 end $$;
 
--- Every order of four, from a quiet start and with the number's hour nearly used.
+-- Every order of up to four, from a quiet start, with the number's five from
+-- one address used, and with all but one of its fifteen.
 create temporary table orders on commit drop as
 with recursive o(ops) as (
   select array[]::text[]
@@ -72,22 +83,27 @@ with recursive o(ops) as (
   select o.ops || x from o, unnest(array['x@a', 'x@b', 'new@a', 'own@b', 'wait']) x
   where cardinality(o.ops) < 4
 )
-select start.ops || o.ops as ops from o,
+select cardinality(o.ops) as length, start.ops || o.ops as ops from o,
   (values (array[]::text[]),
-          (array['x@c', 'wait', 'x@c', 'wait', 'x@c', 'wait', 'x@d', 'wait'])) as start(ops)
-where cardinality(o.ops) = 4;
+          (array['had:5@a']),
+          (array['had:5@c', 'had:5@d', 'had:4@e'])) as start(ops)
+where cardinality(o.ops) >= 3;
 
-create temporary table results on commit drop as
-select ops, pg_temp.seen('member', ops) as member,
-  pg_temp.seen('no account', ops) as stranger,
-  pg_temp.seen('no account, none wanted', ops) as website,
-  pg_temp.seen('blocked', ops) as blocked,
-  pg_temp.seen('blocked member', ops) as banned
-from orders;
+create function pg_temp.run(p_length int, p_new_numbers boolean)
+returns table (ops text[], member text, stranger text, website text, blocked text, banned text)
+language sql as $$
+  select ops, pg_temp.seen('member', ops, p_new_numbers),
+    pg_temp.seen('no account', ops, p_new_numbers),
+    pg_temp.seen('no account, none wanted', ops, p_new_numbers),
+    pg_temp.seen('blocked', ops, p_new_numbers),
+    pg_temp.seen('blocked member', ops, p_new_numbers)
+  from orders where length = p_length;
+$$;
 
-select is((select count(*)::int from results), 1250, 'every order was tried');
+create temporary table results on commit drop as select * from pg_temp.run(4, true);
+select is((select count(*)::int from results), 1875, 'every order was tried');
 select is_empty(
-  $$select ops, member, stranger, website, blocked, banned from results
+  $$select * from results
     where not (member = stranger and member = website and member = blocked
                and member = banned)
     limit 3$$,
@@ -95,9 +111,83 @@ select is_empty(
 -- The orders reach what they are meant to try.
 select ok((select bool_or(member like '% ' || r || '%') from results),
   'some order ends in: ' || r)
-from unnest(array['too_soon', 'number_limit', 'ip_limit', 'daily_cap', 'false']) r;
+from unnest(array['too_soon', 'number_limit', 'ip_limit', 'true']) r;
+
+-- New numbers' part of the day used up before the first request: the same.
+update public.app_config set value = '100' where key = 'sms_daily_cap';
+update public.app_config set value = '99' where key = 'sms_member_share_percent';
+insert into public.sms_sends (provider) values ('msg91');
+create temporary table full_results on commit drop as select * from pg_temp.run(3, true);
+select is_empty(
+  $$select * from full_results
+    where not (member = stranger and member = website and member = blocked
+               and member = banned)
+    limit 3$$,
+  'nor once new numbers'' part is used');
+select ok((select bool_or(member like '% false%') from full_results),
+  'where new numbers are answered and not texted');
+
+-- And filling in the middle of an order, every answer is still the same.
+delete from public.sms_sends;
+create temporary table filling on commit drop as select * from pg_temp.run(3, false);
+select is_empty(
+  $$select * from filling
+    where not (member = stranger and member = website and member = blocked
+               and member = banned)
+    limit 3$$,
+  'nor is any answer different while it fills');
+
+---------------------------------------------------------------------------
+-- A request with no text to go costs nobody anything
+---------------------------------------------------------------------------
+update public.app_config set value = '3' where key = 'sms_daily_cap';
+update public.app_config set value = '50' where key = 'sms_member_share_percent';
+delete from public.sms_sends;
+delete from public.ops_alerts where kind like 'sms%';
+-- Far more than the share (1) and the ceiling (6).
+select is((select count(*)::int
+    from (select public.sms_reserve('none', 'address-' || n, null, 'silent-' || n, true) as r
+          from generate_series(1, 40) n) x where x.r ? 'id'), 40,
+  'requests with no text are never refused for the day');
+select is(public.sms_reserve('msg91', 'address-m', current_setting('t.member')::uuid, 'm')
+  ->> 'send', 'true', 'a member is still texted');
+delete from public.sms_sends where number_hash = 'm';
+select is(public.sms_reserve('msg91', 'address-n', null, 'newcomer') ->> 'send', 'true',
+  'and so is a new number');
+select is((select count(*)::int from public.ops_alerts where kind like 'sms%'
+    and kind <> 'sms_cap_near'), 0, 'with nothing for staff to deal with');
+-- Texts do reach the ceiling, and then nobody may ask.
+insert into public.sms_sends (provider) select 'msg91' from generate_series(1, 5);
+select is(public.sms_reserve('msg91', 'address-m', current_setting('t.member')::uuid, 'm')
+  ->> 'refused', 'daily_cap', 'at twice the day''s limit of texts nobody may ask');
+select is(public.sms_reserve('none', 'address-n', null, 'other', true) ->> 'refused',
+  'daily_cap', 'whoever they name');
+
+---------------------------------------------------------------------------
+-- Nobody else's requests use up a person's codes
+---------------------------------------------------------------------------
+update public.app_config set value = '1000' where key = 'sms_daily_cap';
+update public.app_config set value = '100' where key = 'sms_ip_hourly_cap';
+delete from public.sms_sends;
+create function pg_temp.asks(p_ip text, p_silent boolean default true) returns text
+language plpgsql as $$
+declare v_answer jsonb;
+begin
+  -- Half a minute after the last.
+  update public.sms_sends set created_at = created_at - interval '31 seconds';
+  v_answer := public.sms_reserve('msg91', p_ip, null, 'target', p_silent);
+  return coalesce(v_answer ->> 'refused', v_answer ->> 'send');
+end $$;
+select is((select string_agg(pg_temp.asks('stranger'), ' ') from generate_series(1, 6)),
+  'false false false false false number_limit', 'one address has five an hour for a number');
+select is(pg_temp.asks('owner', false), 'true', 'and the owner''s own code still goes');
+select is((select string_agg(pg_temp.asks('second'), ' ') from generate_series(1, 5)),
+  'false false false false false', 'a second address has five of its own');
+select is((select string_agg(pg_temp.asks('third'), ' ') from generate_series(1, 5)),
+  'false false false false number_limit', 'fifteen in an hour is all a number gets');
 
 -- The number in question gets its text exactly when it should.
+update public.app_config set value = '3' where key = 'sms_daily_cap';
 delete from public.sms_sends;
 select is(pg_temp.about_x('member', 'address-a') ->> 'send', 'true', 'a member is texted');
 delete from public.sms_sends;
@@ -108,6 +198,7 @@ insert into public.sms_sends (provider, held) select 'msg91', false from generat
 select is(pg_temp.about_x('member', 'address-a') ->> 'send', 'true',
   'a member still is once new numbers'' part is used');
 delete from public.sms_sends where number_hash is not null;
+delete from public.ops_alerts where kind like 'sms%';
 select is(pg_temp.about_x('no account', 'address-a') ->> 'send', 'false',
   'a number without an account is not, and is answered all the same');
 select is((select severity from public.ops_alerts
