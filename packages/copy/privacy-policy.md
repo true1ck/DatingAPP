@@ -24,8 +24,8 @@ Only people aged 21 or over. We check this with your ID and remove accounts that
   whether you have or want children.
 - **Photos and answers:** your photos, prompts, interview answers and preferences.
 - **Identity check:** a live selfie, the result of the check, your date of birth, the kind of ID and
-  its last four characters. We never keep your full Aadhaar, licence or passport number, or a
-  picture of the document.
+  its last four characters, and, when our staff check you on a video call, the gender shown on the
+  ID. We never keep your full Aadhaar, licence or passport number, or a picture of the document.
 - **Using the service:** introductions and your answers, dates, messages, events, payments (amount
   and status, never your card or UPI details), check-ins, feedback and reports.
 - **Technical:** the app version, a token to send you notifications, your internet address and
@@ -80,6 +80,12 @@ note that comes with an introduction. Notifications pass through Google's and Ap
 - Security and activity logs: at least one year.
 - If someone under 21 is refused, we keep a scrambled form of the number for 90 days so the refusal
   holds. We don't keep the number itself for this.
+- If an account is erased while it is suspended, we keep a scrambled form of the number and the
+  reason for 12 months, so that joining again with that number does not end the suspension.
+- If you block someone and their account is later erased, we keep a scrambled form of their number
+  for 12 months so that your block holds.
+- If we ban an account, we keep a scrambled form of the number so that it can't be used to join
+  again.
 - Backups are encrypted and expire within about 30 days.
 
 ## Your choices and rights
