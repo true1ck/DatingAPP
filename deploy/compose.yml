@@ -286,6 +286,9 @@ services:
         SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
         SENTRY_DSN: ${APP_SENTRY_DSN:-}
         LINK_HOST: ${MILA_DOMAIN}
+    # It needs one capability, to listen on 80 and 443.
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
     mem_limit: 256m
     environment:
       ACME_EMAIL_DIRECTIVE: ${ACME_EMAIL_DIRECTIVE:-}

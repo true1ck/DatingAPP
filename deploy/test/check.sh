@@ -112,6 +112,15 @@ else
   problem "shellcheck"
 fi
 
+# Not root for the functions, and one capability for the proxy (which door.sh
+# starts that way).
+if grep -q '^USER 65534' "$MILA_DEPLOY/functions.Dockerfile" &&
+  sed -n '/^  caddy:/,/^networks:/p' "$MILA_DEPLOY/compose.yml" | grep -qF 'cap_drop: [ALL]'; then
+  passed "the functions and the proxy run with less than root's powers"
+else
+  problem "functions.Dockerfile needs a USER, and compose.yml cap_drop for caddy"
+fi
+
 # The web app's settings, likewise: build arguments and runtime environment.
 web_example="$MILA_REPO/apps/web/.env.example"
 web_wired=$(sed -n '/^  web:/,/^  caddy:/s/^ *\([A-Z][A-Z0-9_]*\):.*/\1/p' "$MILA_DEPLOY/compose.yml")
