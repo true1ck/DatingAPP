@@ -7,8 +7,9 @@ import { InviteForm } from "@/components/invite-form";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { SubmitButton } from "@/components/submit-button";
-import type { AdminConfig } from "@/lib/admin/config";
+import { hostManaged, type AdminConfig } from "@/lib/admin/config";
 import { roleLabel, staffError, staffNotice, staffRoles, type StaffMember } from "@/lib/admin/staff";
+import { hostFacts } from "@/lib/admin/host";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -35,6 +36,7 @@ export default async function StaffPage({ searchParams }: PageProps<"/admin/staf
     (c) => c.key === "staff_mfa_required" && c.value === true,
   );
   const notice = staffNotice(done);
+  const managed = hostManaged("staff_mfa_required", hostFacts()) !== null;
 
   return (
     <div className="space-y-8">
@@ -45,9 +47,13 @@ export default async function StaffPage({ searchParams }: PageProps<"/admin/staf
         <p className="max-w-prose text-sm">
           Sign-in needs a second step: staff without an authenticator set one up the first time they
           sign in.{" "}
-          <Link href="/admin/config/staff_mfa_required" className={textLink}>
-            Change this
-          </Link>
+          {managed ? (
+            "The host decides this."
+          ) : (
+            <Link href="/admin/config/staff_mfa_required" className={textLink}>
+              Change this
+            </Link>
+          )}
         </p>
       ) : (
         <p className="max-w-prose border-y border-t-danger border-b-hairline py-3 text-sm">
@@ -56,11 +62,17 @@ export default async function StaffPage({ searchParams }: PageProps<"/admin/staf
           <Link href="/admin/mfa" className={textLink}>
             Set up your own authenticator
           </Link>
-          , then{" "}
-          <Link href="/admin/config/staff_mfa_required" className={textLink}>
-            require it for everyone
-          </Link>
-          .
+          {managed ? (
+            ". The host leaves it off on this test install."
+          ) : (
+            <>
+              , then{" "}
+              <Link href="/admin/config/staff_mfa_required" className={textLink}>
+                require it for everyone
+              </Link>
+              .
+            </>
+          )}
         </p>
       )}
 

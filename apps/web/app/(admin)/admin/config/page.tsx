@@ -12,6 +12,8 @@ import {
   configError,
   configNotice,
   flagName,
+  hostManaged,
+  hostNote,
   settingName,
   shownValue,
   specFor,
@@ -19,6 +21,7 @@ import {
   type City,
   type Flag,
 } from "@/lib/admin/config";
+import { hostFacts } from "@/lib/admin/host";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
@@ -173,6 +176,7 @@ export default async function ConfigPage({ searchParams }: PageProps<"/admin/con
   const { config, flags, cities, history } = data as unknown as AdminConfig;
   const notice = configNotice(done);
   const flagKeys = [...new Set(flags.map((f) => f.key))];
+  const host = hostFacts();
 
   return (
     <div className="space-y-8">
@@ -214,32 +218,39 @@ export default async function ConfigPage({ searchParams }: PageProps<"/admin/con
             </tr>
           </thead>
           <tbody>
-            {config.map((setting) => (
-              <tr key={setting.key}>
-                <td data-label="Setting" className="max-w-sm">
-                  <span>
-                    <span className="block font-medium">{settingName(setting.key)}</span>
-                    <span className="block text-xs text-ink2">{setting.description}</span>
-                  </span>
-                </td>
-                <td data-label="Saved now" className="max-w-xs break-words">
-                  {shownValue(setting.key, setting.value)}
-                </td>
-                <td data-label="Change">
-                  {specFor(setting.key).kind === "fixed" || !setting.editable ? (
-                    <span className="text-ink2">Not from here</span>
-                  ) : (
-                    <Link
-                      href={`/admin/config/${setting.key}`}
-                      className={textLink}
-                      aria-label={`Change ${settingName(setting.key)}`}
-                    >
-                      Change
-                    </Link>
-                  )}
-                </td>
-              </tr>
-            ))}
+            {config.map((setting) => {
+              const managed = hostManaged(setting.key, host);
+              const note = managed ? `Managed on the host. ${managed}` : hostNote(setting.key, host);
+              return (
+                <tr key={setting.key}>
+                  <td data-label="Setting" className="max-w-sm">
+                    <span>
+                      <span className="block font-medium">{settingName(setting.key)}</span>
+                      <span className="block text-xs text-ink2">{setting.description}</span>
+                      {note ? <span className="mt-1 block text-xs break-words">{note}</span> : null}
+                    </span>
+                  </td>
+                  <td data-label="Saved now" className="max-w-xs break-words">
+                    {shownValue(setting.key, setting.value)}
+                  </td>
+                  <td data-label="Change">
+                    {managed ? (
+                      <span className="text-ink2">Set on the host</span>
+                    ) : specFor(setting.key).kind === "fixed" || !setting.editable ? (
+                      <span className="text-ink2">Not from here</span>
+                    ) : (
+                      <Link
+                        href={`/admin/config/${setting.key}`}
+                        className={textLink}
+                        aria-label={`Change ${settingName(setting.key)}`}
+                      >
+                        Change
+                      </Link>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </section>

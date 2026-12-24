@@ -9,6 +9,7 @@ import type { FormState } from "@/components/action-form";
 import type { SettingState } from "@/components/setting-form";
 import {
   configError,
+  hostManaged,
   parseSetting,
   shareFrom,
   shownValue,
@@ -18,6 +19,7 @@ import {
   type Inputs,
   type Travel,
 } from "@/lib/admin/config";
+import { hostFacts } from "@/lib/admin/host";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
@@ -45,6 +47,8 @@ export async function changeSetting(_: SettingState, data: FormData): Promise<Se
   const spec = specFor(key);
   const typed: Inputs = {};
   for (const name of new Set(data.keys())) typed[name] = data.getAll(name).map(String);
+  const managed = hostManaged(key, hostFacts());
+  if (managed) return { error: `This is set on the host. ${managed}`, typed };
   // A group of ticks with none ticked sends nothing at all.
   if (spec.kind === "genders") typed.value ??= [];
 

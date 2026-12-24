@@ -7,11 +7,14 @@ import { PageHead } from "@/components/page-head";
 import { SettingForm } from "@/components/setting-form";
 import {
   configError,
+  hostManaged,
+  hostNote,
   settingName,
   shownValue,
   specFor,
   type AdminConfig,
 } from "@/lib/admin/config";
+import { hostFacts } from "@/lib/admin/host";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
@@ -30,6 +33,9 @@ export default async function SettingPage({ params }: PageProps<"/admin/config/[
   const setting = (data as unknown as AdminConfig).config.find((c) => c.key === key);
   if (!setting) notFound();
   const spec = specFor(setting.key);
+  const host = hostFacts();
+  const managed = hostManaged(setting.key, host);
+  const note = hostNote(setting.key, host);
 
   return (
     <div className="max-w-2xl space-y-5">
@@ -45,7 +51,12 @@ export default async function SettingPage({ params }: PageProps<"/admin/config/[
         <dt className="text-xs text-ink2">Saved now, since {formatDateTime(setting.updated_at)}</dt>
         <dd className="font-medium break-words">{shownValue(setting.key, setting.value)}</dd>
       </dl>
-      {spec.kind === "fixed" || !setting.editable ? (
+      {note ? <p className="text-sm">{note}</p> : null}
+      {managed ? (
+        <p className="border-y border-ink py-3 text-sm break-words">
+          Managed on the host. {managed}
+        </p>
+      ) : spec.kind === "fixed" || !setting.editable ? (
         <p className="text-sm">{spec.kind === "fixed" ? spec.why : "This can't be set here."}</p>
       ) : (
         <SettingForm

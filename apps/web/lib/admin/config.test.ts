@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   changeWords,
+  hostManaged,
+  hostNote,
   inputsFor,
   parseSetting,
   shareFrom,
@@ -81,4 +83,26 @@ test("the history says only what changed about a city", () => {
   assert.deepEqual(change, { what: "City BLR", before: "most men 60%", after: "most men 55%" });
   assert.equal(shareFrom("55"), 0.55);
   assert.equal(shareFrom("101"), null);
+});
+
+test("what the host writes at every start can't be changed here", () => {
+  const host = { onHost: true, supportEmail: "help@example.test", privacyEmail: "" };
+  for (const key of ["site_url", "api_url", "staff_mfa_required", "support_email"]) {
+    assert.ok(hostManaged(key, host), key);
+  }
+  assert.match(hostManaged("support_email", host)!, /mila config set SUPPORT_EMAIL/);
+  // Contacts the host never gave stay the owner's.
+  assert.equal(hostManaged("privacy_contact", host), null);
+  assert.equal(hostManaged("grievance_officer", host), null);
+  assert.equal(hostManaged("sms_daily_cap", host), null);
+  assert.equal(hostManaged("verification_mode", host), null);
+  assert.match(hostNote("verification_mode", host)!, /VERIFICATION_PROVIDER/);
+});
+
+test("away from a host, every setting is the owner's", () => {
+  const away = { onHost: false, supportEmail: "help@example.test" };
+  for (const key of ["site_url", "api_url", "staff_mfa_required", "support_email"]) {
+    assert.equal(hostManaged(key, away), null, key);
+  }
+  assert.equal(hostNote("verification_mode", away), null);
 });

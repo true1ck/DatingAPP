@@ -506,3 +506,45 @@ const notices: Record<string, string> = {
 export function configNotice(code: unknown): string | null {
   return typeof code === "string" && Object.hasOwn(notices, code) ? notices[code]! : null;
 }
+
+export type HostFacts = {
+  /** This site is part of a `mila` install. */
+  onHost: boolean;
+  /** The contacts the host was given, which the site was built with. */
+  supportEmail?: string | undefined;
+  privacyEmail?: string | undefined;
+  grievanceEmail?: string | undefined;
+};
+
+const set = (names: string) => `Change it on the host: sudo mila config set ${names}.`;
+
+/**
+ * Where to change a setting that the host decides, or null when the owner can
+ * change it here. `mila` writes these again at every start
+ * (deploy/lib/database.sh), so a change made here would be undone.
+ */
+export function hostManaged(key: string, host: HostFacts): string | null {
+  if (!host.onHost) return null;
+  switch (key) {
+    case "site_url":
+    case "api_url":
+      return "It follows the host's domain names: change them in /etc/mila/.env, then run sudo mila setup.";
+    case "staff_mfa_required":
+      return "The host requires it on every install but a test one.";
+    case "support_email":
+      return host.supportEmail ? set("SUPPORT_EMAIL") : null;
+    case "privacy_contact":
+      return host.privacyEmail ? set("PRIVACY_EMAIL (and PRIVACY_NAME)") : null;
+    case "grievance_officer":
+      return host.grievanceEmail ? set("GRIEVANCE_EMAIL (and GRIEVANCE_NAME)") : null;
+    default:
+      return null;
+  }
+}
+
+/** The host may name an identity provider too, which the site can't see. */
+export function hostNote(key: string, host: HostFacts): string | null {
+  return host.onHost && key === "verification_mode"
+    ? "If the host names a provider (VERIFICATION_PROVIDER), it is put back at every start."
+    : null;
+}
