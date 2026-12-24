@@ -189,6 +189,17 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
   const round = member.audit[0]?.at ?? "none";
   const fields = { user_id: profile.id };
 
+  const exportForm = (
+    <ReasonForm
+      id="export-note"
+      summary="Make a copy of their data"
+      effect="For a request that reaches you outside the app. If they can sign in, the app tells them and they download it there. If they are banned or deleted, you download it under data requests and send it to them."
+      confirm="Make the copy"
+      fields={fields}
+      action={requestExport}
+    />
+  );
+
   return (
     <div className="space-y-8">
       <div className="space-y-3">
@@ -268,7 +279,11 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
 
       <Section id="do" title="What you can do">
         {gone ? (
-          <p className="text-sm">This account was deleted.</p>
+          <div className="max-w-xl">
+            {/* They can't sign in to ask for it, so this is the only way to a copy. */}
+            <p className="text-sm">This account was deleted.</p>
+            {privacy ? exportForm : null}
+          </div>
         ) : (
           <div key={round} className="max-w-xl">
             {!banned ? (
@@ -328,16 +343,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
                 action={liftPenalty}
               />
             ) : null}
-            {privacy ? (
-              <ReasonForm
-                id="export-note"
-                summary="Make a copy of their data"
-                effect="For a request that reaches you outside the app. If they can sign in, the app tells them and they download it there. If they are banned or deleted, you download it under data requests and send it to them."
-                confirm="Make the copy"
-                fields={fields}
-                action={requestExport}
-              />
-            ) : null}
+            {privacy ? exportForm : null}
             {privacy && !account.erase_after ? (
               <ReasonForm
                 id="delete-note"

@@ -1,9 +1,10 @@
 // The back office, through a browser: the support inbox, an erasure ordered for
 // someone, the launch numbers, the settings and switches, and a colleague's
 // authenticator. Part of ops.mjs, which signs the owner in and tidies up.
-import { as, check, look, member, psql, web } from "./lib.mjs";
+import { functionEnv } from "../lib.mjs";
+import { as, check, env, look, member, psql, sleep, web } from "./lib.mjs";
 
-const PHONES = ["919800000071", "919800000072"];
+const PHONES = ["919800000071", "919800000072", "919800000073"];
 const MINE = `(select id from auth.users where phone in (${PHONES.map((p) => `'${p}'`).join(",")}))`;
 const MESSAGE = "The E2E cafe was shut when we got there.";
 
@@ -62,6 +63,41 @@ async function erasure(page) {
   check("an owner can have it done tonight", due === "true", due);
 }
 
+/** Someone who can no longer sign in gets their copy from staff. */
+async function dataCopy(page) {
+  const leaver = await person(PHONES[2], "Kiran");
+  psql(`select public.delete_account('${leaver}')`);
+  await page.goto(`${web}/admin/members/${leaver}`);
+  const form = page.locator("details").filter({ hasText: "Make a copy of their data" });
+  await form.locator("summary").click();
+  await form.getByLabel("Why").fill("Asked for by email.");
+  await form.getByRole("button", { name: "Make the copy" }).click();
+  await page.waitForURL(/done=export_asked/);
+  const request = () =>
+    psql(`select concat_ws('|', id, status::text) from public.data_requests
+          where user_id = '${leaver}'`).split("|");
+  // The job that runs every minute, asked to run now.
+  const secret = functionEnv().CRON_SECRET;
+  for (let attempt = 0; attempt < 30 && request()[1] !== "ready"; attempt++) {
+    await fetch(`${env.API_URL}/functions/v1/export-build`, {
+      method: "POST",
+      headers: { apikey: env.PUBLISHABLE_KEY, "x-cron-secret": secret },
+    });
+    await sleep(1000);
+  }
+  await page.goto(`${web}/admin/data-requests`);
+  const link = page.locator(`a[href="/admin/data-requests/${request()[0]}/file"]`);
+  check("the copy is offered to staff once it is made", (await link.count()) === 1,
+    [request(), await page.getByRole("main").innerText()]);
+  const file = await page.request.get(`${web}/admin/data-requests/${request()[0]}/file`);
+  const text = await file.text();
+  check(
+    "and downloads privately, as their data",
+    file.status() === 200 && /no-store/.test(file.headers()["cache-control"] ?? "") && text.includes("Kiran"),
+    [file.status(), file.headers()["cache-control"], text.slice(0, 200)],
+  );
+}
+
 async function numbers(page) {
   await page.goto(`${web}/admin/numbers`);
   await look(page, "numbers");
@@ -81,6 +117,26 @@ async function settings(page) {
   const before = value();
   await page.goto(`${web}/admin/config`);
   await look(page, "settings");
+  await page.getByRole("searchbox", { name: "Find a setting" }).fill("website");
+  await page.getByRole("button", { name: "Find", exact: true }).click();
+  await page.waitForURL(/q=website/);
+  check(
+    "a setting is found by its words",
+    (await page.getByRole("link", { name: "Change Website address" }).count()) === 1 &&
+      (await page.getByRole("link", { name: "Change SMS IP hourly cap" }).count()) === 0,
+    page.url(),
+  );
+  await page.getByRole("link", { name: "Change Website address" }).click();
+  await page.waitForURL(/config\/site_url/);
+  await page.getByLabel("New value").fill("http://example.com");
+  await page.getByRole("button", { name: "Review the change" }).click();
+  await page.getByRole("main").getByRole("alert").waitFor();
+  check(
+    "an address the database would refuse is refused before there is anything to save",
+    (await page.getByRole("button", { name: "Save this change" }).count()) === 0,
+    await page.getByRole("main").innerText(),
+  );
+  await page.goto(`${web}/admin/config`);
   await page.getByRole("link", { name: "Change SMS IP hourly cap" }).click();
   await page.waitForURL(/config\/sms_ip_hourly_cap/);
   const box = page.getByLabel("New value");
@@ -192,6 +248,7 @@ export async function office(page) {
   cleanOffice();
   await supportInbox(page);
   await erasure(page);
+  await dataCopy(page);
   await numbers(page);
   await settings(page);
   await travel(page);
