@@ -106,7 +106,7 @@ fi
 
 if docker run --rm -v "$MILA_DEPLOY:/mnt:ro" -w /mnt "$SHELLCHECK_IMAGE" -x \
   mila lib/common.sh lib/setup.sh lib/database.sh lib/stack.sh lib/backup.sh lib/health.sh \
-  lib/admin.sh test/check.sh test/e2e.sh test/run.sh test/shim/npx test/shim/docker; then
+  lib/admin.sh test/check.sh test/door.sh test/e2e.sh test/run.sh test/shim/npx test/shim/docker; then
   passed "shellcheck"
 else
   problem "shellcheck"
@@ -146,6 +146,8 @@ docker build -q -f "$MILA_DEPLOY/caddy.Dockerfile" --target server -t "$caddy_se
   --build-arg CADDY_BUILDER_IMAGE="$(locked CADDY_BUILDER_IMAGE)" \
   --build-arg CADDY_RATELIMIT_VERSION="$(locked CADDY_RATELIMIT_VERSION)" \
   "$MILA_REPO" >/dev/null
+
+"$MILA_DEPLOY/test/door.sh" "$caddy_server" || failed=1
 
 # The Compose files and the Caddyfile, as each mode would use them.
 for mode in public tunnel internal; do
