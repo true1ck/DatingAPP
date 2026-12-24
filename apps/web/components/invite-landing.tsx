@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { lookUpCode } from "@/lib/rpc/codes";
 import { getCityName } from "@/lib/rpc/public";
 import { inviteWords, normalizeCode, WHAT_MILA_IS, whenAndWhere } from "@/lib/codes";
+import { formatDate, formatTime } from "@/lib/format";
 import { AppLinkButtons } from "./app-link";
 import { CopyButton } from "./copy-button";
 
@@ -38,7 +39,25 @@ export async function InviteLanding({ raw, prefix }: { raw: string; prefix: "i" 
     );
   }
 
-  // Every code that won't do reads the same, so codes can't be probed.
+  if (answer.state === "cancelled") {
+    return (
+      <Frame title="This event was cancelled">
+        <div>
+          {answer.title ? (
+            <p className="font-serif text-[28px] leading-tight break-words">{answer.title}</p>
+          ) : null}
+          <p className="mt-1 text-sm">
+            It was to be on {formatDate(answer.startsAt)} at {formatTime(answer.startsAt)}.
+          </p>
+        </div>
+        <p>This code no longer works. You can still get the app and join the waitlist.</p>
+        <p>{WHAT_MILA_IS}</p>
+        <AppLinkButtons path="/join" webPath="join" />
+      </Frame>
+    );
+  }
+
+  // Every other code that won't do reads the same, so codes can't be probed.
   if (answer.state === "invalid") {
     return (
       <Frame title="That code doesn't work">

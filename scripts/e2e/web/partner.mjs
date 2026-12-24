@@ -587,6 +587,14 @@ try {
       psql(`select (cancelled_at is not null)::text from public.events where id = '${eventId}'`) === "true");
   await page.goto(`${web}/partner/events/${eventId}/door`);
   check("a cancelled event has no check-in", await says(page, "Check-in works once an event is approved"));
+  const poster = psql(`select code from public.partner_codes where event_id = '${eventId}' limit 1`);
+  if (poster) {
+    const passerby = await visitor(browser);
+    await passerby.page.goto(`${web}/e/${poster}`);
+    check("its printed link says the event was cancelled",
+      await says(passerby.page, "This event was cancelled"), poster);
+    await passerby.context.close();
+  }
 
   // ----------------------------------------------- first dates at their café
   psql(`update public.venues set partner_id = '${partnerId}', first_date_menu = 'Two chais'

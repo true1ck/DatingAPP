@@ -74,6 +74,8 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
 ### `check_code(code text)` [EXISTS] anon, authenticated
 → `{"kind": "invite"|"partner"|"event", "city_code": string, "event_id": uuid?}`; `event_id` is set for `event` codes. Errors `code_invalid, code_used, code_expired, city_closed, rate_limited`. Checks only; redeeming happens after sign-in. POST only: any other method answers 405 `method_not_allowed`. An `event` code answers exactly `kind`, `city_code` and `event_id`: open `/events/{event_id}` for a signed-in member once the code is redeemed.
 
+A refusal for the code of an approved event that was then cancelled also carries `"cancelled_event": {"title"?, "starts_at"}` beside `message: "code_expired"`.
+
 Wrong codes are counted (only `code_invalid`): 30 per address in 15 minutes for `check_code`, 20 per member in an hour for `redeem_code`. After that the answer is HTTP **429** with the usual error body and `message: "rate_limited"`. The address is `X-Mila-Client-IP` when the proxy in front sends it, else the last entry of `X-Forwarded-For`; the production proxy must set it on requests to PostgREST and strip any a client sent.
 
 ### Phone sign-in (GoTrue) [EXISTS]

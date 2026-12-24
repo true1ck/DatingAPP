@@ -13,12 +13,26 @@ export type CodeEvent = { title: string; startsAt: string; venue?: string; area?
 
 export type CodeAnswer =
   | { state: "valid"; kind: CodeKind; cityCode: string; host?: string; event?: CodeEvent }
+  /** The event behind the code was called off: its poster is still up somewhere. */
+  | { state: "cancelled"; title?: string; startsAt: string }
   /** Unknown, used, expired or for a closed city: the page says the same. */
   | { state: "invalid" }
   | { state: "unavailable" };
 
 /** Database answers that mean "this code won't do". */
 export const BAD_CODE_ERRORS = ["code_invalid", "code_used", "code_expired", "city_closed"];
+
+/** What a refusal from `check_code` means to the page. */
+export function refusedCode(error: {
+  message: string;
+  cancelled_event?: { title?: string; starts_at?: string };
+}): CodeAnswer {
+  const event = error.cancelled_event;
+  if (event?.starts_at) {
+    return { state: "cancelled", title: event.title, startsAt: event.starts_at };
+  }
+  return { state: BAD_CODE_ERRORS.includes(error.message) ? "invalid" : "unavailable" };
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,6 +55,9 @@ export function whenAndWhere(event: CodeEvent): string {
  * names the partner; a member's own invite names nobody.
  */
 export function inviteWords(answer: CodeAnswer): { title: string; description: string } {
+  if (answer.state === "cancelled") {
+    return { title: "This event was cancelled", description: WHAT_MILA_IS };
+  }
   if (answer.state !== "valid") return { title: "Invite", description: WHAT_MILA_IS };
   const { kind, host, event } = answer;
   const title =
