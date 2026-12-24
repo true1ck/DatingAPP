@@ -3,9 +3,10 @@
 // A request that doesn't want an account created (create_user: false), and any
 // request by email, gets the same answer at once, whoever it names: Auth is
 // asked afterwards. For the next minute or two a request that would create an
-// account for that number is told to wait, whether or not it has one.
+// account for that number is answered the same way, and still passed on.
 //
-// The member app asks with create_user true and gets Auth's own answer.
+// Otherwise the member app, which asks with create_user true, gets Auth's own
+// answer.
 import { corsHeaders } from "../_shared/http.ts";
 
 export interface OtpDeps {
@@ -21,8 +22,6 @@ export interface OtpDeps {
   /** Lets work finish after the answer has gone. */
   later(work: Promise<unknown>): void;
 }
-
-export const WAIT_SECONDS = 120;
 
 /** Only these reach Auth, under exactly these names. */
 const TEXT = ["email", "phone", "channel", "code_challenge", "code_challenge_method"] as const;
@@ -47,10 +46,10 @@ const cors: Record<string, string> = {
 };
 
 // Auth's own error shape, so the client libraries read it like any other.
-function authError(status: number, code: string, msg: string, extra = {}): Response {
+function authError(status: number, code: string, msg: string): Response {
   return new Response(JSON.stringify({ code: status, error_code: code, msg }), {
     status,
-    headers: { "content-type": "application/json", ...cors, ...extra },
+    headers: { "content-type": "application/json", ...cors },
   });
 }
 
@@ -103,17 +102,9 @@ export async function handleOtp(req: Request, deps: OtpDeps): Promise<Response> 
       if (!/^\d{8,15}$/.test(digits)) return unreadable();
       body.phone = digits;
       const key = `otp:${await deps.hash(digits)}`;
-      quiet = body.create_user === false;
-      if (quiet) {
-        await deps.mark(key);
-      } else if (await deps.marked(key)) {
-        return authError(
-          429,
-          "over_sms_send_rate_limit",
-          `For security purposes, you can only request this after ${WAIT_SECONDS} seconds.`,
-          { "retry-after": String(WAIT_SECONDS) },
-        );
-      }
+      if (body.create_user === false) await deps.mark(key);
+      // Never refused here: whoever asks about a number can't keep its codes away.
+      else quiet = await deps.marked(key);
     }
 
     const url = new URL(deps.authUrl);

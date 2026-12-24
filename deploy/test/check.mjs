@@ -211,7 +211,8 @@ try {
   check("signing out works", out.status === 204, out.body);
 
   // Asked without wanting an account, a number with one and a number without
-  // one are answered alike, the first time and after.
+  // one are answered alike, the first time and after. Neither is then held
+  // back from asking for its code.
   const absent = `+9197${String(randomInt(1e8)).padStart(8, "0")}`;
   const answers = [];
   for (const create_user of [false, false, true]) {
@@ -222,7 +223,8 @@ try {
   }
   check(
     "a code request says nothing about who has an account",
-    answers.every((answer, i) => answer === answers[i - (i % 2)]) && answers[0] === "false 200 {}",
+    answers.every((answer, i) => answer === answers[i - (i % 2)]) && answers[0] === "false 200 {}" &&
+      answers[4] === "true 200 {}",
     answers,
   );
 } finally {

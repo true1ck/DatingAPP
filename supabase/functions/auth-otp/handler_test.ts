@@ -69,15 +69,21 @@ Deno.test("the answer doesn't wait for Auth, and a failure there stays there", a
 });
 
 Deno.test("asking to create right afterwards can't tell the numbers apart", async () => {
-  const t = fake();
+  // Auth now refuses the number it has just sent a code to.
+  const t = fake((body) =>
+    body.phone === MEMBER && body.create_user
+      ? new Response('{"error_code":"over_sms_send_rate_limit"}', { status: 429 })
+      : auth(body)
+  );
   const results = [];
   for (const phone of [MEMBER, UNKNOWN]) {
     await answer(t, { phone, create_user: false });
     results.push(await answer(t, { phone, create_user: true }));
   }
   assertEquals(results[0], results[1]);
-  assertEquals(results[0].status, 429);
-  assertEquals(t.sent.length, 2);
+  assertEquals([results[0].status, results[0].text], [200, "{}"]);
+  // Nobody's code is held back: Auth is still asked.
+  assertEquals(t.sent.map((s) => s.body.create_user), [false, true, false, true]);
 });
 
 Deno.test("the member app gets Auth's own answers", async () => {
