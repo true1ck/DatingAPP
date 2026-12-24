@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { hasRole, type StaffRole } from "@/lib/roles";
+import { staffDetour, type StaffRole } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 
 export type Viewer = {
@@ -13,6 +13,8 @@ export type Viewer = {
    * count this session, or they set one up and haven't given it.
    */
   needsSecondFactor: boolean;
+  /** Staff who signed in too long ago to count as staff: they sign in again. */
+  sessionExpired: boolean;
   partner: { id: string; name: string } | null;
 };
 
@@ -23,15 +25,19 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (!data.user) return null;
   const userId = data.user.id;
 
-  const [staff, isStaff, partnerId] = await Promise.all([
+  const [staff, isStaff, partnerId, sessionCurrent] = await Promise.all([
     // Owners can read everyone's rows, so the filter matters.
     supabase.from("staff_roles").select("role").eq("user_id", userId).is("revoked_at", null),
     supabase.rpc("is_staff"),
     supabase.rpc("current_partner_id"),
+    supabase.rpc("staff_session_current"),
   ]);
   if (staff.error) throw new Error(`staff_roles failed: ${staff.error.code}`);
   if (isStaff.error) throw new Error(`is_staff failed: ${isStaff.error.code}`);
   if (partnerId.error) throw new Error(`current_partner_id failed: ${partnerId.error.code}`);
+  if (sessionCurrent.error) {
+    throw new Error(`staff_session_current failed: ${sessionCurrent.error.code}`);
+  }
 
   let partner: Viewer["partner"] = null;
   if (partnerId.data) {
@@ -53,6 +59,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     email: data.user.email ?? null,
     roles,
     needsSecondFactor: roles.length > 0 && (isStaff.data !== true || missed),
+    sessionExpired: roles.length > 0 && sessionCurrent.data !== true,
     partner,
   };
 });
@@ -77,9 +84,8 @@ export async function requireViewer() {
  */
 export async function requireStaff(allowed?: readonly StaffRole[]) {
   const viewer = await requireViewer();
-  if (viewer.roles.length === 0) redirect("/no-access");
-  if (viewer.needsSecondFactor) redirect("/admin/mfa");
-  if (allowed && !hasRole(viewer.roles, allowed)) redirect("/admin?denied=1");
+  const detour = staffDetour(viewer, allowed);
+  if (detour) redirect(detour);
   return viewer;
 }
 

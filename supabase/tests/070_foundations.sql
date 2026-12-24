@@ -425,13 +425,21 @@ select tests.authenticate(current_setting('t.analyst')::uuid);
 select isnt((select count(*)::int from public.ops_alerts), 0, 'staff can read alerts');
 select throws_ok($$ select public.admin_ack_alert(gen_random_uuid()) $$, 'P0001', 'not_found',
   'unknown alert');
+select throws_ok(format($$ select public.admin_ack_alert(%L) $$, current_setting('t.p0')),
+  'P0001', 'not_allowed', 'an analyst cannot quiet a P0');
+select lives_ok(format($$ select public.admin_ack_alert(%L) $$,
+  (select id from public.ops_alerts where dedupe_key = 'disk' and resolved_at is null)),
+  'but any staff member can acknowledge a warning');
+select tests.as_postgres();
+select set_config('t.oncall', tests.create_staff('sa@test.invalid', 'safety')::text, true);
+select tests.authenticate(current_setting('t.oncall')::uuid);
 select lives_ok(format($$ select public.admin_ack_alert(%L) $$, current_setting('t.p0')),
-  'any staff member can acknowledge');
+  'safety staff acknowledge a P0');
 select lives_ok(format($$ select public.admin_ack_alert(%L) $$, current_setting('t.p0')),
   'twice is harmless');
 select tests.as_postgres();
 select is((select acked_by::text from public.ops_alerts
-  where id = current_setting('t.p0')::uuid), current_setting('t.analyst'), 'who is recorded');
+  where id = current_setting('t.p0')::uuid), current_setting('t.oncall'), 'who is recorded');
 update public.ops_alerts set next_send_at = now() - interval '1 minute'
 where id = current_setting('t.p0')::uuid;
 select is((select count(*)::int from public.claim_alerts()

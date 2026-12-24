@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "Second step" };
 export default async function SecondFactorPage() {
   const viewer = await requireViewer();
   if (viewer.roles.length === 0) redirect("/no-access");
+  if (viewer.sessionExpired) redirect("/login?status=expired");
 
   const supabase = await createClient();
   const [level, factors] = await Promise.all([
