@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -31,6 +33,9 @@ class _FocusRingState extends State<FocusRing> {
   bool _keyboard = false;
   bool _watching = false;
   Rect? _ring;
+
+  /// What the keyboard was on at the last look.
+  FocusNode? _on;
 
   @override
   void initState() {
@@ -78,12 +83,56 @@ class _FocusRingState extends State<FocusRing> {
   void _measure(Duration _) {
     _watching = false;
     if (!mounted) return;
+    final node = _keyboard ? FocusManager.instance.primaryFocus : null;
+    if (node != _on) {
+      _on = node;
+      final context = node?.context;
+      if (context != null && context.mounted) _clearOfBars(context);
+    }
     final ring = _keyboard ? _focused() : null;
     if (ring != _ring) setState(() => _ring = ring);
     if (_keyboard) {
       _watching = true;
       SchedulerBinding.instance.addPostFrameCallback(_measure);
     }
+  }
+
+  /// The tab bar lies over the foot of a page, and bringing something "into
+  /// view" for the keyboard can leave it under the bar. This brings it above.
+  void _clearOfBars(BuildContext context) {
+    final inset = context
+        .getInheritedWidgetOfExactType<MediaQuery>()
+        ?.data
+        .padding
+        .bottom;
+    if (inset == null || inset == 0) return;
+    final scrollable = Scrollable.maybeOf(context, axis: Axis.vertical);
+    final render = context.findRenderObject();
+    final view = scrollable?.context.findRenderObject();
+    final here = _here.currentContext?.findRenderObject();
+    if (scrollable == null ||
+        render is! RenderBox ||
+        view is! RenderBox ||
+        here is! RenderBox ||
+        !render.hasSize) {
+      return;
+    }
+    double foot(RenderBox box) => MatrixUtils.transformRect(
+      box.getTransformTo(here),
+      Offset.zero & box.size,
+    ).bottom;
+    // The ring itself needs a little room under what it goes round.
+    final under =
+        foot(render) + 6 - math.min(foot(view), here.size.height - inset);
+    if (under <= 0) return;
+    final position = scrollable.position;
+    final way = scrollable.axisDirection == AxisDirection.up ? -1 : 1;
+    position.jumpTo(
+      (position.pixels + under * way).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ),
+    );
   }
 
   Rect? _focused() {

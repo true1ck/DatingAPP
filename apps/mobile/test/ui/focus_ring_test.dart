@@ -90,6 +90,38 @@ void main() {
     }
   });
 
+  testWidgets('what the keyboard is on is not left under a bar', (
+    tester,
+  ) async {
+    const bar = 90.0;
+    await pumpUi(
+      tester,
+      FocusRing(
+        child: Builder(
+          builder: (context) => MediaQuery(
+            // As under the translucent tab bar, which lies over the page.
+            data: MediaQuery.of(context).copyWith(
+              padding: MediaQuery.paddingOf(context).copyWith(bottom: bar),
+            ),
+            child: MilaScaffold(
+              body: Column(
+                children: [
+                  for (var i = 1; i <= 20; i++)
+                    MilaRow(title: 'Row $i', onTap: () {}),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final foot = tester.getSize(find.byType(FocusRing)).height - bar;
+    for (var i = 1; i <= 20; i++) {
+      await _tab(tester);
+      expect(_around(tester).bottom, lessThanOrEqualTo(foot), reason: 'row $i');
+    }
+  });
+
   testWidgets('a screen reader is told which tab the keyboard is on', (
     tester,
   ) async {
