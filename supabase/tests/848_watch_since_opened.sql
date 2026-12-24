@@ -31,10 +31,10 @@ select is(pg_temp.alerts(), '', 'nor when opened after the cut-off');
 
 update public.cities set weekly_matching_since = '2027-01-07 12:00+05:30' where code = 'blr';
 select public.drop_watch('2027-01-07 20:10+05:30');
-select is(pg_temp.alerts(), 'drop_run_missing:blr:2027-01-07',
+select is(pg_temp.alerts(), 'drop_run_missing:blr:2027-01-07:late',
   'open in time with no run is told');
-select matches((select text from public.ops_alerts), 'was missed\.$',
-  'and says the drop was missed, not that it is coming');
+select matches((select text from public.ops_alerts), 'has not gone.*Run it now\.$',
+  'and says the drop did not go, not that it is coming');
 
 ---------------------------------------------------------------------------
 -- The weekly run is asked for by the hour
