@@ -112,6 +112,27 @@ try {
     await sleep(1500);
     check(`${platform}: Back then leaves the chat`, new URL(page.url()).pathname === `/dates/${dateId}`, page.url());
 
+    if (phone) {
+      // Unfolded while typing: the app takes the new size.
+      await page.goto(`${app.url}/dates/${dateId}/chat`);
+      await field.waitFor({ state: "attached", timeout: 30_000 });
+      await sleep(1500);
+      await touch(field);
+      await type("seven");
+      await page.setViewportSize({ width: 884, height: 1104 });
+      await sleep(1500);
+      const unfolded = await send.boundingBox();
+      check(`${platform}: unfolding while typing reflows the app`, unfolded.x > 375, unfolded);
+      await touch(field);
+      await type(" eight");
+      await touch(send);
+      await sent("seven eight");
+      await page.setViewportSize({ width: 375, height: 667 });
+      await sleep(1500);
+      const folded = await send.boundingBox();
+      check(`${platform}: and folding it again does too`, folded.x + folded.width <= 375, folded);
+    }
+
     check(`${platform}: no script errors`, !page.problems.some((p) => !/^\d{3} /.test(p)), page.problems);
     await page.context().close();
     psql(`delete from public.messages where conversation_id in

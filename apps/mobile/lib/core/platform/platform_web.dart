@@ -14,6 +14,7 @@ import 'package:mila/core/logger.dart';
 import 'package:mila/core/platform/back_web.dart';
 import 'package:mila/core/platform/camera_frame.dart';
 import 'package:mila/core/platform/interfaces.dart';
+import 'package:mila/core/platform/resize_web.dart';
 import 'package:mila/core/platform/shared.dart';
 import 'package:mila/core/platform/text_focus_web.dart';
 import 'package:mila/domain/payment.dart';
@@ -23,6 +24,7 @@ import 'package:web/web.dart' as web;
 void configurePlatform() {
   installTextFocusGuard();
   installBrowserBack();
+  installResizeGuard();
 }
 
 Future<Database> openCacheDatabase(String name, {SembastCodec? codec}) =>
