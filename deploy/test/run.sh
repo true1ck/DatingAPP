@@ -243,6 +243,12 @@ step "Back up, destroy, restore"
 mila backup --dump
 value BACKUP_PASSWORD >"$work/written-down"
 chmod 600 "$work/written-down"
+# The plain dump went into its snapshot and not one copy stayed on disk.
+[ ! -e "$work/data/state/pgbackup/mila.dump" ]
+RESTIC_PASSWORD=$(cat "$work/written-down") docker run --rm -e RESTIC_PASSWORD -v "$work/backups:/repo" \
+  "$(sed -n 's/^RESTIC_IMAGE=//p' "$deploy/versions.lock")" -r /repo ls --tag dump latest |
+  grep -x /mila/db/mila.dump >/dev/null
+echo "ok    the dump is in the snapshot and not on disk"
 mila down -v
 rm -rf "$work/data" "$MILA_ENV_FILE"
 RESTIC_PASSWORD=$(cat "$work/written-down") "$deploy/mila" restore --from "$work/backups" --yes

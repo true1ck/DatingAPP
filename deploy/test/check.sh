@@ -137,6 +137,16 @@ else
   problem "services/engine must install from a lock with hashes, and nothing outside it"
 fi
 
+# run.sh sees that the dump is gone after a backup that worked; this is the
+# same for one that didn't finish.
+# shellcheck disable=SC2016  # the text as it is written in that file
+if grep -qF 'rm -rf /backup/base /backup/mila.dump' "$MILA_DEPLOY/lib/backup.sh" &&
+  grep -qF '"$MILA_DATA/state/pgbackup/mila.dump"' "$MILA_DEPLOY/lib/backup.sh"; then
+  passed "no backup leaves the plain database dump on disk"
+else
+  problem "backup.sh must remove /backup/mila.dump before it starts and after uploading"
+fi
+
 # The web app's settings, likewise: build arguments and runtime environment.
 web_example="$MILA_REPO/apps/web/.env.example"
 web_wired=$(sed -n '/^  web:/,/^  caddy:/s/^ *\([A-Z][A-Z0-9_]*\):.*/\1/p' "$MILA_DEPLOY/compose.yml")
