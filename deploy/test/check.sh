@@ -121,6 +121,14 @@ else
   problem "functions.Dockerfile needs a USER, and compose.yml cap_drop for caddy"
 fi
 
+if grep -q 'pip install --require-hashes' "$MILA_REPO/services/engine/Dockerfile" &&
+  ! grep -qE '^pip install|--no-deps \.' "$MILA_REPO/services/engine/Dockerfile" &&
+  grep -q -- '--hash=sha256:' "$MILA_REPO/services/engine/requirements.lock"; then
+  passed "the engine's packages are installed by hash"
+else
+  problem "services/engine must install from a lock with hashes, and nothing outside it"
+fi
+
 # The web app's settings, likewise: build arguments and runtime environment.
 web_example="$MILA_REPO/apps/web/.env.example"
 web_wired=$(sed -n '/^  web:/,/^  caddy:/s/^ *\([A-Z][A-Z0-9_]*\):.*/\1/p' "$MILA_DEPLOY/compose.yml")
