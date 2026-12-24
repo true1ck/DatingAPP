@@ -1,7 +1,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { visitorHeaders } from "@/lib/client-ip";
 import { contentSecurityPolicy } from "@/lib/csp";
-import { sessionCookieOptions, siteUrl, supabaseEnv } from "@/lib/env";
+import { onMilaHost, sessionCookieOptions, siteUrl, supabaseEnv } from "@/lib/env";
 import { isProtectedPath, usesSession } from "@/lib/paths";
 
 // Gives every page its script policy, and keeps the session fresh where one is
@@ -29,6 +30,7 @@ export async function proxy(request: NextRequest) {
   if (usesSession(pathname)) {
     const supabase = createServerClient(url, key, {
       cookieOptions: sessionCookieOptions(),
+      global: { headers: visitorHeaders(request.headers, onMilaHost()) },
       cookies: {
         getAll: () => request.cookies.getAll(),
         setAll: (toSet) => {
