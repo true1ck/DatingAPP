@@ -278,13 +278,19 @@ async function deleteAccount() {
     if (request.url().includes("/auth/v1/otp")) toAuth.push(request.url());
   });
   const again = page.getByRole("button", { name: "Use another number" });
+  // The answer is read on its way through: once the page has moved on, the
+  // browser no longer always has it.
+  const answers = [];
+  await page.route("**/delete-account/code", async (route) => {
+    const response = await route.fetch();
+    answers.push([response.status(), await response.text()]);
+    await route.fulfill({ response });
+  });
   const asked = async (digits) => {
     await number.fill(digits);
-    const answered = page.waitForResponse((r) => r.url().endsWith("/delete-account/code"));
     await send.click();
-    const response = await answered;
     await step("Enter the code").waitFor();
-    return [response.status(), await response.text(), await alert.innerText()].join("|");
+    return [...answers.at(-1), await alert.innerText()].join("|");
   };
   const stranger = [await asked(UNKNOWN.slice(2))];
   await again.click();
@@ -293,6 +299,8 @@ async function deleteAccount() {
   const member = [await asked(`${LEAVER.slice(2, 7)} ${LEAVER.slice(7)}`)];
   await again.click();
   member.push(await asked(LEAVER.slice(2)));
+  await page.unroute("**/delete-account/code");
+  check("every number was answered once", answers.length === 4, answers);
   check("a number with no account reads the same", stranger.join() === member.join(), { stranger, member });
   check("the browser never asks Auth for a code itself", toAuth.length === 0, toAuth);
   const code = page.getByLabel("Code from the text message");
