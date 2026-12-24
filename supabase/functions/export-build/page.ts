@@ -94,6 +94,28 @@ const day = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
 });
 
+// The fields the database writes dates into, and the two shapes it writes.
+const DATE_KEYS = /^(at|date_of_birth)$|_(at|on|until|since|date)$/;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)?$/;
+
+/**
+ * A date in words, or null for anything else. What a person wrote may look like
+ * one, even an impossible one: it stays as they wrote it.
+ */
+function dated(key: string, text: string): string | null {
+  if (!DATE_KEYS.test(key)) return null;
+  if (DATE_ONLY.test(text)) {
+    const date = new Date(`${text}T00:00:00Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text)
+      ? day.format(date)
+      : null;
+  }
+  if (!DATE_TIME.test(text)) return null;
+  const time = new Date(text);
+  return Number.isNaN(time.getTime()) ? null : moment.format(time);
+}
+
 const escape = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
@@ -113,9 +135,7 @@ function scalar(key: string, value: unknown): string {
       : String(Math.round(value * 100) / 100);
   }
   const text = String(value);
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(text)) return moment.format(new Date(text));
-  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return day.format(new Date(`${text}T00:00:00Z`));
-  return CODES.has(key) ? sentence(text.replaceAll("_", " ")) : text;
+  return dated(key, text) ?? (CODES.has(key) ? sentence(text.replaceAll("_", " ")) : text);
 }
 
 function render(key: string, value: unknown): string {

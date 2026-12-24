@@ -71,6 +71,23 @@ Deno.test("what a member wrote is shown as written and can't become markup", asy
   assertEquals(inside(page).payments[0].amount_paise, 39900);
 });
 
+Deno.test("what a member wrote that looks like a date stays as written", async () => {
+  // Impossible dates and ones with more after them used to stop the whole copy.
+  const written = ["2026-13-01T10:00", "2026-12-01T10:00 see you", "2026-02-30", "2026-12-01"];
+  const { deps, uploads } = fake([claim], {
+    data: () =>
+      Promise.resolve({
+        profile: { birth_date: "2026-13-45", job_title: "2026-13-01T10:00" },
+        messages_you_sent: written.map((text) => ({ at: "2026-12-01T10:00:00.5+00:00", text })),
+      }),
+  });
+  assertEquals(await buildExports(deps), { built: 1, failed: 0 });
+  const page = uploads[0][1];
+  for (const text of written) assertStringIncludes(page, `<dd>${text}</dd>`);
+  assertStringIncludes(page, "<dt>Birth date</dt><dd>2026-13-45</dd>");
+  assertStringIncludes(page, "1 Dec 2026, 3:30 pm");
+});
+
 Deno.test("a photo whose file is gone does not lose the rest", async () => {
   const { deps, uploads } = fake([claim], { photo: () => Promise.resolve(null) });
   assertEquals(await buildExports(deps), { built: 1, failed: 0 });
