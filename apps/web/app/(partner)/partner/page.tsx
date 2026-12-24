@@ -13,8 +13,10 @@ import { SubmitButton } from "@/components/submit-button";
 import { sharePercent } from "@/lib/admin/partners";
 import { requirePartner } from "@/lib/auth";
 import { getDashboard } from "@/lib/partner/data";
+import { comingTables, onIt, timeWords, type CafeDates } from "@/lib/partner/dates";
 import { paise } from "@/lib/partner/money";
 import type { Figures as Numbers } from "@/lib/rpc/partners";
+import { createClient } from "@/lib/supabase/server";
 import { makeReferralCode } from "./codes/actions";
 
 export const metadata: Metadata = { title: "Overview" };
@@ -30,8 +32,12 @@ const figures = (numbers: Numbers) => [
 
 export default async function PartnerHome() {
   await requirePartner();
-  const board = await getDashboard();
+  const supabase = await createClient();
+  const [board, dates] = await Promise.all([getDashboard(), supabase.rpc("partner_dates")]);
   const { partner, referral } = board;
+  // A café lands here: who is coming comes first. Other partners have no venues.
+  const cafe = dates.error ? null : (dates.data as unknown as CafeDates);
+  const tables = cafe ? comingTables(cafe.times) : [];
   const link = referral
     ? { ...referral, event_id: null, uses: 0, max_uses: null, is_active: true }
     : null;
@@ -48,6 +54,37 @@ export default async function PartnerHome() {
         }
       />
       <Standing />
+
+      {cafe && cafe.venues.length > 0 ? (
+        <section aria-labelledby="tables">
+          <h2 id="tables" className={heading}>
+            First dates this week
+          </h2>
+          {tables.length === 0 ? (
+            <Empty>No tables to hold in the next 7 days.</Empty>
+          ) : (
+            <ul className="border-t border-ink">
+              {tables.map((time) => (
+                <li
+                  key={time.slot_id}
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-hairline py-2"
+                >
+                  <p className="font-medium">
+                    {time.today ? "Today · " : ""}
+                    {timeWords(time)}
+                  </p>
+                  <p className="text-sm break-words">{onIt(time)}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-3 text-sm">
+            <Link href="/partner/dates" className={textLink}>
+              All times, and closing a day
+            </Link>
+          </p>
+        </section>
+      ) : null}
 
       <section aria-labelledby="link" className="space-y-3">
         <h2 id="link" className={heading}>

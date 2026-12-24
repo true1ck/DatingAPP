@@ -618,6 +618,10 @@ try {
   check("and nothing else about them",
     ![guests.Asha, guests.Ravi, ...PHONES].some((v) => source.includes(v)));
   await look(page, "partner-dates");
+  await page.goto(`${web}/partner`);
+  const week = await page.locator("section[aria-labelledby=tables]").innerText();
+  check("and the overview shows who is coming", /Asha and Ravi|Ravi and Asha/.test(week), week);
+  await page.goto(`${web}/partner/dates`);
   await tables.first().locator("summary", { hasText: "We can't host this" }).click();
   await tables.first().getByLabel(/^Why/).fill("Closed for a private party.");
   await tables.first().getByRole("button", { name: /^Take .* off$/ }).click();
@@ -628,6 +632,17 @@ try {
             where offered_slot_ids is not null and intro_id in (
               select id from public.introductions where a_id = '${one}')`) === "pending_slot none" &&
       psql(`select (cancelled_at is not null)::text from public.venue_slots where id = '${slot}'`) === "true");
+  // A holiday: one form for every time on a day.
+  const shut = psql(`with s as (insert into public.venue_slots (venue_id, starts_at)
+      select venue_id, now() + interval '12 days' from public.venue_slots where id = '${slot}'
+      returning starts_at) select (starts_at at time zone 'Asia/Kolkata')::date from s`);
+  await page.goto(`${web}/partner/dates`);
+  await page.getByText("Close a day or more").click();
+  await page.getByLabel("First day closed").fill(shut);
+  await page.getByLabel(/^Why/).first().fill("Closed for the holiday.");
+  await page.getByRole("button", { name: "Close these days" }).click();
+  await page.waitForURL(/closed=1/);
+  check("a café closes a whole day at once", await says(page, "1 time is off the list"));
 
   // ------------------------------------------------------- who can see what
   const rival = await visitor(browser);

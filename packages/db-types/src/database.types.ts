@@ -3354,6 +3354,9 @@ isOneToOne: false
 "partner_dates":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"partner_days_close":
+{ Args: { "first_day": string,"last_day": string,"reason": string }; Returns: Json
+                           },
 "partner_event_cancel":
 { Args: { "event_id": string,"reason": string }; Returns: undefined
                            },

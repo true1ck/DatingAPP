@@ -8,7 +8,9 @@ import { SubmitButton } from "@/components/submit-button";
 import { requirePartner } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import {
+  closedWords,
   datesNotice,
+  indianDate,
   onIt,
   splitTimes,
   timeWords,
@@ -16,7 +18,7 @@ import {
   type CafeTime,
 } from "@/lib/partner/dates";
 import { createClient } from "@/lib/supabase/server";
-import { cannotHost } from "./actions";
+import { cannotHost, closeDays } from "./actions";
 
 export const metadata: Metadata = { title: "Dates" };
 
@@ -62,15 +64,60 @@ function Times({ times, many }: { times: CafeTime[]; many: boolean }) {
   );
 }
 
+const label = "mb-1 block text-xs font-medium text-ink2";
+
+/** For a holiday or a broken machine: one form for every time on those days. */
+function CloseDays({ today }: { today: string }) {
+  return (
+    <ActionForm action={closeDays} summary="Close a day or more" className="space-y-3">
+      <p className="text-sm">
+        Every time on those days is taken off. Anyone on one is told, refunded what they paid and
+        offered other times.
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <div>
+          <label htmlFor="first-day" className={label}>
+            First day closed
+          </label>
+          <input id="first-day" name="first_day" type="date" required min={today} className={input} />
+        </div>
+        <div>
+          <label htmlFor="last-day" className={label}>
+            Last day closed (leave empty for one day)
+          </label>
+          <input id="last-day" name="last_day" type="date" min={today} className={input} />
+        </div>
+      </div>
+      <div>
+        <label htmlFor="close-reason" className={label}>
+          Why (only Mila&apos;s staff read this)
+        </label>
+        <textarea
+          id="close-reason"
+          name="reason"
+          required
+          minLength={5}
+          maxLength={500}
+          rows={2}
+          className={input}
+        />
+      </div>
+      <SubmitButton className={button.quiet}>Close these days</SubmitButton>
+    </ActionForm>
+  );
+}
+
 export default async function DatesPage({ searchParams }: PageProps<"/partner/dates">) {
   await requirePartner();
-  const { done } = await searchParams;
+  const { done, closed, moved } = await searchParams;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("partner_dates");
   if (error) return <ErrorNotice>{`That didn't load (${rpcCode(error)}).`}</ErrorNotice>;
   const { venues, times } = data as unknown as CafeDates;
   const { booked, open } = splitTimes(times);
-  const notice = datesNotice(done);
+  const count = (value: unknown) => (typeof value === "string" && /^\d{1,4}$/.test(value) ? Number(value) : 0);
+  const notice =
+    typeof closed === "string" ? closedWords(count(closed), count(moved)) : datesNotice(done);
   const many = venues.length > 1;
 
   return (
@@ -89,6 +136,7 @@ export default async function DatesPage({ searchParams }: PageProps<"/partner/da
               <span className="font-medium">{venue.menu ?? "not agreed yet. Write to us."}</span>
             </p>
           ))}
+          <CloseDays today={indianDate(new Date())} />
           <section aria-labelledby="booked" className="space-y-2">
             <h2 id="booked" className={heading}>
               Tables to hold

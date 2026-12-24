@@ -188,5 +188,33 @@ select matches((select body from public.notifications where kind = 'cafe_date_ca
   '^The first date of two members at Corner on .* is cancelled\.',
   'a deleted account''s date is cancelled without names');
 
+
+---------------------------------------------------------------------------
+-- Closed for the holidays
+---------------------------------------------------------------------------
+with s as (
+  insert into public.venue_slots (venue_id, starts_at)
+  values (pg_temp.t('venue'), now() + interval '8 days'),
+         (pg_temp.t('venue'), now() + interval '9 days') returning id)
+select count(*) from s;
+select set_config('t.from', ((now() + interval '8 days') at time zone 'Asia/Kolkata')::date::text,
+  true);
+select set_config('t.to', ((now() + interval '9 days') at time zone 'Asia/Kolkata')::date::text,
+  true);
+select is(pg_temp.ask('host', format($$ select public.partner_days_close(%L, %L, 'Holiday') $$,
+  current_setting('t.to'), current_setting('t.from'))), 'invalid_days', 'days in order');
+select is(pg_temp.ask('rival', format($$ select public.partner_days_close(%L, %L,
+    'Closed for the holidays') ->> 'times' $$, current_setting('t.from'),
+  current_setting('t.to'))), '0', 'only its own times');
+select is(pg_temp.ask('host', format($$ select public.partner_days_close(%L, %L,
+    'Closed for the holidays') ->> 'times' $$, current_setting('t.from'),
+  current_setting('t.to'))), '2', 'both days go at once');
+select is((select count(*)::int from public.venue_slots where venue_id = pg_temp.t('venue')
+    and cancelled_at is null and (starts_at at time zone 'Asia/Kolkata')::date
+    between current_setting('t.from')::date and current_setting('t.to')::date), 0,
+  'and nothing is left on sale');
+select is((select count(*)::int from public.ops_alerts where dedupe_key like 'cafe_days:%'), 1,
+  'staff hear of it once');
+
 select * from finish();
 rollback;
