@@ -21,8 +21,8 @@ class LegalScreen extends ConsumerWidget {
     final site = ref.watch(configProvider).value?.siteUrl ?? '';
     final (title, page) = switch (document) {
       'terms' => (l10n.systemLegalTerms, 'terms'),
-      'community' => (l10n.systemLegalCommunity, 'safety'),
-      'refunds' => (l10n.systemLegalRefunds, 'terms'),
+      'community' => (l10n.systemLegalCommunity, 'community-rules'),
+      'refunds' => (l10n.systemLegalRefunds, 'refunds'),
       'licences' => (l10n.systemLegalLicences, null),
       _ => (l10n.systemLegalPrivacy, 'privacy'),
     };
