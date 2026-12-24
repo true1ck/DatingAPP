@@ -90,12 +90,23 @@ final class WebCheckout implements PaymentSheet {
   Future<void> _load() => _loaded ??= () {
     final done = Completer<void>();
     final script = web.HTMLScriptElement()..src = _source;
+    void fail() {
+      if (done.isCompleted) return;
+      _loaded = null;
+      script.remove();
+      done.completeError(const CheckoutUnavailable());
+    }
+
+    // A connection that neither answers nor fails is given up on.
+    final patience = Timer(const Duration(seconds: 20), fail);
     script
-      ..onload = ((web.Event _) => done.complete()).toJS
+      ..onload = ((web.Event _) {
+        patience.cancel();
+        if (!done.isCompleted) done.complete();
+      }).toJS
       ..onerror = ((web.Event _) {
-        _loaded = null;
-        script.remove();
-        done.completeError(const CheckoutUnavailable());
+        patience.cancel();
+        fail();
       }).toJS;
     web.document.head!.append(script);
     return done.future;
@@ -106,7 +117,12 @@ final class WebCheckout implements PaymentSheet {
     try {
       await _load();
     } on CheckoutUnavailable {
-      return const CheckoutResult(CheckoutOutcome.failed);
+      return const CheckoutResult(CheckoutOutcome.unavailable);
+    }
+    // A blocker may answer for the script with one that defines nothing.
+    if (!globalContext.has('Razorpay')) {
+      _loaded = null;
+      return const CheckoutResult(CheckoutOutcome.unavailable);
     }
     final done = Completer<CheckoutResult>();
     var failed = false;

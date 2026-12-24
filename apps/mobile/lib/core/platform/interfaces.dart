@@ -93,7 +93,14 @@ abstract interface class LocalReminders {
   Future<void> replaceAll(List<Reminder> reminders);
 }
 
-enum CheckoutOutcome { finished, dismissed, failed }
+enum CheckoutOutcome {
+  finished,
+  dismissed,
+  failed,
+
+  /// The payment page never opened: nothing can have been paid.
+  unavailable,
+}
 
 final class CheckoutResult {
   const new(this.outcome, [this.message]);

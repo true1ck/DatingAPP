@@ -74,6 +74,7 @@
   "paymentsFailedTitle": "Payment failed",
   "paymentsFailedMessage": "If money left your account, it comes back within 5 to 7 working days.",
   "paymentsTryAgain": "Try again",
+  "paymentsUnopenedMessage": "Couldn't open the payment page. Check your connection and try again. Nothing was charged.",
   "paymentsDone": "Done",
   "paymentsClose": "Close",
   "paymentsNothing": "There's nothing to do here.",
