@@ -36,6 +36,19 @@ export function hasRole(roles: readonly StaffRole[], allowed: readonly StaffRole
   return roles.some((role) => allowed.includes(role));
 }
 
+/** Where someone signed in goes instead of a staff page; null lets them in. */
+export function staffDetour(
+  viewer: { roles: readonly StaffRole[]; sessionExpired: boolean; needsSecondFactor: boolean },
+  allowed?: readonly StaffRole[],
+): string | null {
+  if (viewer.roles.length === 0) return "/no-access";
+  // Ahead of the second step: a new code doesn't renew an old session.
+  if (viewer.sessionExpired) return "/login?status=expired";
+  if (viewer.needsSecondFactor) return "/admin/mfa";
+  if (allowed && !hasRole(viewer.roles, allowed)) return "/admin?denied=1";
+  return null;
+}
+
 /** The role lists pages pass to `requireStaff`. */
 export const reviewerRoles = reviewers;
 export const ownerOnly: readonly StaffRole[] = ["owner"];

@@ -14,6 +14,7 @@ export type MfaState = {
 const messages = {
   mfa_verification_failed: "That code didn't match. Use the newest one.",
   mfa_challenge_expired: "That took too long. Enter the newest code.",
+  mfa_verification_rejected: "Too many wrong codes. Sign in again later.",
   mfa_totp_enroll_not_enabled: "Authenticator codes are switched off on this server.",
   mfa_totp_verify_not_enabled: "Authenticator codes are switched off on this server.",
   over_request_rate_limit: "Too many tries. Wait a minute.",
@@ -23,6 +24,7 @@ const messages = {
 async function staffClient() {
   const viewer = await requireViewer();
   if (viewer.roles.length === 0) redirect("/no-access");
+  if (viewer.sessionExpired) redirect("/login?status=expired");
   return createClient();
 }
 
