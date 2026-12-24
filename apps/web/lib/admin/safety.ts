@@ -488,7 +488,7 @@ const DATE_MS = 4 * 60 * 60 * 1000;
 
 /** When help was asked for, against the time of the date. */
 export function helpWords(openedAt: string, startsAt: string | null): string {
-  const said = "They pressed “I need help”";
+  const said = "They pressed “Get help now”";
   if (!startsAt) return `${said}.`;
   const after = new Date(openedAt).getTime() - new Date(startsAt).getTime();
   if (after < 0) return `${said} before the date's start time.`;
