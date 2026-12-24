@@ -343,6 +343,22 @@ void main() {
     });
   });
 
+  testWidgets('the reason just ticked stays in sight at large text', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final app = TestApp.member();
+    await _open(tester, app, on: Devices.compact);
+    final reason = find.widgetWithText(RadioRow, 'Rude or harassing messages');
+    await _tap(tester, reason);
+
+    final list = find.ancestor(of: reason, matching: find.byType(Scrollable));
+    final seen = tester.getRect(list.first);
+    expect(tester.getRect(reason).top, greaterThanOrEqualTo(seen.top));
+    expect(tester.getRect(reason).bottom, lessThanOrEqualTo(seen.bottom));
+  });
+
   group('fits every window', () {
     for (final device in [
       Devices.small,

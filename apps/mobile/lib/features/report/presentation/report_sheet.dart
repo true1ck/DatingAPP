@@ -3,7 +3,9 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -80,6 +82,9 @@ class ReportSheet extends ConsumerStatefulWidget {
 class _ReportSheetState extends ConsumerState<ReportSheet> {
   final _details = TextEditingController();
   final GlobalKey _detailsKey = GlobalKey();
+  final Map<ReportCategory, GlobalKey> _reasonKeys = {
+    for (final value in ReportCategory.values) value: GlobalKey(),
+  };
   _Stage _stage = _Stage.form;
   late ReportCategory? _category = widget.more ? ReportCategory.safety : null;
   bool _alsoBlock = true;
@@ -167,17 +172,34 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
   }
 
   /// Picking a reason grows the buttons below it: the box for what happened is
-  /// brought back into view.
+  /// brought back into view, but never so far that the reason just ticked
+  /// leaves it. A wrong tap must be seen before the report is sent.
   void _choose(ReportCategory value) {
     setState(() => _category = value);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final field = _detailsKey.currentContext;
-      if (field == null) return;
-      Scrollable.ensureVisible(
-        field,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-        duration: MilaMotion.of(context, MilaMotion.toggle),
-      );
+      final field = _detailsKey.currentContext?.findRenderObject();
+      final context = _reasonKeys[value]?.currentContext;
+      final reason = context?.findRenderObject();
+      if (field == null || context == null || reason == null) return;
+      final position = Scrollable.of(context).position;
+      final viewport = RenderAbstractViewport.of(reason);
+      final target = math
+          .min(
+            math.max(
+              position.pixels,
+              viewport.getOffsetToReveal(field, 1).offset,
+            ),
+            viewport.getOffsetToReveal(reason, 0).offset,
+          )
+          .clamp(position.minScrollExtent, position.maxScrollExtent);
+      final duration = MilaMotion.of(context, MilaMotion.toggle);
+      if (duration == Duration.zero) {
+        position.jumpTo(target);
+      } else {
+        unawaited(
+          position.animateTo(target, duration: duration, curve: Curves.easeOut),
+        );
+      }
     });
   }
 
@@ -381,6 +403,7 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
           for (final value in ReportCategory.values)
             if (about || value != ReportCategory.noShow)
               RadioRow(
+                key: _reasonKeys[value],
                 title: label(value),
                 selected: value == category,
                 onTap: _busy ? null : () => _choose(value),
