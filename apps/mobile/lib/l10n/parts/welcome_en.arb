@@ -10,5 +10,6 @@
   "welcomeJoinWaitlist": "Join the waitlist",
   "welcomeHaveAccount": "I already have an account",
   "welcomePrivacy": "Privacy notice",
-  "welcomeTerms": "Terms"
+  "welcomeTerms": "Terms",
+  "welcomeSignedOut": "You were signed out. Sign in again."
 }

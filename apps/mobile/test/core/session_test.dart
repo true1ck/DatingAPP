@@ -122,11 +122,20 @@ void main() {
     container.read(errorBusProvider).add(const SignedOutError());
     await _settle();
 
-    expect(container.read(sessionProvider), isA<SignedOut>());
+    expect((container.read(sessionProvider) as SignedOut).ended, isTrue);
     expect(app.device.calls, contains('unregister ${app.push.current}'));
     expect(app.reminders.scheduled, isEmpty);
     await app.cache.bindUser(userId);
     expect(await app.cache.get('week'), isNull);
+  });
+
+  test('signing out oneself is not called a lost session', () async {
+    final app = TestApp.member();
+    final container = app.container();
+    await _start(container);
+    await container.read(sessionProvider.notifier).signOut();
+    await _settle();
+    expect((container.read(sessionProvider) as SignedOut).ended, isFalse);
   });
 
   test('a session revoked elsewhere forgets too', () async {
@@ -136,7 +145,7 @@ void main() {
     await app.cache.put('week', weekJson());
     app.auth.emit(null);
     await _settle();
-    expect(container.read(sessionProvider), isA<SignedOut>());
+    expect((container.read(sessionProvider) as SignedOut).ended, isTrue);
     await app.cache.bindUser(userId);
     expect(await app.cache.get('week'), isNull);
   });

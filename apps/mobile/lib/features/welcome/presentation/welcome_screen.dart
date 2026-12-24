@@ -74,6 +74,16 @@ class _Ways extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (ref.watch(sessionProvider) case SignedOut(ended: true)) ...[
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              l10n.welcomeSignedOut,
+              style: type.bodyStrong.copyWith(color: colors.ink),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         Semantics(
           header: true,
           child: Text(

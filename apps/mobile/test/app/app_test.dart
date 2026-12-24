@@ -140,6 +140,17 @@ void main() {
     expect(await app.cache.get('week'), isNull);
   });
 
+  testWidgets('a session that died says so where it lands', (tester) async {
+    final app = TestApp.member();
+    await app.pump(tester);
+
+    app.auth.emit(null);
+    await tester.pumpAndSettle();
+
+    expect(app.location, '/welcome');
+    expect(find.text('You were signed out. Sign in again.'), findsOneWidget);
+  });
+
   testWidgets('a closed account is shown as closed', (tester) async {
     final app = TestApp.member();
     await app.pump(tester);

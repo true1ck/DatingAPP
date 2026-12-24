@@ -25,7 +25,11 @@ sealed class Session {
 }
 
 final class SignedOut extends Session {
-  const new();
+  const new({this.ended = false});
+
+  /// The session ran out or was ended elsewhere: the member did not choose
+  /// this, and is told.
+  final bool ended;
 }
 
 /// Signed in, but onboarding is not known yet.
@@ -197,11 +201,12 @@ class SessionNotifier extends Notifier<Session> {
     await _load(userId);
   }
 
-  Future<void> signOut() async {
+  /// [ended] when the server, not the member, has ended the session.
+  Future<void> signOut({bool ended = false}) async {
     // The token must go while the session can still call the server.
     await ref.read(deviceRegistrarProvider).unregister();
     final auth = ref.read(authRepositoryProvider);
-    await _forget();
+    await _forget(ended: ended);
     try {
       await auth.signOut();
     } on AppError catch (error) {
@@ -212,7 +217,8 @@ class SessionNotifier extends Notifier<Session> {
 
   void _onUser(String? userId) {
     if (userId == null) {
-      if (state is! SignedOut) unawaited(_forget());
+      // A sign-out from here has set the state already.
+      if (state is! SignedOut) unawaited(_forget(ended: true));
     } else if (userId != state.userId) {
       state = SessionLoading(userId);
       unawaited(_load(userId));
@@ -222,7 +228,7 @@ class SessionNotifier extends Notifier<Session> {
   void _onError(AppError error) {
     if (state.userId == null) return;
     if (error is SignedOutError) {
-      unawaited(signOut());
+      unawaited(signOut(ended: true));
     } else if (error is RuleError &&
         _movedOn.contains(error.code) &&
         !_reloading) {
@@ -344,9 +350,10 @@ class SessionNotifier extends Notifier<Session> {
   }
 
   /// Removes everything kept for the member on this device.
-  Future<void> _forget() async {
+  Future<void> _forget({required bool ended}) async {
     _reads++;
-    state = const SignedOut();
+    // The first word on why stands.
+    if (state is! SignedOut) state = SignedOut(ended: ended);
     ref.read(pendingSignupProvider.notifier).clear();
     ref.read(analyticsProvider).stop();
     await _clearDevice();
