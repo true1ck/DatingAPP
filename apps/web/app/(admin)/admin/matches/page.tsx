@@ -19,9 +19,11 @@ import {
   matchError,
   matchNotice,
   medianScore,
+  noPairsWords,
   pageOf,
   peopleIn,
   runToShow,
+  sameNotes,
   type MatchRun,
   type ReviewPair,
   type RunSummary,
@@ -335,7 +337,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
           ) : null}
 
           {pairs.length === 0 && statusOf(runId) !== "running" ? (
-            <Empty>This run proposed no pairs.</Empty>
+            <Empty>This run proposed no pairs. {noPairsWords(detail.run)}</Empty>
           ) : null}
           <div className={pairs.length > 0 ? "border-t border-ink" : ""}>
             {shown.items.map((p) => (
@@ -364,7 +366,7 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
                   </h2>
                 </div>
 
-                {unsent(p) && p.note_for_a && p.note_for_a === p.note_for_b ? (
+                {unsent(p) && sameNotes(p) ? (
                   <p className="text-xs text-accent-text">
                     Both notes are the same. Make each about the other person before approving.
                   </p>
