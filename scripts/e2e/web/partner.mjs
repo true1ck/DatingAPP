@@ -142,9 +142,6 @@ function cameraFile(text) {
   return file;
 }
 
-// The invitations checked below are only recorded while the stand-ins are up.
-await startFakes();
-
 try {
   // Invitations and mail are read from the stand-ins.
   await startFakes();
