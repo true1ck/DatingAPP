@@ -384,6 +384,12 @@ The list (`get_notifications`) is the other copy of every push, and the only cop
 
 A route whose id the server doesn't have becomes `/you/updates`.
 
+A member with no device registered for push gets a text as well for the notices that need them:
+`intro_waiting` (a new or closing introduction, once a day), `message_waiting` (once a day) and
+`action_needed` (booking, dates, profile changes, staff replies, event places and picks). Settings
+and quiet hours apply, and no text says who it is about. Critical notices go by text whenever a
+push can't arrive.
+
 Screen `/dates/book/{introId}` needs the date: read it from `get_profile`/`get_week_intros` (`date_id`).
 
 ## 10. Partner web (partner session; every call checks `current_partner_id()`) [EXISTS]
