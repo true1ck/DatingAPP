@@ -30,7 +30,7 @@ void main() {
     final app = TestApp();
     await app.pump(tester);
     expect(app.location, '/welcome');
-    expect(find.text('One person a week, worth meeting.'), findsOneWidget);
+    expect(find.text('One or two people a week, worth meeting.'), findsOneWidget);
     expect(app.onboarding.calls, isEmpty);
   });
 

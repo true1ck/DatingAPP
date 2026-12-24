@@ -97,7 +97,7 @@ async function withInvite(context, seen) {
 
   await app.open("/");
   await app.arrive("/welcome");
-  await app.see("One person a week, worth meeting.");
+  await app.see("One or two people a week, worth meeting.");
   await app.shot("01-welcome");
   await app.tap("I have an invite");
   await app.arrive("/join");

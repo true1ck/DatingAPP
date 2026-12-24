@@ -56,7 +56,7 @@ Widget welcomeScreen() => Builder(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'One person a week, worth meeting.',
+            'One or two people a week, worth meeting.',
             style: type.displayXL.copyWith(color: white.ink),
           ),
           const SizedBox(height: 14),

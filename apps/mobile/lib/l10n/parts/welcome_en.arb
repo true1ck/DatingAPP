@@ -1,5 +1,5 @@
 {
-  "welcomePromise": "One person a week, worth meeting.",
+  "welcomePromise": "One or two people a week, worth meeting.",
   "welcomeCitiesOpen": "Verified people in {cities}.",
   "@welcomeCitiesOpen": {"placeholders": {"cities": {"type": "String"}}},
   "welcomeCitiesSoon": "Opening soon in {cities}.",
