@@ -8,6 +8,7 @@ import {
   cancelledWords,
   canLift,
   entryDate,
+  exportEffect,
   noShowWords,
   paiseFrom,
   shownState,
@@ -95,4 +96,10 @@ test("a date with an account since erased still reads as one", () => {
     cancelledWords({ cancelled_by: null, cancel_note: null, closed_account: "other" }),
     "The other person's account was closed.",
   );
+});
+
+test("a copy says who will get it before it is asked for", () => {
+  assert.match(exportEffect("active"), /download it in the app/);
+  assert.match(exportEffect("active"), /number has changed/);
+  for (const state of ["banned", "deleted"]) assert.match(exportEffect(state), /an owner downloads it/);
 });

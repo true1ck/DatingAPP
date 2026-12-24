@@ -167,6 +167,17 @@ export function appShowsMessages(state: string): boolean {
   return state === "approved" || state === "active" || state === "paused";
 }
 
+/**
+ * Who ends up with a copy staff ask for. Only a banned or deleted account's can
+ * be downloaded here (an owner's job): an open one is its member's alone.
+ */
+export function exportEffect(state: string): string {
+  const start = "For a request that reaches you outside the app.";
+  return state === "banned" || state === "deleted"
+    ? `${start} They can't sign in for it: an owner downloads it under Data requests and sends it to them.`
+    : `${start} They are told, and download it in the app. No one on the staff can download the copy of an open account: if they can't sign in because their number has changed, have it moved to the new one first (the staff guide says how).`;
+}
+
 /** Rupees typed by a person, in paise. Null for anything that isn't an amount. */
 export function paiseFrom(text: string): number | null {
   const match = /^\s*₹?\s*(\d{1,6})(?:\.(\d{1,2}))?\s*$/.exec(text);

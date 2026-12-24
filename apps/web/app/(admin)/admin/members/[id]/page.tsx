@@ -19,6 +19,7 @@ import {
   cancelledWords,
   canLift,
   entryDate,
+  exportEffect,
   isBanned,
   memberError,
   memberNotice,
@@ -291,7 +292,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
     <ReasonForm
       id="export-note"
       summary="Make a copy of their data"
-      effect="For a request that reaches you outside the app. If they can sign in, the app tells them and they download it there. If they are banned or deleted, an owner downloads it under data requests and sends it to them."
+      effect={exportEffect(account.state)}
       confirm="Make the copy"
       fields={fields}
       action={requestExport}

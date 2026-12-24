@@ -93,8 +93,13 @@ appeals**.
 
 - Their member page shows dates, payments, reports and a history: who cancelled a date and why, who
   asked for, made and downloaded a copy of their data, and who deleted the account.
-- **A copy of their data** for someone who cannot sign in: support asks for it, an owner downloads
-  it under **Data requests** and sends it. Send it only to the person it is about.
+- **A copy of their data.** Someone with an open account downloads it in the app (under **You**,
+  then **Privacy**); nobody on the staff can download it, as it holds their chats and answers. If
+  they cannot sign in because their number changed, the person who runs the server first moves the
+  account to the new number
+  ([the runbook](runbooks/production.md#a-member-has-a-new-phone-number)), and they then download
+  it themselves. For a **banned or deleted** account, support asks for the copy and an owner
+  downloads it under **Data requests** and sends it. Send it only to the person it is about.
 - **Deleting an account** signs them out at once and erases it after 30 days. Until then they can
   take it back by signing in. Delete only when they ask and cannot do it themselves.
 - A new phone number is not changed here: see
