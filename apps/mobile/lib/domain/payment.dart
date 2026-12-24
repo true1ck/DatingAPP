@@ -50,7 +50,7 @@ final class RefundRecord {
 
 /// The member's own payment history, with its refunds.
 final class PaymentRecord {
-  new fromJson(Json json, {this.refunds = const []})
+  new fromJson(Json json, {this.refunds = const [], this.place, this.startsAt})
     : id = json['id']! as String,
       dateId = json['date_id'] as String?,
       eventId = json['event_id'] as String?,
@@ -79,6 +79,10 @@ final class PaymentRecord {
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<RefundRecord> refunds;
+
+  /// The café or event paid for and when it is, where known.
+  final String? place;
+  final DateTime? startsAt;
 }
 
 /// One payment written out, as `get_receipt` answers.

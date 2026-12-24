@@ -486,9 +486,7 @@ void main() {
       photos: [
         for (var i = 0; i < 3; i++) _photo('p$i', i, moderation: 'approved'),
       ],
-      answers: [
-        for (var i = 0; i < 3; i++) _answer(i, moderation: 'approved'),
-      ],
+      answers: [for (var i = 0; i < 3; i++) _answer(i, moderation: 'approved')],
     );
     app.profile.previewProfile = PublicProfile.fromJson({
       ...publicProfileJson(),

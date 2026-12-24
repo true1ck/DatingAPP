@@ -204,7 +204,7 @@
   "youPartRefunded": "Partly refunded",
   "youPaymentFailed": "Didn't go through",
   "youPaymentPending": "Not confirmed yet",
-  "youInvoice": "Invoice {number}",
+  "youInvoice": "Receipt {number}",
   "@youInvoice": {
     "placeholders": {
       "number": {
@@ -418,5 +418,7 @@
         "type": "String"
       }
     }
-  }
+  },
+  "youReceiptWhat": "{place}, {day} at {time}",
+  "@youReceiptWhat": {"placeholders": {"place": {"type": "String"}, "day": {"type": "String"}, "time": {"type": "String"}}}
 }

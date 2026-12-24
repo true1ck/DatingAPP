@@ -74,6 +74,8 @@ ConsentRecord _consent(String purpose, {required bool granted}) =>
     });
 
 PaymentRecord _payment() => PaymentRecord.fromJson(
+  place: 'Corner Cafe',
+  startsAt: DateTime.utc(2027, 1, 2, 12, 30),
   const {
     'id': 'payment-1',
     'date_id': dateId,
@@ -135,7 +137,12 @@ void main() {
 
       await _tap(tester, find.text('Receipts'));
       expect(find.text('₹399 for a date'), findsOneWidget);
-      expect(find.textContaining('Invoice M-0001'), findsOneWidget);
+      // The same word the page it opens uses, and what it was for.
+      expect(find.textContaining('Receipt M-0001'), findsOneWidget);
+      expect(
+        find.textContaining('Corner Cafe, Sat, 2 Jan at 6:00 PM'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Refund of ₹399 on'), findsOneWidget);
     });
 

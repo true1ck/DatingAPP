@@ -250,6 +250,10 @@ try {
     { history: history.body, refunds: refunds.body });
   const peek = await call(`/rest/v1/payments?select=id`, { method: "GET", token: asha.token });
   check("she sees none of it", peek.status === 200 && peek.body.length === 0, peek.body);
+  const bought = await call(`/rest/v1/rpc/get_receipt_summaries`, { token: ravi.token, body: {} });
+  const what = bought.body[history.body[0].id];
+  check("and the history can say where and when it was for",
+    Boolean(what?.place) && Boolean(what?.starts_at), bought.body);
 
   // ---------------------------------------- a webhook that never arrives
   await fakes("/razorpay/settings", "POST", { drop_webhooks: true });

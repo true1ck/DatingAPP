@@ -69,6 +69,15 @@ class ReceiptsScreen extends ConsumerWidget {
                                 : l10n.youForDate,
                           ),
                           subtitle: [
+                            if ((payment.place, payment.startsAt) case (
+                              final place?,
+                              final starts?,
+                            ))
+                              l10n.youReceiptWhat(
+                                place,
+                                formatDay(starts),
+                                formatTime(starts),
+                              ),
                             status(payment.status),
                             if (payment.invoiceNumber case final number?)
                               l10n.youInvoice(number),

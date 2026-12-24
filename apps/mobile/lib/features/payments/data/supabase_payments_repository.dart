@@ -1,3 +1,5 @@
+import 'package:mila/core/errors.dart';
+import 'package:mila/core/logger.dart';
 import 'package:mila/core/rpc.dart';
 import 'package:mila/data/contracts/payments_repository.dart';
 import 'package:mila/domain/json.dart';
@@ -41,10 +43,23 @@ final class SupabasePaymentsRepository implements PaymentsRepository {
           .order('created_at'),
       RefundRecord.fromJson,
     );
+    // What each was for. The history is worth showing without it.
+    var bought = const <String, dynamic>{};
+    try {
+      bought = await _rpc.call(
+        'get_receipt_summaries',
+        parse: asJson,
+        optional: true,
+      );
+    } on AppError catch (error) {
+      logError('receipt summaries', error.code);
+    }
     return [
       for (final row in payments)
         PaymentRecord.fromJson(
           row,
+          place: asJsonOrNull(bought[row['id']])?['place'] as String?,
+          startsAt: asTimeOrNull(asJsonOrNull(bought[row['id']])?['starts_at']),
           refunds: [
             for (final refund in refunds)
               if (refund.paymentId == row['id']) refund,
