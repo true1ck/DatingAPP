@@ -2,6 +2,11 @@
 # Apple secrets exist. Runs on a tag app-vX.Y.Z, which also publishes a GitHub
 # release, or by hand. The repository is public: release files, logs and
 # artifacts are public too. The settings are listed in apps/mobile/README.md.
+#
+# The jobs that hold signing keys run only code named by a full commit, start
+# from nothing an earlier run cached, and can't write to the repository. Only the
+# job that publishes the release can, and it builds nothing. deploy/test/check.sh
+# holds this file to that.
 name: mobile-release
 
 on:
@@ -30,29 +35,33 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: ${{ inputs.environment || 'prod' }}
-    permissions:
-      contents: write # the GitHub release
+    outputs:
+      version: ${{ steps.version.outputs.name }}
+      artifact: ${{ steps.version.outputs.artifact }}
     env:
       FLAVOR: ${{ inputs.environment || 'prod' }}
     defaults:
       run:
         working-directory: apps/mobile
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: "21"
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: "3.50.4"
-          cache: true
+          cache: false
       - name: Version
         id: version
         run: |
           version=$(tool/release_version.sh)
           echo "name=$version" >> "$GITHUB_OUTPUT"
+          echo "artifact=android-$FLAVOR-$version-$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
       - run: tool/gen.sh --enforce-lockfile
       - run: flutter gen-l10n
       - run: flutter analyze
@@ -82,19 +91,33 @@ jobs:
         run: tool/release_android.sh "$FLAVOR" "$VERSION" "$GITHUB_RUN_NUMBER"
       # The symbols turn a crash report of this build back into names
       # (flutter symbolize).
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: android-${{ env.FLAVOR }}-${{ steps.version.outputs.name }}-${{ github.run_number }}
+          name: ${{ steps.version.outputs.artifact }}
           path: |
             apps/mobile/build/release
             apps/mobile/build/symbols
           if-no-files-found: error
           retention-days: 90
+
+  # Publishes what the Android job built and signed; it builds and signs nothing.
+  release:
+    needs: android
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # the GitHub release
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: ${{ needs.android.outputs.artifact }}
+          path: build
       - name: GitHub release
-        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.name }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.android.outputs.version }}
         run: |
           notes="Android $VERSION, build $GITHUB_RUN_NUMBER. Install mila.apk. The other APKs are smaller, one per processor type. SHA256SUMS lists the checksums."
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
@@ -114,12 +137,14 @@ jobs:
       run:
         working-directory: apps/mobile
     steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           channel: stable
           flutter-version: "3.50.4"
-          cache: true
+          cache: false
       - name: Version
         id: version
         run: |

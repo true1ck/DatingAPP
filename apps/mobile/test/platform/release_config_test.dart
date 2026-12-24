@@ -66,6 +66,26 @@ void main() {
     expect(manifest, isNot(contains('usesCleartextTraffic')));
   });
 
+  test('the app switcher shows no other member, and screenshots work', () {
+    // Native code, built only in GitHub Actions: what can be read is checked.
+    final activity = _read(
+      'android/app/src/main/kotlin/app/mila/MainActivity.kt',
+    );
+    expect(activity, contains('VERSION_CODES.TIRAMISU'));
+    expect(activity, contains('setRecentsScreenshotEnabled(false)'));
+    expect(activity, isNot(contains('FLAG_SECURE')));
+    final delegate = _read('ios/Runner/AppDelegate.swift');
+    for (final part in [
+      'UIScene.willDeactivateNotification',
+      'UIScene.didActivateNotification',
+      '#selector(coverScene',
+      '#selector(uncoverScene',
+      'UIStoryboard(name: "LaunchScreen"',
+    ]) {
+      expect(delegate, contains(part));
+    }
+  });
+
   test('the names the native side looks up exist', () {
     final dart = _read('lib/core/platform/platform_io.dart');
     final channel = RegExp(

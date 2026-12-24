@@ -487,6 +487,16 @@ import_map = "./functions/deno.json"
 verify_jwt = false
 import_map = "./functions/deno.json"
 
+# The front door reaches this through a rewrite of /auth/v1/otp.
+[functions.auth-otp]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
+# And this one through a rewrite of POST /storage/v1/object/sign/...
+[functions.storage-sign]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
 [functions.verification-selfie]
 verify_jwt = false
 import_map = "./functions/deno.json"

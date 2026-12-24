@@ -2,10 +2,12 @@ FROM python:3.12-slim
 ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 COPY requirements.lock ./
-RUN pip install -r requirements.lock
-COPY pyproject.toml ./
+# Only what the lock names, each file checked against its hash.
+RUN pip install --require-hashes -r requirements.lock
+# The package runs from where it is: installing it would fetch a build tool that
+# the lock doesn't name.
+ENV PYTHONPATH=/app
 COPY mila_engine ./mila_engine
-RUN pip install --no-deps .
 RUN useradd --system engine
 USER engine
 # PORT may be set by the host.
