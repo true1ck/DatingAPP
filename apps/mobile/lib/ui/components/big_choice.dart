@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mila/ui/components/controls.dart';
 import 'package:mila/ui/tokens/context.dart';
 
 /// Answers as large serif lines, such as "Yes, I'd like to".
@@ -51,23 +52,15 @@ class BigChoice extends StatelessWidget {
                         Expanded(
                           child: Text(
                             option,
+                            // Full ink while they can be chosen: grey reads
+                            // as out of reach.
                             style: context.type.title.copyWith(
-                              color: index == selected
-                                  ? colors.ink
-                                  : colors.ink2,
+                              color: change == null ? colors.ink2 : colors.ink,
                             ),
                           ),
                         ),
-                        if (index == selected)
-                          Container(
-                            width: 10,
-                            height: 10,
-                            margin: const EdgeInsetsDirectional.only(start: 12),
-                            decoration: BoxDecoration(
-                              color: colors.accent,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
+                        const SizedBox(width: 12),
+                        MilaRadio(selected: index == selected),
                       ],
                     ),
                   ),

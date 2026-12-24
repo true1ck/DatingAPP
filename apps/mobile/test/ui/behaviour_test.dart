@@ -269,6 +269,25 @@ void main() {
       expect(chosen, {'hi'});
     });
 
+    testWidgets('large answers look open to choosing', (tester) async {
+      await pumpUi(
+        tester,
+        _page(
+          BigChoice(
+            options: const ['Yes', 'No'],
+            selected: 0,
+            onSelected: (_) {},
+          ),
+        ),
+      );
+      // Each in full ink with its own ring, chosen or not.
+      final colors = tester.element(find.byType(BigChoice)).colors;
+      for (final option in ['Yes', 'No']) {
+        expect(tester.widget<Text>(find.text(option)).style!.color, colors.ink);
+      }
+      expect(find.byType(MilaRadio), findsNWidgets(2));
+    });
+
     testWidgets('toggles report changes and their state', (tester) async {
       final semantics = tester.ensureSemantics();
       var weight = PreferenceWeight.must;
