@@ -3,7 +3,8 @@
 /// The app keeps the semantics tree on in a browser, and the engine then
 /// answers a tap on a button with a semantics action: the framework never hears
 /// of the pointer. So presses are read, and one to be ignored taken away, at
-/// the window, before the engine. Covered by `scripts/e2e/app/double_tap.mjs`.
+/// the window, before the engine. No widget test reaches this: check a double
+/// tap in a real browser after changing it.
 library;
 
 import 'dart:js_interop';
