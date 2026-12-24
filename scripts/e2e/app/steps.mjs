@@ -1,5 +1,5 @@
 // Stretches of the app's own screens that more than one journey walks through.
-import { smsCode } from "../lib.mjs";
+import { check, smsCode } from "../lib.mjs";
 import { psql } from "./support.mjs";
 
 /** The notice, between the welcome screen and the phone number. */
@@ -20,6 +20,8 @@ export async function signIn(app, digits) {
   await app.arrive("/auth/otp");
   const code = await smsCode(`+91${digits}`);
   await app.shot("05-code");
+  const type = await app.page.getByRole("textbox", { name: /Code from the SMS/ }).first().getAttribute("type");
+  check("the code field asks for the number pad", type === "tel", type);
   await app.type("Code from the SMS", code);
 }
 
