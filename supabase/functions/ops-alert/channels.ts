@@ -42,8 +42,8 @@ export function channelsFromEnv(env: Env = processEnv, fetchFn: typeof fetch = f
       // The kind only, so a text can never carry names.
       const message = {
         templateId,
-        variables: { kind: alertTitle(alert.kind) },
-        text: `Mila alert: ${alertTitle(alert.kind)}. Open the admin pages.`,
+        variables: { kind: alert.kind },
+        text: `Mila alert: ${alert.kind}. Open the admin pages.`,
       };
       const sent = await Promise.allSettled(phones.map((phone) => sender.send(phone, message)));
       const failed = sent.filter((s) => s.status === "rejected");

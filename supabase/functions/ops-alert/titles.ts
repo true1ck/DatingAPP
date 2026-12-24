@@ -1,6 +1,4 @@
-// What each kind of alert is, in words: a subject line and a text message must
-// make sense to whoever is woken by them. 30 characters at most, the most a
-// variable in a registered text may hold.
+// What each kind of alert is, in words, for a mail's subject line.
 const titles: Record<string, string> = {
   access_change: "sign-in change not applied",
   backup_old: "no recent backup",
