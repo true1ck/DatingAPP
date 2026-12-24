@@ -404,8 +404,7 @@ class _Status extends StatelessWidget {
       OutgoingStatus.waiting => Text(l10n.chatWaiting, style: style),
       OutgoingStatus.failed => Semantics(
         button: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
+        child: Pressable(
           onTap: onRetry,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: MilaSizes.touch),

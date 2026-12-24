@@ -397,24 +397,27 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SizedBox(
     width: width,
-    child: Semantics(
-      button: onTap != null,
-      label: label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            picture,
-            const SizedBox(height: 4),
-            Text(
-              caption,
-              style: context.type.small.copyWith(color: context.colors.ink2),
+    child: MergeSemantics(
+      child: Semantics(
+        button: onTap != null,
+        label: label,
+        child: Pressable(
+          onTap: onTap,
+          child: ExcludeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                picture,
+                const SizedBox(height: 4),
+                Text(
+                  caption,
+                  style: context.type.small.copyWith(
+                    color: context.colors.ink2,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     ),
@@ -442,51 +445,57 @@ class _AddTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Semantics(
-      button: true,
-      label: busy ? busyLabel : label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: MilaBorders.thumb,
-          child: Ink(
-            width: size.width,
-            height: size.height,
-            decoration: BoxDecoration(
-              color: colors.soft,
-              borderRadius: MilaBorders.thumb,
-            ),
-            child: Center(
-              child: busy
-                  ? SizedBox.square(
-                      dimension: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: colors.ink,
-                      ),
-                    )
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        MilaIcon(MilaIcons.plus, size: 24, color: colors.ink),
-                        if (showLabel && size.width >= 96)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
-                            child: Text(
-                              label,
-                              textAlign: TextAlign.center,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: context.type.small.copyWith(
-                                color: colors.ink2,
-                              ),
-                            ),
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        label: busy ? busyLabel : label,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: MilaBorders.thumb,
+            child: ExcludeSemantics(
+              child: Ink(
+                width: size.width,
+                height: size.height,
+                decoration: BoxDecoration(
+                  color: colors.soft,
+                  borderRadius: MilaBorders.thumb,
+                ),
+                child: Center(
+                  child: busy
+                      ? SizedBox.square(
+                          dimension: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colors.ink,
                           ),
-                      ],
-                    ),
+                        )
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            MilaIcon(
+                              MilaIcons.plus,
+                              size: 24,
+                              color: colors.ink,
+                            ),
+                            if (showLabel && size.width >= 96)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(6, 6, 6, 0),
+                                child: Text(
+                                  label,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.type.small.copyWith(
+                                    color: colors.ink2,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                ),
+              ),
             ),
           ),
         ),
