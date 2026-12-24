@@ -21,6 +21,7 @@ import {
   dateStateWords,
   dueWords,
   eventStateWords,
+  goneWords,
   holderWords,
   isOpen,
   mapsUrl,
@@ -330,7 +331,9 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
             ? "Urgent. Call the person who raised this. Never contact the other person first."
             : staffRaised
               ? "Urgent. A reviewer raised this, so there is no member to ring back: read what they wrote and decide now."
-              : "Urgent. Nobody raised this by hand: read what is kept below and decide now."}{" "}
+              : report.by_member
+                ? "Urgent. The member who raised this has erased their account: read what they wrote and decide now."
+                : "Urgent. Nobody raised this by hand: read what is kept below and decide now."}{" "}
           If someone is in danger, call 112.
         </p>
       ) : null}
@@ -383,6 +386,8 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
                   )}
                   , {formatDateTime(staffRaised.at)}. Ask them what they saw.
                 </>
+              ) : report.by_member ? (
+                "A member whose account has since been erased."
               ) : (
                 "Raised automatically."
               )
@@ -390,7 +395,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
           >
             {reporter?.phone_e164 ? <p className="text-sm">{reporter.phone_e164}</p> : null}
           </Who>
-          <Who title="About" person={reported}>
+          <Who title="About" person={reported} absent={goneWords(report.resolution)}>
             <p className="text-sm">
               {reported?.open_reports} open report{reported?.open_reports === 1 ? "" : "s"} about them
             </p>
@@ -473,12 +478,19 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
             {report.other_dates.map((other) => (
               <li key={other.date_id} className="border-b border-hairline py-2 [&>details]:border-b-0">
                 <p className="text-sm">
-                  {formatDateTime(other.starts_at)} · {other.venue_name} · with{" "}
+                  {other.starts_at ? `${formatDateTime(other.starts_at)} · ${other.venue_name}` : "No time yet"}{" "}
+                  · with{" "}
                   <Link href={`/admin/members/${other.with.id}`} className={textLink}>
                     {name(other.with)}
                   </Link>{" "}
-                  · {words(other.status)}
+                  · {other.status === "pending_slot" ? "waiting for a new time" : words(other.status)}
                 </p>
+                {other.status === "pending_slot" && report.reported_held ? (
+                  <p className="text-sm text-ink2">
+                    No time can be booked while {name(reported)} is held. Cancel it if it should not
+                    go ahead.
+                  </p>
+                ) : null}
                 <CancelDateForm dateId={other.date_id} fields={{ report_id: report.id }} />
               </li>
             ))}

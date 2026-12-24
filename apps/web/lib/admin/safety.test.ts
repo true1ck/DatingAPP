@@ -12,6 +12,7 @@ import {
   helpWords,
   outcomeWords,
   resolutionWords,
+  goneWords,
   startsWords,
   inView,
   queueView,
@@ -163,4 +164,13 @@ test("upholding a claim says what money moves, and no more", () => {
   assert.equal(safetyNotice("noshow_upheld", "0"), "Upheld. Both are told. No money is refunded by this: what each paid is shown below.");
   assert.match(safetyNotice("noshow_upheld", "39900")!, /₹399 of the date pass is being refunded/);
   assert.equal(safetyNotice("noshow_upheld", "<b>"), "Upheld. Both are told.");
+});
+
+test("a report about an erased account says what became of it", () => {
+  assert.match(goneWords("underage: Told us"), /closed as under age/);
+  assert.equal(goneWords("ban: x"), "The account has since been erased.");
+  assert.equal(
+    raisedWords({ reporter: null, raised_by_staff: null, by_member: true }),
+    "From a member (account since erased)",
+  );
 });

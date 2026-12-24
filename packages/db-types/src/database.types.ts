@@ -1953,14 +1953,14 @@ isOneToOne: false
                   ]
                 },"reports": {
                   Row: {
-                    "assigned_to": string | null,"category": string,"context_id": string | null,"context_type": string,"created_at": string,"details": string | null,"holds": boolean,"id": string,"priority": Database["public"]['Enums']["report_priority"],"reported_id": string | null,"reporter_id": string | null,"resolution": string | null,"resolved_at": string | null,"resolved_by": string | null,"respond_by": string | null,"status": Database["public"]['Enums']["report_status"],"waiting_since": string | null,"no_show_claimant": string | null,"report_other_person": Json | null,"report_raised_by_staff": Json | null,"safety_report_item": Json | null
+                    "assigned_to": string | null,"by_member": boolean,"category": string,"context_id": string | null,"context_type": string,"created_at": string,"details": string | null,"holds": boolean,"id": string,"priority": Database["public"]['Enums']["report_priority"],"reported_id": string | null,"reporter_id": string | null,"resolution": string | null,"resolved_at": string | null,"resolved_by": string | null,"respond_by": string | null,"status": Database["public"]['Enums']["report_status"],"waiting_since": string | null,"no_show_claimant": string | null,"report_other_person": Json | null,"report_raised_by_staff": Json | null,"safety_report_item": Json | null
                   }
                   ComputedFields: "no_show_claimant" | "report_other_person" | "report_raised_by_staff" | "safety_report_item"
                   Insert: {
-                    "assigned_to"?: string | null,"category": string,"context_id"?: string | null,"context_type": string,"created_at"?: string,"details"?: string | null,"holds"?: boolean,"id"?: string,"priority"?: Database["public"]['Enums']["report_priority"],"reported_id"?: string | null,"reporter_id"?: string | null,"resolution"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"respond_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"waiting_since"?: string | null
+                    "assigned_to"?: string | null,"by_member"?: boolean,"category": string,"context_id"?: string | null,"context_type": string,"created_at"?: string,"details"?: string | null,"holds"?: boolean,"id"?: string,"priority"?: Database["public"]['Enums']["report_priority"],"reported_id"?: string | null,"reporter_id"?: string | null,"resolution"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"respond_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"waiting_since"?: string | null
                   }
                   Update: {
-                    "assigned_to"?: string | null,"category"?: string,"context_id"?: string | null,"context_type"?: string,"created_at"?: string,"details"?: string | null,"holds"?: boolean,"id"?: string,"priority"?: Database["public"]['Enums']["report_priority"],"reported_id"?: string | null,"reporter_id"?: string | null,"resolution"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"respond_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"waiting_since"?: string | null
+                    "assigned_to"?: string | null,"by_member"?: boolean,"category"?: string,"context_id"?: string | null,"context_type"?: string,"created_at"?: string,"details"?: string | null,"holds"?: boolean,"id"?: string,"priority"?: Database["public"]['Enums']["report_priority"],"reported_id"?: string | null,"reporter_id"?: string | null,"resolution"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"respond_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"waiting_since"?: string | null
                   }
                   Relationships: [
                     {
@@ -3743,6 +3743,9 @@ isOneToOne: false
                            },
 "resolve_alert":
 { Args: { "p_key": string }; Returns: undefined
+                           },
+"resolve_moot_date_alerts":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "respond_to_intro":
 { Args: { "intro_id": string,"kind": string,"note"?: string,"pass_reason"?: string,"target_id"?: string,"target_type"?: string }; Returns: Json

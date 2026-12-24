@@ -70,7 +70,8 @@ function Item({
       <div className="mt-2 flex flex-col gap-3 wide:flex-row wide:items-start wide:justify-between">
         <div className="min-w-0 space-y-1">
           <h2 id={headingId} className="font-serif text-[26px] leading-tight">
-            {categoryWords(item.category)}: {name(incident ? item.reporter : item.reported)}
+            {categoryWords(item.category)}:{" "}
+            {!incident && !item.reported ? "an erased account" : name(incident ? item.reporter : item.reported)}
           </h2>
           <p className="text-xs text-ink2">
             Opened {waitingFor(item.opened_at)} ago

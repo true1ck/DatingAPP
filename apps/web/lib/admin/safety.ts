@@ -36,11 +36,16 @@ export type SafetyItem = {
   details: string | null;
   /** Set when a member of staff sent it to safety, as a reviewer does. */
   raised_by_staff?: { by: string | null; at: string } | null;
+  /** A member made it, and their account has since been erased. */
+  by_member?: boolean;
 };
 
 /** Who raised a report, for its line in the queue. */
-export function raisedWords(item: Pick<SafetyItem, "reporter" | "raised_by_staff">): string {
+export function raisedWords(
+  item: Pick<SafetyItem, "reporter" | "raised_by_staff" | "by_member">,
+): string {
   if (item.reporter) return `From ${item.reporter.first_name || "Unnamed"}`;
+  if (item.by_member) return "From a member (account since erased)";
   if (!item.raised_by_staff) return "Raised automatically";
   return `From a reviewer (${item.raised_by_staff.by ?? "no longer staff"})`;
 }
@@ -163,11 +168,14 @@ export type ReportDetail = SafetyItem & {
   }[];
   other_dates: {
     date_id: string;
-    starts_at: string;
-    venue_name: string;
+    /** Null while a time is being chosen. */
+    starts_at: string | null;
+    venue_name: string | null;
     status: string;
     with: Person;
   }[];
+  /** An open report or a suspension keeps them from booking. */
+  reported_held?: boolean;
 };
 
 /** A row of public.date_checkins, as safety staff may read it. */
@@ -445,6 +453,13 @@ const decisions: Record<string, string> = {
   "no_show uphold": "No-show upheld",
   "no_show lift": "No-show claim lifted",
 };
+
+/** What to say of an account a report was about that isn't there any more. */
+export function goneWords(resolution: string | null): string {
+  return resolution?.startsWith("underage: ")
+    ? "The account was closed as under age and has since been erased."
+    : "The account has since been erased.";
+}
 
 /**
  * A stored "decision: note" as a sentence. Staff who don't work safety are given
