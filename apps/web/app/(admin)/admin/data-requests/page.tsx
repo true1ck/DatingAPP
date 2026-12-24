@@ -84,7 +84,8 @@ export default async function DataRequestsPage({
       {notice ? <Notice>{notice}</Notice> : null}
       <p className="max-w-prose text-sm">
         Copies and erasures run by themselves. Look here when someone asks what became of theirs, or
-        when one has failed.
+        when one has failed. A copy for someone who can&apos;t sign in holds their chats and ID
+        details, so only an owner can download it.
       </p>
 
       <Figures
@@ -137,6 +138,8 @@ export default async function DataRequestsPage({
                       <a href={`/admin/data-requests/${item.request_id}/file`} className={textLink}>
                         Download
                       </a>
+                    ) : item.sent_by_staff ? (
+                      "An owner downloads it and sends it"
                     ) : item.status === "done" ? (
                       "They download it in the app"
                     ) : (

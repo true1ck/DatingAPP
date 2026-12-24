@@ -60,8 +60,10 @@ export type ExportRequest = {
   error: string | null;
   /** The staff member who asked for it, if it wasn't the member. */
   requested_by: string | null;
-  /** A finished copy for someone who can't sign in to fetch it. */
+  /** Whether this viewer may fetch the file: only an owner ever may. */
   staff_can_download: boolean;
+  /** A finished copy for someone who can't sign in, which an owner sends on. */
+  sent_by_staff: boolean;
 };
 
 export type Deletion = {

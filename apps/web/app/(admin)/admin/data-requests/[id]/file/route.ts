@@ -1,14 +1,14 @@
 import { isUuid } from "@/lib/codes";
 import { requireStaff } from "@/lib/auth";
-import { privacyRoles } from "@/lib/roles";
+import { ownerOnly } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
-// A copy of someone's data for staff to send on, only where they can't sign in
+// A copy of someone's data for an owner to send on, only where they can't sign in
 // to fetch it. The database says which file and records the download.
 export async function GET(_: Request, { params }: RouteContext<"/admin/data-requests/[id]/file">) {
-  await requireStaff(privacyRoles);
+  await requireStaff(ownerOnly);
   const { id } = await params;
   const none = () => new Response(null, { status: 404, headers });
   if (!isUuid(id)) return none();
