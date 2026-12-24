@@ -65,6 +65,8 @@ We don't sell your data and there are no advertisements.
 - Payments, if you make any: Razorpay
 - Notifications: Google (Firebase) and Apple
 - Error reports, when switched on: Sentry
+- Fonts in the web app: Google. Your browser loads some fonts, such as emoji, from Google's font
+  service, which sees your internet address
 
 Some processing can happen outside India. When these features are switched on, your written answers
 are sent to OpenAI to compare them, and interview answers and prompts to Anthropic to write the

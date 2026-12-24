@@ -32,7 +32,8 @@ and **research** to improve matching. Saying no changes nothing about your intro
 
 Hosting: [hosting provider and location]. SMS: MSG91. Identity checks: [identity check provider].
 Photo checks: [photo check provider]. Payments, if you make any: Razorpay. Error reports, if
-switched on: Sentry.
+switched on: Sentry. In the web app your browser loads some fonts, such as emoji, from Google,
+which sees your internet address.
 
 Some processing can happen **outside India**: when these features are switched on, your written
 answers are sent to OpenAI to compare them, and interview answers and prompts to Anthropic to
