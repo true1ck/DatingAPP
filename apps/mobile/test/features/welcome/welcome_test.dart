@@ -26,7 +26,10 @@ void main() {
       City.fromJson(const {'code': 'pnq', 'name': 'Pune', 'is_open': true}),
     ];
     await app.pump(tester);
-    expect(find.text('One or two people a week, worth meeting.'), findsOneWidget);
+    expect(
+      find.text('One or two people a week, worth meeting.'),
+      findsOneWidget,
+    );
     expect(find.text('Verified people in Bengaluru and Pune.'), findsOneWidget);
   });
 
