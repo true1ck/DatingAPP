@@ -60,6 +60,7 @@ class MessageList extends StatelessWidget {
     required this.onRetry,
     required this.openUntil,
     required this.controller,
+    required this.onReport,
     this.after,
     super.key,
   });
@@ -81,6 +82,34 @@ class MessageList extends StatelessWidget {
 
   /// Follows the newest message and scrolls with it.
   final Widget? after;
+
+  /// From the safety words under a message.
+  final VoidCallback onReport;
+
+  /// The safety words to show, by message id: once for each run of their
+  /// messages, under the last one flagged, about the worst of them.
+  Map<String, TipKind> _tips() {
+    final tips = <String, TipKind>{};
+    String? at;
+    var worst = TipKind.number;
+    void close() {
+      if (at case final id?) tips[id] = worst;
+      at = null;
+      worst = TipKind.number;
+    }
+
+    for (final message in messages) {
+      if (message.senderId == me) {
+        close();
+      } else if (message.tip != null) {
+        at = message.id;
+        final kind = TipKind.of(message.body);
+        if (kind.index < worst.index) worst = kind;
+      }
+    }
+    close();
+    return tips;
+  }
 
   static DateTime _dayOf(DateTime instant) {
     final ist = toIst(instant);
@@ -123,6 +152,7 @@ class MessageList extends StatelessWidget {
     final type = context.type;
     final side = context.screenPadding;
     final entries = _entries();
+    final tips = _tips();
     final quiet = type.small.copyWith(color: colors.ink2);
 
     Widget centred(String text) => Padding(
@@ -155,7 +185,17 @@ class MessageList extends StatelessWidget {
                   ExcludeSemantics(
                     child: Text(formatTime(message.createdAt), style: quiet),
                   ),
-                if (message.tip != null) _Tip(l10n.chatTipMoney),
+                if (tips[message.id] case final kind?)
+                  _Tip(
+                    switch (kind) {
+                      TipKind.money => l10n.chatTipMoney,
+                      TipKind.link => l10n.chatTipLink,
+                      TipKind.elsewhere => l10n.chatTipElsewhere,
+                      TipKind.number => l10n.chatTipNumber,
+                    },
+                    reportLabel: l10n.chatTipReport,
+                    onReport: onReport,
+                  ),
               ],
             ),
             _Sending(:final item) => _Bubble(
@@ -307,9 +347,11 @@ class _Bubble extends StatelessWidget {
 
 /// Safety words under a flagged message; only its recipient gets them.
 class _Tip extends StatelessWidget {
-  const new(this.text);
+  const new(this.text, {required this.reportLabel, required this.onReport});
 
   final String text;
+  final String reportLabel;
+  final VoidCallback onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -323,9 +365,20 @@ class _Tip extends StatelessWidget {
           MilaIcon(MilaIcons.alert, size: 18, color: colors.danger),
           const SizedBox(width: 8),
           Flexible(
-            child: Text(
-              text,
-              style: context.type.small.copyWith(color: colors.ink),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  text,
+                  style: context.type.small.copyWith(color: colors.ink),
+                ),
+                MilaButton(
+                  label: reportLabel,
+                  variant: MilaButtonVariant.text,
+                  expand: false,
+                  onPressed: onReport,
+                ),
+              ],
             ),
           ),
         ],

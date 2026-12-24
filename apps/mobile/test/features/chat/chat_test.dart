@@ -216,6 +216,51 @@ void main() {
     expect(find.textContaining('Never send money or codes'), findsOneWidget);
   });
 
+  testWidgets('warns once for a run of flagged messages, about the worst', (
+    tester,
+  ) async {
+    Message flagged(String id, String body, int minute) => theirs(
+      id,
+      body,
+      '2026-12-23T08:$minute:00+00:00',
+      tip: 'never_send_money',
+    );
+    final t = app(
+      stored: [
+        flagged('a', 'My number is 98200 00101', 10),
+        mine('b', 'Thanks', '2026-12-23T08:11:00+00:00'),
+        flagged('c', 'The menu: www.cafe.in/menu', 12),
+        mine('d', 'Looks good', '2026-12-23T08:13:00+00:00'),
+        flagged('e', 'Call 98200 00101', 14),
+        flagged('f', 'Or gpay me 500 rupees', 15),
+        flagged('g', 'At www.pay-here.in', 16),
+      ],
+    );
+    await open(tester, t, on: Devices.tabletPortrait);
+    // One each: the number, the link, and money for the last three together.
+    final number = find.textContaining('Sharing numbers is up to you');
+    final link = find.textContaining('Take care with links');
+    final money = find.textContaining('Never send money or codes to someone');
+    for (final one in [number, link, money]) {
+      expect(one, findsOneWidget);
+    }
+    expect(find.text('Report'), findsNWidgets(3));
+
+    await tester.tap(find.text('Report').last);
+    await tester.pumpAndSettle();
+    expect(t.router.state.uri.path, '/report');
+  });
+
+  test('reads what a flagged message was about', () {
+    expect(TipKind.of('call me on 98200-00101'), TipKind.number);
+    expect(TipKind.of('see bit.ly/abc'), TipKind.link);
+    expect(TipKind.of('add me on WhatsApp'), TipKind.elsewhere);
+    expect(TipKind.of('asha@example.com'), TipKind.elsewhere);
+    expect(TipKind.of('asha@okaxis'), TipKind.money);
+    expect(TipKind.of('send ₹500 to 9820000101'), TipKind.money);
+    expect(TipKind.of('nine eight two, call'), TipKind.money);
+  });
+
   testWidgets('catches up when the live channel comes back', (tester) async {
     final t = app();
     await open(tester, t);
