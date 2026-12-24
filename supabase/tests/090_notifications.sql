@@ -43,8 +43,9 @@ select is(
 select is(
   (select string_agg(kind, ',' order by kind) from public.notification_templates
    where channel = 'push' and critical),
-  'account_erase_notice,checkin_followup,date_cancelled,date_changed,profile_approved,'
-    || 'verification_failed,verified,waitlist_admitted', 'the critical kinds');
+  'account_erase_notice,account_restored,account_suspended,checkin_followup,date_cancelled,'
+    || 'date_changed,profile_approved,verification_failed,verified,waitlist_admitted',
+  'the critical kinds');
 select is(
   (select coalesce(string_agg(t.kind, ', '), 'none') from public.notification_templates t
    where t.channel = 'push' and (t.critical or t.kind = 'checkin_due')
