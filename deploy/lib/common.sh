@@ -132,7 +132,7 @@ compose() {
 # notification_templates); the id of each is the setting SMS_TEMPLATE_<KIND>.
 # shellcheck disable=SC2034  # read by setup.sh and database.sh
 SMS_KINDS="account_erase_notice checkin_due checkin_followup date_cancelled date_changed
-  profile_approved verification_failed verified waitlist_admitted"
+  event_cancelled profile_approved verification_failed verified waitlist_admitted"
 
 compose_up() {
   local attempt

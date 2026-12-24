@@ -533,7 +533,7 @@ try {
   await page.getByRole("button", { name: "Cancel the event" }).click();
   await page.waitForURL(/done=cancelled/);
   check("the host cancels, and is told what happened",
-    (await says(page, "Guests have been told")) &&
+    (await says(page, "Guests are being sent a notification")) &&
       psql(`select (cancelled_at is not null)::text from public.events where id = '${eventId}'`) === "true");
   await page.goto(`${web}/partner/events/${eventId}/door`);
   check("a cancelled event has no check-in", await says(page, "Check-in works once an event is approved"));

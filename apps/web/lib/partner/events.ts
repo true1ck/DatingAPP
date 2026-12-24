@@ -411,7 +411,8 @@ export function partnerEventError(code: unknown): string | null {
 const notices: Record<string, string> = {
   draft: "Saved as a draft. Members can't see it until you send it and we approve it.",
   submitted: "Sent for approval. We look at it before members see it.",
-  cancelled: "Event cancelled. Guests have been told and its codes have stopped working.",
+  cancelled:
+    "Event cancelled and its invite links stopped. Guests are being sent a notification, or a text if that can't reach them.",
   applied: "Saved. Nothing is waiting for approval: members see the event as shown here.",
   change_saved: "Change saved but not sent. Members see the event as it was.",
   change_sent: "Change sent for approval. Members see the event as it was until we approve it.",

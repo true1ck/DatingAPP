@@ -376,7 +376,8 @@ The list (`get_notifications`) is the other copy of every push, and the only cop
 | `checkin_due`, `checkin_followup` | `/dates/{dateId}/today` | never |
 | `feedback_due` | `/dates/{dateId}/feedback` | reminders |
 | `new_message` (collapsed per chat; not in the list) | `/dates/{dateId}/chat` | no |
-| `event_reminder`, `event_spot`, `event_changed`, `event_cancelled`, `picks_open` | `/events/{eventId}`, `/events/{eventId}/picks` | events |
+| `event_reminder`, `event_spot`, `event_changed`, `picks_open` | `/events/{eventId}`, `/events/{eventId}/picks` | events |
+| `event_cancelled` (by SMS when push can't arrive) | `/events/{eventId}` | no |
 | `paused_for_inactivity` | `/you` | no |
 | `report_update`, `staff_message`, `account_erase_notice` | `/you/updates` | no |
 | `export_ready` | `/you/privacy` | no |

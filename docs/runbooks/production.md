@@ -155,8 +155,8 @@ sudo mila config set FCM_SERVICE_ACCOUNT     # asks for the path of the .json fi
 
 **Other text messages.** Besides the sign-in code and the on-call alert, each of these needs its
 own template approved on the DLT platform: `account_erase_notice`, `checkin_due`,
-`checkin_followup`, `date_cancelled`, `date_changed`, `profile_approved`, `verification_failed`,
-`verified`, `waitlist_admitted`. Until a template's id is set that text is not sent, and
+`checkin_followup`, `date_cancelled`, `date_changed`, `event_cancelled`, `profile_approved`,
+`verification_failed`, `verified`, `waitlist_admitted`. Until a template's id is set that text is not sent, and
 `mila doctor` names it. Read the wording to register, then enter each id (setup also asks):
 
 ```sh
