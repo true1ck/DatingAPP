@@ -179,6 +179,8 @@ const actions: Record<string, string> = {
   member_deletion_ordered: "Account deletion ordered",
   member_erasure_ordered: "Erasure ordered",
   profile_sent_to_safety: "Profile sent to the safety team",
+  identity_viewed: "Identity details opened",
+  identity_corrected: "Identity record corrected",
 };
 
 export function auditWords(action: string, meta?: AuditEntry["meta"]): string {
@@ -211,6 +213,16 @@ const messages: ErrorTable = {
   not_found: "That isn't there any more. Reload the page.",
   request_pending: "A copy is already being made. It will appear under data requests.",
   already_ordered: "Their data is already due to be erased.",
+  dob_required: "Enter the date of birth on the ID.",
+  name_required: "Enter the name on the ID.",
+  name_digits: "A name has no numbers in it.",
+  invalid_gender: "Choose what the ID says.",
+  underage_dob: "That date makes them under 21. Send the profile to safety as under age instead.",
+  no_change: "That is what the record already says.",
+  id_number: "Leave ID numbers out of the reason.",
+  invalid_phone: "Enter an Indian mobile number.",
+  not_blocked: "That number has no under-age block.",
+  still_removing: "That account is still being removed. Try again in a few minutes.",
 };
 
 export function memberError(code: unknown): string | null {
@@ -227,6 +239,8 @@ const notices: Record<string, string> = {
   deletion: "Deletion ordered. They are signed out now and erased after the waiting period.",
   lifted: "Lifted. They are told.",
   messaged: "Message sent.",
+  identity_corrected: "Identity record corrected.",
+  unblocked: "The block is lifted. They can sign up with that number again.",
   date_cancelled: "Date cancelled. Both people are told and refunded.",
   refunded: "Refund queued. It goes to the payment provider within a minute.",
 };
@@ -234,6 +248,16 @@ const notices: Record<string, string> = {
 export function memberNotice(code: unknown): string | null {
   return typeof code === "string" && Object.hasOwn(notices, code) ? notices[code]! : null;
 }
+
+/** What an identity check recorded (`admin_identity`). */
+export type IdentityRecord = {
+  dob: string | null;
+  legal_name: string | null;
+  doc_kind: string | null;
+  doc_gender: "woman" | "man" | null;
+  doc_last4: string | null;
+  checked_at: string | null;
+};
 
 /** A banned or suspended member, with what they wrote since (`admin_restricted_members`). */
 export type RestrictedMember = {

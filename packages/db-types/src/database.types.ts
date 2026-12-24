@@ -2453,6 +2453,12 @@ isOneToOne: false
 "admin_home":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"admin_identity":
+{ Args: { "user_id": string }; Returns: Json
+                           },
+"admin_identity_correct":
+{ Args: { "dob": string,"doc_gender": string,"legal_name": string,"reason": string,"user_id": string }; Returns: undefined
+                           },
 "admin_incident":
 { Args: { "checkin_id": string }; Returns: Json
                            },
@@ -3753,6 +3759,9 @@ isOneToOne: false
                            },
 "travel_minutes":
 { Args: { "p_from": string,"p_to": string }; Returns: number
+                           },
+"unblock_underage":
+{ Args: { "p_by": string,"p_phone": string,"p_phone_hash": string,"p_reason": string }; Returns: undefined
                            },
 "unblock_user":
 { Args: { "blocked_id": string }; Returns: undefined

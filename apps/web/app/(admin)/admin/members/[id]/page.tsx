@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/badge";
-import { textLink } from "@/components/button";
+import { input, textLink } from "@/components/button";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
@@ -22,6 +22,7 @@ import {
   noShowWords,
   shownState,
   stateWords,
+  type IdentityRecord,
   type MemberDetail,
   type MemberReport,
 } from "@/lib/admin/members";
@@ -52,6 +53,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { eraseMember } from "../../data-requests/actions";
 import {
+  correctIdentity,
   banMember,
   deleteMember,
   liftPenalty,
@@ -131,11 +133,85 @@ function Reports({
   );
 }
 
+const fieldLabel = "mb-1 block text-xs font-medium text-ink2";
+
+async function Identity({ userId }: { userId: string }) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_identity", { user_id: userId });
+  if (error) return <ErrorNotice>{memberError(rpcCode(error))}</ErrorNotice>;
+  const record = data as unknown as IdentityRecord | null;
+  if (!record) return <p className="text-sm text-ink2">No passed identity check.</p>;
+  return (
+    <div className="max-w-xl space-y-3">
+      <p className="text-sm break-words">
+        Born {record.dob ? formatDate(record.dob) : "not recorded"} {record.dob?.slice(0, 4)} ·{" "}
+        {record.legal_name ?? "no name recorded"} ·{" "}
+        {record.doc_gender ? words(record.doc_gender) : "no gender on the ID"}
+        {record.doc_last4 ? ` · ID ending ${record.doc_last4}` : ""}
+      </p>
+      <ReasonForm
+        id="identity-note"
+        summary="Correct a mistake"
+        effect="For a typo made on the call, not a new document. It can't make someone under age. The change is logged."
+        label="What was wrong"
+        confirm="Save the correction"
+        fields={{ user_id: userId }}
+        action={correctIdentity}
+      >
+        <div>
+          <label htmlFor="identity-dob" className={fieldLabel}>
+            Date of birth on the ID
+          </label>
+          <input
+            id="identity-dob"
+            name="dob"
+            type="date"
+            required
+            defaultValue={record.dob ?? ""}
+            className={input}
+          />
+        </div>
+        <div>
+          <label htmlFor="identity-name" className={fieldLabel}>
+            Name on the ID
+          </label>
+          <input
+            id="identity-name"
+            name="legal_name"
+            required
+            minLength={2}
+            maxLength={100}
+            pattern="[^0-9]*"
+            title="A name, without numbers"
+            defaultValue={record.legal_name ?? ""}
+            className={input}
+          />
+        </div>
+        <div>
+          <label htmlFor="identity-gender" className={fieldLabel}>
+            Gender on the ID
+          </label>
+          <select
+            id="identity-gender"
+            name="doc_gender"
+            defaultValue={record.doc_gender ?? ""}
+            className={input}
+          >
+            <option value="">Neither, or not shown</option>
+            <option value="woman">Woman</option>
+            <option value="man">Man</option>
+          </select>
+        </div>
+      </ReasonForm>
+    </div>
+  );
+}
+
 export default async function MemberPage({ params, searchParams }: PageProps<"/admin/members/[id]">) {
   const viewer = await requireStaff(memberLookupRoles);
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const { done } = await searchParams;
+  const { done, identity } = await searchParams;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_member", { user_id: id });
   if (error) {
@@ -289,6 +365,21 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
           ]}
         />
       </Section>
+
+      {safety && !gone && !banned && verification?.status === "passed" ? (
+        <Section id="identity" title="Identity on record">
+          {identity === "1" ? (
+            <Identity userId={profile.id} />
+          ) : (
+            // Asked for, not shown with the page: every look is logged.
+            <p className="text-sm">
+              <Link href={`/admin/members/${profile.id}?identity=1#identity`} className={textLink}>
+                Show what the check recorded, or correct a mistake in it
+              </Link>
+            </p>
+          )}
+        </Section>
+      ) : null}
 
       <Section id="do" title="What you can do">
         {gone ? (

@@ -15,7 +15,7 @@ export async function functionCode(error: unknown): Promise<string> {
     const body = await (error.context as Response).json().catch(() => null);
     if (typeof body?.error?.code === "string") return body.error.code;
   }
-  console.error("admin-invite-user failed", {
+  console.error("function call failed", {
     message: error instanceof Error ? error.message : "",
   });
   return "server";

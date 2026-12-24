@@ -379,6 +379,35 @@ release.
 A service that becomes unhealthy is restarted automatically, three times an hour at most; then
 you get an alert. The proxy keeps an access log for 14 days, without query strings or headers.
 
+### A member has a new phone number
+
+There is no screen for this on purpose. Sign-in is the number, so whoever can change it can take
+the account; it stays a step for the person who runs the server.
+
+1. On a video call, check it is them: their face against their photos, and the name and date of
+   birth on their ID against "Identity on record" on their member page.
+2. Ring the old number first. If someone else answers and says it is theirs, stop.
+3. Change it, sign them out everywhere and drop their old phones, in one transaction (`db` as in
+   section 5; numbers without `+` for `auth.users`):
+
+   ```sh
+   db "begin;
+       set local mila.allow_phone_change = 'on';
+       update auth.users set phone = '91XXXXXXXXXX' where phone = '91YYYYYYYYYY';
+       delete from auth.sessions where user_id = (select id from auth.users where phone = '91XXXXXXXXXX');
+       delete from public.devices where user_id = (select id from auth.users where phone = '91XXXXXXXXXX');
+       insert into public.audit_log (actor_kind, action, target_type, target_id)
+         select 'system', 'phone_changed', 'profile', id::text from auth.users where phone = '91XXXXXXXXXX';
+       commit;"
+   ```
+
+   The member's record of the number follows by itself. A number that already has an account is
+   refused.
+4. Tell them on both numbers that it is done.
+
+A member who was refused as under 21 by mistake doesn't need this: an owner lifts the block on
+`/admin/safety/bans`.
+
 ## 10. When something is wrong
 
 | Symptom | Look at |

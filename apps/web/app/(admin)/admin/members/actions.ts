@@ -7,12 +7,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/action-form";
+import { functionCode } from "@/lib/admin/invite";
 import { memberError, paiseFrom, type MemberHit } from "@/lib/admin/members";
 import { paymentsPath, paymentView } from "@/lib/admin/payments";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
-import { memberLookupRoles, moneyRoles, privacyRoles, safetyRoles } from "@/lib/roles";
+import { memberLookupRoles, moneyRoles, ownerOnly, privacyRoles, safetyRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 
 export type SearchState = { error?: string; results?: MemberHit[] };
@@ -178,4 +179,30 @@ export async function refundPayment(_: FormState, data: FormData): Promise<FormS
   });
   if (error) return failed(error);
   done(data, "refunded");
+}
+
+/** A typo on the identity call: date of birth, name or gender as the ID has them. */
+export async function correctIdentity(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(safetyRoles);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_identity_correct", {
+    user_id: field(data, "user_id"),
+    dob: field(data, "dob"),
+    legal_name: field(data, "legal_name"),
+    doc_gender: field(data, "doc_gender"),
+    reason: field(data, "note"),
+  });
+  if (error) return failed(error);
+  done(data, "identity_corrected");
+}
+
+/** Someone refused as under age by mistake: their number may sign up again. */
+export async function unblockUnderage(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(ownerOnly);
+  const supabase = await createClient();
+  const { error } = await supabase.functions.invoke("admin-unblock-phone", {
+    body: { phone: field(data, "phone"), reason: field(data, "note") },
+  });
+  if (error) return { error: memberError(await functionCode(error)) ?? "That didn't work. Try again." };
+  done(data, "unblocked");
 }

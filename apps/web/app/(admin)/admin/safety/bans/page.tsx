@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/badge";
-import { textLink } from "@/components/button";
+import { input, textLink } from "@/components/button";
 import { MemberSearch } from "@/components/member-search";
 import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
@@ -23,9 +23,46 @@ import { formatDateTime } from "@/lib/format";
 import { hasRole, ownerOnly, safetyRoles } from "@/lib/roles";
 import { getPublicConfig } from "@/lib/rpc/public";
 import { createClient } from "@/lib/supabase/server";
-import { reopenProfile, unbanMember, unsuspendMember } from "../../members/actions";
+import {
+  reopenProfile,
+  unbanMember,
+  unblockUnderage,
+  unsuspendMember,
+} from "../../members/actions";
 
 export const metadata: Metadata = { title: "Bans and appeals" };
+
+/** A refusal as under age is a block on the number: the account is already gone. */
+function Unblock() {
+  return (
+    <div className="max-w-xl">
+      <ReasonForm
+        id="unblock-reason"
+        summary="Someone was refused as under 21 by mistake"
+        effect="Lifts the 90-day block on their number so they can sign up again. Check their age first: see their ID on a call. The change is logged."
+        label="How you know it was a mistake"
+        confirm="Lift the block"
+        fields={{ back: "bans" }}
+        action={unblockUnderage}
+      >
+        <div>
+          <label htmlFor="unblock-phone" className="mb-1 block text-xs font-medium text-ink2">
+            Their mobile number
+          </label>
+          <input
+            id="unblock-phone"
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="off"
+            required
+            className={input}
+          />
+        </div>
+      </ReasonForm>
+    </div>
+  );
+}
 
 const heading = "border-b border-ink pb-1 font-serif text-[28px] leading-tight";
 
@@ -256,6 +293,8 @@ export default async function BansPage({ searchParams }: PageProps<"/admin/safet
       </section>
 
       <MemberSearch label="Find the person appealing" />
+
+      {hasRole(viewer.roles, ownerOnly) ? <Unblock /> : null}
 
       {hasRole(viewer.roles, ownerOnly) ? (
         <section aria-labelledby="recent" className="space-y-3">
