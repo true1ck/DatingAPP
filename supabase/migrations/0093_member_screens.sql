@@ -1,6 +1,7 @@
 -- Smaller things members' own screens need.
 
 -- Appeals are told apart from everything else in the support queue.
+-- contact_support is otherwise as in 0080: the acknowledgement is not texted.
 alter table public.support_requests drop constraint support_requests_topic_check;
 alter table public.support_requests add constraint support_requests_topic_check
   check (topic in ('help', 'payment', 'safety', 'grievance', 'privacy', 'appeal'));
@@ -61,8 +62,8 @@ begin
     || case when v_email is null then '.' else ' or by email.' end;
   -- At once: they are holding the phone.
   perform public.enqueue_notification(v_uid, 'staff_message',
-    jsonb_build_object('text', v_text, 'reference', v_reference, 'dedupe', v_id::text),
-    'push', now(), true);
+    jsonb_build_object('text', v_text, 'reference', v_reference, 'dedupe', v_id::text,
+      'no_text', true), 'push', now(), true);
   if v_email is not null then
     perform public.enqueue_notification(v_uid, 'staff_message',
       jsonb_build_object('text', v_text, 'dedupe', 'email:' || v_id), 'email');

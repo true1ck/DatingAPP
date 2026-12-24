@@ -327,7 +327,8 @@ begin
   return jsonb_build_object('status', 'mutual', 'date_id', v_date);
 end $$;
 
--- The member's copy also says what others are shown meanwhile.
+-- The member's copy also says what others are shown meanwhile. It is otherwise
+-- as in 0081, where closing an account counts as having cancelled its dates.
 create or replace function public.export_data(p_user_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -451,7 +452,8 @@ begin
       select jsonb_agg(jsonb_build_object(
                'introduced_on', (i.sent_at at time zone 'Asia/Kolkata')::date,
                'at', s.starts_at, 'venue', w.name, 'status', d.status,
-               'you_cancelled', coalesce(d.cancelled_by = p_user_id, false),
+               'you_cancelled', coalesce(d.cancelled_by = p_user_id, false)
+                 or coalesce(d.account_closed_by = p_user_id, false),
                'check_ins', (
                  select coalesce(jsonb_agg(jsonb_build_object('due_at', c.due_at,
                           'answered_at', c.answered_at, 'answer', c.answer)
