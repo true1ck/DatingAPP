@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { inviteFix } from "./invite.ts";
 import { acknowledgedWords, canAcknowledge, missingSettings } from "./overview.ts";
 
 test("only owners and safety staff are offered an urgent alert to acknowledge", () => {
@@ -28,4 +29,9 @@ test("launch settings that are still empty are named", () => {
     missing.map((m) => m.key),
     ["site_url", "grievance_officer"],
   );
+});
+
+test("an invitation stopped by an unset address says where to set it", () => {
+  assert.equal(inviteFix("site_url_missing")?.href, "/admin/config/site_url");
+  assert.equal(inviteFix("already_member"), undefined);
 });

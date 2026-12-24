@@ -12,6 +12,7 @@ import {
   configError,
   configNotice,
   flagName,
+  groupSettings,
   hostManaged,
   hostNote,
   settingName,
@@ -22,6 +23,7 @@ import {
   type Flag,
 } from "@/lib/admin/config";
 import { hostFacts } from "@/lib/admin/host";
+import { missingSettings } from "@/lib/admin/overview";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
@@ -173,7 +175,8 @@ function CityRow({ city }: { city: City }) {
 
 export default async function ConfigPage({ searchParams }: PageProps<"/admin/config">) {
   await requireStaff(ownerOnly);
-  const { done } = await searchParams;
+  const { done, q } = await searchParams;
+  const query = typeof q === "string" ? q : "";
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("admin_config");
   if (error) return <ErrorNotice>{configError(rpcCode(error))}</ErrorNotice>;
@@ -181,6 +184,8 @@ export default async function ConfigPage({ searchParams }: PageProps<"/admin/con
   const notice = configNotice(done);
   const flagKeys = [...new Set(flags.map((f) => f.key))];
   const host = hostFacts();
+  const missing = new Set(missingSettings(config).map((s) => s.key));
+  const grouped = groupSettings(config, query);
 
   return (
     <div className="space-y-8">
@@ -209,27 +214,52 @@ export default async function ConfigPage({ searchParams }: PageProps<"/admin/con
         </ul>
       </section>
 
-      <section aria-labelledby="values" className="space-y-3">
+      <section aria-labelledby="values" className="space-y-4">
         <h2 id="values" className={heading}>
           Values
         </h2>
-        <table className="table text-sm">
-          <thead>
-            <tr>
-              <th scope="col">Setting</th>
-              <th scope="col">Saved now</th>
-              <th scope="col">Change</th>
-            </tr>
-          </thead>
-          <tbody>
-            {config.map((setting) => {
+        <form action="/admin/config" role="search" className="flex max-w-xl items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <label htmlFor="q" className={labelText}>
+              Find a setting
+            </label>
+            <input key={query} id="q" name="q" type="search" defaultValue={query} className={input} />
+          </div>
+          <button type="submit" className={button.quiet}>
+            Find
+          </button>
+        </form>
+        {grouped.length === 0 ? (
+          <p className="text-sm">
+            No setting matches.{" "}
+            <Link href="/admin/config" className={textLink}>
+              Show all
+            </Link>
+          </p>
+        ) : null}
+        {grouped.map((group) => (
+          <div key={group.title} className="space-y-2">
+            <h3 className="font-serif text-[22px] leading-tight">{group.title}</h3>
+            <table className="table text-sm">
+              <thead>
+                <tr>
+                  <th scope="col">Setting</th>
+                  <th scope="col">Saved now</th>
+                  <th scope="col">Change</th>
+                </tr>
+              </thead>
+              <tbody>
+            {group.settings.map((setting) => {
               const managed = hostManaged(setting.key, host);
               const note = managed ? `Managed on the host. ${managed}` : hostNote(setting.key, host);
               return (
                 <tr key={setting.key}>
                   <td data-label="Setting" className="max-w-sm">
                     <span>
-                      <span className="block font-medium">{settingName(setting.key)}</span>
+                      <span className="block font-medium">
+                        {settingName(setting.key)}{" "}
+                        {missing.has(setting.key) ? <Badge tone="urgent">Not set</Badge> : null}
+                      </span>
                       <span className="block text-xs text-ink2">{setting.description}</span>
                       {note ? <span className="mt-1 block text-xs break-words">{note}</span> : null}
                     </span>
@@ -255,8 +285,10 @@ export default async function ConfigPage({ searchParams }: PageProps<"/admin/con
                 </tr>
               );
             })}
-          </tbody>
-        </table>
+              </tbody>
+            </table>
+          </div>
+        ))}
       </section>
 
       <section aria-labelledby="history" className="space-y-3">
