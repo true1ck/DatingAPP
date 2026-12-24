@@ -192,6 +192,21 @@ export async function picture(page, hue, { width = 1080, height = 1350 } = {}) {
 }
 
 /**
+ * No journey presses faster than a person: the app takes a second press on the
+ * same spot, just after a screen has changed, for a double tap and drops it.
+ */
+function paceClicks(page) {
+  const locators = Object.getPrototypeOf(page.locator("body"));
+  if (locators.paced) return;
+  const click = locators.click;
+  locators.click = async function pacedClick(options) {
+    await this.page().waitForTimeout(750);
+    return click.call(this, options);
+  };
+  locators.paced = true;
+}
+
+/**
  * The app in a fresh browser, signed in as [member]. The session is written the
  * way the app's secure storage keeps it in a browser (AES-GCM, the key beside
  * it), because the sign-in screens are not what these checks are about.
@@ -204,6 +219,7 @@ export async function openApp(browser, app, member, path = "/", options = {}) {
     ...options,
   });
   const page = await context.newPage();
+  paceClicks(page);
   page.problems = [];
   page.on("pageerror", (error) => page.problems.push(String(error)));
   page.on("response", (response) => {
