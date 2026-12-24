@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   adminMenu,
   hasRole,
+  noAccess,
   privacyRoles,
   reviewerRoles,
   staffDetour,
@@ -31,11 +32,18 @@ test("an owner sees everything, safety first", () => {
     "/admin/data-requests",
     "/admin/config",
     "/admin/staff",
+    "/admin/mfa",
   ]);
 });
 
 test("other staff see only what they may open", () => {
-  assert.deepEqual(menu("reviewer"), ["/admin", ...review, "/admin/events", "/admin/numbers"]);
+  assert.deepEqual(menu("reviewer"), [
+    "/admin",
+    ...review,
+    "/admin/events",
+    "/admin/numbers",
+    "/admin/mfa",
+  ]);
   assert.deepEqual(menu("safety"), [
     "/admin",
     "/admin/safety",
@@ -44,6 +52,7 @@ test("other staff see only what they may open", () => {
     "/admin/members",
     "/admin/events",
     "/admin/numbers",
+    "/admin/mfa",
   ]);
   assert.deepEqual(menu("support"), [
     "/admin",
@@ -53,8 +62,9 @@ test("other staff see only what they may open", () => {
     "/admin/payments",
     "/admin/numbers",
     "/admin/data-requests",
+    "/admin/mfa",
   ]);
-  assert.deepEqual(menu("analyst"), ["/admin", "/admin/numbers"]);
+  assert.deepEqual(menu("analyst"), ["/admin", "/admin/numbers", "/admin/mfa"]);
 });
 
 test("two roles add up, and no role opens nothing", () => {
@@ -79,4 +89,16 @@ test("safety staff work the support inbox, but not requests about data", () => {
   assert.equal(hasRole(["safety"], supportRoles), true);
   assert.equal(hasRole(["safety"], privacyRoles), false);
   assert.equal(hasRole(["support"], privacyRoles), true);
+});
+
+test("someone turned away is told what their account is for", () => {
+  assert.deepEqual(noAccess({ roles: [], partner: true }), {
+    say: "This part is for Mila staff.",
+    home: { href: "/partner", label: "Go to your partner pages" },
+  });
+  assert.deepEqual(noAccess({ roles: ["support"], partner: false }), {
+    say: "This part is for partners.",
+    home: { href: "/admin", label: "Go to the admin tool" },
+  });
+  assert.equal(noAccess({ roles: [], partner: false }).home, null);
 });

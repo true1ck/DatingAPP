@@ -321,7 +321,7 @@ async function owner() {
     "with every section",
     menu.join() ===
       "Overview,Safety,Identity checks,Support,Members,Waiting list,Payments,Match review,Profile review," +
-        "Edits and flags,Events,Venues,Partners,Numbers,Data requests,Settings,Staff",
+        "Edits and flags,Events,Venues,Partners,Numbers,Data requests,Settings,Staff,Two-step sign-in",
     menu,
   );
   const cookies = await context.cookies();
@@ -434,7 +434,7 @@ async function support() {
   const menu = await menuLinks(page);
   check(
     "support staff see the inbox, members, payments, numbers and data requests",
-    menu.join() === "Overview,Support,Members,Waiting list,Payments,Numbers,Data requests",
+    menu.join() === "Overview,Support,Members,Waiting list,Payments,Numbers,Data requests,Two-step sign-in",
     menu,
   );
   await look(page, "admin-overview-support");
@@ -451,6 +451,8 @@ async function support() {
       (await menuLinks(page)).length > 0, page.url());
   await page.goto(`${web}/partner`);
   check("and have no partner area", new URL(page.url()).pathname === "/no-access", page.url());
+  check("told it is for partners, with the way back",
+    (await page.getByRole("link", { name: "Go to the admin tool" }).count()) === 1, page.url());
   await context.close();
 }
 
@@ -464,6 +466,8 @@ async function partner() {
     const at = new URL(page.url()).pathname;
     check(`a partner can't open ${path}`, at === "/no-access", at);
   }
+  check("told it is for staff, with the way back",
+    (await page.getByRole("link", { name: "Go to your partner pages" }).count()) === 1, page.url());
   check("partner pages: nothing blocked by the script policy", blocked.length === 0, blocked);
   await context.close();
 }
