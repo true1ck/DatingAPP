@@ -345,17 +345,41 @@ try {
   await page.goto(`${web}/partner/codes`);
   const make = async () => {
     await page.getByLabel("Your own word (optional)").fill("e2e run 1");
+    await page.getByLabel("A name only you see (optional)").fill("Flyer at the counter");
     await page.getByLabel("Most people who can use it (optional)").fill("5");
     await page.getByRole("button", { name: "Make code" }).click();
   };
   await make();
-  await page.waitForURL(/done=code/);
-  check("a code with their own word is listed",
-    await visible(page.getByRole("row").filter({ hasText: "E2ERUN1" }).filter({ hasText: "0 of 5" })));
+  const row = page.getByRole("row").filter({ hasText: "E2ERUN1" });
+  check("a code with their own word and name is listed",
+    (await says(page, "Invite link made: E2ERUN1.")) &&
+      (await visible(row.filter({ hasText: "0 of 5" }).filter({ hasText: "Flyer at the counter" }))));
   await make();
-  check("the same word twice is refused", await says(page, "That code is in use."));
+  check("the same word twice is refused, and nothing says it was made",
+    (await says(page, "That code is in use.")) &&
+      (await page.getByText("Invite link made").count()) === 0);
+  const active = () => psql(`select is_active::text from public.partner_codes where code = 'E2ERUN1'`);
+  await row.locator("summary", { hasText: "Switch off" }).click();
+  await row.getByRole("button", { name: "Switch off E2ERUN1" }).click();
+  check("a code is switched off, and its link goes",
+    (await visible(row.filter({ hasText: "Switched off" }).filter({ hasText: "No link" }))) &&
+      active() === "false", active());
+  await row.getByRole("button", { name: "Switch on E2ERUN1" }).click();
+  check("and switched on again",
+    (await visible(row.filter({ hasText: "Working" }))) && active() === "true", active());
   await page.goto(`${web}/partner/codes`);
   await look(page, "partner-codes");
+  await row.getByRole("link", { name: "Sheet to print for E2ERUN1" }).click();
+  await page.waitForURL(/\/sheet$/);
+  check("the sheet to print has the QR, the code and what Mila is",
+    (await page.getByRole("img", { name: "QR code for E2ERUN1" }).count()) === 1 &&
+      (await says(page, "dating app")) && (await says(page, "Join Mila through")));
+  await page.emulateMedia({ media: "print" });
+  check("and prints without the portal around it",
+    (await page.getByRole("navigation", { name: "Sections" }).filter({ visible: true }).count()) === 0 &&
+      (await page.getByText("Need help?").filter({ visible: true }).count()) === 0);
+  await page.emulateMedia({ media: "screen" });
+  await look(page, "partner-code-sheet");
 
   // ------------------------------------------------------------------- guests
   const people = [

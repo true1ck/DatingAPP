@@ -699,7 +699,7 @@ select pg_temp.refused('rival', $$ select public.partner_code_create('RUNCLUB') 
 select pg_temp.refused('rival', $$ select public.partner_code_create('no') $$,
   'invalid_code', 'too short');
 select pg_temp.refused('rival', format('select public.partner_code_create(null, %L)',
-  pg_temp.t('night')), 'invalid_code', 'not for another host''s event');
+  pg_temp.t('night')), 'invalid_event', 'not for another host''s event');
 select is(jsonb_array_length(pg_temp.call('rival', 'select public.partner_codes_list()')), 0,
   'nor their codes');
 
