@@ -1,7 +1,22 @@
-/** The support inbox and privacy requests (supabase/migrations/0026_privacy.sql). */
+/** The support inbox and privacy requests (supabase/migrations/0035_support_desk.sql). */
 import { errorText, type ErrorTable } from "../errors.ts";
+import type { Claim } from "./review.ts";
 
-export type SupportReply = { text: string; at: string; by: string | null };
+/** What became of a reply on the way to the person. Null where none was sent. */
+export type Delivery = {
+  push: "seen" | "waiting" | "delivered" | "no_phone" | "not_delivered" | null;
+  email: "waiting" | "delivered" | "not_delivered" | null;
+} | null;
+
+/** A later message in the thread, from us or from the member. */
+export type SupportReply = {
+  from: "mila" | "member";
+  text: string;
+  at: string;
+  by: string | null;
+  by_email: string | null;
+  delivery: Delivery;
+};
 
 export type SupportItem = {
   request_id: string;
@@ -14,6 +29,11 @@ export type SupportItem = {
   /** Null once an answer has been given. */
   respond_by: string | null;
   overdue: boolean;
+  closed_at: string | null;
+  /** Why it was closed without a reply. */
+  close_note: string | null;
+  closed_by: string | null;
+  claim: Claim;
   /** Null when the account has been erased. */
   member: {
     id: string;
@@ -21,6 +41,9 @@ export type SupportItem = {
     state: string;
     phone_e164: string | null;
     email: string | null;
+    suspended: boolean;
+    /** Their profile was refused for good. */
+    refused: boolean;
   } | null;
   replies: SupportReply[];
 };
@@ -98,7 +121,38 @@ export function exportWords(status: string): string {
   return Object.hasOwn(exportStates, status) ? exportStates[status]! : status;
 }
 
+const pushWords: Record<string, string> = {
+  seen: "seen in the app",
+  delivered: "sent to their phone",
+  waiting: "on its way",
+  no_phone: "no phone to notify: they see it when they open the app",
+  not_delivered: "the notification failed",
+};
+
+const emailWords: Record<string, string> = {
+  delivered: "emailed",
+  waiting: "email on its way",
+  not_delivered: "the email failed",
+};
+
+export function deliveryWords(delivery: Delivery): string {
+  return [
+    delivery?.push ? pushWords[delivery.push] : null,
+    delivery?.email ? emailWords[delivery.email] : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** A grievance that hasn't been answered can't be closed without one. */
+export function mayCloseUnanswered(item: Pick<SupportItem, "topic" | "respond_by">): boolean {
+  return item.topic !== "grievance" || item.respond_by === null;
+}
+
 const messages: ErrorTable = {
+  already_claimed: "A colleague is answering this. Take it over only if they aren't.",
+  replied_meanwhile: "Something new arrived while you were writing. Copy your text, reload and read it.",
+  reply_needed: "A grievance has to be answered before it can be closed.",
   too_short: "Write a reply.",
   too_long: "Keep it under 2000 characters.",
   not_found: "That message has already been closed.",
@@ -114,6 +168,8 @@ const notices: Record<string, string> = {
   replied: "Reply sent. The message stays open.",
   closed: "Reply sent and the message closed.",
   erasure: "Erasure ordered. It runs overnight and can't be undone.",
+  closed_only: "Closed without a reply.",
+  claimed: "It's yours for the next half hour. Others can see that you're answering.",
 };
 
 export function supportNotice(code: unknown): string | null {
