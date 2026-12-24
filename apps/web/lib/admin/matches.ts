@@ -261,3 +261,33 @@ export type Unmatched = {
   last_intro_at: string | null;
   joined_at: string;
 };
+
+/** What `admin_match_wants` says about someone being introduced by hand. */
+export type Wants = {
+  interested_in: string[];
+  age_min: number | null;
+  age_max: number | null;
+  /** The age range is one they won't go outside. */
+  age_must: boolean;
+  /** Why they can't be introduced to the person already chosen. */
+  problem: string | null;
+};
+
+const meet: Readonly<Record<string, string>> = {
+  woman: "women",
+  man: "men",
+  nonbinary: "non-binary people",
+};
+
+/** "wants men, 25 to 32". */
+export function wantsWords(wants: Wants | undefined): string {
+  if (!wants) return "";
+  const who = wants.interested_in.map((g) => (Object.hasOwn(meet, g) ? meet[g]! : g));
+  const people = who.length > 0 ? who.join(" and ") : "nobody yet";
+  const { age_min: min, age_max: max } = wants;
+  const ages =
+    min !== null && max !== null
+      ? `, ${min} to ${max}${wants.age_must ? " only" : ""}`
+      : "";
+  return `wants ${people}${ages}`;
+}

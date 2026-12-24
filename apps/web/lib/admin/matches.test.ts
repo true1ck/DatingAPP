@@ -10,6 +10,7 @@ import {
   matchNotice,
   medianScore,
   nameQuery,
+  wantsWords,
   notStarted,
   PAGE_SIZE,
   pageOf,
@@ -130,4 +131,15 @@ test("says why a run didn't start instead of claiming it did", () => {
   assert.equal(notStarted({ run_id: "r", proposed: 2 }), null);
   assert.equal(notStarted(null), null);
   assert.match(matchError("already_run")!, /Extra run/);
+});
+
+test("says who someone wants to meet before a note is written", () => {
+  const wants = { interested_in: ["man"], age_min: 27, age_max: 36, age_must: false, problem: null };
+  assert.equal(wantsWords(wants), "wants men, 27 to 36");
+  assert.equal(
+    wantsWords({ ...wants, interested_in: ["woman", "nonbinary"], age_must: true }),
+    "wants women and non-binary people, 27 to 36 only",
+  );
+  assert.equal(wantsWords({ ...wants, age_min: null }), "wants men");
+  assert.equal(wantsWords(undefined), "");
 });

@@ -301,6 +301,13 @@ async function handPick(page) {
   await page.waitForURL(/a=/);
   const second = page.getByRole("region", { name: "Who should meet Anika?" });
   const listed = await second.innerText();
+  check("each with who they want to meet", /wants women/.test(listed), listed);
+  check(
+    "someone who couldn't meet them is not offered",
+    (await second.getByRole("link", { name: /^Chitra/ }).count()) === 0 &&
+      /aren't looking to meet each other/.test(listed),
+    listed,
+  );
   check(
     "the second person is chosen from those not already paired with the first",
     /Dev[^]*score 0\.7/.test(listed) && /Chitra/.test(listed) && !/Bharat/.test(listed),
@@ -329,15 +336,17 @@ async function handPick(page) {
   const intro = psql(`select source || ',' || status from public.introductions where a_id = '${a}' and b_id = '${b}'`);
   check("the introduction is made and sent at once", intro === "manual,sent", intro);
 
-  // The database's own rules are shown in its words.
+  // The database's own rules are shown in its words, before anything is written.
   await page.goto(`${web}/admin/matches/introduce?city=pnq&a=${people.Anika}&b=${people.Chitra}`);
-  await page.getByLabel("Note Anika will see").fill("A note.");
-  await page.getByLabel("Note Chitra will see").fill("A note.");
-  await page.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Send introduction" }).click();
-  await alert.waitFor();
-  const why = await alert.innerText();
+  const why = await page.getByRole("main").getByRole("alert").innerText();
   check("a pair that breaks a rule says which", /aren't looking to meet each other/.test(why), why);
+  check(
+    "and offers no notes to write",
+    (await page.getByRole("button", { name: "Send introduction" }).count()) === 0,
+    page.url(),
+  );
+  const compared = await page.getByRole("main").innerText();
+  check("with who each of them wants to meet", /wants men/.test(compared), compared);
   await page.goto(`${web}/admin/matches/introduce?city=pnq`);
   await page.getByLabel("Find any member by first name").fill("Chit");
   await page.getByRole("button", { name: "Find" }).click();

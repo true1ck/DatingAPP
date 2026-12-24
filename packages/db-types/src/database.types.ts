@@ -2447,6 +2447,9 @@ isOneToOne: false
 "admin_flag_set":
 { Args: { "city_code": string,"enabled": boolean,"key": string }; Returns: Json
                            },
+"admin_hand_candidates":
+{ Args: { "user_id": string }; Returns: Json
+                           },
 "admin_home":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -2464,6 +2467,9 @@ isOneToOne: false
                            },
 "admin_match_search":
 { Args: { "city_code": string,"q": string }; Returns: Json
+                           },
+"admin_match_wants":
+{ Args: { "user_ids": (string)[],"with_id"?: string }; Returns: Json
                            },
 "admin_member":
 { Args: { "user_id": string }; Returns: Json
