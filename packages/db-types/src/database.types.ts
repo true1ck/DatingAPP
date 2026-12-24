@@ -2960,6 +2960,9 @@ isOneToOne: false
 "hold_unreviewed_pairs":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"holds_id_number":
+{ Args: { "p_text": string }; Returns: boolean
+                           },
 "hook_before_user_created":
 { Args: { "event": Json }; Returns: Json
                            },
