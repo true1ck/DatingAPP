@@ -12,6 +12,9 @@ final class CropWindow {
   /// Set by the frame each time it is laid out.
   Size _frame = Size.zero;
   double _base = 1;
+
+  /// The picture the frame was placed on.
+  Uint8List? _placed;
   final transform = TransformationController();
 
   /// The part in view, or null before the first frame.
@@ -54,9 +57,6 @@ class CropFrame extends StatefulWidget {
 }
 
 class _CropFrameState extends State<CropFrame> {
-  Size _placedFor = Size.zero;
-  Uint8List? _placedBytes;
-
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -72,19 +72,25 @@ class _CropFrameState extends State<CropFrame> {
         frame.height / image.height,
       );
       final child = image * base;
-      final window = widget.window
-        .._frame = frame
-        .._base = base;
-      if (frame != _placedFor || !identical(widget.bytes, _placedBytes)) {
-        _placedFor = frame;
-        _placedBytes = widget.bytes;
+      final window = widget.window;
+      if (!identical(widget.bytes, window._placed) || window._frame.isEmpty) {
+        window._placed = widget.bytes;
         // Centred, a little high: that is where faces are.
         window.transform.value = Matrix4.translationValues(
           -(child.width - frame.width) / 2,
           -(child.height - frame.height) / 4,
           0,
         );
+      } else if (frame != window._frame) {
+        // Folded or turned: the same part of the picture stays in view.
+        final grown = frame.width / window._frame.width;
+        final shift = window.transform.value.getTranslation();
+        window.transform.value = window.transform.value.clone()
+          ..setTranslationRaw(shift.x * grown, shift.y * grown, 0);
       }
+      window
+        .._frame = frame
+        .._base = base;
       // Never so close that the result would look soft.
       final most = math.max(
         1,

@@ -88,4 +88,37 @@ void main() {
     final crop = window.read(bytes)!;
     expect(crop.top + crop.height, closeTo(1200, 1));
   });
+
+  testWidgets('a fold or a turn keeps what was framed', (tester) async {
+    final bytes = _jpeg(900, 1200);
+    final window = CropWindow();
+    addTearDown(window.dispose);
+    Widget at(double width) => MaterialApp(
+      home: Center(
+        child: SizedBox(
+          width: width,
+          height: width * 5 / 4,
+          child: CropFrame(
+            bytes: bytes,
+            imageSize: const Size(900, 1200),
+            window: window,
+            semanticLabel: 'Picture',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(at(400));
+    await tester.drag(find.byType(InteractiveViewer), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    final framed = window.read(bytes)!;
+
+    for (final width in [240.0, 440.0, 400.0]) {
+      await tester.pumpWidget(at(width));
+      await tester.pumpAndSettle();
+      final crop = window.read(bytes)!;
+      expect(crop.left, closeTo(framed.left, 0.5));
+      expect(crop.top, closeTo(framed.top, 0.5));
+      expect(crop.width, closeTo(framed.width, 0.5));
+    }
+  });
 }
