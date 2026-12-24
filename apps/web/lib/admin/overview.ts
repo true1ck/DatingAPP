@@ -13,7 +13,7 @@ const takers: { kinds: string[]; roles: StaffRole[] }[] = [
   { kinds: ["support_safety"], roles: ["owner", "safety", "support"] },
   {
     kinds: ["match_run_failed", "match_run_missing", "match_run_slow", "drop_run_missing",
-      "drop_not_sent", "drop_unreviewed", "review_late"],
+      "drop_not_sent", "drop_unreviewed", "review_late", "cafe_event_clash"],
     roles: ["owner", "reviewer"],
   },
   {

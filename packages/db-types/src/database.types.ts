@@ -767,14 +767,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "age_max": number | null,"age_min": number | null,"approved_at": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"capacity": number,"city_code": string,"created_at": string,"description": string | null,"ends_at": string,"id": string,"image_path": string | null,"is_test": boolean,"partner_id": string,"pending_change": Json | null,"pending_submitted_at": string | null,"picks_close_at": string,"price_paise": number,"review_note": string | null,"starts_at": string,"submitted_at": string | null,"target_women_share": number | null,"title": string,"venue_id": string | null
+                    "age_max": number | null,"age_min": number | null,"approved_at": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"capacity": number,"city_code": string,"created_at": string,"description": string | null,"ends_at": string,"id": string,"image_path": string | null,"is_test": boolean,"partner_id": string,"pending_change": Json | null,"pending_submitted_at": string | null,"picks_close_at": string,"price_paise": number,"review_note": string | null,"starts_at": string,"submitted_at": string | null,"target_women_share": number | null,"title": string,"venue_id": string | null,"venue_shut_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity": number,"city_code": string,"created_at"?: string,"description"?: string | null,"ends_at": string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id": string,"pending_change"?: Json | null,"pending_submitted_at"?: string | null,"picks_close_at": string,"price_paise"?: number,"review_note"?: string | null,"starts_at": string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title": string,"venue_id"?: string | null
+                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity": number,"city_code": string,"created_at"?: string,"description"?: string | null,"ends_at": string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id": string,"pending_change"?: Json | null,"pending_submitted_at"?: string | null,"picks_close_at": string,"price_paise"?: number,"review_note"?: string | null,"starts_at": string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title": string,"venue_id"?: string | null,"venue_shut_at"?: string | null
                   }
                   Update: {
-                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity"?: number,"city_code"?: string,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id"?: string,"pending_change"?: Json | null,"pending_submitted_at"?: string | null,"picks_close_at"?: string,"price_paise"?: number,"review_note"?: string | null,"starts_at"?: string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title"?: string,"venue_id"?: string | null
+                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity"?: number,"city_code"?: string,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id"?: string,"pending_change"?: Json | null,"pending_submitted_at"?: string | null,"picks_close_at"?: string,"price_paise"?: number,"review_note"?: string | null,"starts_at"?: string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title"?: string,"venue_id"?: string | null,"venue_shut_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -2497,6 +2497,9 @@ isOneToOne: false
 "admin_event_guests":
 { Args: { "event_id": string }; Returns: Json
                            },
+"admin_event_venue_open":
+{ Args: { "event_id": string }; Returns: undefined
+                           },
 "admin_events":
 { Args: { "city_code"?: string }; Returns: Json
                            },
@@ -2911,6 +2914,40 @@ isOneToOne: false
 "close_member":
 { Args: { "p_kind": string,"p_user_id": string }; Returns: number
                            },
+"closed_day_events":
+{ Args: { "p_from": string,"p_partner_id": string,"p_to": string }; Returns: {
+              "age_max": number | null,
+"age_min": number | null,
+"approved_at": string | null,
+"cancel_reason": string | null,
+"cancelled_at": string | null,
+"capacity": number,
+"city_code": string,
+"created_at": string,
+"description": string | null,
+"ends_at": string,
+"id": string,
+"image_path": string | null,
+"is_test": boolean,
+"partner_id": string,
+"pending_change": Json | null,
+"pending_submitted_at": string | null,
+"picks_close_at": string,
+"price_paise": number,
+"review_note": string | null,
+"starts_at": string,
+"submitted_at": string | null,
+"target_women_share": number | null,
+"title": string,
+"venue_id": string | null,
+"venue_shut_at": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "events"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "code_info":
 { Args: { "p_code": string }; Returns: Json
                            },
@@ -3677,7 +3714,8 @@ isOneToOne: false
 "submitted_at": string | null,
 "target_women_share": number | null,
 "title": string,
-"venue_id": string | null
+"venue_id": string | null,
+"venue_shut_at": string | null
             }
                           SetofOptions: {
         from: "*"

@@ -191,6 +191,12 @@ export default async function EventPage({
           <Badge tone={state.tone}>{state.label}</Badge>
           {event.status === "waiting_approval" ? <span>Members can&apos;t see it yet.</span> : null}
         </p>
+        {event.venue_shut ? (
+          <p className="max-w-prose border-y border-t-danger border-b-hairline py-3 text-sm break-words">
+            <span className="font-medium">The café is closed that day.</span> Your event takes no
+            new names for now. Move it to another café or day, or cancel it, and tell us which.
+          </p>
+        ) : null}
         {event.status === "draft" && needsChanges(event) ? (
           <p className="max-w-prose border-y border-t-danger border-b-hairline py-3 text-sm break-words">
             <span className="font-medium">What to change: </span>

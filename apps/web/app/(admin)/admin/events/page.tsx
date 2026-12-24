@@ -9,6 +9,7 @@ import { PageHead } from "@/components/page-head";
 import { CancelEventForm } from "@/components/cancel-event-form";
 import { ReasonForm } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
+import { VenueShut } from "@/components/venue-shut";
 import {
   changedWords,
   endedWords,
@@ -98,6 +99,7 @@ function Waiting({
             : "We have no address to tell them: ring them before you approve."}
         </p>
       ) : null}
+      {event.venue_shut ? <VenueShut eventId={event.event_id} /> : null}
       {event.description ? (
         <p className="max-w-prose text-sm break-words whitespace-pre-line">{event.description}</p>
       ) : (
@@ -168,6 +170,7 @@ function Live({ event, city, owner }: { event: LiveEvent; city: string; owner: b
         · {event.going} of {event.capacity} going
         {event.waitlisted > 0 ? `, ${event.waitlisted} waiting` : ""}
       </p>
+      {event.venue_shut ? <VenueShut eventId={event.event_id} /> : null}
       <p>
         <Link
           href={`/admin/events/${event.event_id}`}

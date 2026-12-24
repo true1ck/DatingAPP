@@ -29,6 +29,7 @@ const notices: Record<string, string> = {
   change_refused: "Change refused. The event stays as members see it, and the host reads your note.",
   cancelled: "Event cancelled. The guests and the host are told.",
   edited: "Saved. Members see the new words now.",
+  names_open: "It takes names again. The host is told.",
 };
 
 export function eventNotice(code: unknown): string | null {
@@ -72,6 +73,7 @@ export type EventSummary = {
   /** Live events only. */
   waitlisted?: number;
   change_waiting?: boolean;
+  venue_shut?: boolean;
   /** Past and cancelled events only. */
   checked_in?: number;
   cancelled_at?: string | null;

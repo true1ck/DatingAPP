@@ -84,6 +84,9 @@ appeals**.
   **Send to the safety team**, and say what you saw. You can't approve until they have decided.
 - An event at a place run by another partner says so on its card. The place is emailed when you
   approve; where there is no address, ring them first.
+- A café that closes a day with another host's event on it raises an alert. The event takes no new
+  names and nobody moves up its waiting list. Ring the host: cancel the event (guests are told),
+  or once the café agrees, press **Take names again** on the event.
 
 ### Members who write or ring
 
@@ -112,7 +115,9 @@ the time and the order. Hold a table for two. **Dates** and your overview list w
 
 - **We can't host this**, under one time; or
 - **Close a day or more** for a holiday or a breakdown. It first shows how many times and booked
-  dates are on those days, and nothing happens until you press **Close these days**.
+  dates are on those days and which events are listed there, and nothing happens until you press
+  **Close these days**. Another host's event is not cancelled by it: it takes no new names, and
+  the host and Mila are told. Your own event is left as it is.
 
 Everyone booked is told, refunded what they paid and offered another time. **You cannot undo it.**
 If you closed the wrong thing, write to us at the address at the foot of the page; do not wait. A
