@@ -21,7 +21,7 @@ export type SupportReply = {
 export type SupportItem = {
   request_id: string;
   reference: string;
-  /** help, payment, safety, grievance or privacy. */
+  /** help, payment, safety, grievance, privacy or appeal. */
   topic: string;
   message: string;
   status: string;
@@ -84,6 +84,7 @@ export const supportViews = [
   { key: "grievance", label: "Grievances", topics: ["grievance"] },
   { key: "safety", label: "Safety", topics: ["safety"] },
   { key: "privacy", label: "Privacy", topics: ["privacy"] },
+  { key: "appeal", label: "Appeals", topics: ["appeal"] },
   { key: "other", label: "Help and payments", topics: ["help", "payment"] },
 ] as const;
 
@@ -108,6 +109,7 @@ const topics: Record<string, string> = {
   safety: "Safety",
   grievance: "Grievance",
   privacy: "Privacy",
+  appeal: "Appeal",
 };
 
 export function topicWords(topic: string): string {

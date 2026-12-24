@@ -6,6 +6,7 @@ import {
   mayCloseUnanswered,
   supportError,
   supportNotice,
+  topicWords,
 } from "./support.ts";
 
 test("says whether a reply reached them", () => {
@@ -30,3 +31,11 @@ test("turns only known codes into words and keeps the server's order", () => {
   const items = [{ topic: "safety" }, { topic: "help" }, { topic: "payment" }];
   assert.deepEqual(inSupportView(items, "other"), items.slice(1));
 });
+
+test("an appeal is named and has its own list", () => {
+  assert.equal(topicWords("appeal"), "Appeal");
+  const items = [{ topic: "appeal" }, { topic: "help" }];
+  assert.deepEqual(inSupportView(items, "appeal"), items.slice(0, 1));
+  assert.deepEqual(inSupportView(items, "other"), items.slice(1));
+});
+
