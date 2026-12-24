@@ -234,7 +234,9 @@ try {
   // The next week, started by the schedule as on a Wednesday night.
   const week = psql(`select week_start from public.match_runs where id = '${first}'`);
   const wednesday = `(date '${week}' - 1 + time '23:00') at time zone 'Asia/Kolkata'`;
-  psql(`update public.match_runs set week_start = week_start - 7 where id = '${first}';
+  // Two weeks back: after the drop time on a drop day, one week back is today,
+  // which this script gives the next run further down.
+  psql(`update public.match_runs set week_start = week_start - 14 where id = '${first}';
         update public.profiles set last_intro_at = now() - interval '7 days'
         where last_intro_at is not null;
         select vault.create_secret('${INTERNAL_API}', 'project_url');

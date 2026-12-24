@@ -101,7 +101,7 @@ export function CloseUnderageForm({
     <ReasonForm
       id="underage-note"
       summary="Close the account as under age"
-      effect={`For someone under ${minAge}. Dates to come are cancelled and both people refunded, they are signed out and texted, their number is refused for 90 days, and the account, with its photos, answers and messages, is erased within minutes. Messages already kept with a report stay. It can't be undone.`}
+      effect={`For someone under ${minAge}. Dates to come are cancelled and both people refunded, they are signed out and texted, their number is refused for 90 days, and the account, with its photos, answers and messages, is erased within minutes, or, while a safety case about them or one of their dates is open, once that is closed. Messages already kept with a report stay. It can't be undone.`}
       label="How you know (only staff see it; no ID numbers)"
       confirm="Close as under age"
       danger
