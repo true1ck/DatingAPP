@@ -417,7 +417,7 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
         MilaRow(
           title: on ? l10n.dateDayShareOnTitle : l10n.dateDayShareTitle,
           subtitle: on
-              ? l10n.dateDayShareOnHint(formatTime(until))
+              ? l10n.dateDayShareOnHint(formatTime(until), formatDay(until))
               : l10n.dateDayShareHint,
           divider: false,
           trailing: on

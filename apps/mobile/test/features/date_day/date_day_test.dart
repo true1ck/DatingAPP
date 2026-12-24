@@ -217,6 +217,11 @@ void main() {
 
     expect(app.sharer.shared.single, contains('https://site.test/s/token'));
     expect(find.text('Sharing is on'), findsOneWidget);
+    // The day too: a link can outlast the night it was made.
+    expect(
+      find.textContaining(RegExp('works until .* on [A-Z][a-z]{2}, ')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Stop sharing'));
     await tester.pumpAndSettle();

@@ -40,10 +40,13 @@
   "dateDayShareHint": "A friend with the link sees the place, the time and your check-in. Not who you're meeting.",
   "dateDayShare": "Share",
   "dateDayShareOnTitle": "Sharing is on",
-  "dateDayShareOnHint": "The link works until {time}. It shows the place, the time and your check-in.",
+  "dateDayShareOnHint": "The link works until {time} on {day}. It shows the place, the time and your check-in.",
   "@dateDayShareOnHint": {
     "placeholders": {
       "time": {
+        "type": "String"
+      },
+      "day": {
         "type": "String"
       }
     }
