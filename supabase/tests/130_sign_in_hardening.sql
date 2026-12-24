@@ -374,7 +374,8 @@ select pg_temp.says('{"decision": "pass"}', 'not_pending', 'and is then closed')
 
 select tests.authenticate(pg_temp.t('m'));
 select is(public.get_verification() ->> 'failure_reason', 'face_mismatch', 'the member learns why');
-select is(public.get_verification() ->> 'step', 'done', 'that check is over');
+select is(public.get_verification() ->> 'step', 'start',
+  'that check is over, and another can be taken');
 select tests.as_postgres();
 
 select set_config('t.v', pg_temp.waiting(pg_temp.t('m'), 'm3')::text, true);

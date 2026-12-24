@@ -238,6 +238,40 @@ void main() {
       expect(_enabled(tester, 'Try again'), isTrue);
     });
 
+    // 'start' is what the server answers; 'done' is what it once did.
+    for (final step in ['start', 'done']) {
+      testWidgets('a failed check is never called a pass (step $step)', (
+        tester,
+      ) async {
+        final app = _app({
+          'status': 'failed',
+          'step': step,
+          'failure_reason': 'face_mismatch',
+          'attempts_left': 2,
+        });
+        await app.pump(tester);
+        expect(find.text("The check didn't pass"), findsOneWidget);
+        expect(find.textContaining("You're verified"), findsNothing);
+        expect(find.text('Continue'), findsNothing);
+        await tapOn(tester, find.text('Try again'));
+        expect(app.location, _selfie);
+      });
+    }
+
+    testWidgets('someone under age is offered no other try', (tester) async {
+      final app = _app(const {
+        'status': 'failed',
+        'step': 'done',
+        'failure_reason': 'underage',
+      });
+      await app.pump(tester);
+      expect(find.text("The check didn't pass"), findsOneWidget);
+      expect(find.textContaining("You're verified"), findsNothing);
+      expect(find.textContaining('more tries'), findsNothing);
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Continue'), findsNothing);
+    });
+
     testWidgets('with no tries left, waits for tomorrow', (tester) async {
       final app = _app(const {'attempts_left': 0});
       await app.pump(tester);

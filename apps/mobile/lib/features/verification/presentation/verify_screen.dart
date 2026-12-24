@@ -238,6 +238,9 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
     final step = state.step;
 
     final window = callWindow(context, state.callWindow);
+    final failure = state.failureReason;
+    final outOfTries =
+        state.attemptsLeft == 0 && step == VerificationStep.start;
     final (title, explanation) = switch (step) {
       VerificationStep.call => (
         l10n.verificationCallTitle,
@@ -253,7 +256,8 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
         l10n.verificationDigilockerTitle,
         l10n.verificationDigilockerBody,
       ),
-      VerificationStep.done => (
+      // Only a pass is called one.
+      VerificationStep.done when state.status == VerificationStatus.passed => (
         l10n.verificationDoneTitle,
         l10n.verificationDoneBody,
       ),
@@ -261,18 +265,31 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
         l10n.verificationTitle,
         l10n.verificationUnknownStep,
       ),
+      _ when state.status == VerificationStatus.failed => (
+        l10n.verificationFailedTitle,
+        outOfTries || failure == VerificationFailure.underage
+            ? l10n.verificationIntro
+            : provider == VerificationProvider.sandbox
+            ? l10n.verificationFailedBodyNoSelfie
+            : l10n.verificationFailedBody,
+      ),
       _ => (l10n.verificationTitle, l10n.verificationIntro),
     };
 
+    final passed =
+        step == VerificationStep.done &&
+        state.status == VerificationStatus.passed;
     final selfieDone = switch (step) {
       VerificationStep.digilocker ||
       VerificationStep.call ||
-      VerificationStep.checking ||
-      VerificationStep.done => true,
-      _ => false,
+      VerificationStep.checking => true,
+      _ => passed,
     };
     final checkStatus = switch (step) {
-      VerificationStep.done => (l10n.verificationDone, StatusTone.done),
+      VerificationStep.done when passed => (
+        l10n.verificationDone,
+        StatusTone.done,
+      ),
       VerificationStep.digilocker => (l10n.verificationNext, StatusTone.active),
       VerificationStep.call => (l10n.verificationWaiting, StatusTone.active),
       VerificationStep.checking => (
@@ -282,12 +299,7 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
       _ => (l10n.verificationLater, StatusTone.pending),
     };
 
-    final failure = state.failureReason;
-    final failed =
-        state.status == VerificationStatus.failed ||
-        state.status == VerificationStatus.expired;
-    final outOfTries =
-        state.attemptsLeft == 0 && step == VerificationStep.start;
+    final failed = state.didNotPass;
     final error = _error;
 
     return [
@@ -305,7 +317,7 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
                   failureText(failure ?? VerificationFailure.other, l10n),
                 if (outOfTries)
                   l10n.verificationNoTries
-                else if (failed)
+                else if (failed && failure != VerificationFailure.underage)
                   l10n.verificationTriesLeft(state.attemptsLeft),
               ],
             ].join(' '),
@@ -414,9 +426,7 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
     final provider = _provider(state, config);
     final spent =
         state.attemptsLeft == 0 && state.step == VerificationStep.start;
-    final again =
-        state.status == VerificationStatus.failed ||
-        state.status == VerificationStatus.expired;
+    final again = state.didNotPass;
     final usesSelfie = provider != VerificationProvider.sandbox;
 
     return switch (state.step) {
@@ -429,16 +439,18 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
         loading: _busy,
         onPressed: spent
             ? null
-            : usesSelfie
-            ? () {
+            : () {
                 setState(() => _error = null);
                 // A failed attempt's ref is spent.
                 if (again) {
                   ref.read(verificationAttemptProvider.notifier).discard();
                 }
-                context.go(Paths.selfie);
-              }
-            : () => unawaited(_startHosted()),
+                if (usesSelfie) {
+                  context.go(Paths.selfie);
+                } else {
+                  unawaited(_startHosted());
+                }
+              },
       ),
       VerificationStep.digilocker => MilaButton(
         label: l10n.verificationOpenDigilocker,
@@ -451,12 +463,14 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
         loading: _busy,
         onPressed: () => unawaited(_refresh()),
       ),
-      VerificationStep.done => MilaButton(
-        label: l10n.verificationContinue,
-        loading: _busy,
-        onPressed: () => unawaited(_continue()),
-      ),
-      VerificationStep.unknown => null,
+      VerificationStep.done when state.status == VerificationStatus.passed =>
+        MilaButton(
+          label: l10n.verificationContinue,
+          loading: _busy,
+          onPressed: () => unawaited(_continue()),
+        ),
+      // Under age, or a state this version doesn't know: nothing to press.
+      VerificationStep.done || VerificationStep.unknown => null,
     };
   }
 }

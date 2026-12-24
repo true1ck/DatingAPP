@@ -81,7 +81,7 @@ final class VerificationState {
         VerificationStatus.unknown,
       ),
       provider = wireOrNull(VerificationProvider.values, json['provider']),
-      step = wire(
+      _step = wire(
         VerificationStep.values,
         json['step'],
         VerificationStep.unknown,
@@ -100,7 +100,21 @@ final class VerificationState {
 
   final VerificationStatus status;
   final VerificationProvider? provider;
-  final VerificationStep step;
+  final VerificationStep _step;
+
+  /// Whether the last check did not pass, or ran out.
+  bool get didNotPass =>
+      status == VerificationStatus.failed ||
+      status == VerificationStatus.expired;
+
+  /// A check that did not pass is never one that is done: another is taken.
+  /// Someone under age is offered none.
+  VerificationStep get step =>
+      didNotPass &&
+          _step == VerificationStep.done &&
+          failureReason != VerificationFailure.underage
+      ? VerificationStep.start
+      : _step;
   final int attemptsToday;
   final int attemptsLeft;
   final VerificationFailure? failureReason;
