@@ -39,11 +39,63 @@ bool isLapsed(DateCard date) =>
 bool isOn(DateCard date) =>
     date.step == DateStep.booked || date.step == DateStep.today;
 
+/// "Coffee with Ravi". Someone who can no longer be shown has no name to put
+/// there.
+String dateTitle(DateCard date, AppLocalizations l10n) => date.other.isBlank
+    ? l10n.datesCoffeeBlank
+    : l10n.datesWith(date.other.firstName);
+
+/// What a refund of the member's own money is doing.
+String refundWords(RefundSummary refund, AppLocalizations l10n) {
+  final amount = formatPaise(refund.amountPaise);
+  return switch (refund.status) {
+    RefundStatus.processed => l10n.datesRefunded(amount),
+    RefundStatus.failed => l10n.datesRefundFailed(amount),
+    _ => l10n.datesRefundPending(amount),
+  };
+}
+
+/// What happened to a date that did not go ahead as planned.
+String missedStatus(DateCard date, AppLocalizations l10n) {
+  final other = date.other;
+  return switch ((date.missed?.by, date.missed?.state)) {
+    (MissedBy.them, MissedState.checking) =>
+      other.isBlank
+          ? l10n.datesMissedCheckingThem
+          : l10n.datesMissedChecking(other.firstName),
+    (MissedBy.them, MissedState.confirmed) =>
+      other.isBlank
+          ? l10n.datesMissedConfirmedThem
+          : l10n.datesMissedConfirmed(other.firstName),
+    (MissedBy.them, MissedState.closed) => l10n.datesMissedClosed,
+    _ => l10n.datesStatusNoShow,
+  };
+}
+
+String _missedLine(DateCard date, AppLocalizations l10n) {
+  final other = date.other;
+  return switch ((date.missed?.by, date.missed?.state)) {
+    (MissedBy.them, MissedState.checking) => l10n.datesRowMissedChecking,
+    (MissedBy.them, MissedState.confirmed) =>
+      other.isBlank
+          ? l10n.datesRowMissedThem
+          : l10n.datesRowMissed(other.firstName),
+    (MissedBy.them, MissedState.closed) => l10n.datesRowMissedClosed,
+    _ => l10n.datesRowNoShow,
+  };
+}
+
 /// The next thing about a date, for a row in the list.
 String stepLine(DateCard date, DateTime now, AppLocalizations l10n) {
   final name = date.other.firstName;
   final start = date.slot?.startsAt;
+  final off = switch (date.withdrawn) {
+    final time? => dayTime(time.startsAt, l10n),
+    null => null,
+  };
   return switch (date.step) {
+    DateStep.chooseSlot when off != null => l10n.datesRowWithdrawn(off),
+    DateStep.noSlotsYet when off != null => l10n.datesRowWithdrawnWaiting(off),
     DateStep.chooseSlot => switch (date.bookBy) {
       final by? => l10n.datesRowChooseBy(byWhen(by, now, l10n)),
       null => l10n.datesRowChoose,
@@ -64,9 +116,12 @@ String stepLine(DateCard date, DateTime now, AppLocalizations l10n) {
       start == null
           ? l10n.datesRowCompleted
           : l10n.datesRowMetOn(formatDate(start)),
-    DateStep.noShow => l10n.datesRowNoShow,
-    DateStep.cancelled =>
-      isLapsed(date) ? l10n.datesRowLapsed : l10n.datesRowCancelled,
+    DateStep.noShow => _missedLine(date, l10n),
+    DateStep.cancelled => switch (date.cancelledBy) {
+      CancelledBy.lapsed => l10n.datesRowLapsed,
+      CancelledBy.closed => l10n.datesRowClosed,
+      _ => l10n.datesRowCancelled,
+    },
     DateStep.unknown => l10n.datesRowUnknown,
   };
 }

@@ -62,6 +62,7 @@ class MessageList extends StatelessWidget {
     required this.controller,
     required this.onReport,
     this.after,
+    this.greet = true,
     super.key,
   });
 
@@ -82,6 +83,9 @@ class MessageList extends StatelessWidget {
 
   /// Follows the newest message and scrolls with it.
   final Widget? after;
+
+  /// Whether an empty chat asks for a first word: not one that takes none.
+  final bool greet;
 
   /// From the safety words under a message.
   final VoidCallback onReport;
@@ -229,7 +233,7 @@ class MessageList extends StatelessWidget {
                 centred(l10n.chatSafetyTip),
                 if (openUntil case final until?)
                   centred(l10n.chatOpenUntil(formatDate(until))),
-                if (messages.isEmpty && pending.isEmpty)
+                if (greet && messages.isEmpty && pending.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 20),
                     child: Text(

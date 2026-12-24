@@ -332,6 +332,22 @@ void main() {
     expect(find.text('Hello Ravi'), findsOneWidget);
   });
 
+  testWidgets('a closed chat with nothing in it asks for no first word', (
+    tester,
+  ) async {
+    final t = app(
+      stored: [],
+      info: {
+        ...conversationJson(),
+        'is_open': false,
+        'closed_at': '2026-12-22T09:00:00+00:00',
+      },
+    );
+    await open(tester, t);
+    expect(find.text('This chat has closed.'), findsOneWidget);
+    expect(find.textContaining('Say hello'), findsNothing);
+  });
+
   testWidgets('gives no reason when writing is off', (tester) async {
     final t = app(info: {...conversationJson(), 'is_open': false});
     await open(tester, t);

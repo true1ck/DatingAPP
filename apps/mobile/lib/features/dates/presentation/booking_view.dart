@@ -117,8 +117,17 @@ class BookingView extends ConsumerWidget {
 
     switch (card.step) {
       case DateStep.chooseSlot:
-        title = l10n.datesMutualTitle;
-        subtitle = l10n.datesMutualSubtitle(name);
+        // A café took the agreed time back: that comes first.
+        final off = card.withdrawn;
+        title = off == null ? l10n.datesMutualTitle : l10n.datesWithdrawnTitle;
+        subtitle = off == null
+            ? l10n.datesMutualSubtitle(name)
+            : l10n.datesWithdrawn(off.venue, dayTime(off.startsAt, l10n));
+        if (off != null) {
+          if (card.payment?.refund case final refund?) {
+            body.add(note(refundWords(refund, l10n)));
+          }
+        }
         final options = ref.watch(dateOptionsProvider(id));
         final slots = options.value?.options ?? const <Slot>[];
         final open = [
@@ -282,7 +291,18 @@ class BookingView extends ConsumerWidget {
 
       case DateStep.noSlotsYet:
         title = l10n.datesNoSlotsTitle;
-        subtitle = l10n.datesNoSlotsMessage;
+        subtitle = switch (card.withdrawn) {
+          final off? => l10n.datesWithdrawnWaiting(
+            off.venue,
+            dayTime(off.startsAt, l10n),
+          ),
+          null => l10n.datesNoSlotsMessage,
+        };
+        if (card.withdrawn != null) {
+          if (card.payment?.refund case final refund?) {
+            body.add(note(refundWords(refund, l10n)));
+          }
+        }
 
       case DateStep.booked || DateStep.today:
         title = l10n.datesBookedTitle;

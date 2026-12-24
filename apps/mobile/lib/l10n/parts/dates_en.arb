@@ -110,6 +110,34 @@
     }
   },
   "datesRowNoShow": "Marked as missed",
+  "datesRowMissedChecking": "We're checking what happened",
+  "datesRowMissed": "{name} didn't come",
+  "@datesRowMissed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowMissedThem": "They didn't come",
+  "datesRowMissedClosed": "We looked into it",
+  "datesRowWithdrawn": "{when} is off. Pick a new time.",
+  "@datesRowWithdrawn": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowWithdrawnWaiting": "{when} is off. We're arranging times.",
+  "@datesRowWithdrawnWaiting": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowClosed": "Closed",
   "datesRowLapsed": "Not booked in time",
   "datesRowCancelled": "Cancelled",
   "datesRowUnknown": "Something changed",
@@ -140,6 +168,29 @@
   "datesBookBy": "Pick a time by {when}.",
   "@datesBookBy": {
     "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesWithdrawnTitle": "Pick a new time",
+  "datesWithdrawn": "{venue} can't host {when}.",
+  "@datesWithdrawn": {
+    "placeholders": {
+      "venue": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesWithdrawnWaiting": "{venue} can't host {when}. We'll tell you when there's a new time.",
+  "@datesWithdrawnWaiting": {
+    "placeholders": {
+      "venue": {
+        "type": "String"
+      },
       "when": {
         "type": "String"
       }
@@ -313,6 +364,27 @@
   "datesStatusToday": "It's today.",
   "datesStatusCompleted": "You met. Thank you for going.",
   "datesStatusNoShow": "This date was marked as missed.",
+  "datesMissedChecking": "You told us {name} didn't come. We're checking.",
+  "@datesMissedChecking": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesMissedCheckingThem": "You told us they didn't come. We're checking.",
+  "datesMissedConfirmed": "{name} didn't come. We're sorry.",
+  "@datesMissedConfirmed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "datesMissedConfirmedThem": "They didn't come. We're sorry.",
+  "datesMissedClosed": "We looked into this date. Thank you for telling us.",
+  "datesContest": "Tell us what happened",
+  "datesContestHint": "If you were there, say so.",
   "datesCancelledByMe": "You cancelled this date.",
   "datesCancelledByOther": "{name} cancelled this date.",
   "@datesCancelledByOther": {
@@ -325,6 +397,9 @@
   "datesCancelledByVenue": "The café couldn't host this date.",
   "datesCancelledByMila": "Mila cancelled this date.",
   "datesCancelledPlain": "This date was cancelled.",
+  "datesCancelledByMyAccount": "Cancelled when you closed your account.",
+  "datesCancelledClosed": "This introduction has closed.",
+  "datesCoffeeBlank": "Coffee date",
   "datesCancelFreeUntil": "Cancel free until {when}. After that the date pass isn't refunded.",
   "@datesCancelFreeUntil": {
     "placeholders": {
