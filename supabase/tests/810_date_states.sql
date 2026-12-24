@@ -152,8 +152,9 @@ select is(array[pg_temp.card('omar', 'm') ->> 'step', pg_temp.card('omar', 'm') 
   'he is asked for his side, and nothing is marked yet');
 select public.apply_no_show(pg_temp.t('m'), pg_temp.t('devi'));
 select is(pg_temp.card('devi', 'm') #>> '{missed,state}', 'confirmed', 'then it is confirmed');
-select is((pg_temp.card('omar', 'm') -> 'missed'),
-  '{"by": "me", "state": "confirmed", "can_contest": true}'::jsonb,
+select is((pg_temp.card('omar', 'm') -> 'missed') - 'paused_until',
+  '{"by": "me", "state": "confirmed", "answered": false, "checked_in": false,
+    "can_contest": true}'::jsonb,
   'he is shown it, and can still say otherwise');
 select is(pg_temp.card('omar', 'm') ->> 'step', 'no_show', 'as missed, not met');
 update public.dates set status = 'completed' where id = pg_temp.t('m');

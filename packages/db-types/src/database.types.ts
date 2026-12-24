@@ -843,14 +843,14 @@ isOneToOne: false
                   ]
                 },"feedback": {
                   Row: {
-                    "answer_by": string | null,"comment": string | null,"created_at": string,"date_id": string,"felt_safe": boolean | null,"matched_profile": string | null,"meet_again": string | null,"no_show_outcome": string | null,"showed_up": boolean,"user_id": string
+                    "answer_by": string | null,"comment": string | null,"created_at": string,"date_id": string,"felt_safe": boolean | null,"matched_profile": string | null,"meet_again": string | null,"no_show_outcome": string | null,"showed_up": boolean | null,"user_id": string,"was_there": boolean | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "answer_by"?: string | null,"comment"?: string | null,"created_at"?: string,"date_id": string,"felt_safe"?: boolean | null,"matched_profile"?: string | null,"meet_again"?: string | null,"no_show_outcome"?: string | null,"showed_up": boolean,"user_id": string
+                    "answer_by"?: string | null,"comment"?: string | null,"created_at"?: string,"date_id": string,"felt_safe"?: boolean | null,"matched_profile"?: string | null,"meet_again"?: string | null,"no_show_outcome"?: string | null,"showed_up"?: boolean | null,"user_id": string,"was_there"?: boolean | null
                   }
                   Update: {
-                    "answer_by"?: string | null,"comment"?: string | null,"created_at"?: string,"date_id"?: string,"felt_safe"?: boolean | null,"matched_profile"?: string | null,"meet_again"?: string | null,"no_show_outcome"?: string | null,"showed_up"?: boolean,"user_id"?: string
+                    "answer_by"?: string | null,"comment"?: string | null,"created_at"?: string,"date_id"?: string,"felt_safe"?: boolean | null,"matched_profile"?: string | null,"meet_again"?: string | null,"no_show_outcome"?: string | null,"showed_up"?: boolean | null,"user_id"?: string,"was_there"?: boolean | null
                   }
                   Relationships: [
                     {
@@ -2763,6 +2763,9 @@ isOneToOne: false
                            },
 "alert_roles":
 { Args: { "p_kind": string,"p_severity": string }; Returns: (Database["public"]['Enums']["staff_role"])[]
+                           },
+"answer_no_show":
+{ Args: { "date_id": string,"note"?: string,"was_there": boolean }; Returns: Json
                            },
 "api_error":
 { Args: { "p_code": string,"p_detail": string,"p_status": number }; Returns: Json

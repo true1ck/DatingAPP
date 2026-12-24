@@ -189,9 +189,9 @@ A locked photo is `{"id": null, "path": null, "locked": true, "width": null, "he
  "paused": false, "suspended": false, "on_hold": false,
  "last_drop": {"at": "ts", "outcome": "introduced|no_strong_match|not_in_pool"},
  "reveal": {"run_id": "uuid", "intro_ids": ["uuid"]},
- "paused_until": "ts?"}
+ "paused_until": "ts?", "pause_question": "open|checking?"}
 ```
-`paused_until` is there only after a missed date: no new introductions until then.
+`paused_until` is there only after a missed date: no new introductions until then. `pause_question` says whether the caller can still say they were there (`open`, with `answer_no_show`) or has and nobody has decided (`checking`).
 
 `intros`: everything sent in the last 7 days, newest first. `next_drop_at` null while `matching_open` is false (say that the city is still filling up, never give a date); it follows `drop_weekday` and `drop_time`, and skips a week that has had its round. `last_drop` is the latest weekly drop sent in the caller's city, and null until the caller has been part of one. `reveal` covers every unopened weekly drop that still has something to answer (`run_id` is the newest); null when there is none, or once `mark_drop_seen(run_id)` was called; it drives the reveal screen once on every device. Hand-picked (`manual`) introductions have no drop, so they never appear in `reveal`. `on_hold` true: say that introductions are paused while staff check something, and offer support. `suspended` true (then `on_hold` is too): staff have suspended the account; say so and that writing to support is the way to appeal.
 
@@ -234,7 +234,8 @@ DateCard {"date_id": uuid, "intro_id": uuid, "other": Person, "status": date_sta
   "released": {"starts_at": ts, "venue": string, "how": "declined"|"took_back"|"lapsed"}?,
   "meet_again": true|null,
   "missed": {"by": "them"|"me", "state": "asked"|"checking"|"confirmed"|"closed", "answer_by": ts?,
-             "can_contest": bool}?,
+             "can_contest": bool, "answered": bool?, "was_there": bool?, "checked_in": bool?,
+             "paused_until": ts?}?,
   "cancel_policy": CancelPolicy, "checkin": Checkin?,
   "feedback_given": bool, "created_at": ts}
 Checkin {"due_at": ts, "answered_at": ts?, "answer": "all_good"|"left"|"need_help"|null}
@@ -244,7 +245,7 @@ Checkin {"due_at": ts, "answered_at": ts?, "answer": "all_good"|"left"|"need_hel
 - `cancelled_by`: `my_account`, the caller closed their account; `closed`, a block or report ended things before any time was agreed (call it a closed introduction, not a cancelled date); `unknown`, nobody is named (the other person closed their account, or a block or report ended a booked date).
 - `withdrawn`: the café took back the time the date had; set while another is being chosen, until a time is held.
 - `released`: the time that was held came free and nobody holds another: `declined` (the other said it didn't work), `took_back` (the other let go of their own pick) or `lapsed` (the hold ran out; both see it). Never shown to the one who let it go. A time that was turned down is not offered for the date again.
-- `missed` comes once the date is 3 h past, with `step: "no_show"`. `by: "them"`: the caller said the other didn't come (`checking` until decided, `closed` if staff found otherwise). `by: "me"`: said of the caller. `asked`: their side is awaited until `answer_by` (48 h) and `step` stays `feedback_due`; answer with `submit_feedback`. `checking`: they answered and staff are looking. `confirmed`: a no-show was applied; with `can_contest`, `submit_feedback` with `other_showed_up: true` disputes it. No penalty is applied before `answer_by` unless the two accounts disagree, which goes to staff.
+- `missed` comes once the date is 3 h past. `by: "them"`: the caller said the other didn't come (`step: "no_show"`; `checking` until decided, with `answer_by` while the other is asked; `closed` if staff found otherwise). `by: "me"`: said of the caller. `asked`: their answer is awaited until `answer_by` (48 h) and `step` stays `feedback_due`, also when they checked in (`checked_in`); answer with `answer_no_show`. `checking`: staff are looking. `confirmed`: a no-show was applied, `paused_until` while introductions are paused for it. With `can_contest` the caller can still answer (`answered` false). `was_there` is what they said. No penalty is applied before `answer_by` unless they say they couldn't make it; two accounts that disagree go to staff, and so does a check-in at the end of the time to answer.
 - `meet_again` is `true` once both said they would meet again.
 
 - `slot` is the time being held, booked, or (on a finished or cancelled date) the one that had been booked; otherwise `null`. `slot.available` on a card means the café hasn't cancelled it.
@@ -313,6 +314,7 @@ Limits: 20 channels on one connection, so remove a channel when its screen close
 | `create_share_link(date_id uuid)` booked dates, until 12 h after the start | `{"url": "{site_url}/s/{token}", "expires_at": ts}` (start + 12 h); returns the live link if there is one | `not_found, not_open` (also while `site_url` is unset) |
 | `revoke_share_link(date_id uuid)` | void | `not_found` |
 | `submit_feedback(date_id uuid, other_showed_up bool, meet_again 'yes'\|'not_sure'\|'no'?, matched_profile 'yes'\|'mostly'\|'no'?, felt_safe bool?, comment text? ≤500)` from 3 h after the start, for 14 days | `{"both_yes": bool?}`: `true` only if both said yes, `null` until both answered, never `false` | `not_found` (also a cancelled date), `too_early, too_late, already_submitted, too_long, incomplete` (the three answers are needed when `other_showed_up` is true) |
+| `answer_no_show(date_id uuid, was_there bool, note text? ≤500)` the one said not to have come, once, for 14 days. `false` settles it: the penalty applies at once, also where staff had it. `true` sends it to staff, and nothing is applied that wasn't already. The other person never sees the note | `DateCard` | `not_found, incomplete, not_asked, already_submitted, already_decided, too_late, too_long` |
 | `report_user(reported_id uuid, context_type text, context_id uuid?, category text, details text? ≤1000, also_block bool=true)`; `context_id` belongs to `context_type` (profile: their id; intro; chat: conversation or message; date; event) or is null | `{"report_id": uuid, "reference": "R-1A2B3C4D", "added": bool}`; with `context_type: "feedback"` and a report about that date still open (feedback that said "not safe" makes one), the words are added to it and `added` is true | `rate_limited` (10/day), `not_visible, invalid_category, too_long` |
 | `block_user(blocked_id uuid)` repeatable | void; closes introduction and chat, cancels a date that hasn't started (the caller's own refund follows the six-hour rule) | `not_visible` |
 | `list_blocks()` | `[{"id", "first_name", "blocked_at"}]` | |
@@ -400,7 +402,7 @@ The list (`get_notifications`) is the other copy of every push, and the only cop
 | `checkin_due`, `checkin_followup` | `/dates/{dateId}/today` | never |
 | `feedback_due` | `/dates/{dateId}/feedback` | reminders |
 | `no_show_claim` (the other says the caller didn't come: answer) | `/dates/{dateId}/feedback` | no |
-| `no_show_checking`, `no_show_penalty`, `meet_again` | `/dates/{dateId}` | no |
+| `no_show_checking`, `no_show_penalty`, `no_show_confirmed` (to the one who waited), `meet_again` | `/dates/{dateId}` | no |
 | `call_missed` (staff rang for the identity check) | `/onboarding/verify` | no |
 | `new_message` (collapsed per chat; not in the list) | `/dates/{dateId}/chat` | no |
 | `event_reminder`, `event_spot`, `event_changed`, `picks_open` | `/events/{eventId}`, `/events/{eventId}/picks` | events |

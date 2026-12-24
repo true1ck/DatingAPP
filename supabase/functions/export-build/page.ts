@@ -43,6 +43,8 @@ const LABELS: Record<string, string> = {
   height_cm: "Height in cm",
   identity_document_last_4: "Last 4 characters of your ID document",
   answer: "Answer",
+  words: "What it said",
+  was_there: "Were you there",
 };
 
 // Fields whose value is one of a fixed list of codes. Everything else is shown
@@ -158,6 +160,7 @@ const WORDS: Record<string, Record<string, string>> = {
     new_message: "A new chat message",
     no_show_checking: "We were checking a missed date",
     no_show_claim: "We asked for your side of a date",
+    no_show_confirmed: "A date the other person didn't make",
     no_show_penalty: "A date marked as missed",
     no_strong_match: "No introduction that week",
     paused_for_inactivity: "Introductions paused",
