@@ -6,6 +6,7 @@ import 'package:mila/core/errors.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/domain/config.dart';
 import 'package:mila/domain/join.dart';
+import 'package:mila/features/join/presentation/waitlist_view.dart';
 import 'package:mila/ui/mila_ui.dart';
 
 import '../../support/app.dart';
@@ -161,6 +162,48 @@ void main() {
       await tapOn(tester, _button('Use code'));
       expect(app.join.calls, contains('redeemCode FRIEND1'));
       expect(app.location, '/onboarding/verify');
+    });
+
+    testWidgets('being let in shows without a reload', (tester) async {
+      final app = _waiting()..join.entry = _entry('weeks');
+      await app.pump(tester);
+      expect(find.text('A few weeks'), findsOneWidget);
+
+      app.join.entry = WaitlistEntry.fromJson(const {
+        'city_code': 'pune',
+        'gender': 'woman',
+        'position_band': 'soon',
+        'joined_at': '2026-12-01T10:00:00+00:00',
+        'admitted': true,
+      });
+      await tester.pump(waitlistPollEvery);
+      await tester.pumpAndSettle();
+      expect(find.text("You're in."), findsOneWidget);
+    });
+
+    testWidgets('does not ask for its place while out of sight', (
+      tester,
+    ) async {
+      final app = _waiting()..join.entry = _entry('weeks');
+      await app.pump(tester);
+      int asked() => app.join.calls.where((c) => c == 'waitlist').length;
+      [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
+      final before = asked();
+      await tester.pump(waitlistPollEvery * 3);
+      expect(asked(), before);
+
+      [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
+      await tester.pumpAndSettle();
+      final back = asked();
+      await tester.pump(waitlistPollEvery);
+      await tester.pumpAndSettle();
+      expect(asked(), greaterThan(back));
     });
 
     testWidgets('a bad invite stays with its reason', (tester) async {
