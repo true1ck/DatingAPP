@@ -7,6 +7,7 @@ import {
   canLift,
   noShowWords,
   paiseFrom,
+  shownState,
   stateWords,
 } from "./members.ts";
 
@@ -49,4 +50,10 @@ test("only a no-show that stands can be taken back", () => {
   );
   assert.equal(auditWords("penalty_lifted", { note: "a", date_id: null }), "Booking pause lifted");
   assert.equal(auditWords("member_deletion_ordered"), "Account deletion ordered");
+});
+
+test("a suspended or refused member is not also called active", () => {
+  assert.equal(shownState({ state: "active" }), "Active");
+  assert.equal(shownState({ state: "active", suspended: true }), null);
+  assert.equal(shownState({ state: "rejected", refused: true }), null);
 });

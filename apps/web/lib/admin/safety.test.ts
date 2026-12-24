@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  holderWords,
   noShowDecision,
   categoryWords,
   dateStateWords,
@@ -108,4 +109,11 @@ test("a no-show dispute is worded from the claimant's side, whoever raised it", 
   });
   assert.match(fresh.upholdEffect, /Rohit gets no new introductions.*Divya's date pass/s);
   assert.doesNotMatch(fresh.liftEffect, /taken back/);
+});
+
+test("a report taken by a colleague says which one", () => {
+  const item = { id: "r1", assigned_to: "u2" };
+  assert.equal(holderWords(item, "u1", { r1: "sam@mila.test" }), "sam@mila.test is on it");
+  assert.equal(holderWords(item, "u2", {}), "You're on it");
+  assert.equal(holderWords(item, "u1", {}), "Someone is on it");
 });

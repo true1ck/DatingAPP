@@ -137,6 +137,14 @@ export function stateWords(state: string): string {
   return Object.hasOwn(states, state) ? states[state]! : words(state);
 }
 
+/**
+ * The stage of joining, unless something overrides it: "Active" under a
+ * Suspended tag reads as two answers.
+ */
+export function shownState(member: { state: string; suspended?: boolean; refused?: boolean }): string | null {
+  return member.suspended || member.refused ? null : stateWords(member.state);
+}
+
 export function isBanned(account: Pick<MemberDetail["account"], "state">) {
   return account.state === "banned";
 }

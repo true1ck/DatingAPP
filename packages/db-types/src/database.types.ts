@@ -2061,14 +2061,14 @@ isOneToOne: false
                   ]
                 },"support_requests": {
                   Row: {
-                    "close_note": string | null,"closed_at": string | null,"closed_by": string | null,"created_at": string,"id": string,"message": string,"reference": string,"replied_at": string | null,"respond_by": string | null,"status": string,"topic": string,"user_id": string | null
+                    "close_note": string | null,"closed_at": string | null,"closed_by": string | null,"created_at": string,"id": string,"message": string,"reference": string,"replied_at": string | null,"respond_by": string | null,"safety_matter": boolean,"status": string,"topic": string,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "close_note"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"id"?: string,"message": string,"reference": string,"replied_at"?: string | null,"respond_by"?: string | null,"status"?: string,"topic": string,"user_id"?: string | null
+                    "close_note"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"id"?: string,"message": string,"reference": string,"replied_at"?: string | null,"respond_by"?: string | null,"safety_matter"?: boolean,"status"?: string,"topic": string,"user_id"?: string | null
                   }
                   Update: {
-                    "close_note"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"id"?: string,"message"?: string,"reference"?: string,"replied_at"?: string | null,"respond_by"?: string | null,"status"?: string,"topic"?: string,"user_id"?: string | null
+                    "close_note"?: string | null,"closed_at"?: string | null,"closed_by"?: string | null,"created_at"?: string,"id"?: string,"message"?: string,"reference"?: string,"replied_at"?: string | null,"respond_by"?: string | null,"safety_matter"?: boolean,"status"?: string,"topic"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -2505,6 +2505,9 @@ isOneToOne: false
                            },
 "admin_runs":
 { Args: { "city_code"?: string }; Returns: Json
+                           },
+"admin_safety_holders":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "admin_safety_queue":
 { Args: Record<PropertyKey, never>; Returns: Json

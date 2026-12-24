@@ -19,6 +19,7 @@ import {
   dateStateWords,
   dueWords,
   eventStateWords,
+  holderWords,
   isOpen,
   mapsUrl,
   noShowDecision,
@@ -40,6 +41,7 @@ import { rpcCode } from "@/lib/errors";
 import { eventWhen } from "@/lib/events";
 import { formatDateTime, rupees, waitingFor, words } from "@/lib/format";
 import { hasRole, moneyRoles, ownerOnly, safetyRoles } from "@/lib/roles";
+import { getSafetyHolders } from "@/lib/rpc/safety";
 import { createClient } from "@/lib/supabase/server";
 import { claimReport, decideNoShow, reportAction, updateReport } from "../actions";
 
@@ -251,6 +253,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
   const speaker = (senderId: string) =>
     senderId === reporter?.id ? name(reporter) : senderId === reported?.id ? name(reported) : "Someone";
   const decision = noShowDecision(report);
+  const holders = await getSafetyHolders();
   const notice = safetyNotice(done);
   const problem = safetyError(code);
   const profile = report.evidence.profile;
@@ -280,9 +283,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
             Opened {waitingFor(report.opened_at)} ago
             {open ? ` · ${dueWords(report.respond_by)}` : ""}
             {report.status === "in_review"
-              ? report.assigned_to === viewer.userId
-                ? " · you're on it"
-                : " · another staff member is on it"
+              ? ` · ${holderWords(report, viewer.userId, holders).replace(/^You/, "you")}`
               : ""}
           </span>
         </div>

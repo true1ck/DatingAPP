@@ -20,6 +20,7 @@ import {
   memberError,
   memberNotice,
   noShowWords,
+  shownState,
   stateWords,
   type MemberDetail,
   type MemberReport,
@@ -156,6 +157,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
 
   const safety = hasRole(viewer.roles, safetyRoles);
   const money = hasRole(viewer.roles, moneyRoles);
+  const seesAllSupport = hasRole(viewer.roles, ["owner", "support"]);
   const privacy = hasRole(viewer.roles, privacyRoles);
   // Who the storage policy lets see members' photos.
   const seesPhotos = hasRole(viewer.roles, ["owner", "reviewer", "safety"]);
@@ -212,7 +214,13 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
           Members
         </Link>
         <PageHead
-          context={[profile.city_code?.toUpperCase(), stateWords(account.state)].filter(Boolean).join(" · ")}
+          context={[
+            profile.city_code?.toUpperCase(),
+            // A ban is a state of its own; a suspension or refusal has its tag below.
+            shownState({ state: account.state, suspended, refused }),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
           title={title}
         />
         <div className="flex flex-wrap items-center gap-2">
@@ -519,7 +527,14 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
 
       <Section id="support" title="Messages to support">
         {member.support.length === 0 ? (
-          nothing
+          seesAllSupport ? (
+            nothing
+          ) : (
+            <p className="text-sm text-ink2">
+              None that your role can see: messages about safety, and ones sent while they were
+              suspended or refused.
+            </p>
+          )
         ) : (
           <ul>
             {member.support.map((item) => (

@@ -290,6 +290,10 @@ async function reportToBan(page, { ids, other }, report) {
   await page.waitForURL(/done=claim/);
   const status = () => psql(`select status from public.reports where id = '${report}'`);
   check("claiming it says someone is on it", status() === "in_review", status());
+  await page.goto(`${web}/admin/safety`);
+  const mine = await page.getByRole("article").filter({ hasText: "You're on it" }).count();
+  check("and the queue says who", mine > 0, String(mine));
+  await page.goto(`${web}/admin/safety/${report}`);
 
   // A second tab, left behind by someone slower.
   const stale = await page.context().newPage();

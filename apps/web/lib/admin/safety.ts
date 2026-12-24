@@ -435,3 +435,13 @@ export function helpWords(openedAt: string, startsAt: string | null): string {
 export function startsWords(startsAt: string, now: Date = new Date()): string {
   return new Date(startsAt).getTime() > now.getTime() ? "Starts" : "Started";
 }
+
+/** Who has a report or incident, as its badge says it. */
+export function holderWords(
+  item: { id: string; assigned_to: string | null },
+  viewerId: string,
+  holders: Record<string, string>,
+): string {
+  if (item.assigned_to === viewerId) return "You're on it";
+  return Object.hasOwn(holders, item.id) ? `${holders[item.id]} is on it` : "Someone is on it";
+}
