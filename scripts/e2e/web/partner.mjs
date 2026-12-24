@@ -640,6 +640,25 @@ try {
             where offered_slot_ids is not null and intro_id in (
               select id from public.introductions where a_id = '${one}')`) === "pending_slot none" &&
       psql(`select (cancelled_at is not null)::text from public.venue_slots where id = '${slot}'`) === "true");
+  // Another host puts an event at this café.
+  const theirs = psql(`insert into public.events (partner_id, city_code, venue_id, title, starts_at,
+      ends_at, capacity, submitted_at)
+    select '${rivalId}', 'blr', id, 'E2E Board Games', now() + interval '20 days',
+      now() + interval '20 days 2 hours', 8, now() from public.venues where name = '${CAFE}'
+    returning id`).split("\n")[0];
+  await owner.page.goto(`${web}/admin/events`);
+  check("a reviewer is told whose place an event is at",
+    await says(owner.page, "This place is run by"), theirs);
+  psql(`update public.events set approved_at = now() where id = '${theirs}'`);
+  const listedMail = psql(`select string_agg(payload ->> 'to_email', ',') from public.notifications
+                           where kind = 'cafe_event_listed'`);
+  check("the café is mailed when it is listed", listedMail.includes("host@e2e.test"), listedMail);
+  await page.goto(`${web}/partner/dates`);
+  check("and reads it under Dates",
+    (await says(page, "Other hosts' events at your place")) && (await says(page, "E2E Board Games")));
+  psql(`delete from public.events where id = '${theirs}';
+        delete from public.notifications where kind like 'cafe\_event%'`);
+
   // A holiday: one form for every time on a day.
   const shut = psql(`with s as (insert into public.venue_slots (venue_id, starts_at)
       select venue_id, now() + interval '12 days' from public.venue_slots where id = '${slot}'
@@ -648,6 +667,13 @@ try {
   await page.getByText("Close a day or more").click();
   await page.getByLabel("First day closed").fill(shut);
   await page.getByLabel(/^Why/).first().fill("Closed for the holiday.");
+  await page.getByRole("button", { name: "See what these days hold" }).click();
+  await page.getByRole("button", { name: "Close these days" }).waitFor();
+  check("closing days first says what it takes off, and that it can't be undone",
+    (await says(page, "This takes off 1 time")) && (await says(page, "can't undo")) &&
+      psql(`select count(*) from public.venue_slots where cancelled_at is null
+            and (starts_at at time zone 'Asia/Kolkata')::date = '${shut}'`) !== "0");
+  await look(page, "partner-close-days");
   await page.getByRole("button", { name: "Close these days" }).click();
   await page.waitForURL(/closed=1/);
   check("a café closes a whole day at once", await says(page, "1 time is off the list"));

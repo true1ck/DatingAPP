@@ -11,6 +11,7 @@ import {
   configError,
   hostManaged,
   parseSetting,
+  settingWarning,
   shareFrom,
   shownValue,
   specFor,
@@ -36,7 +37,7 @@ function refusal(error: Failure): string {
   return code === "invalid_value" && error.details ? error.details : configError(code)!;
 }
 
-function saved(notice: string, path = "/admin/config"): never {
+function done(notice: string, path = "/admin/config"): never {
   revalidatePath("/admin/config", "layout");
   redirect(`${path}${path.includes("?") ? "&" : "?"}done=${notice}`);
 }
@@ -58,7 +59,8 @@ export async function changeSetting(_: SettingState, data: FormData): Promise<Se
   const supabase = await createClient();
   const listed = await supabase.rpc("admin_config");
   if (listed.error) return { error: refusal(listed.error), typed };
-  const now = (listed.data as unknown as AdminConfig).config.find((c) => c.key === key);
+  const saved = (listed.data as unknown as AdminConfig).config;
+  const now = saved.find((c) => c.key === key);
   if (!now) return { error: configError("unknown_key")!, typed };
 
   const value = JSON.stringify(read.value);
@@ -75,6 +77,7 @@ export async function changeSetting(_: SettingState, data: FormData): Promise<Se
         before: shownValue(key, now.value),
         after: shownValue(key, read.value),
         value,
+        warning: settingWarning(key, now.value, read.value, Object.fromEntries(saved.map((c) => [c.key, c.value]))),
       },
     };
   }
@@ -83,7 +86,7 @@ export async function changeSetting(_: SettingState, data: FormData): Promise<Se
     value: read.value,
   });
   if (error) return { error: refusal(error), typed };
-  saved("saved");
+  done("saved");
 }
 
 export async function setFlag(_: FormState, data: FormData): Promise<FormState> {
@@ -99,7 +102,7 @@ export async function setFlag(_: FormState, data: FormData): Promise<FormState> 
     enabled: (to === "default" ? null : to === "on") as boolean,
   });
   if (error) return { error: refusal(error) };
-  saved("flag");
+  done("flag");
 }
 
 export async function setCity(_: FormState, data: FormData): Promise<FormState> {
@@ -117,7 +120,7 @@ export async function setCity(_: FormState, data: FormData): Promise<FormState> 
     max_male_share: share,
   });
   if (error) return { error: refusal(error) };
-  saved("city");
+  done("city");
 }
 
 export async function saveArea(_: FormState, data: FormData): Promise<FormState> {
@@ -138,7 +141,7 @@ export async function saveArea(_: FormState, data: FormData): Promise<FormState>
     ...(isUuid(areaId) ? { area_id: areaId } : {}),
   });
   if (error) return { error: refusal(error) };
-  saved("area", `/admin/config/areas?city=${encodeURIComponent(city)}`);
+  done("area", `/admin/config/areas?city=${encodeURIComponent(city)}`);
 }
 
 export async function saveTravel(_: FormState, data: FormData): Promise<FormState> {
@@ -169,5 +172,5 @@ export async function saveTravel(_: FormState, data: FormData): Promise<FormStat
   if (times.length === 0) return { error: configError("nothing_changed")! };
   const { error } = await supabase.rpc("admin_travel_set", { times });
   if (error) return { error: refusal(error) };
-  saved("travel", `/admin/config/areas?city=${encodeURIComponent(city)}&from=${from}`);
+  done("travel", `/admin/config/areas?city=${encodeURIComponent(city)}&from=${from}`);
 }

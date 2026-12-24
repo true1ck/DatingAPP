@@ -1,5 +1,5 @@
--- Holding a time and letting it go, over and over, texted the other person each
--- time and was never stopped.
+-- A text about a held time goes once a date an hour, and letting a time go has a
+-- daily limit.
 
 -- As before (0080), but for the text about a held time.
 CREATE OR REPLACE FUNCTION public.notifications_text_without_push()
@@ -46,8 +46,8 @@ begin
   from public.notification_templates t where t.kind = v_kind and t.channel = 'sms';
 
   -- One "finish booking or lose the time" text a date an hour, whatever it says:
-  -- holding a time and letting it go writes a new deadline each time. One that is
-  -- still waiting takes the newest deadline. The rest need the same words.
+  -- the deadline in it differs from one hold to the next. One still waiting takes
+  -- the newest. The rest need the same words.
   update public.notifications n set
     payload = jsonb_set(
       case when v_kind = 'booking_due' and n.sent_at is null and n.payload ->> 'about' = v_about

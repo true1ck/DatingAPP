@@ -1,7 +1,6 @@
 -- A copy of someone's data holds their chats, answers, reports and identity
--- details, which support can't otherwise read. Support may still ask for one;
--- only an owner downloads it. An account's state is no guard: support can close
--- an account itself.
+-- details, which support can't otherwise read. So only an owner downloads one,
+-- whatever the account's state. Support may still ask for one.
 
 -- As before (0038), for the owner alone.
 CREATE OR REPLACE FUNCTION public.staff_may_read_export(p_name text)

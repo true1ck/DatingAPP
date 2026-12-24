@@ -25,7 +25,8 @@ export default async function NewEventPage() {
       />
       <p className="max-w-prose text-sm">
         We look at every event before members see it. You can save a draft and add the picture or
-        café later.
+        café later. A café run by someone else is told when we approve your event, so agree it with
+        them first.
       </p>
       <EventForm venues={venues} minAge={config?.min_join_age ?? DEFAULT_MIN_AGE} />
     </div>

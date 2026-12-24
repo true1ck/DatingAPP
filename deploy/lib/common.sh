@@ -131,9 +131,10 @@ compose() {
 # The text messages that each need a DLT template of their own (the 'sms' rows of
 # notification_templates); the id of each is the setting SMS_TEMPLATE_<KIND>.
 # shellcheck disable=SC2034  # read by setup.sh and database.sh
-SMS_KINDS="account_erase_notice action_needed booking_due call_missed checkin_due checkin_followup
-  date_answer date_cancelled date_changed date_set event_cancelled intro_waiting message_waiting
-  pick_time profile_approved verification_failed verified waitlist_admitted"
+SMS_KINDS="account_closed_age account_erase_notice action_needed booking_due call_missed
+  checkin_due checkin_followup date_answer date_cancelled date_changed date_set event_cancelled
+  intro_waiting message_waiting pick_time profile_approved verification_failed verified
+  waitlist_admitted"
 
 compose_up() {
   local attempt

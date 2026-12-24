@@ -254,7 +254,9 @@ export default async function IntroducePage({
     suggested = (asked.data as unknown as MiniProfile[]).filter((m) => !listed.has(m.id));
   }
   const shownIds = [
-    ...(second && first ? [first, second.member] : []),
+    // The first is named at every step, with what they want, not only once a second is chosen.
+    ...(first ? [first] : []),
+    ...(second ? [second.member] : []),
     ...partners.map((p) => p.member),
     ...suggested,
     ...(found ?? []),
@@ -400,7 +402,7 @@ export default async function IntroducePage({
             Who should meet {first.first_name}?
           </h2>
           <p className="text-sm">
-            {first.first_name} · {about(first)} · {wantsWords(wants[first.id])} ·{" "}
+            {[first.first_name, about(first), wantsWords(wants[first.id])].filter(Boolean).join(" · ")} ·{" "}
             <Link href={to({})} className={textLink}>
               Choose someone else
             </Link>

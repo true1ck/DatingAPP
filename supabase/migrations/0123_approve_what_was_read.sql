@@ -1,5 +1,5 @@
--- An approval releases only what the reviewer read. A change made while an item
--- waited kept its queue entry, so approving the old words released the new ones.
+-- An approval releases only what the reviewer read: a change made while
+-- something waits puts it back in the queue.
 
 -- A safety team's claim on an entry follows it.
 alter table public.moderation_escalations

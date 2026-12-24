@@ -11,6 +11,7 @@ import {
   functionEnv,
   photo,
   psql,
+  received,
   signInByPhone,
   sleep,
   stackEnv,
@@ -231,8 +232,14 @@ try {
       (select count(*) from public.waitlist where phone_e164 = '${young.phone}') || ',' ||
       (select count(*) from storage.objects where name like '${young.id}/%')`);
   check("account, waitlist entry and files are erased", left === "0,0,0,0", left);
+  // Half a minute after they last asked, the answer is that of a sent code.
+  psql("update public.sms_sends set created_at = created_at - interval '31 seconds'");
+  const sentTo = async () => (await received("sms")).filter((m) => m.to === young.phone).length;
+  const before = await sentTo();
   const retry = await call("/auth/v1/otp", { body: { phone: young.phone } });
-  check("and the number can't sign up again", retry.status >= 400, retry.body);
+  await sleep(2000);
+  check("and the number can't sign up again: no code is sent to it",
+    retry.status === 200 && (await sentTo()) === before, [retry, before]);
 
   // Scheduled functions
   const orphan = `${member.id}/${randomUUID()}.jpg`;

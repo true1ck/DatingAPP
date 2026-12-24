@@ -9,6 +9,7 @@ import {
   inputsFor,
   parseSetting,
   settingName,
+  settingWarning,
   shareFrom,
   shownValue,
   specFor,
@@ -139,4 +140,22 @@ test("the seller printed on receipts is typed as text, under Money", () => {
     key, description: "", value: "", editable: true,
   }));
   assert.deepEqual(groupSettings(rows, "").map((g) => g.title), ["Money"]);
+});
+
+test("a risky value says in plain words what it will do, before it is saved", () => {
+  assert.match(settingWarning("maintenance", false, true)!, /maintenance screen/);
+  assert.equal(settingWarning("maintenance", true, false), null);
+  assert.match(settingWarning("sms_daily_cap", 500, 0)!, /No sign-in codes/);
+  assert.equal(settingWarning("sms_daily_cap", 500, 900), null);
+  assert.match(settingWarning("date_pass_price_paise", 39900, 0, { payments_enabled: true })!, /can't be confirmed/);
+  assert.match(settingWarning("payments_enabled", true, false)!, /free/);
+  assert.match(settingWarning("min_join_age", 21, 25)!, /under 25 is refused/);
+  assert.match(settingWarning("drop_time", "20:00", "18:00")!, /still sends/);
+  assert.match(settingWarning("max_intros_by_gender", {}, { woman: 2, man: 0, nonbinary: 2 })!, /^Men get no/);
+  assert.equal(settingWarning("support_email", "", "a@b.in"), null);
+});
+
+test("the join age can't be set under the age every page promises", () => {
+  assert.equal(typed("min_join_age", { value: ["18"] }).ok, false);
+  assert.equal(typed("min_join_age", { value: ["21"] }).ok, true);
 });

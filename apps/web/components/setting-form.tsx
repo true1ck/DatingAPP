@@ -11,8 +11,11 @@ export type SettingState = {
   field?: string;
   /** What was typed, so it is still there when the page comes back without scripts. */
   typed?: Inputs;
-  /** Old and new, to read before saving. `value` is the new value as JSON. */
-  preview?: { before: string; after: string; value: string };
+  /**
+   * Old and new, to read before saving. `value` is the new value as JSON, and
+   * `warning` what a risky one will do.
+   */
+  preview?: { before: string; after: string; value: string; warning?: string | null };
 };
 
 const label = "mb-1 block text-xs font-medium text-ink2";
@@ -232,6 +235,11 @@ export function SettingForm({
                   <dd className="font-medium break-words">{state.preview.after}</dd>
                 </div>
               </dl>
+              {state.preview.warning ? (
+                <p className="mt-3 border-l-2 border-danger pl-3 font-medium text-danger">
+                  {state.preview.warning}
+                </p>
+              ) : null}
               <input type="hidden" name="previewed" value={state.preview.value} />
               <SubmitButton name="confirm" value="yes" className={`${button.primary} mt-3`}>
                 Save this change

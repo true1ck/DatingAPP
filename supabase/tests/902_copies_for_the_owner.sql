@@ -1,6 +1,5 @@
 -- Another person's copy is the owner's alone to download, whatever state the
--- account is in and however it got there: support may close an account and ask
--- for its copy, and still reads none of it.
+-- account is in and however it got there.
 begin;
 select no_plan();
 

@@ -154,8 +154,8 @@ sudo mila config set FCM_SERVICE_ACCOUNT     # asks for the path of the .json fi
 ```
 
 **Other text messages.** Besides the sign-in code and the on-call alert, each of these needs its
-own template approved on the DLT platform: `account_erase_notice`, `action_needed`,
-`booking_due`, `call_missed`, `checkin_due`, `checkin_followup`, `date_answer`,
+own template approved on the DLT platform: `account_closed_age`, `account_erase_notice`,
+`action_needed`, `booking_due`, `call_missed`, `checkin_due`, `checkin_followup`, `date_answer`,
 `date_cancelled`, `date_changed`, `date_set`, `event_cancelled`, `intro_waiting`,
 `message_waiting`, `pick_time`, `profile_approved`, `verification_failed`, `verified`,
 `waitlist_admitted`. Until a template's id is set that text is
@@ -204,16 +204,20 @@ under `/admin/config`:
 
 | Limit | Default | Why that figure |
 | --- | --- | --- |
-| `sms_daily_cap`: texts in a day, for everybody | 500 | It is what bounds the bill. Members stay signed in, so most texts are sign-ups |
-| `sms_member_share_percent`: of those, kept for numbers that already have an account | 30 | New numbers share the other 350, so a rush of them can't stop members signing in |
+| `sms_daily_cap`: texts in a day | 500 | It is what bounds the bill: new numbers get at most their part of it, and no more than twice as many codes can be asked for in all. Members stay signed in, so most texts are sign-ups |
+| `sms_member_share_percent`: of those, kept for numbers that already have an account | 30 | Once 350 codes have been asked for in a day, only numbers with an account are texted, so a rush of new ones can't stop members signing in |
 | `sms_ip_hourly_cap`: texts to one network address in an hour | 100 | An event of 60 or 70 people on one Wi-Fi, some asking twice |
 | Codes to one number | 5 an hour | |
 | Codes asked for, and typed, from one address (`deploy/compose.yml`) | 150 in five minutes, 30 at once | Stays above the hourly figure |
 
-You are warned (`sms_cap_near`, `sms_ip_near`) at half of the day's texts, half of the new
-numbers' part and half of one address's hour. `sms_newcomers_full` and `sms_cap_reached` mean
-people are being turned away. Before a launch or a large event, raise `sms_daily_cap` to cover
-everyone you expect, and put the MSG91 balance to match.
+Nobody who asks for a code is told whose number it is. A blocked number, and a new number once
+new numbers' part is used, are told a code was sent and get none; the code screens then say to try
+later or write to you. Every request counts towards the limits, texted or not.
+
+You are warned (`sms_cap_near`, `sms_ip_near`) at half of the new numbers' part and half of one
+address's hour. `sms_newcomers_full` means new numbers are getting no text, `sms_cap_reached` that
+the day's texts have reached the limit, or that nobody can ask any more. Before a launch or a large
+event, raise `sms_daily_cap` to cover everyone you expect, and put the MSG91 balance to match.
 
 **Live updates.** The server takes 5,000 live connections at once, with 500 new subscriptions and
 2,500 changes a second (`deploy/compose.yml`). In a test, 5,000 idle connections with three
@@ -435,8 +439,9 @@ A member who was refused as under 21 by mistake doesn't need this: an owner lift
 | Staff get no sign-in mail | the `SMTP_*` settings, `mila logs auth` |
 | Someone lost their authenticator app | after checking it is really them: `db "delete from auth.mfa_factors where user_id = (select id from auth.users where email = '<email>')"` (`db` as in section 5); they add it again at `/admin/mfa` |
 | "Too many wrong codes" | five wrong codes lock a number or address for 15 minutes; it clears by itself |
-| No sign-in codes for anyone, and an `sms_cap_reached` alert | the day's limit for all texts (500). Look in `mila logs functions` for abuse first, then raise `sms_daily_cap` on `/admin/config` |
+| No sign-in codes for anyone, and an `sms_cap_reached` alert | code requests reached twice `sms_daily_cap` (1,000 by default). Look in `mila logs functions` for abuse first, then raise `sms_daily_cap` on `/admin/config` |
 | New numbers get no code but members do, and an `sms_newcomers_full` alert | new numbers have used their part of the day. Check for abuse, then raise `sms_daily_cap` |
+| One person gets no code and the screen says it was sent | their number may be blocked (`/admin/safety/bans`), or new numbers' part of the day is used; otherwise `mila logs functions`, search for `sms_failed` |
 | Codes refused at an event, after an `sms_ip_near` alert | one Wi-Fi reached its hour's limit: raise `sms_ip_hourly_cap` for the day, or ask people to use mobile data |
 | A `match_run_failed` or `match_run_missing` alert | `mila logs engine`; if the engine ran out of memory, raise `ENGINE_MEM_LIMIT` (section 5). Then start the week's run on `/admin/matches` |
 | "Too many tries" on invite codes | the proxy allows 20 code checks and 30 code pages a minute from one address; people behind the same mobile network share it. It clears within a minute |

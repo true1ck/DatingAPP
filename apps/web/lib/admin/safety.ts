@@ -1,6 +1,6 @@
 /** Shapes returned by the safety RPCs (supabase/migrations/0022_safety.sql, 0036). */
 import { errorText, type ErrorTable } from "../errors.ts";
-import { formatDateTime, waitingFor, words } from "../format.ts";
+import { formatDateTime, rupees, waitingFor, words } from "../format.ts";
 
 export type Priority = "p0" | "p1" | "p2";
 
@@ -34,7 +34,16 @@ export type SafetyItem = {
   reported: (Person & { open_reports: number }) | null;
   date: SafetyDate | null;
   details: string | null;
+  /** Set when a member of staff sent it to safety, as a reviewer does. */
+  raised_by_staff?: { by: string | null; at: string } | null;
 };
+
+/** Who raised a report, for its line in the queue. */
+export function raisedWords(item: Pick<SafetyItem, "reporter" | "raised_by_staff">): string {
+  if (item.reporter) return `From ${item.reporter.first_name || "Unnamed"}`;
+  if (!item.raised_by_staff) return "Raised automatically";
+  return `From a reviewer (${item.raised_by_staff.by ?? "no longer staff"})`;
+}
 
 export type EvidenceMessage = {
   id: string;
@@ -80,23 +89,29 @@ export type NoShowClaim = {
  * feedback says the other didn't turn up. Either party may have raised the report
  * (the penalised one disputes too), so who raised it says nothing.
  */
-export function noShowDecision(report: {
-  reporter: Person | null;
-  reported: Person | null;
-  no_show?: NoShowClaim | null;
-}) {
+export function noShowDecision(
+  report: { reporter: Person | null; reported: Person | null; no_show?: NoShowClaim | null },
+  /** What of the claimant's date pass can still go back, where it has been read. */
+  claimantRefundable?: number,
+) {
   const people = [report.reporter, report.reported];
   const claimantAt = people.findIndex((p) => p?.id === report.no_show?.claimant_id);
-  const claimant = people[claimantAt]?.first_name ?? "Unnamed";
-  const other = people[claimantAt === 0 ? 1 : 0]?.first_name ?? "the other person";
+  const claimant = people[claimantAt]?.first_name || "Unnamed";
+  const other = people[claimantAt === 0 ? 1 : 0]?.first_name || "the other person";
   const applied = report.no_show?.outcome === "penalty";
+  const back =
+    claimantRefundable === undefined
+      ? `${claimant}'s date pass, if one was paid, is refunded.`
+      : claimantRefundable > 0
+        ? `${claimant}'s date pass (${rupees(claimantRefundable)}) is refunded.`
+        : `${claimant} has no date pass money left to refund, so nothing is paid back.`;
   return {
     claim: `${claimant} says ${other} didn't turn up.`,
     applied: `Nothing said ${other} came, so the penalty was applied to ${other} on its own.`,
     upholdSummary: `Uphold: ${other} didn't come`,
     upholdEffect: applied
       ? `${claimant}'s claim stands: ${other} keeps the penalty already applied, and nothing else changes. An owner or safety staff can take it back from ${other}'s member page.`
-      : `${claimant}'s claim stands: ${other} gets no new introductions or bookings for 14 days and is marked as less reliable. ${claimant}'s date pass, if one was paid, is refunded. An owner or safety staff can take the penalty back from ${other}'s member page.`,
+      : `${claimant}'s claim stands: ${other} gets no new introductions or bookings for 14 days and is marked as less reliable. ${back} An owner or safety staff can take the penalty back from ${other}'s member page.`,
     liftEffect: applied
       ? `Nobody is penalised: the penalty already applied to ${other} is taken back. A refund already made stays.`
       : `Nobody is penalised: ${claimant}'s claim is turned down. A refund already made stays.`,
@@ -127,6 +142,8 @@ export function eventStateWords(status: ReportedEvent["status"]): string {
 }
 
 export type ReportDetail = SafetyItem & {
+  /** For a report nobody made about a chat or a note: the one it was written to. */
+  other_person?: (Person & { phone_e164: string | null }) | null;
   resolution: string | null;
   no_show?: NoShowClaim | null;
   event?: ReportedEvent | null;
@@ -271,7 +288,8 @@ export const reportActions = [
     label: "Dismiss",
     heading: "Dismiss this report",
     effect:
-      "Nothing changes for the member it is about. The person who raised it is told we reviewed it.",
+      "Nothing changes for the member it is about. The person who raised it is told we reviewed it. " +
+      "If you press this by mistake, you can reopen the report.",
   },
   {
     action: "warn",
@@ -303,6 +321,31 @@ export const reportActions = [
 
 export type ReportActionName = (typeof reportActions)[number]["action"];
 
+/** The same, where nobody is waiting to hear: a reviewer's report, or an automatic one. */
+export function actionEffect(
+  action: (typeof reportActions)[number],
+  report: Pick<SafetyItem, "reporter" | "raised_by_staff">,
+): string {
+  if (report.reporter) return action.effect;
+  if (action.action === "dismiss") {
+    const seen = report.raised_by_staff ? " The reviewer sees that you dismissed it." : "";
+    return `Nothing changes for the member it is about.${seen} If you press this by mistake, you can reopen the report.`;
+  }
+  return action.effect.replace(" The person who raised it is told we acted.", "");
+}
+
+/**
+ * A closed report that can be decided again. A claim about who turned up moved
+ * money, and a closure as under age erased the account.
+ */
+export function canReopen(report: Pick<ReportDetail, "status" | "resolution" | "reported">): boolean {
+  return (
+    !isOpen(report) &&
+    report.reported !== null &&
+    !/^(no_show |underage: )/.test(report.resolution ?? "")
+  );
+}
+
 export const checkinOutcomes = [
   { value: "safe", label: "Safe: I reached them and they're fine" },
   { value: "unreachable", label: "Unreachable: I couldn't reach them and have stopped trying" },
@@ -316,6 +359,16 @@ const messages: ErrorTable = {
   note_required: "Say what happened or why, in 5 to 500 characters.",
   reason_required: "Say why, in 5 to 300 characters.",
   invalid_action: "Choose what to do.",
+  not_closed: "This report is open. Reload the page.",
+  account_gone: "That account no longer exists.",
+  final_decision: "This decision can't be opened again. Take a penalty back from the member's page.",
+  already_ordered: "This account is already being erased.",
+  not_underage: "That date of birth makes them old enough. Check it before closing anything.",
+  not_verified: "They haven't passed an identity check. Record their age on that call instead.",
+  banned: "This account is banned, which already keeps them out.",
+  id_number: "Leave ID numbers out of the note.",
+  dob_required: "Enter the date of birth on the ID.",
+  confirm_underage: "Tick the box to say they are under age.",
   invalid_outcome: "Choose how it ended.",
   not_open: "That date has started or is already cancelled.",
   no_claim: "There is no no-show claim on this report.",
@@ -338,16 +391,25 @@ const notices: Record<string, string> = {
   ban: "Member banned and the report closed.",
   checkin_closed: "Incident closed.",
   taken: "It's yours, and the repeat alerts have stopped. The incident stays open.",
-  noshow_upheld: "Upheld. Both are told, and the date pass, if there was one, is refunded.",
+  noshow_upheld: "Upheld. Both are told.",
+  reopened: "Reopened. It's yours to decide again.",
+  underage_closed:
+    "Closed as under age. They are texted, their number is refused for 90 days and the account is being erased. If it was a mistake, an owner can lift the block under Safety, then Bans and appeals.",
   noshow_lifted: "Lifted. Nobody is penalised, and both are told.",
   event_cancelled: "Event cancelled. The guests and the host are told.",
   date_cancelled: "Date cancelled. Both people are told and refunded.",
   refunded: "Refund queued. It goes to the payment provider within a minute.",
 };
 
-/** Only known notices are turned into words. */
-export function safetyNotice(code: unknown): string | null {
-  return typeof code === "string" && Object.hasOwn(notices, code) ? notices[code]! : null;
+/** Only known notices are turned into words. `refunded` is in paise, from the address. */
+export function safetyNotice(code: unknown, refunded?: unknown): string | null {
+  const said = typeof code === "string" && Object.hasOwn(notices, code) ? notices[code]! : null;
+  if (code !== "noshow_upheld" || typeof refunded !== "string" || !/^\d{1,9}$/.test(refunded)) {
+    return said;
+  }
+  return Number(refunded) > 0
+    ? `${said} ${rupees(Number(refunded))} of the date pass is being refunded to the one who made the claim.`
+    : `${said} No money is refunded by this: what each paid is shown below.`;
 }
 
 /** What became of the date a report is about, so nobody thinks a cancelled one is still on. */
@@ -375,6 +437,7 @@ export function dateStateWords(
 }
 
 const decisions: Record<string, string> = {
+  underage: "Closed as under age",
   dismiss: "Dismissed",
   warn: "Warning sent",
   suspend: "Suspended",

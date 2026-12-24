@@ -128,11 +128,7 @@ const read = (data: FormData, name: string) => String(data.get(name) ?? "").trim
 
 const whole = (value: string) => (/^\d{1,5}$/.test(value) ? Number(value) : NaN);
 
-/**
- * No price or share is longer than this. A longer value is refused as it stands:
- * the patterns below take far longer than its length to fail on a long run of
- * spaces, and the server does one thing at a time.
- */
+/** No price or share is longer than this: a longer one is refused as it stands. */
 const MAX_TYPED = 40;
 
 /** "₹1,500", "Rs. 200", "200/-" and "free", as prices are written here, in plain digits. */

@@ -293,7 +293,7 @@ const done: Readonly<Record<string, (whose: string) => string>> = {
 /** What became of a profile, naming whose it was. Null when nothing is recorded. */
 export function decidedWords(decided: Decided): string | null {
   if (!decided || !Object.hasOwn(done, decided.decision)) return null;
-  const whose = `${decided.first_name ?? "that member"}'s profile`;
+  const whose = `${decided.first_name || "that member"}'s profile`;
   const who = decided.mine ? "You" : (decided.by ?? "A colleague");
   return `${who} ${done[decided.decision]!(whose)}.`;
 }

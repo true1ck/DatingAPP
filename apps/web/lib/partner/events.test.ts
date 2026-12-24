@@ -262,7 +262,7 @@ test("no event is for people too young to join", () => {
 });
 
 test("a very long price or share is refused at once", () => {
-  // Matching these took seconds, during which the server answered nobody.
+  // Nothing this long is matched against the patterns.
   const spaced = `1${" ".repeat(100_000)}x`;
   const from = performance.now();
   const { wrong } = save({ price: spaced, women_share: spaced });

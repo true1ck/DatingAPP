@@ -201,6 +201,11 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
         Extra run: another round now, for people approved or left over since. Test run: test members
         only; nothing reaches a real member.
       </p>
+      {/* The server's fixed Thursday times, said before there is a run to review. */}
+      <p className="max-w-prose text-sm">
+        Each Thursday, pairs still waiting for review at {formatClock("19:30")} India time are held and
+        not sent. Approved ones go out at {formatClock("20:00")}.
+      </p>
       {message ? <ErrorNotice>{message}</ErrorNotice> : null}
       {notice ? <Notice>{notice}</Notice> : null}
       {elsewhere.map((r) => (

@@ -7,9 +7,11 @@ import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
 import { ReasonBox } from "@/components/reason-box";
+import { getSentToSafety, SentToSafetyList } from "@/components/sent-to-safety";
 import { labelText } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
 import { signedPhotoUrls } from "@/lib/admin/photos";
+import { decidedAbout, safetyOutcome } from "@/lib/admin/sent-to-safety";
 import {
   decidedWords,
   flagCategories,
@@ -56,6 +58,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
     if (!found.error) decided = decidedWords(found.data as unknown as Decided);
   }
   const held = profile?.claim && !profile.claim.mine ? profile.claim : null;
+  const sent = await getSentToSafety();
   const count = queue.length >= PROFILE_QUEUE_LIMIT ? `${queue.length}+` : String(queue.length);
 
   return (
@@ -138,6 +141,13 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
               </form>
             )}
             {profile.with_safety ? <Badge tone="urgent">With the safety team</Badge> : null}
+            {decidedAbout(sent, profile.user_id).map((item) => (
+              <p key={item.report_id} className="border-y border-t-ink border-b-hairline py-3 text-sm">
+                Sent to safety on {formatDateTime(item.sent_at)}. {safetyOutcome(item)}
+                {item.decided_at ? ` on ${formatDateTime(item.decided_at)}` : ""}.
+                {item.decided_by ? ` Ask ${item.decided_by} if you are still worried.` : ""}
+              </p>
+            ))}
 
             <dl className="grid gap-x-6 border-t border-ink wide:grid-cols-3">
               {[
@@ -303,6 +313,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
           </article>
         </div>
       )}
+      <SentToSafetyList items={sent} />
     </div>
   );
 }

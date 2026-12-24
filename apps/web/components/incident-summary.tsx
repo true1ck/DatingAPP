@@ -8,7 +8,7 @@ import {
 import { formatDateTime } from "@/lib/format";
 import { textLink } from "./button";
 
-const who = (person: Person | null) => person?.first_name ?? "a deleted account";
+const who = (person: Person | null) => (person ? person.first_name || "Unnamed" : "a deleted account");
 
 /** One call for help or missed check-in: who, where, how it ended and who took it. */
 export function IncidentSummary({

@@ -90,6 +90,14 @@ function Waiting({
           ["Price", priceWords(event.price_paise)],
         ]}
       />
+      {event.place ? (
+        <p className="max-w-prose border-y border-t-ink border-b-hairline py-3 text-sm break-words">
+          <strong>This place is run by {event.place.partner}, not the host.</strong>{" "}
+          {event.place.can_be_told
+            ? "They are emailed when you approve. If you doubt they have agreed, ask them first."
+            : "We have no address to tell them: ring them before you approve."}
+        </p>
+      ) : null}
       {event.description ? (
         <p className="max-w-prose text-sm break-words whitespace-pre-line">{event.description}</p>
       ) : (
