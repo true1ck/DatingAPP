@@ -159,7 +159,7 @@ async function publicPages() {
   const invite = await main();
   check("an event code names the event, the day and the place",
     invite.includes("E2E Morning Run") && /\d{1,2}:\d{2} [AP]M · /.test(invite), invite);
-  await page.getByRole("link", { name: "Get the app" }).click();
+  await page.getByRole("main").getByRole("link", { name: "Get the app" }).click();
   await page.waitForURL(/\/download\?code=E2EEVENT1/);
   check("the code is carried to the download page", (await main()).includes("E2EEVENT1"), await main());
 

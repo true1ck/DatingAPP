@@ -131,7 +131,8 @@ try {
   const hostMail = address("host");
   const invite = { email: hostMail, kind: "partner", partner_id: partners[0] };
   const invited = await fn(owner, "admin-invite-user", invite);
-  const first = await mailTo(hostMail, "Your Mila sign-in link");
+  const subject = `Your sign-in link for E2E Run Club ${run} on Mila`;
+  const first = await mailTo(hostMail, subject);
   check("a partner is invited by mail", invited.body?.invited === true && first, invited);
   const host = await signInByLink(first);
   made.push(host.id);
@@ -144,7 +145,7 @@ try {
   check("inviting a signed-in user again is refused",
     repeat.body?.error?.code === "already_member", repeat);
   const resent = await fn(owner, "admin-invite-user", { ...invite, resend: true });
-  const second = await mailTo(hostMail, "Your Mila sign-in link");
+  const second = await mailTo(hostMail, subject);
   check("but a new link can be sent", resent.body?.invited === true && second, resent);
   check("and it signs them in", (await signInByLink(second)).id === host.id);
 
