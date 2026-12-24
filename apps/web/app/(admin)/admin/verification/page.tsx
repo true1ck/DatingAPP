@@ -69,6 +69,11 @@ export default async function VerificationPage({ searchParams }: PageProps<"/adm
                   <span className="inline-flex flex-wrap items-center justify-end gap-2">
                     {waitingFor(check.waiting_since)}
                     {isLate(check.waiting_since) ? <Badge tone="urgent">Late</Badge> : null}
+                    {check.claim ? (
+                      <Badge tone="strong">
+                        {check.claim.mine ? "You're calling" : `With ${check.claim.by ?? "a colleague"}`}
+                      </Badge>
+                    ) : null}
                   </span>
                 </td>
                 <td data-label="Try today">{check.attempts} of 3</td>
