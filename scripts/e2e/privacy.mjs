@@ -128,15 +128,20 @@ try {
     link.status === 200 && link.body.url.startsWith(env.API_URL), link.body);
   const file = await fetch(link.body.url);
   const text = await file.text();
-  const copy = JSON.parse(text);
+  // A page to read, with the same data inside it.
+  const inside = text.match(/<script type="application\/json" id="data">(.*?)<\/script>/s);
+  const copy = JSON.parse(inside?.[1] ?? "{}");
+  check("she gets a page she can read",
+    text.startsWith("<!doctype html>") && text.includes("<h2>Your profile</h2>"),
+    text.slice(0, 200));
   check("the file holds her profile, message and date",
     file.status === 200 && copy.account.phone === asha.phone &&
       copy.profile.first_name === "Asha" && text.includes("See you at the Banyan") &&
       copy.dates[0]?.venue === "Banyan Cafe", { status: file.status, keys: Object.keys(copy) });
   check("and nothing of his", !text.includes("Ravikiran") && !text.includes(ravi.id) &&
     !text.includes(ravi.digits), text.match(/.{40}Ravi.{40}/)?.[0]);
-  const picture = await fetch(copy.photos[0].download_link);
-  check("her photo can be downloaded from it", picture.status === 200, picture.status);
+  check("her photo is in it, with no link to run out",
+    text.includes('src="data:image/') && !("storage_path" in copy.photos[0]), copy.photos);
   const theirs = await fn(ravi, "export-download", { request_id: asked.body.request_id });
   check("he cannot download it", theirs.status === 404, theirs.body);
 

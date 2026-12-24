@@ -19,11 +19,14 @@ export async function GET(_: Request, { params }: RouteContext<"/admin/data-requ
     .from("exports")
     .download(found.data, {}, { cache: "no-store" });
   if (error) return none();
+  // Copies made before they were pages are still JSON.
+  const kind = String(found.data).endsWith(".json") ? "json" : "html";
   return new Response(data, {
     headers: {
       ...headers,
-      "Content-Type": "application/json",
-      "Content-Disposition": `attachment; filename="mila-data-${id.slice(0, 8)}.json"`,
+      "Content-Type": kind === "json" ? "application/json" : "text/html; charset=utf-8",
+      // Always a download: what a member wrote is never shown on this origin.
+      "Content-Disposition": `attachment; filename="mila-data-${id.slice(0, 8)}.${kind}"`,
     },
   });
 }

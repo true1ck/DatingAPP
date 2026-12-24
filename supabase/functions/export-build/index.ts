@@ -18,17 +18,17 @@ Deno.serve(endpoint(async (req) => {
     await buildExports({
       claim: () => rpc<Claim[]>("claim_exports", { p_limit: 5 }),
       data: (userId) => rpc("export_data", { p_user_id: userId }),
-      async signPhotos(paths, seconds) {
-        const { data, error } = await db.storage.from("photos").createSignedUrls(paths, seconds);
-        if (error) throw new Error(error.message);
-        // A photo whose file is gone has no link; the rest still do.
-        return paths.map((path) => data.find((d) => d.path === path)?.signedUrl || null);
+      async photo(path) {
+        // A file that is gone leaves a gap; the rest of the copy is still made.
+        const { data, error } = await db.storage.from("photos").download(path);
+        if (error) return null;
+        return { type: data.type, bytes: new Uint8Array(await data.arrayBuffer()) };
       },
       async upload(path, content) {
         const { error } = await db.storage.from("exports").upload(
           path,
-          new Blob([content], { type: "application/json" }),
-          { contentType: "application/json", upsert: true },
+          new Blob([content], { type: "text/html" }),
+          { contentType: "text/html", upsert: true },
         );
         if (error) throw new Error(error.message);
       },

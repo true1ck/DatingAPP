@@ -1,7 +1,7 @@
-import { assert, assertEquals } from "@std/assert";
+import { assert, assertEquals, assertStringIncludes } from "@std/assert";
 import { type BuildDeps, buildExports, type Claim } from "./handler.ts";
 
-const claim: Claim = { request_id: "r1", user_id: "u1", base_url: "https://api.example" };
+const claim: Claim = { request_id: "r1", user_id: "u1" };
 
 function fake(claims: Claim[], overrides: Partial<BuildDeps> = {}) {
   const uploads: [string, string][] = [];
@@ -10,11 +10,17 @@ function fake(claims: Claim[], overrides: Partial<BuildDeps> = {}) {
     claim: () => Promise.resolve(claims),
     data: () =>
       Promise.resolve({
-        account: { id: "u1" },
-        photos: [{ storage_path: "u1/checked/a.jpg", position: 0 }],
+        generated_at: "2026-12-24T12:30:00+00:00",
+        account: { id: "u1", joined_at: "2026-12-01T20:00:00+00:00", email: null },
+        profile: {
+          gender: "woman",
+          job_title: "</script><b>no_show</b>",
+          birth_date: "1995-03-07",
+        },
+        photos: [{ storage_path: "u1/checked/a.jpg", position: 0, face_found: true }],
+        payments: [{ for: "date_pass", amount_paise: 39900, refunds: [] }],
       }),
-    signPhotos: (paths) =>
-      Promise.resolve(paths.map((p) => `http://kong:8000/storage/v1/object/sign/photos/${p}?t=1`)),
+    photo: () => Promise.resolve({ type: "image/jpeg", bytes: new Uint8Array([1, 2, 3]) }),
     upload: (path, content) => {
       uploads.push([path, content]);
       return Promise.resolve();
@@ -28,24 +34,47 @@ function fake(claims: Claim[], overrides: Partial<BuildDeps> = {}) {
   return { deps, uploads, finished };
 }
 
-Deno.test("writes one file in the member's folder, with links instead of paths", async () => {
+/** The data kept inside the page, for moving it elsewhere. */
+function inside(page: string) {
+  return JSON.parse(page.match(/<script type="application\/json" id="data">(.*?)<\/script>/s)![1]);
+}
+
+Deno.test("writes one page in the member's folder that a person can read", async () => {
   const { deps, uploads, finished } = fake([claim]);
   assertEquals(await buildExports(deps), { built: 1, failed: 0 });
-  assertEquals(uploads[0][0], "u1/r1.json");
-  const file = JSON.parse(uploads[0][1]);
-  assertEquals(
-    file.photos[0].download_link,
-    "https://api.example/storage/v1/object/sign/photos/u1/checked/a.jpg?t=1",
-  );
-  assert(!("storage_path" in file.photos[0]));
-  assertEquals(finished, [["r1", "u1/r1.json", null]]);
+  const [path, page] = uploads[0];
+  assertEquals(path, "u1/r1.html");
+  assertEquals(finished, [["r1", "u1/r1.html", null]]);
+
+  assertStringIncludes(page, "<h2>Your account</h2>");
+  assertStringIncludes(page, "<h2>Payments</h2>");
+  // Indian time, rupees and plain words.
+  assertStringIncludes(page, "2 Dec 2026, 1:30 am");
+  assertStringIncludes(page, "7 Mar 1995");
+  assertStringIncludes(page, "<dt>Amount</dt><dd>₹399</dd>");
+  assertStringIncludes(page, "<dt>For</dt><dd>Date pass</dd>");
+  assertStringIncludes(page, "<dt>Email</dt><dd>None</dd>");
+  assertStringIncludes(page, "<dt>Face found</dt><dd>Yes</dd>");
+  assert(!page.includes("amount_paise</dt>"));
+  // The photo is in the file, so there is no link to run out.
+  assertStringIncludes(page, 'src="data:image/jpeg;base64,AQID"');
+  assert(!page.includes("storage_path"));
 });
 
-Deno.test("with no public address there are no links, and no internal ones", async () => {
-  const { deps, uploads } = fake([{ ...claim, base_url: null }]);
+Deno.test("what a member wrote is shown as written and can't become markup", async () => {
+  const { deps, uploads } = fake([claim]);
   await buildExports(deps);
-  assertEquals(JSON.parse(uploads[0][1]).photos[0].download_link, null);
-  assert(!uploads[0][1].includes("kong"));
+  const page = uploads[0][1];
+  assertStringIncludes(page, "&lt;/script&gt;&lt;b&gt;no_show&lt;/b&gt;");
+  assertEquals(page.split("</script>").length, 2);
+  assertEquals(inside(page).profile.job_title, "</script><b>no_show</b>");
+  assertEquals(inside(page).payments[0].amount_paise, 39900);
+});
+
+Deno.test("a photo whose file is gone does not lose the rest", async () => {
+  const { deps, uploads } = fake([claim], { photo: () => Promise.resolve(null) });
+  assertEquals(await buildExports(deps), { built: 1, failed: 0 });
+  assert(!uploads[0][1].includes("<img"));
 });
 
 Deno.test("one failure is recorded and the others are still built", async () => {
@@ -54,5 +83,5 @@ Deno.test("one failure is recorded and the others are still built", async () => 
       path.includes("bad") ? Promise.reject(new Error("storage is full")) : Promise.resolve(),
   });
   assertEquals(await buildExports(deps), { built: 1, failed: 1 });
-  assertEquals(finished, [["bad", null, "storage is full"], ["r1", "u1/r1.json", null]]);
+  assertEquals(finished, [["bad", null, "storage is full"], ["r1", "u1/r1.html", null]]);
 });

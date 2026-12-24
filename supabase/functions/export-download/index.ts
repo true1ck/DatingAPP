@@ -20,7 +20,8 @@ Deno.serve(endpoint(async (req) => {
       },
       async sign(path, seconds) {
         const { data, error } = await db.storage.from("exports")
-          .createSignedUrl(path, seconds, { download: "mila-data.json" });
+          // Copies made before they were pages are still JSON.
+          .createSignedUrl(path, seconds, { download: `mila-data.${path.split(".").pop()}` });
         if (error) throw new Error(error.message);
         return data.signedUrl;
       },

@@ -1,19 +1,16 @@
-// Writes the copies members asked for: one JSON file each, with links to their
-// photos that work for a day.
-import { rebase } from "../_shared/public_url.ts";
-
-export const PHOTO_LINK_SECONDS = 24 * 3600;
+// Writes the copies members asked for: one page each, with their photos in it.
+import { page, type Picture } from "./page.ts";
 
 export interface Claim {
   request_id: string;
   user_id: string;
-  base_url: string | null;
 }
 
 export interface BuildDeps {
   claim(): Promise<Claim[]>;
   data(userId: string): Promise<Record<string, unknown>>;
-  signPhotos(paths: string[], seconds: number): Promise<(string | null)[]>;
+  /** Null for a photo whose file is gone. */
+  photo(path: string): Promise<Picture | null>;
   upload(path: string, content: string): Promise<void>;
   finish(requestId: string, path: string | null, error: string | null): Promise<void>;
 }
@@ -24,9 +21,9 @@ export async function buildExports(deps: BuildDeps): Promise<{ built: number; fa
   for (const claim of await deps.claim()) {
     try {
       const data = await deps.data(claim.user_id);
-      await linkPhotos(data, claim.base_url, deps);
-      const path = `${claim.user_id}/${claim.request_id}.json`;
-      await deps.upload(path, JSON.stringify(data, null, 2));
+      const pictures = await takePhotos(data, deps);
+      const path = `${claim.user_id}/${claim.request_id}.html`;
+      await deps.upload(path, page(data, pictures));
       await deps.finish(claim.request_id, path, null);
       built++;
     } catch (error) {
@@ -40,21 +37,15 @@ export async function buildExports(deps: BuildDeps): Promise<{ built: number; fa
   return { built, failed };
 }
 
-/** Storage paths are no use to a person; a link is. */
-async function linkPhotos(
+/** Storage paths are no use to a person; the pictures themselves are. */
+async function takePhotos(
   data: Record<string, unknown>,
-  baseUrl: string | null,
   deps: BuildDeps,
-): Promise<void> {
-  const photos = (data.photos ?? []) as Record<string, unknown>[];
-  if (photos.length === 0) return;
-  const links = baseUrl
-    ? await deps.signPhotos(photos.map((p) => p.storage_path as string), PHOTO_LINK_SECONDS)
-    : [];
-  photos.forEach((photo, i) => {
-    const link = links[i];
-    photo.download_link = link && baseUrl ? rebase(link, baseUrl) : null;
+): Promise<(Picture | null)[]> {
+  const pictures: (Picture | null)[] = [];
+  for (const photo of (data.photos ?? []) as Record<string, unknown>[]) {
+    pictures.push(await deps.photo(photo.storage_path as string));
     delete photo.storage_path;
-  });
-  data.photo_links = "The photo links work for 24 hours from the time this file was made.";
+  }
+  return pictures;
 }
