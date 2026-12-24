@@ -110,6 +110,15 @@ end $$;
 
 grant execute on function public.sms_reserve(text, text, uuid, text, boolean) to service_role;
 
+-- "Sent" now answers numbers Auth used to turn away, and Auth keeps an account
+-- for each, with the number: also for one refused as under age. A sign-up nobody
+-- finished in a day is removed.
+select cron.schedule('purge-unfinished-sign-ups', '41 * * * *', $$
+  delete from auth.users u
+  where u.phone_confirmed_at is null and coalesce(u.phone, '') <> ''
+    and coalesce(u.email, '') = '' and u.created_at < now() - interval '1 day'
+$$);
+
 update public.app_config
 set description = 'Sign-in texts a day. New numbers may use what is not kept for members; '
   || 'nobody can ask for a code after twice this many requests.'
