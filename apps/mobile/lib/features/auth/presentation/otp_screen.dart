@@ -15,7 +15,6 @@ import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
 
 /// How long before a new code may be asked for.
-const resendAfter = Duration(seconds: 30);
 
 const _length = 6;
 

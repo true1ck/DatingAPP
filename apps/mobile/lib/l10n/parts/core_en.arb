@@ -7,6 +7,7 @@
   "coreErrorGeneric": "That didn't work. Try again.",
   "coreErrorSignedOut": "Please sign in again.",
   "coreErrorRateLimited": "Too many tries. Wait a little and try again.",
+  "coreErrorCodeCooldown": "A code was just sent. Wait half a minute, then ask again.",
   "coreErrorWrongCode": "That code is wrong or has expired.",
   "coreErrorSmsFailed": "We couldn't send the code. Try again.",
   "coreErrorInvalidValue": "Check what you entered and try again.",

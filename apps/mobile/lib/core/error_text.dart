@@ -15,6 +15,7 @@ String errorText(Object error, AppLocalizations l10n) => switch (error) {
     'too_large' => l10n.coreErrorTooLarge,
     _ when message.isNotEmpty => message,
     'rate_limited' => l10n.coreErrorRateLimited,
+    'code_cooldown' => l10n.coreErrorCodeCooldown,
     _ => l10n.coreErrorGeneric,
   },
   _ => l10n.coreErrorGeneric,

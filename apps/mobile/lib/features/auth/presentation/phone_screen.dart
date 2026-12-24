@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/links.dart';
+import 'package:mila/core/clock.dart';
 import 'package:mila/core/error_text.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/features/auth/application/sent_code.dart';
@@ -48,6 +49,14 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       setState(() => _invalid = true);
       return;
     }
+    // The code sent moments ago to this number still works: asking again would
+    // be refused, or would cost a second text.
+    final sent = ref.read(sentCodeProvider);
+    final same = sent != null && sent.digits == _digits;
+    if (same && ref.read(clockProvider)().difference(sent.at) < resendAfter) {
+      context.go(Paths.otp);
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -56,7 +65,12 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       await ref.read(sentCodeProvider.notifier).send(_digits);
       if (mounted) context.go(Paths.otp);
     } on AppError catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (!mounted) return;
+      if (same && error is RuleError && error.code == 'code_cooldown') {
+        context.go(Paths.otp);
+        return;
+      }
+      setState(() => _error = error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

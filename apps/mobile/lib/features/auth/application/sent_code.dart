@@ -10,6 +10,9 @@ final _indianMobile = RegExp(r'^(?:[6-9]\d{9}|00\d{8})$');
 
 bool isMobileNumber(String digits) => _indianMobile.hasMatch(digits);
 
+/// How long a number waits before it can be sent another code.
+const resendAfter = Duration(seconds: 30);
+
 /// The number a code was sent to, and when.
 final class SentCode {
   const new(this.digits, this.at);

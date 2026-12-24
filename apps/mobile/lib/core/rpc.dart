@@ -224,6 +224,11 @@ AppError _auth(AuthException error) {
         ? const RuleError('sms_failed', retryable: true)
         : const ServerError();
   }
+  // A code for this number went out moments ago. The words for it name the
+  // seconds left, which would sit on the screen and never count down.
+  if (status == 429 && error.message.startsWith('For security purposes')) {
+    return const RuleError('code_cooldown', retryable: true);
+  }
   // Messages from the server's own hooks are written for members.
   if (status == 429) {
     return RuleError('rate_limited', message: error.message, retryable: true);

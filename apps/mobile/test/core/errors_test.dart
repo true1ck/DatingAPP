@@ -87,6 +87,14 @@ void main() {
       'RuleError:rate_limited:true',
     ),
     (
+      const AuthException(
+        'For security purposes, you can only request this after 13 seconds.',
+        statusCode: '429',
+        code: 'over_sms_send_rate_limit',
+      ),
+      'RuleError:code_cooldown:true',
+    ),
+    (
       const AuthException('sms_failed', statusCode: '422'),
       'RuleError:sms_failed:true',
     ),

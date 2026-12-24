@@ -231,6 +231,33 @@ void main() {
       expect(find.textContaining('You can ask for a new code'), findsOneWidget);
     });
 
+    testWidgets('back with the same number goes to the code, not the server', (
+      tester,
+    ) async {
+      final app = await _atCode(tester);
+      await tapOn(tester, find.text('Change number'));
+      await tapOn(tester, find.text('Send code'));
+      expect(app.location, '/auth/otp');
+      expect(
+        app.auth.calls.where((call) => call.startsWith('requestCode')),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('a number sent a code moments ago is said in our words', (
+      tester,
+    ) async {
+      final app = await _atPhone(tester);
+      app.auth.failWith = const RuleError('code_cooldown', retryable: true);
+      await tester.enterText(find.byType(TextField), _number);
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.text('Send code'));
+      expect(
+        find.text('A code was just sent. Wait half a minute, then ask again.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('the number can be changed', (tester) async {
       final app = await _atCode(tester);
       await tapOn(tester, find.text('Change number'));
