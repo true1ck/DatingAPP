@@ -2977,8 +2977,17 @@ isOneToOne: false
 "delete_photo":
 { Args: { "photo_id": string }; Returns: string
                            },
+"drop_at":
+{ Args: { "p_date": string }; Returns: string
+                           },
+"drop_clock":
+{ Args: { "p_now"?: string }; Returns: undefined
+                           },
 "drop_watch":
 { Args: { "p_now"?: string }; Returns: undefined
+                           },
+"drop_week_taken":
+{ Args: { "p_city": string,"p_date": string }; Returns: boolean
                            },
 "email_link_allowed":
 { Args: { "p_token_hash": string }; Returns: boolean
@@ -3146,7 +3155,7 @@ isOneToOne: false
 { Args: { "p_now"?: string }; Returns: Json
                            },
 "hold_unreviewed_pairs":
-{ Args: Record<PropertyKey, never>; Returns: number
+{ Args: { "p_day"?: string,"p_ready_by"?: string }; Returns: number
                            },
 "holds_id_number":
 { Args: { "p_text": string }; Returns: boolean
@@ -3766,7 +3775,7 @@ isOneToOne: false
 { Args: { "p_run_id": string }; Returns: Json
                            },
 "send_due_drops":
-{ Args: Record<PropertyKey, never>; Returns: undefined
+{ Args: { "p_day"?: string,"p_ready_by"?: string }; Returns: undefined
                            },
 "send_intro_reminders":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -3910,6 +3919,9 @@ isOneToOne: false
                            },
 "week_load":
 { Args: { "p_user_id": string,"p_week_start": string }; Returns: number
+                           },
+"weekly_drop_date":
+{ Args: { "p_city": string,"p_now"?: string }; Returns: string
                            },
 "withdraw_slot":
 { Args: { "p_slot_id": string }; Returns: number

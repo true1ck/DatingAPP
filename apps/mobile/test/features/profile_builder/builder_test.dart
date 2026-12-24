@@ -63,14 +63,11 @@ TestApp _app({
 }) {
   final app = TestApp.member();
   app.onboarding.current = Onboarding.fromJson(
-    onboardingJson(
-      state,
-      switch (state) {
-        'interview_done' => '/onboarding/profile',
-        'rejected' => '/onboarding/review',
-        _ => '/intros',
-      },
-    ),
+    onboardingJson(state, switch (state) {
+      'interview_done' => '/onboarding/profile',
+      'rejected' => '/onboarding/review',
+      _ => '/intros',
+    }),
   );
   app.profile
     ..profile = OwnProfile.fromJson(profileJson(state: state))

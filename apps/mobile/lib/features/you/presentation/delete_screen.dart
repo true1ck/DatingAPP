@@ -33,7 +33,7 @@ class DeleteAccountScreen extends ConsumerStatefulWidget {
 
 class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   final _typed = TextEditingController();
-  final _dateSoonKey = GlobalKey();
+  final GlobalKey _dateSoonKey = GlobalKey();
   bool _busy = false;
 
   /// The server asked once more, because of a date.
@@ -81,11 +81,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   void _showDateSoon() => WidgetsBinding.instance.addPostFrameCallback((_) {
     final warning = _dateSoonKey.currentContext;
     if (warning == null || !warning.mounted) return;
-    unawaited(
-      Scrollable.ensureVisible(
-        warning,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      ),
+    Scrollable.ensureVisible(
+      warning,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
     );
   });
 

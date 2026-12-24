@@ -37,18 +37,16 @@ class _PhotoGridState extends ConsumerState<PhotoGrid> {
   /// The last thing that did not work, already worded.
   String? _problem;
   bool _preparing = false;
-  final _noticesKey = GlobalKey();
+  final GlobalKey _noticesKey = GlobalKey();
 
   /// The words are under the six places, often below what is on the screen:
   /// a picture that was not added must not look like a tap that did nothing.
   void _showNotices() => WidgetsBinding.instance.addPostFrameCallback((_) {
     final notices = _noticesKey.currentContext;
     if (notices == null || !notices.mounted) return;
-    unawaited(
-      Scrollable.ensureVisible(
-        notices,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      ),
+    Scrollable.ensureVisible(
+      notices,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
     );
   });
 

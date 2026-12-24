@@ -365,8 +365,7 @@ void main() {
     testWidgets('an event that is over does not say you are going', (
       tester,
     ) async {
-      final t = _app(one: _event(rsvp: 'going'));
-      t.now = DateTime.utc(2027, 2);
+      final t = _app(one: _event(rsvp: 'going'))..now = DateTime.utc(2027, 2);
       await _open(tester, t, _detail);
       expect(find.text('This event is over.'), findsOneWidget);
       expect(find.text("You're going"), findsNothing);
