@@ -164,7 +164,8 @@ const specs: Record<string, Spec> = {
       { name: "android", label: "Android", type: "version" },
     ],
   },
-  min_join_age: int(18, 60),
+  // Never under the age every page promises.
+  min_join_age: int(21, 60),
   min_mutual_score: { kind: "number", min: 0, max: 1 },
   note_max_chars: int(20, 140),
   note_review_terms: { kind: "words" },
@@ -517,6 +518,98 @@ export function parseSetting(spec: Spec, all: (name: string) => string[]): Parse
       }
     case "fixed":
       return bad(spec.why);
+  }
+}
+
+const fewer = (after: Json, before: Json) =>
+  typeof after === "number" && typeof before === "number" && after < before;
+
+/**
+ * What saving a risky value will do, in plain words, or null for an ordinary
+ * one. `all` is what is saved now, for the settings that depend on others.
+ */
+export function settingWarning(
+  key: string,
+  before: Json,
+  after: Json,
+  all: Readonly<Record<string, Json>> = {},
+): string | null {
+  switch (key) {
+    case "maintenance":
+      return after === true
+        ? "Every member's app shows the maintenance screen as soon as it next checks, and nobody can use it until you turn this off. The website and the staff and partner pages keep working."
+        : null;
+    case "sms_daily_cap":
+      if (after === 0) {
+        return "No sign-in codes are sent to anyone: nobody who isn't signed in already can get in, new or old.";
+      }
+      return fewer(after, before)
+        ? `Only ${String(after)} sign-in texts may go out in a day. Once they are used, people can't sign in until the next day.`
+        : null;
+    case "sms_ip_hourly_cap":
+      return fewer(after, before)
+        ? `More than ${String(after)} codes an hour from one network are refused: a room of people on one Wi-Fi would be turned away.`
+        : null;
+    case "date_pass_price_paise":
+      if (after === 0) {
+        return all.payments_enabled === true
+          ? "Payments are on, so whoever owes a pass is still sent to pay, and a payment of ₹0 can't be made: their date can't be confirmed. To make dates free, turn “Payments enabled” off instead."
+          : "Payments are off, so nobody is charged now. If they are turned on at ₹0, dates that need a pass can't be confirmed.";
+      }
+      return `Dates paid from now cost ${rupees(Number(after))}. Passes already paid are not changed.`;
+    case "payments_enabled":
+      if (after !== true) {
+        return "Dates become free: nobody is asked to pay from now. Money already paid stays paid, and refunds still follow the cancellation rules.";
+      }
+      return all.payments_keys_present === true
+        ? `Members are asked to pay ${rupees(Number(all.date_pass_price_paise ?? 0))} before a date is confirmed.`
+        : "The payment keys aren't set, so nobody is charged until they are. From then on members pay before a date is confirmed.";
+    case "payment_hold_minutes":
+    case "slot_hold_hours":
+    case "booking_window_hours":
+      return fewer(after, before)
+        ? "People get less time to act, so more dates lapse unbooked."
+        : null;
+    case "drop_weekday":
+    case "drop_time":
+      return "This changes only the day and time the app tells members. The server still sends introductions on Thursday at 20:00 IST and holds unreviewed pairs at 19:30, so members would be told the wrong time.";
+    case "min_join_age":
+      // Raised, that is: the earlier value is the smaller one.
+      return fewer(before, after)
+        ? `Anyone under ${String(after)} is refused at their identity check from now. Members already in who are younger stay.`
+        : null;
+    case "consent_notice_version":
+      return "Every member is asked to agree to the notice again before they can carry on in the app.";
+    case "hard_delete_after_days":
+      return fewer(after, before)
+        ? `Accounts deleted from now are erased after ${String(after)} days: that is all the time a person has to take it back.`
+        : null;
+    case "inactivity_erase_months":
+      return fewer(after, before)
+        ? `Accounts unused for ${String(after)} months are erased. Those already past that get their 48 hours' notice tonight.`
+        : null;
+    case "staff_mfa_required":
+      return after === true
+        ? "Every member of staff has to set up an authenticator before their next page."
+        : "Staff without an authenticator get in with their email link alone.";
+    case "verification_mode":
+      return after === "sandbox"
+        ? "Identity checks pass without looking at anything. Never with real members."
+        : null;
+    case "chat_ai_screening":
+      return after === true
+        ? "Chat messages are sent, without names, to an outside AI service for a second opinion. The consent notice must say so before you turn this on."
+        : null;
+    case "min_app_version":
+      return "Android and iPhone apps older than this are stopped at an update screen until they update. Check that version is in the stores first. The web app isn't affected.";
+    case "max_intros_by_gender": {
+      const none = Object.entries((after ?? {}) as { [gender: string]: Json })
+        .filter(([, n]) => n === 0)
+        .map(([gender]) => genderNames[gender] ?? gender);
+      return none.length > 0 ? `${none.join(" and ")} get no weekly introductions at all.` : null;
+    }
+    default:
+      return null;
   }
 }
 
