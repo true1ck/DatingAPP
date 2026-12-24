@@ -75,6 +75,16 @@ try {
     await type(`${platform} three`);
     await ready("and after tapping the field again");
 
+    // The very bottom edge of the field is still the field.
+    const edge = await field.boundingBox();
+    const at = [Math.round(edge.x + edge.width / 2), Math.floor(edge.y + edge.height) - 1];
+    if (phone) await page.touchscreen.tap(...at);
+    else await page.mouse.click(...at);
+    await sleep(700);
+    check(`${platform}: a tap on the bottom edge keeps the keyboard`,
+      await page.evaluate(() => document.activeElement?.tagName === "TEXTAREA"),
+      await page.evaluate(() => document.activeElement?.tagName));
+
     // The iPhone keyboard's "Done", or switching apps: focus goes, the app is
     // not told.
     await page.evaluate(() => document.activeElement.blur());

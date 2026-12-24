@@ -90,8 +90,11 @@ void _noteLoss(web.Event event) {
   if (!_isTextField(element)) return;
   final node = FocusManager.instance.primaryFocus;
   final context = node?.context;
+  // A field on its way out loses focus too, and has no place on screen then.
   if (node == null ||
       context == null ||
+      !context.mounted ||
+      !(context.findRenderObject()?.attached ?? false) ||
       context.findAncestorStateOfType<EditableTextState>() == null) {
     return;
   }
