@@ -119,7 +119,11 @@ function CityRow({ city }: { city: City }) {
         {city.weekly_matching_open ? <Badge tone="strong">Weekly introductions</Badge> : null}
         {city.require_pair_review ? <Badge>Pairs reviewed</Badge> : null}
         <span className="text-ink2">at most {share}% men</span>
-        <Link href={`/admin/config/areas?city=${city.code}`} className={textLink} aria-describedby={id}>
+        <Link
+          href={`/admin/config/areas?city=${city.code}`}
+          className={`${textLink} inline-block py-1`}
+          aria-describedby={id}
+        >
           Areas and travel times
         </Link>
       </p>
