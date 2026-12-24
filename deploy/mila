@@ -7,7 +7,7 @@ MILA_REPO=$(dirname "$MILA_DEPLOY")
 MILA_ENV_FILE=${MILA_ENV_FILE:-/etc/mila/.env}
 export MILA_DEPLOY MILA_REPO
 
-for part in common setup database stack backup health admin; do
+for part in common settings setup database stack backup health admin; do
   # shellcheck source=/dev/null
   . "$MILA_DEPLOY/lib/$part.sh"
 done
@@ -21,7 +21,7 @@ mila <command>
   up [--build] | down                       start or stop every service
   status                                    what is running
   logs [service] [-f]                       service logs
-  config set <KEY>                          change an answer or vendor key, typed unseen
+  config set <KEY>                          change an answer or vendor key (secrets typed unseen)
   studio on|off                             database browser, on this machine only
   doctor [--alert]                          check the whole install
   migrate                                   apply new database migrations
@@ -46,7 +46,7 @@ main() {
   case $command in
     setup) cmd_setup "$@" ;;
     "" | help | -h | --help) usage ;;
-    up | down | status | logs | config | studio | migrate | update | update-apply | doctor | health | backup | restore | staff | test-login | seed-test | purge-test)
+    up | down | status | logs | config | config-apply | studio | migrate | update | update-apply | doctor | health | backup | restore | staff | test-login | seed-test | purge-test)
       # A restore onto a new machine has to work before there are settings.
       if [ "$command" != restore ] || [ -f "$MILA_ENV_FILE" ]; then load_config; fi
       "cmd_${command//-/_}" "$@"

@@ -2426,7 +2426,7 @@ isOneToOne: false
 { Args: { "alert_id": string }; Returns: undefined
                            },
 "admin_admit_one":
-{ Args: { "waitlist_id": string }; Returns: undefined
+{ Args: { "waitlist_id": string }; Returns: Json
                            },
 "admin_approve_all":
 { Args: { "min_score"?: number,"run_id": string }; Returns: Json

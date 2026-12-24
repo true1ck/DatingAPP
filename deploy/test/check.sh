@@ -113,12 +113,15 @@ else
 fi
 
 if docker run --rm -v "$MILA_DEPLOY:/mnt:ro" -w /mnt "$SHELLCHECK_IMAGE" -x \
-  mila lib/common.sh lib/setup.sh lib/database.sh lib/stack.sh lib/backup.sh lib/health.sh \
-  lib/admin.sh test/check.sh test/door.sh test/e2e.sh test/run.sh test/shim/npx test/shim/docker; then
+  mila lib/common.sh lib/settings.sh lib/setup.sh lib/database.sh lib/stack.sh lib/backup.sh lib/health.sh \
+  lib/admin.sh test/check.sh test/settings.sh test/door.sh test/e2e.sh test/run.sh test/shim/npx test/shim/docker; then
   passed "shellcheck"
 else
   problem "shellcheck"
 fi
+
+# What `mila` does with what is typed, and with what goes wrong.
+"$MILA_DEPLOY/test/settings.sh" || failed=1
 
 # Not root for the functions, and one capability for the proxy (which door.sh
 # starts that way).

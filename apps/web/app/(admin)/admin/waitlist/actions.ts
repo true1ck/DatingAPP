@@ -16,9 +16,15 @@ export async function admitOne(_: FormState, data: FormData): Promise<FormState>
   const id = String(data.get("waitlist_id") ?? "");
   if (!isUuid(id)) return { error: waitlistError("not_found")! };
   const supabase = await createClient();
-  const { error } = await supabase.rpc("admin_admit_one", { waitlist_id: id });
+  const { data: answer, error } = await supabase.rpc("admin_admit_one", { waitlist_id: id });
   if (error) return { error: waitlistError(rpcCode(error))! };
   revalidatePath("/admin/waitlist");
-  const query = new URLSearchParams({ city: String(data.get("city") ?? ""), done: "admitted" });
+  const reply = (answer ?? {}) as { told?: string; user_id?: string | null };
+  const query = new URLSearchParams({
+    city: String(data.get("city") ?? ""),
+    done: "admitted",
+    told: reply.told ?? "",
+    ...(reply.user_id ? { member: reply.user_id } : {}),
+  });
   redirect(`/admin/waitlist?${query}`);
 }

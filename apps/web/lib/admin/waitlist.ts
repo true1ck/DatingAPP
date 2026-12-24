@@ -29,6 +29,25 @@ export function genderWords(gender: string): string {
   return Object.hasOwn(known, gender) ? known[gender]! : words(gender);
 }
 
+/** How someone just let in hears of it, from what `admin_admit_one` answered. */
+export function admittedWords(told: unknown): { unheard: boolean; words: string } {
+  if (told === "push") {
+    return { unheard: false, words: "Let in. A notification is on its way to their phone." };
+  }
+  if (told === "sms") return { unheard: false, words: "Let in. A text is on its way to them." };
+  if (told === "screen") {
+    return { unheard: false, words: "Let in. They joined just now and see it on their screen." };
+  }
+  if (told === "nothing") {
+    return {
+      unheard: true,
+      words:
+        "Let in, but nothing tells them: they have no app notifications and there is no text template for this message (SMS_TEMPLATE_WAITLIST_ADMITTED). Ring them and say they can open Mila now.",
+    };
+  }
+  return { unheard: false, words: "Let in." };
+}
+
 const messages: ErrorTable = {
   not_found: "They are no longer waiting.",
   not_allowed: "Your role can't do this.",

@@ -64,6 +64,18 @@ set_maintenance() {
   sql_value "update public.app_config set value = '$1' where key = 'maintenance'" >/dev/null
 }
 
+# Each release builds its own images, a few gigabytes of them: only those of
+# the releases named are kept. Docker refuses to remove one still in use.
+prune_images() {
+  local keep=" $* " image
+  # A test install shares its machine, and its images, with others.
+  if internal_mode; then return 0; fi
+  while read -r image; do
+    [[ -z $image || $keep == *" ${image##*:} "* ]] || docker image rm "$image" >/dev/null 2>&1 || true
+  done <<<"$(docker image ls --filter 'reference=mila/*' --format '{{.Repository}}:{{.Tag}}')"
+  docker builder prune --force --filter until=336h >/dev/null 2>&1 || true
+}
+
 # Second half of an update, run by the new release's own script.
 cmd_update_apply() {
   local service
@@ -113,6 +125,7 @@ cmd_update() {
   if "$MILA_DEPLOY/mila" update-apply; then
     rm -f "$MILA_DATA/state/updating"
     set_maintenance false
+    prune_images "$(cat "$MILA_DATA/state/version")" "$old_version"
     say "Update finished. Check with: mila doctor"
     return 0
   fi
@@ -126,5 +139,6 @@ cmd_update() {
   start_stack
   rm -f "$MILA_DATA/state/updating"
   set_maintenance false
+  prune_images "$old_version"
   die "rolled back to $old_version. Database migrations are not undone; see the runbook if the old release misbehaves."
 }

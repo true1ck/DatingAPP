@@ -7,8 +7,15 @@ import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { SubmitButton } from "@/components/submit-button";
 import { telUrl } from "@/lib/admin/safety";
-import { balanceWords, genderWords, waitlistError, type Waitlist } from "@/lib/admin/waitlist";
+import {
+  admittedWords,
+  balanceWords,
+  genderWords,
+  waitlistError,
+  type Waitlist,
+} from "@/lib/admin/waitlist";
 import { requireStaff } from "@/lib/auth";
+import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
 import { formatDate, waitingFor } from "@/lib/format";
 import { hasRole, ownerOnly, privacyRoles } from "@/lib/roles";
@@ -16,6 +23,25 @@ import { createClient } from "@/lib/supabase/server";
 import { admitOne } from "./actions";
 
 export const metadata: Metadata = { title: "Waiting list" };
+
+/** Says how the person just let in hears of it, or that staff have to tell them. */
+function Admitted({ told, member }: { told: unknown; member: unknown }) {
+  const { unheard, words } = admittedWords(told);
+  if (!unheard) return <Notice>{words}</Notice>;
+  return (
+    <ErrorNotice>
+      {words}
+      {typeof member === "string" && isUuid(member) ? (
+        <>
+          {" "}
+          <Link href={`/admin/members/${member}`} className={textLink}>
+            Open their page
+          </Link>
+        </>
+      ) : null}
+    </ErrorNotice>
+  );
+}
 
 export default async function WaitlistPage({ searchParams }: PageProps<"/admin/waitlist">) {
   const viewer = await requireStaff(privacyRoles);
@@ -37,7 +63,7 @@ export default async function WaitlistPage({ searchParams }: PageProps<"/admin/w
   return (
     <div className="space-y-6">
       <PageHead context={`${list.city.name} · looking at this is recorded`} title="Waiting list" />
-      {params.done === "admitted" ? <Notice>Let in. They are told.</Notice> : null}
+      {params.done === "admitted" ? <Admitted told={params.told} member={params.member} /> : null}
 
       {cities.data.length > 1 ? (
         <nav className="flex flex-wrap gap-2" aria-label="City">
@@ -97,8 +123,7 @@ export default async function WaitlistPage({ searchParams }: PageProps<"/admin/w
                     <input type="hidden" name="waitlist_id" value={person.waitlist_id} />
                     <input type="hidden" name="city" value={code} />
                     <p>
-                      They are let in now and told, whatever the balance rule says. It can&apos;t be
-                      undone.
+                      They are let in now, whatever the balance rule says. It can&apos;t be undone.
                     </p>
                     <SubmitButton className={button.primary}>Let them in now</SubmitButton>
                   </ActionForm>

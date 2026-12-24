@@ -15,15 +15,15 @@ cloud server (backup, then restore there) when members depend on it.
   ideally a small UPS. Ubuntu Server 24.04 LTS installed directly on it (not Windows, not WSL).
 - A domain, for example `mila.example.in`. The website is there and the API on
   `api.mila.example.in`. **Choose once**: the address is compiled into the apps.
-- A second place for backups: another machine, or any S3-compatible bucket.
-- The accounts below. Setup needs only the domain, your email address and, for a tunnel, its token.
-  The rest can be added later, and until then that feature says it isn't available.
+- A second place for backups: another disk or machine, or any S3-compatible bucket.
+- The accounts below. Setup needs only the domain, your email address, the legal details and, for
+  a tunnel, its token. The rest can be added later, and until then that feature does not work.
 
 | Account | Settings | Without it |
 | --- | --- | --- |
 | Your business's details for the legal pages | `LEGAL_*`, the grievance, privacy and support contacts | setup stops: the website is not published with blanks |
 | MSG91 with DLT registration (takes days to weeks) | `MSG91_AUTH_KEY`, `MSG91_OTP_TEMPLATE_ID`, `SMS_TEMPLATE_*` (section 5) | nobody real can sign in |
-| Any SMTP sender | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` | staff and partners can't sign in to the website |
+| Any SMTP sender | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` | no sign-in mail for staff and partners (only `mila staff link`) |
 | Alert webhook (Slack or similar) | `ALERT_WEBHOOK_URL` | nobody hears when something breaks |
 | On-call phone and inbox | `ONCALL_PHONES`, `MSG91_ALERT_TEMPLATE_ID`, `ONCALL_EMAILS` | alerts reach only the webhook |
 | Resend, with a verified sender domain | `RESEND_API_KEY`, `EMAIL_FROM` | no receipts and no alert email |
@@ -35,6 +35,49 @@ cloud server (backup, then restore there) when members depend on it.
 | AWS Rekognition | `PHOTO_MODERATION`, `AWS_*` | staff check every photo |
 | Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | no date pass: the apps never mention money |
 | Cashfree | `CASHFREE_*` | identity checks stay manual |
+
+## The first day, in order
+
+Do these from top to bottom. `mila.example.in` stands for your domain.
+
+**Some days before**, because the approvals take time:
+
+1. Get the domain, and choose between the tunnel and a public address (section 3).
+2. Register with MSG91 and the DLT platform: the sign-in code, the on-call alert, and the text
+   messages in section 5 ("Text messages"). Until the sign-in code's template is approved, nobody
+   real can sign in.
+3. Have a mail account that can send the sign-in links. Any SMTP sender does. With Gmail: host
+   `smtp.gmail.com`, port `587`, your address as the user and the sender, and an "app password".
+4. Have a second disk or a network share mounted, or a bucket, for the off-site backup.
+5. Write down the details for the legal pages (section 4).
+
+**On the day:**
+
+6. Prepare Ubuntu (section 2) and the tunnel or the DNS records (section 3).
+7. Get the code and run setup (section 4). Write the backup password down.
+8. Run `sudo mila doctor`. Fix every `FAIL`.
+9. Sign in: open `https://mila.example.in/login`, type your email address and open the link in the
+   mail. With no mail server yet, `sudo mila staff link you@example.in` prints a link instead.
+   Then add an authenticator app at `https://mila.example.in/admin/mfa`; the staff site does nothing
+   without it.
+10. Enter the text message template ids you did not give to setup (section 5).
+11. Add cafés under `/admin/venues`: **Add a café**, then on its page **Add weekly times**. Without
+    them two people who both say yes have nothing to book.
+12. Open the city, under `/admin/config`: **Change Bengaluru**, tick **Open to members** and
+    **Weekly introductions**, then **Save Bengaluru**.
+13. Get the first members. They open `https://mila.example.in/app/` (or the Android app) and sign up
+    with their phone number; invites need a member, so the first ones come this way or with a
+    partner's code. In an open city women and non-binary people are let in at once, and men as long
+    as they are no more than the share of members set on `/admin/config` (60%). To let a man in
+    sooner, press **Let them in** on `/admin/waitlist`; if the page says nothing told him, ring him.
+14. Each new member takes a selfie. Call them by video and record the result under
+    `/admin/verification`. When they have filled in their profile, approve it under
+    `/admin/review`.
+15. Members can now invite friends (**You**, **Invites**), who skip the waiting list.
+16. Introductions are made by themselves on Wednesday at 23:00 India time, or when you press **Run
+    this week's matching** on `/admin/matches`. Review them there before 19:30 on Thursday; the
+    approved ones go out at 20:00.
+17. Before you invite people you don't know, go through section 12.
 
 ## 2. Prepare Ubuntu
 
@@ -109,7 +152,21 @@ cd /opt/mila
 sudo ./deploy/mila setup
 ```
 
-Setup asks a few questions (keys are typed unseen), generates every secret, and prints the
+If the repository is private, first give the PC its own read-only key. Make it as `root`, because
+`sudo mila update` fetches the new releases as `root` with the same key:
+
+```sh
+sudo ssh-keygen -t ed25519 -N '' -f /root/.ssh/id_ed25519
+sudo cat /root/.ssh/id_ed25519.pub
+```
+
+On GitHub, open the repository's **Settings**, **Deploy keys**, **Add deploy key**, paste the line
+that was printed and leave write access off. Then clone with
+`sudo git clone git@github.com:<owner>/<repository>.git /opt/mila` (GitHub's fingerprint, asked
+about once, is published in its documentation).
+
+Setup asks a few questions, checks each answer as you type it (keys and passwords are not shown),
+generates every secret, and prints the
 **backup password**. Write it down and keep it away from this PC: without it no backup can be
 opened. The first run downloads and builds for a while. It then creates the database, starts
 everything, makes your owner account, installs the timers (hourly backup, a health check each
@@ -126,7 +183,8 @@ private test that nobody else will use, `sudo mila setup --allow-legal-blanks` p
 they are, says so loudly, and `mila doctor` fails until they are filled. Don't use `'` in any
 answer (write `’`).
 
-It is safe to run again; secrets and answers are kept. To change the domain or the mode, edit
+It is safe to run again; secrets and answers are kept, and a question you skipped is not asked
+again. If it stops half way (a lost connection, say), run it again. To change the domain or the mode, edit
 `/etc/mila/.env` (`MILA_DOMAIN`, `MILA_API_DOMAIN`, `MILA_MODE`, `TUNNEL_TOKEN`) and run
 `sudo mila setup`. Don't change the domain once an app is published.
 
@@ -144,24 +202,31 @@ sudo mila doctor
 
 `FAIL` must be fixed. `WARN` is a feature that is still switched off, or something to do.
 
-**Add vendor keys.** The value is typed unseen and the affected services restart:
+**Add vendor keys and other settings.** The affected services restart. Keys and passwords are not
+shown while you type them. A value that can't be right is turned down at once, and if Mila does not
+start with a new one, the old one is put back. An empty line clears a setting.
 
 ```sh
 sudo mila config set MSG91_AUTH_KEY
-sudo mila config set SMTP_HOST
+sudo mila config set SMTP_HOST          # the mail server's name, e.g. smtp.gmail.com
+sudo mila config set SMTP_PORT          # usually 587
+sudo mila config set SMTP_USER
+sudo mila config set SMTP_PASS
+sudo mila config set SMTP_ADMIN_EMAIL   # the address the mail comes from
 sudo mila config set RESEND_API_KEY
 sudo mila config set FCM_SERVICE_ACCOUNT     # asks for the path of the .json file
 ```
 
-**Other text messages.** Besides the sign-in code and the on-call alert, each of these needs its
+**Text messages.** Besides the sign-in code and the on-call alert, each of these needs its
 own template approved on the DLT platform: `account_closed_age`, `account_erase_notice`, `action_needed`,
 `booking_due`, `checkin_due`, `checkin_followup`, `date_cancelled`, `date_changed`, `date_set`,
 `event_cancelled`, `intro_waiting`, `message_waiting`, `pick_time`, `profile_approved`,
 `verification_failed`, `verified`, `waitlist_admitted`. Until a template's id is set that text is
 not sent, and `mila doctor` names it. Members whose phone takes no push (every iPhone, which uses
-the web app) rely on `intro_waiting`, `pick_time`, `booking_due`, `date_set`, `message_waiting`
-and `action_needed` to hear about introductions, dates and messages, so register those before
-inviting anyone.
+the web app) hear by text only, so register these before inviting anyone: `waitlist_admitted`,
+`verified`, `verification_failed` and `profile_approved` (every new member waits for them), and
+`intro_waiting`, `pick_time`, `booking_due`, `date_set`, `message_waiting` and `action_needed`
+(introductions, dates and messages).
 
 Three templates have one variable. Register it under this name (MSG91: `##deadline##`,
 `##time##`); its value is a weekday and a time such as "Saturday 8:30 PM", under 30 characters:
@@ -255,7 +320,7 @@ db "update public.app_config set value = 'true' where key = 'chat_ai_screening'"
 ```
 
 **Sign in.** With SMTP set, open `https://mila.example.in/login` and enter the owner's email
-address. Add colleagues on the staff site under `/admin/staff` (the invitation is sent through
+address. Without it the page still says a link is on its way, and none is ever sent. Add colleagues on the staff site under `/admin/staff` (the invitation is sent through
 Resend), or with `sudo mila staff add person@example.com reviewer` (roles: owner, reviewer,
 safety, support, analyst). Whoever is on call for safety works from `/admin/safety`. `mila staff link <email>` prints a one-time link for handing
 over in person; it says so if the release's website can't accept such links yet. On a real install
@@ -281,12 +346,14 @@ and messages or sign-in codes that don't go out.
 it call or message the person on call. Then `sudo mila doctor --alert` and check that the test
 alert arrives.
 
-**Open a city.** Weekly introductions are off until you open the city:
+**Open a city.** A new install has every city closed: people can sign up and wait, and nobody gets
+in. Under `/admin/config`, press **Change Bengaluru**, tick **Open to members** and **Weekly
+introductions**, and press **Save Bengaluru**. Use the screen, not the database: it keeps the two
+in step, and `mila doctor` fails if introductions are on for a closed city.
 
-```sh
-sudo docker exec mila-prod-db-1 psql -U postgres -h 127.0.0.1 \
-  -c "update public.cities set weekly_matching_open = true where code = 'blr'"
-```
+**Introductions.** Each week's pairs are reviewed under `/admin/matches`. Without
+`ANTHROPIC_API_KEY` each note is a plain line about what the two share ("You both ..."), the same
+for both, and can be approved as it is or rewritten. A run that proposes no pair says why.
 
 **The apps.** Phone apps are built elsewhere (see `apps/mobile`) and need the API address,
 `https://api.mila.example.in`, and `SUPABASE_PUBLISHABLE_KEY` from `/etc/mila/.env`. Both are
@@ -298,17 +365,13 @@ Test members use `+9100` numbers, which no person holds.
 
 ```sh
 sudo mila seed-test --city blr --count 8   # complete members; prints codes for up to three
-sudo mila test-login add +910000000099 7   # or one fixed code, here for 7 days
+sudo mila test-login add +910000000099 7   # one more fixed code (five at most), here for 7 days
 sudo mila test-login off                   # remove every fixed code
 sudo mila purge-test                       # delete the test members and everything of theirs
 ```
 
-Test members only ever meet test members. Once the city is open (section 5), match them with each
-other, then review and send the run on the staff site:
-
-```sh
-sudo docker exec mila-prod-engine-1 python -m mila_engine.run --city blr --kind manual --test
-```
+Test members only ever meet test members. Once the city is open (section 5), press **Test run** on
+`/admin/matches` to match them with each other, then review and send the run there.
 
 `seed-test` refuses on a real install if a release can't keep the two apart. The fixed codes are the only way to sign in before SMS works, and can be given to an app
 store's reviewer.
@@ -321,11 +384,13 @@ day a plain database dump goes in too. Kept: 48 hourly, 14 daily, 4 weekly, so a
 leaves the backups within about a month; say so in the privacy notice. Each week the newest
 backup is restored into a throwaway database to prove that it works.
 
-Set the off-site copy early, either a folder (a disk or share mounted from another machine) or a
-bucket:
+Set the off-site copy early: a folder on another disk or on a share mounted from another machine,
+or a bucket. A folder has to exist already and be on another disk; make the disk or share mount at
+every start (`/etc/fstab`). If it later goes missing, the backup fails and you are alerted: nothing
+is written to the PC in its place. After replacing the disk, give the setting again.
 
 ```sh
-sudo mila config set BACKUP_OFFSITE          # s3:https://<endpoint>/<bucket>
+sudo mila config set BACKUP_OFFSITE          # /mnt/backup/mila or s3:https://<endpoint>/<bucket>
 sudo mila config set BACKUP_S3_ACCESS_KEY_ID
 sudo mila config set BACKUP_S3_SECRET_ACCESS_KEY
 sudo mila backup --dump
@@ -374,7 +439,8 @@ sudo mila update          # or: sudo mila update <tag>
 ```
 
 It backs up, fetches the new release, builds, applies new database migrations, restarts one
-service at a time and runs `doctor`. If that fails it goes back to the previous release. Database
+service at a time and runs `doctor`. It then removes the images of releases older than the one
+before. If that fails it goes back to the previous release. Database
 migrations are not undone: if the old release then misbehaves, restore the backup taken just
 before (`mila restore --list`). Don't edit files in `/opt/mila`; `update` refuses if you have.
 
@@ -432,7 +498,9 @@ A member who was refused as under 21 by mistake doesn't need this: an owner lift
 | Certificate errors (public) | DNS records, ports 80 and 443, `mila logs caddy` |
 | A service keeps restarting | `mila status`, `mila logs <service>`; disk space with `df -h /srv/mila` |
 | No recent backup | `systemctl list-timers 'mila-*'`, `journalctl -u mila-backup` |
-| Staff get no sign-in mail | the `SMTP_*` settings, `mila logs auth` |
+| Staff get no sign-in mail | `sudo mila doctor` (it says if the mail server does not answer), the `SMTP_*` settings, `mila logs auth`. Meanwhile `sudo mila staff link <email>` |
+| Everyone stays on the waiting list | the city is not open: `sudo mila doctor`, then section 5 "Open a city" |
+| A backup says a folder is not there | plug in or mount its disk or share, then `sudo mila backup` |
 | Someone lost their authenticator app | after checking it is really them: `db "delete from auth.mfa_factors where user_id = (select id from auth.users where email = '<email>')"` (`db` as in section 5); they add it again at `/admin/mfa` |
 | "Too many wrong codes" | five wrong codes lock a number or address for 15 minutes; it clears by itself |
 | No sign-in codes for anyone, and an `sms_cap_reached` alert | code requests reached twice `sms_daily_cap` (1,000 by default). Look in `mila logs functions` for abuse first, then raise `sms_daily_cap` on `/admin/config` |

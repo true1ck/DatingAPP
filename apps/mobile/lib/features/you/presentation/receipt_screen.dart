@@ -115,17 +115,15 @@ class ReceiptScreen extends ConsumerWidget {
       );
     } on Exception {
       // No way to hand a file over here: the words still can be.
-      try {
-        outcome = await sharer.text(text);
-      } on Exception {
-        messenger.showSnackBar(
-          SnackBar(content: Text(l10n.youReceiptNotShared)),
-        );
-        return;
-      }
+      outcome = await sharer.text(text);
     }
-    if (outcome == ShareOutcome.copied) {
-      messenger.showSnackBar(SnackBar(content: Text(l10n.youReceiptCopied)));
+    final said = switch (outcome) {
+      ShareOutcome.copied => l10n.youReceiptCopied,
+      ShareOutcome.failed => l10n.youReceiptNotShared,
+      ShareOutcome.shared || ShareOutcome.dismissed => null,
+    };
+    if (said != null) {
+      messenger.showSnackBar(SnackBar(content: Text(said)));
     }
   }
 
