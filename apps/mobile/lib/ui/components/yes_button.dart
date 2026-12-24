@@ -35,7 +35,11 @@ class YesButton extends StatelessWidget {
       scale: 0.94,
       enabled: enabled,
       child: FilledButton(
-        onPressed: enabled
+        // While working it stays a button that does nothing, so that the
+        // keyboard stays where it is.
+        onPressed: loading
+            ? () {}
+            : enabled
             ? () {
                 unawaited(HapticFeedback.mediumImpact());
                 onPressed!();

@@ -108,6 +108,63 @@ void main() {
     });
   });
 
+  group('while working', () {
+    testWidgets('a button stays a button and keeps the keyboard', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final busy = ValueNotifier(false);
+      addTearDown(busy.dispose);
+      var taps = 0;
+      var cancelled = 0;
+      await pumpUi(
+        tester,
+        _page(
+          ValueListenableBuilder(
+            valueListenable: busy,
+            builder: (context, loading, _) => Column(
+              children: [
+                MilaButton(
+                  label: 'Cancel this date',
+                  variant: MilaButtonVariant.destructiveText,
+                  onPressed: () => cancelled++,
+                ),
+                MilaButton(
+                  label: 'Choose this time',
+                  loading: loading,
+                  onPressed: () => taps++,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 2; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      final on = FocusManager.instance.primaryFocus;
+
+      busy.value = true;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(FocusManager.instance.primaryFocus, on);
+      expect(
+        tester.getSemantics(find.byType(FilledButton)),
+        containsSemantics(
+          label: 'Choose this time',
+          isButton: true,
+          isFocused: true,
+        ),
+      );
+      // Nothing happens to a second press, here or next door.
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect((taps, cancelled), (0, 0));
+      semantics.dispose();
+    });
+  });
+
   group('entry', () {
     testWidgets('a pasted code fills the six places once', (tester) async {
       final controller = TextEditingController();

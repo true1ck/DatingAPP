@@ -63,6 +63,8 @@ class MilaButton extends StatelessWidget {
   /// Minimum height, 54 by default; text variants are 48.
   final double? height;
 
+  static void _nothing() {}
+
   bool get _isText =>
       variant == MilaButtonVariant.text ||
       variant == MilaButtonVariant.destructiveText;
@@ -176,7 +178,17 @@ class MilaButton extends StatelessWidget {
       );
     }
 
-    final onTap = enabled ? onPressed : null;
+    // While working it stays a button that does nothing: a disabled one loses
+    // its place in the keyboard's order, which moves on to whatever is next,
+    // such as a destructive action.
+    final onTap = loading ? _nothing : onPressed;
+    if (loading) {
+      style = style.copyWith(
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.progress),
+        enableFeedback: false,
+      );
+    }
     return PressScale(
       enabled: enabled,
       child: _isText
