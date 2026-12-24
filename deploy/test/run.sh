@@ -314,8 +314,9 @@ echo "ok    and again with the database lost; the nightly erasure removed them"
 
 step "The same images without stand-ins"
 extra "${MILA_CI_EXTRA_COMPOSE:-}"
-# The throwaway push account means nothing to the real Google.
-sed -i "s|^FCM_SERVICE_ACCOUNT=.*|FCM_SERVICE_ACCOUNT=''|" "$MILA_ENV_FILE"
+# The throwaway push account means nothing to the real Google, and the mail
+# catcher goes with the stand-ins.
+sed -i "s|^FCM_SERVICE_ACCOUNT=.*|FCM_SERVICE_ACCOUNT=''|;s|^SMTP_HOST=.*|SMTP_HOST=''|" "$MILA_ENV_FILE"
 mila up
 [ -z "$(docker ps -q --filter "name=$project-fakes-")" ]
 doctor_report

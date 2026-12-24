@@ -280,10 +280,7 @@ doctor_vendors() {
       CASHFREE_CLIENT_ID CASHFREE_CLIENT_SECRET ;;
     *) note "identity checks: a live server has no '$provider' provider (members can't finish signing up)" ;;
   esac
-  vendor "sign-in email" "no sign-in mail for staff and partners" SMTP_HOST SMTP_ADMIN_EMAIL
-  if [ -n "$(cfg SMTP_HOST)" ] && ! mail_server_answers; then
-    note "sign-in email: nothing answers at $(cfg SMTP_HOST) port $(cfg SMTP_PORT): check SMTP_HOST and SMTP_PORT"
-  fi
+  doctor_mail
   vendor "app email (Resend)" "no receipts and no alert email" RESEND_API_KEY
   if [ -n "$(cfg RESEND_API_KEY)" ] && [ -z "$(cfg EMAIL_FROM)$(cfg SMTP_ADMIN_EMAIL)" ]; then
     note "app email (Resend): no sender address: set EMAIL_FROM"
@@ -297,6 +294,29 @@ doctor_vendors() {
   vendor "alerts" "nobody is told when something breaks" ALERT_WEBHOOK_URL
   vendor "off-site backup" "losing this PC loses everything" BACKUP_OFFSITE
   vendor "contact information" "members must see it before launch" SUPPORT_EMAIL PRIVACY_EMAIL GRIEVANCE_EMAIL
+}
+
+# Set is not the same as sending, so one mail is tried.
+doctor_mail() {
+  local status=0
+  if [ -z "$(cfg SMTP_HOST)" ] || [ -z "$(cfg SMTP_ADMIN_EMAIL)" ]; then
+    vendor "sign-in email" "no sign-in mail for staff and partners" SMTP_HOST SMTP_ADMIN_EMAIL
+    return 0
+  fi
+  if ! mail_server_answers; then
+    fail "sign-in email: nothing answers at $(cfg SMTP_HOST) port $(cfg SMTP_PORT): check SMTP_HOST and SMTP_PORT"
+    return 0
+  fi
+  if [ -z "$(container_of web)" ] || [ -z "$(container_of auth)" ]; then
+    note "sign-in email: not tried, as the website or sign-in is not running"
+    return 0
+  fi
+  send_sign_in_mail || status=$?
+  case $status in
+    0) pass "sign-in email goes out: a sign-in link was just sent to $(cfg OWNER_EMAIL)" ;;
+    1) fail "sign-in email does not go out: $MAIL_WRONG (check the SMTP_* settings: sudo mila config set SMTP_PASS, and so on)" ;;
+    *) note "sign-in email: $MAIL_WRONG" ;;
+  esac
 }
 
 # What a release can get wrong. `mila update` goes back if one of these fails.
@@ -473,6 +493,10 @@ cmd_doctor() {
   [ "$DOCTOR_FAILED" = 0 ]
 }
 
+# A sign-in mail Auth could not send in the last hour: whoever asked was told it
+# was on its way.
+mail_failing() { [ -n "$(cfg SMTP_HOST)" ] && [ -n "$(mail_errors 60m)" ]; }
+
 # Restarts an unhealthy service, at most three times an hour.
 restart_unhealthy() {
   local service=$1 log="$MILA_DATA/state/restarts-$1" now recent
@@ -558,6 +582,11 @@ cmd_health() {
     alert p0 backup "no backup has succeeded for over 3 hours"
   else
     fine+=(backup)
+  fi
+  if mail_failing; then
+    alert warn mail "a sign-in email could not be sent in the last hour: run sudo mila doctor"
+  else
+    fine+=(mail)
   fi
   if [ "$(cfg MILA_MODE)" = public ] && days=$(certificate_days_left); then
     if [ "$days" -lt 14 ]; then

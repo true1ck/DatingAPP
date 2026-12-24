@@ -57,7 +57,8 @@ Do these from top to bottom. `mila.example.in` stands for your domain.
 7. Get the code and run setup (section 4). Write the backup password down.
 8. Run `sudo mila doctor`. Fix every `FAIL`.
 9. Sign in: open `https://mila.example.in/login`, type your email address and open the link in the
-   mail. With no mail server yet, `sudo mila staff link you@example.in` prints a link instead.
+   mail. (Setup and `mila doctor` try your mail server by sending you such a link: the newest one
+   works.) With no mail server yet, `sudo mila staff link you@example.in` prints a link instead.
    Then add an authenticator app at `https://mila.example.in/admin/mfa`; the staff site does nothing
    without it.
 10. Enter the text message template ids you did not give to setup (section 5).
@@ -200,7 +201,9 @@ Everything lives in two places:
 sudo mila doctor
 ```
 
-`FAIL` must be fixed. `WARN` is a feature that is still switched off, or something to do.
+`FAIL` must be fixed. `WARN` is a feature that is still switched off, or something to do. With a
+mail server set, `doctor` sends a sign-in link to `OWNER_EMAIL`, because a wrong password or a
+refused sender only shows when a mail is tried; `config set SMTP_...` does the same.
 
 **Add vendor keys and other settings.** The affected services restart. Keys and passwords are not
 shown while you type them. A value that can't be right is turned down at once, and if Mila does not
@@ -503,7 +506,7 @@ A member who was refused as under 21 by mistake doesn't need this: an owner lift
 | Certificate errors (public) | DNS records, ports 80 and 443, `mila logs caddy` |
 | A service keeps restarting | `mila status`, `mila logs <service>`; disk space with `df -h /srv/mila` |
 | No recent backup | `systemctl list-timers 'mila-*'`, `journalctl -u mila-backup` |
-| Staff get no sign-in mail | `sudo mila doctor` (it says if the mail server does not answer), the `SMTP_*` settings, `mila logs auth`. Meanwhile `sudo mila staff link <email>` |
+| Staff get no sign-in mail, or a "sign-in email could not be sent" alert | `sudo mila doctor` sends you a sign-in link and says why it did not go; the `SMTP_*` settings, `mila logs auth`. Meanwhile `sudo mila staff link <email>` |
 | Everyone stays on the waiting list | the city is not open: `sudo mila doctor`, then section 5 "Open a city" |
 | A backup says a folder is not there | plug in or mount its disk or share, then `sudo mila backup` |
 | Someone lost their authenticator app | after checking it is really them: `db "delete from auth.mfa_factors where user_id = (select id from auth.users where email = '<email>')"` (`db` as in section 5); they add it again at `/admin/mfa` |

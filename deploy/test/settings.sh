@@ -331,6 +331,58 @@ old_images_are_removed() {
   is "$(cat "$work/removed")" ''
 }
 
+# Auth's own words for a mail it could not send, and for a text.
+auth_log() {
+  cat <<'LOG'
+auth-1  | {"auth_event":{"action":"user_recovery_requested","actor_username":"owner@example.in"},"component":"api","error":"unencrypted connection","level":"error","method":"POST","msg":"request completed","path":"/otp","status":500}
+auth-1  | {"auth_event":{"action":"user_recovery_requested","actor_username":"919812345678"},"component":"api","error":"hook failed","level":"error","method":"POST","msg":"request completed","path":"/otp","status":500}
+LOG
+}
+
+doctor_tries_the_sign_in_mail() {
+  fresh
+  CFG[MILA_MODE]=internal CFG[OWNER_EMAIL]=owner@example.in
+  CFG[SMTP_HOST]=smtp.example.in CFG[SMTP_ADMIN_EMAIL]=mila@example.in
+  container_of() { echo running; }
+  compose() { auth_log; }
+  local told='500 {"code":500,"msg":"Error sending magic link email"}' said
+  in_web() { echo "$told"; }
+  said=$(doctor_mail)
+  holds "$said" "FAIL  sign-in email does not go out: unencrypted connection"
+  told='200 {}'
+  holds "$(doctor_mail)" "ok    sign-in email goes out"
+  told='429 {"error_code":"over_email_send_rate_limit"}'
+  holds "$(doctor_mail)" "WARN  sign-in email: one was asked for a moment ago"
+  told=''
+  holds "$(doctor_mail)" "WARN  sign-in email: Auth could not be asked"
+  # And typing a new password tries it at once.
+  run_config_apply() { :; }
+  told='500 {}'
+  said=$( (cmd_config set SMTP_PASS <<<'wrong') 2>&1)
+  holds "$said" "did not go out: unencrypted connection"
+}
+
+health_raises_mail_that_did_not_go() {
+  fresh
+  CFG[SMTP_HOST]=smtp.example.in
+  compose() { case $1 in logs) auth_log ;; esac; }
+  sql_value() { echo 0; }
+  has_relation() { return 1; }
+  disk_used_percent() { echo 10; }
+  alert() { echo "$2" >>"$work/raised"; }
+  clear_alerts() { echo "$*" >>"$work/cleared"; }
+  : >"$work/raised"
+  : >"$work/cleared"
+  cmd_health
+  holds "$(cat "$work/raised")" mail
+  # A text that did not go is not mail.
+  compose() { case $1 in logs) auth_log | grep 919812345678 ;; esac; }
+  : >"$work/raised"
+  cmd_health
+  [[ $(cat "$work/raised") != *mail* ]] || exit 1
+  holds "$(cat "$work/cleared")" mail
+}
+
 run "typed values are checked, and tidied" values_are_checked
 run "setup's own values pass its checks" own_values_pass
 run "a bad answer is asked again" a_bad_answer_is_asked_again
@@ -349,5 +401,7 @@ run "doctor looks for an open city" doctor_looks_for_an_open_city
 run "a test number can be added after seeding" a_test_number_can_be_added_after_seeding
 run "seeding keeps a code given by hand" seeding_keeps_a_code_given_by_hand
 run "old releases' images are removed" old_images_are_removed
+run "doctor tries the sign-in mail" doctor_tries_the_sign_in_mail
+run "health raises a sign-in mail that did not go" health_raises_mail_that_did_not_go
 
 exit $failed
