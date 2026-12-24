@@ -175,6 +175,10 @@ try {
     rpc("admin_pair_action", { intro_id, action, ...more });
   const held = pairs[0];
   check("a pair can be held", (await act(held.intro_id, "hold")).body.status === "held");
+  const again = await trigger({ kind: "notes", intro_ids: [held.intro_id] });
+  const after = psql(`select status from public.introductions where id = '${held.intro_id}'`);
+  check("new notes leave a held pair on hold", again.body.rewritten === 1 && after === "held",
+    { after, ...again.body });
   const phone = await act(pairs[1].intro_id, "edit_note", { note_for_a: "Call 98765 43210" });
   check("a note can't carry a number", phone.body.message === "contains_contact_details",
     phone.body);
