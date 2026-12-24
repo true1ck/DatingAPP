@@ -201,10 +201,11 @@ people are being turned away. Before a launch or a large event, raise `sms_daily
 everyone you expect, and put the MSG91 balance to match.
 
 **Live updates.** The server takes 5,000 live connections at once, with 500 new subscriptions and
-2,500 changes a second (`deploy/compose.yml`); in a test, 5,000 open connections took Realtime
-about 0.7 GB. One network address may open 120 connections a minute and 600 in half an hour, and
-a connection is closed after half an hour (`deploy/caddy/Caddyfile`). The apps reconnect by
-themselves, and an open chat reads every few seconds while it can't.
+2,500 changes a second (`deploy/compose.yml`). In a test, 5,000 idle connections with three
+subscriptions each took Realtime about 1 GB, the proxy 0.6 GB and the gateway 0.45 GB; each of
+the three has memory to spare over that. One network address may open 120 connections a minute
+and 600 in half an hour, and a connection is closed after half an hour (`deploy/caddy/Caddyfile`).
+The apps reconnect by themselves, and an open chat reads every few seconds while it can't.
 
 **Matching memory.** The weekly run holds every pair of members of a city in memory. Setup sets
 `ENGINE_MEM_LIMIT` from the PC's memory: 4g with 16 GB, 2g with 8 GB. Measured peaks for one

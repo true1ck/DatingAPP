@@ -45,7 +45,8 @@ services:
     container_name: !reset null
     image: ${GATEWAY_IMAGE}
     ports: !reset []
-    mem_limit: 256m
+    # 5,000 live connections through it took about 450 MB.
+    mem_limit: 1g
     # The gateway's access log repeats query strings, which carry one-time
     # tokens. Caddy keeps the (masked) access log; errors still reach stderr.
     entrypoint: ["/bin/sh", "-c", "exec /bin/sh /docker-entrypoint.sh >/dev/null"]
@@ -320,7 +321,8 @@ services:
     # It needs one capability, to listen on 80 and 443.
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
-    mem_limit: 256m
+    # 5,000 live connections through it took about 620 MB.
+    mem_limit: 1g
     environment:
       ACME_EMAIL_DIRECTIVE: ${ACME_EMAIL_DIRECTIVE:-}
       TLS_DIRECTIVE: ${TLS_DIRECTIVE:-}
