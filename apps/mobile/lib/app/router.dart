@@ -1,10 +1,11 @@
 /// Puts the feature route lists together. No screens live here.
 library;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:mila/app/history.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/app/redirect.dart';
 import 'package:mila/app/shell.dart';
@@ -62,6 +63,11 @@ final pendingLinkProvider = Provider<PendingLink>((ref) => PendingLink());
 /// A constant, so that release builds for members leave the gallery out.
 const _devBuild =
     String.fromEnvironment('MILA_ENV', defaultValue: 'dev') == 'dev';
+
+/// What the app is built on: the router, keeping Back usable in a browser.
+final routerConfigProvider = Provider<RouterConfig<RouteMatchList>>(
+  (ref) => historyRouterConfig(ref.watch(routerProvider)),
+);
 
 final routerProvider = Provider<GoRouter>((ref) {
   final changes = ValueNotifier<int>(0);

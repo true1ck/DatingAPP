@@ -30,7 +30,7 @@ class _MilaAppState extends ConsumerState<MilaApp> {
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
     scaffoldMessengerKey: _messengerKey,
-    routerConfig: ref.watch(routerProvider),
+    routerConfig: ref.watch(routerConfigProvider),
     builder: (context, child) => AppLifecycle(
       messengerKey: _messengerKey,
       child: TapGuard(
