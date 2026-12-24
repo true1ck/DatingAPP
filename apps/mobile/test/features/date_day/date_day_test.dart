@@ -310,12 +310,17 @@ void main() {
     expect(find.textContaining('This phone reminds you'), findsOneWidget);
   });
 
-  testWidgets('says to set an alarm where nothing can remind', (tester) async {
+  testWidgets('says a text comes where nothing else can remind', (
+    tester,
+  ) async {
     final app = _app(now: DateTime.utc(2026, 12, 27, 6))
       ..push.status = PushPermission.unavailable;
     await _open(tester, app);
 
-    expect(find.textContaining('Set an alarm for 5:45 PM.'), findsOneWidget);
+    expect(
+      find.textContaining("We'll text you around 5:45 PM to check in."),
+      findsOneWidget,
+    );
   });
 
   testWidgets('help the day before reaches Mila too', (tester) async {
