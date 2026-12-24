@@ -193,14 +193,14 @@ isOneToOne: true
                   ]
                 },"cities": {
                   Row: {
-                    "code": string,"created_at": string,"is_open": boolean,"max_male_share": number,"name": string,"require_pair_review": boolean,"timezone": string,"weekly_matching_open": boolean,"admin_city_json": Json | null
+                    "code": string,"created_at": string,"is_open": boolean,"max_male_share": number,"name": string,"require_pair_review": boolean,"timezone": string,"weekly_matching_open": boolean,"weekly_matching_since": string | null,"admin_city_json": Json | null
                   }
                   ComputedFields: "admin_city_json"
                   Insert: {
-                    "code": string,"created_at"?: string,"is_open"?: boolean,"max_male_share"?: number,"name": string,"require_pair_review"?: boolean,"timezone"?: string,"weekly_matching_open"?: boolean
+                    "code": string,"created_at"?: string,"is_open"?: boolean,"max_male_share"?: number,"name": string,"require_pair_review"?: boolean,"timezone"?: string,"weekly_matching_open"?: boolean,"weekly_matching_since"?: string | null
                   }
                   Update: {
-                    "code"?: string,"created_at"?: string,"is_open"?: boolean,"max_male_share"?: number,"name"?: string,"require_pair_review"?: boolean,"timezone"?: string,"weekly_matching_open"?: boolean
+                    "code"?: string,"created_at"?: string,"is_open"?: boolean,"max_male_share"?: number,"name"?: string,"require_pair_review"?: boolean,"timezone"?: string,"weekly_matching_open"?: boolean,"weekly_matching_since"?: string | null
                   }
                   Relationships: [
                     
