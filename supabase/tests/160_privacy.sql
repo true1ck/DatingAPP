@@ -140,8 +140,8 @@ begin
     (v_intro, a, 'yes', 'photo', 'zel-note-text', 'approved'),
     (v_intro, b, 'yes', 'photo', 'barty-note-text', 'approved');
   insert into public.dates (intro_id, offered_slot_ids, mutual_at, book_by, held_by, payer_id,
-    picked_by, cancelled_by)
-  values (v_intro, '{}', now(), now() + interval '72 hours', a, a, a, a) returning id into v_date;
+    picked_by, cancelled_by, account_closed_by)
+  values (v_intro, '{}', now(), now() + interval '72 hours', a, a, a, a, a) returning id into v_date;
   update public.dates set status = 'booked', confirmed_at = now(), slot_id = v_slot
   where id = v_date;
   select id into v_chat from public.conversations where date_id = v_date;
@@ -229,6 +229,7 @@ insert into coverage values
   ('date_checkins', 'claimed_by', 'staff', null),
   ('date_checkins', 'resolved_by', 'staff', null),
   ('dates', 'cancelled_by', 'member', 'dates'),
+  ('dates', 'account_closed_by', 'member', 'dates'),
   ('dates', 'held_by', 'member', 'dates'),
   ('dates', 'payer_id', 'member', 'payments'),
   ('dates', 'picked_by', 'member', 'dates'),
