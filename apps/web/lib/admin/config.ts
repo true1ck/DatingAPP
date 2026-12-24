@@ -535,6 +535,16 @@ export function settingWarning(
   all: Readonly<Record<string, Json>> = {},
 ): string | null {
   switch (key) {
+    case "emergency_number":
+      return `The app and the website tell someone in danger to ring ${String(after)}. Try it before you save: 112 is India's number for any emergency.`;
+    case "safety_phone":
+      return after === null || after === ""
+        ? "No number for your safety team is shown any more, only the emergency number."
+        : `Members, and people following a shared date, are told to ring ${String(after)} when something is wrong. Make sure somebody answers it.`;
+    case "site_url":
+      return "Links in emails and texts, invite links and shared dates are built from this address. If it doesn't open this website, none of them work: open it yourself before you save.";
+    case "api_url":
+      return "Links to pictures and to members' data copies are built from this address. If it doesn't reach this server, pictures don't show and downloads fail.";
     case "maintenance":
       return after === true
         ? "Every member's app shows the maintenance screen as soon as it next checks, and nobody can use it until you turn this off. The website and the staff and partner pages keep working."
