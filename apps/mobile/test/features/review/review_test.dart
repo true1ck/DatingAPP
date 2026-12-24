@@ -45,6 +45,7 @@ void main() {
 
     expect(_path(app), '/onboarding/review');
     expect(find.text('Thank you, Asha.'), findsOneWidget);
+    expect(find.textContaining('usually within a day'), findsOneWidget);
     expect(
       find.byWidgetPredicate(
         (w) => w is StatusRow && w.tone == StatusTone.done,
