@@ -94,6 +94,32 @@ export async function unbanMember(_: FormState, data: FormData): Promise<FormSta
   done(data, "unbanned");
 }
 
+/** Takes back a final refusal, so that they can send their profile in again. */
+export async function reopenProfile(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(safetyRoles);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_reopen_profile", {
+    user_id: field(data, "user_id"),
+    note: field(data, "note"),
+  });
+  if (error) return failed(error);
+  done(data, "reopened");
+}
+
+/** Ends the pause after a no-show; with a date, takes the no-show itself back. */
+export async function liftPenalty(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(safetyRoles);
+  const date = field(data, "date_id");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_lift_penalty", {
+    user_id: field(data, "user_id"),
+    note: field(data, "note"),
+    date_id: isUuid(date) ? date : undefined,
+  });
+  if (error) return failed(error);
+  done(data, "lifted");
+}
+
 export async function messageMember(_: FormState, data: FormData): Promise<FormState> {
   await requireStaff(memberLookupRoles);
   const supabase = await createClient();

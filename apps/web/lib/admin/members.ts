@@ -132,7 +132,8 @@ const actions: Record<string, string> = {
   member_unbanned: "Ban lifted",
   member_messaged: "Sent a message",
   profile_approve: "Profile approved",
-  profile_reject: "Profile rejected",
+  profile_reject: "Profile refused for good",
+  profile_reopened: "Refusal taken back",
   profile_request_changes: "Profile sent back for changes",
   no_show_penalty: "Booking paused for not turning up",
   member_viewed: "Viewed",
@@ -161,6 +162,10 @@ const messages: ErrorTable = {
   not_captured: "There is no money to return on this payment.",
   bad_amount: "Enter an amount in rupees, such as 399 or 199.50.",
   not_open: "That date has started or is already cancelled.",
+  nothing_to_lift: "There is nothing left to lift. Reload the page.",
+  not_found: "That isn't there any more. Reload the page.",
+  request_pending: "A copy is already being made. It will appear under data requests.",
+  already_ordered: "Their data is already due to be erased.",
 };
 
 export function memberError(code: unknown): string | null {
@@ -172,6 +177,8 @@ const notices: Record<string, string> = {
   unsuspended: "Suspension lifted.",
   banned: "Banned. Their dates are cancelled and sign-in stops within a minute.",
   unbanned: "Ban lifted. Sign-in works again within a minute.",
+  reopened: "Reopened. They are told they can send their profile in again.",
+  lifted: "Lifted. They are told.",
   messaged: "Message sent.",
   date_cancelled: "Date cancelled. Both people are told and refunded.",
   refunded: "Refund queued. It goes to the payment provider within a minute.",
@@ -186,7 +193,8 @@ export type RestrictedMember = {
   user_id: string;
   first_name: string | null;
   phone_e164: string | null;
-  status: "banned" | "suspended";
+  /** "rejected": the profile was refused for good. */
+  status: "banned" | "suspended" | "rejected";
   since: string;
   reason: string | null;
   by: { id: string; email: string | null } | null;
@@ -198,6 +206,6 @@ export type RestrictedMember = {
     message: string;
     status: string;
     created_at: string;
-    replies: { text: string; at: string }[];
+    replies: { from: "mila" | "member"; text: string; at: string }[];
   }[];
 };

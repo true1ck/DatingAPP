@@ -126,9 +126,14 @@ export default async function SafetyPage({ searchParams }: PageProps<"/admin/saf
         context={`${open.length} open · ${late} past their time · checks again every 30 seconds`}
         title="Safety"
         actions={
-          <Link href="/admin/safety/bans" className={button.quiet}>
-            Bans and appeals
-          </Link>
+          <>
+            <Link href="/admin/safety/closed" className={button.quiet}>
+              Closed incidents
+            </Link>
+            <Link href="/admin/safety/bans" className={button.quiet}>
+              Bans and appeals
+            </Link>
+          </>
         }
       />
       {notice ? <Notice>{notice}</Notice> : null}

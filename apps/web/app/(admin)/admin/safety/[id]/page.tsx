@@ -2,17 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { ActionForm } from "@/components/action-form";
 import { Badge } from "@/components/badge";
-import { button, textLink } from "@/components/button";
+import { button, input, textLink } from "@/components/button";
 import { CancelEventForm } from "@/components/cancel-event-form";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { PrivatePhoto } from "@/components/private-photo";
-import { CancelDateForm, ReasonForm, RefundForm } from "@/components/staff-forms";
+import { CancelDateForm, labelText, ReasonForm, RefundForm } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import {
   categoryWords,
+  dateStateWords,
   dueWords,
   eventStateWords,
   isOpen,
@@ -20,11 +22,13 @@ import {
   priorityWords,
   reportActions,
   reportReference,
+  resolutionWords,
   safetyError,
   safetyNotice,
   statusWords,
   telUrl,
   type CheckinRow,
+  type DatePayment,
   type Feedback,
   type ReportDetail,
 } from "@/lib/admin/safety";
@@ -32,10 +36,10 @@ import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
 import { eventWhen } from "@/lib/events";
-import { formatDateTime, waitingFor, words } from "@/lib/format";
+import { formatDateTime, rupees, waitingFor, words } from "@/lib/format";
 import { hasRole, moneyRoles, ownerOnly, safetyRoles } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
-import { claimReport, decideNoShow, reportAction } from "../actions";
+import { claimReport, decideNoShow, reportAction, updateReport } from "../actions";
 
 export const metadata: Metadata = { title: "Report" };
 
@@ -81,15 +85,60 @@ function Who({
   );
 }
 
+const priorities = ["p0", "p1", "p2"] as const;
+
+/** What one of the two paid for the date, and the way to give it back. */
+function Paid({
+  person,
+  payments,
+  reportId,
+  mayRefund,
+}: {
+  person: { id: string; first_name: string | null };
+  payments: DatePayment[];
+  reportId: string;
+  mayRefund: boolean;
+}) {
+  const own = payments.filter((p) => p.user_id === person.id);
+  if (own.length === 0) return <p className="text-sm">{name(person)} paid nothing for this date.</p>;
+  return (
+    <>
+      {own.map((payment) => (
+        <div key={payment.payment_id} className="max-w-xl text-sm">
+          <p>
+            {name(person)} paid {rupees(payment.amount_paise)} ({words(payment.status)};{" "}
+            {payment.refundable_paise > 0
+              ? `${rupees(payment.refundable_paise)} can be refunded`
+              : "nothing left to refund"}
+            ).
+          </p>
+          {payment.refundable_paise === 0 ? null : mayRefund ? (
+            <RefundForm
+              paymentId={payment.payment_id}
+              paid={payment.amount_paise}
+              refundablePaise={payment.refundable_paise}
+              fields={{ report_id: reportId }}
+            />
+          ) : (
+            <p>An owner or a support person can refund it from this page.</p>
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
 /** Both sides of a date, for deciding who turned up. */
 function WhoTurnedUp({
   report,
   feedback,
   checkins,
+  mayRefund,
 }: {
   report: ReportDetail;
   feedback: Feedback[];
   checkins: CheckinRow[];
+  mayRefund: boolean;
 }) {
   const people = [report.reporter, report.reported].filter((p) => p !== null);
   return (
@@ -116,6 +165,12 @@ function WhoTurnedUp({
             ) : (
               <p>Gave no feedback.</p>
             )}
+            <Paid
+              person={person}
+              payments={report.date_payments}
+              reportId={report.id}
+              mayRefund={mayRefund}
+            />
           </div>
         );
       })}
@@ -160,7 +215,9 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
       supabase
         .from("date_checkins")
         .select("id, date_id, user_id, due_at, answered_at, answer")
-        .eq("date_id", date.date_id),
+        .eq("date_id", date.date_id)
+        // A call for help at another time is its own incident.
+        .eq("outside_window", false),
     ]);
     if (said.error) throw new Error(`feedback failed: ${said.error.code}`);
     if (seen.error) throw new Error(`date_checkins failed: ${seen.error.code}`);
@@ -175,6 +232,9 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
   const profile = report.evidence.profile;
   const about = [profile.age, profile.gender, profile.city_code?.toUpperCase()].filter(Boolean);
   const work = [profile.job_title, profile.company, profile.education].filter(Boolean);
+  const mayRefund = hasRole(viewer.roles, moneyRoles);
+  const toRefund = report.date_payments.some((p) => p.refundable_paise > 0);
+  const paidBy = [reporter, reported].filter((person) => person !== null);
 
   return (
     <div className="space-y-8">
@@ -189,6 +249,9 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
           </Badge>
           <Badge tone="strong">{statusWords(report.status)}</Badge>
           {open && report.overdue ? <Badge tone="urgent">Past its time</Badge> : null}
+          {open && report.waiting_since ? (
+            <Badge tone="warn">Waiting since {formatDateTime(report.waiting_since)}</Badge>
+          ) : null}
           <span className="text-xs text-ink2">
             Opened {waitingFor(report.opened_at)} ago
             {open ? ` · ${dueWords(report.respond_by)}` : ""}
@@ -255,6 +318,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
           <p>
             {date.venue_name}, {date.venue_address} · {formatDateTime(date.starts_at)}
           </p>
+          <p className="font-medium">{dateStateWords(date, report.opened_at)}</p>
           <p className="text-sm">
             {date.share_link_active
               ? "The person who raised this is sharing the date with someone they trust."
@@ -263,6 +327,17 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
               Map
             </a>
           </p>
+          {dispute
+            ? null
+            : paidBy.map((person) => (
+                <Paid
+                  key={person.id}
+                  person={person}
+                  payments={report.date_payments}
+                  reportId={report.id}
+                  mayRefund={mayRefund}
+                />
+              ))}
         </Section>
       ) : null}
 
@@ -325,28 +400,12 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
                   ? "Staff lifted the claim: nobody is penalised."
                   : "They disagree about who came, so no penalty or refund has been applied on its own."}
           </p>
-          <WhoTurnedUp report={report} feedback={feedback} checkins={checkins} />
-          {report.claimant_payment ? (
-            <div className="max-w-xl">
-              <p className="text-sm">
-                {name(reporter)}&apos;s date pass payment: {words(report.claimant_payment.status)}.
-              </p>
-              {report.claimant_payment.refundable_paise > 0 && hasRole(viewer.roles, moneyRoles) ? (
-                <RefundForm
-                  paymentId={report.claimant_payment.payment_id}
-                  paid={report.claimant_payment.amount_paise}
-                  refundablePaise={report.claimant_payment.refundable_paise}
-                  fields={{ report_id: report.id }}
-                />
-              ) : report.claimant_payment.refundable_paise > 0 ? (
-                <p className="text-sm">An owner or a support person can refund it from this page.</p>
-              ) : (
-                <p className="text-sm">Nothing is left to refund.</p>
-              )}
-            </div>
-          ) : (
-            <p className="text-sm">No date pass was paid, so there is nothing to refund.</p>
-          )}
+          <WhoTurnedUp
+            report={report}
+            feedback={feedback}
+            checkins={checkins}
+            mayRefund={mayRefund}
+          />
           {deciding ? (
             <div className="max-w-xl">
               <p className="text-sm">
@@ -356,7 +415,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
               <ReasonForm
                 id="uphold-note"
                 summary="Uphold: the other person didn't come"
-                effect={`${name(reported)} gets no new introductions or bookings for 14 days and is marked as less reliable. ${name(reporter)}'s date pass, if one was paid, is refunded.`}
+                effect={`${name(reported)} gets no new introductions or bookings for 14 days and is marked as less reliable. ${name(reporter)}'s date pass, if one was paid, is refunded. An owner or safety staff can take the penalty back from ${name(reported)}'s member page.`}
                 label="Note for the record"
                 confirm="Uphold the claim"
                 danger
@@ -372,6 +431,77 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
                 fields={{ report_id: report.id, decision: "lift" }}
                 action={decideNoShow}
               />
+            </div>
+          ) : null}
+        </Section>
+      ) : null}
+
+      {open || report.notes.length > 0 ? (
+        <Section id="notes" title="Notes">
+          {report.notes.length > 0 ? (
+            <ol className="max-w-prose space-y-3 border-l border-hairline pl-3">
+              {report.notes.map((entry) => (
+                <li key={entry.at}>
+                  <p className="text-xs text-ink2">
+                    {entry.by ?? "A former staff member"} · {formatDateTime(entry.at)}
+                  </p>
+                  <p className="break-words whitespace-pre-wrap">{entry.text}</p>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="text-sm text-ink2">Nothing written yet.</p>
+          )}
+          {open ? (
+            <div className="max-w-xl">
+              <ActionForm
+                // Starts clean once something has been saved.
+                key={`${report.notes.length}:${report.priority}:${report.waiting_since ?? ""}`}
+                action={updateReport}
+                summary="Add a note, change the priority or mark it waiting"
+                className="space-y-3"
+              >
+                <input type="hidden" name="report_id" value={report.id} />
+                <div>
+                  <label htmlFor="update-note" className={labelText}>
+                    What happened (only staff see it)
+                  </label>
+                  <textarea
+                    id="update-note"
+                    name="note"
+                    maxLength={1000}
+                    className={`${input} min-h-20 side:min-h-20`}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="update-priority" className={labelText}>
+                    Priority (say why if you change it)
+                  </label>
+                  <select
+                    id="update-priority"
+                    name="priority"
+                    defaultValue={report.priority}
+                    className={input}
+                  >
+                    {priorities.map((priority) => (
+                      <option key={priority} value={priority}>
+                        {priorityWords(priority)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <label className="flex min-h-11 items-center gap-3 text-sm side:min-h-9">
+                  <input
+                    type="checkbox"
+                    name="waiting"
+                    value="yes"
+                    defaultChecked={report.waiting_since !== null}
+                    className="size-5 shrink-0 accent-ink"
+                  />
+                  Waiting for someone else: a reply, a call back or the police
+                </label>
+                <SubmitButton className={button.quiet}>Save on the report</SubmitButton>
+              </ActionForm>
             </div>
           ) : null}
         </Section>
@@ -435,7 +565,9 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
                   {categoryWords(other.category)}, {formatDateTime(other.created_at)}
                 </Link>{" "}
                 · {statusWords(other.status)}
-                {other.resolution ? <span className="block text-ink2">{other.resolution}</span> : null}
+                {other.resolution ? (
+                  <span className="block text-ink2">{resolutionWords(other.resolution)}</span>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -451,7 +583,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
                 kept out of new introductions and bookings; closing it ends that.
                 {deciding
                   ? " For who turned up, decide the claim above; use these only for how someone behaved."
-                  : report.claimant_payment
+                  : toRefund
                     ? " Refund first if money should go back."
                     : ""}
               </p>
@@ -476,7 +608,15 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
           ) : (
             <p>
               {statusWords(report.status)}.
-              {report.resolution ? <span className="block text-ink2">{report.resolution}</span> : null}
+              {report.resolution ? (
+                <span className="block break-words">{resolutionWords(report.resolution)}</span>
+              ) : null}
+              {report.closed ? (
+                <span className="block text-sm text-ink2">
+                  By {report.closed.by ?? "a former staff member"},{" "}
+                  {formatDateTime(report.closed.at)}.
+                </span>
+              ) : null}
             </p>
           )}
         </Section>
