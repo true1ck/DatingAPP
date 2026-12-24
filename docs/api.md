@@ -188,7 +188,7 @@ A locked photo is `{"id": null, "path": null, "locked": true, "width": null, "he
 {"intros": [Intro], "next_drop_at": "ts?", "matching_open": true,
  "paused": false, "suspended": false, "on_hold": false,
  "last_drop": {"at": "ts", "outcome": "introduced|no_strong_match|not_in_pool"},
- "reveal": {"run_id": "uuid", "intro_ids": ["uuid"]},
+ "reveal": {"run_id": "uuid", "at": "ts", "intro_ids": ["uuid"]},
  "paused_until": "ts?", "pause_question": "open|checking?"}
 ```
 `paused_until` is there only after a missed date: no new introductions until then. `pause_question` says whether the caller can still say they were there (`open`, with `answer_no_show`) or has and nobody has decided (`checking`).
@@ -289,7 +289,7 @@ Flow: `choose_slot` → first person books → they see `wait_for_other`, the ot
 ## 6. Chat [EXISTS]
 `Message {"id": uuid, "conversation_id": uuid, "sender_id": uuid, "body": string, "created_at": ts, "tip": "never_send_money"?}` (`tip` is `null` except on a flagged message you received).
 
-A conversation is made when a date is booked (`DateCard.conversation_id`, `chat_open`, `unread`). It closes 7 days after the date (`closes_at`; 30 more, once, if both said `meet_again = yes`), at once if the date is cancelled, and stays open with `closes_at: null` while a café cancellation is being re-booked. Closed chats stay readable until `read_only_until` (30 days), then the messages are erased.
+A conversation is made when a date is booked (`DateCard.conversation_id`, `chat_open`, `unread`). It closes 7 days after the date (`closes_at`; 30 more, once, as soon as both have said `meet_again = yes`), at once if the date is cancelled, and stays open with `closes_at: null` while a café cancellation is being re-booked. Closed chats stay readable until `read_only_until` (30 days), then the messages are erased.
 
 | RPC | Returns | Errors |
 | --- | --- | --- |

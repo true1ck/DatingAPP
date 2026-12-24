@@ -219,10 +219,14 @@ final class LastDrop {
 final class Reveal {
   new fromJson(Json json)
     : runId = json['run_id']! as String,
-      introIds = asStrings(json['intro_ids']);
+      introIds = asStrings(json['intro_ids']),
+      at = asTimeOrNull(json['at']);
 
   final String runId;
   final List<String> introIds;
+
+  /// When these were sent.
+  final DateTime? at;
 }
 
 /// `respond_to_intro`.

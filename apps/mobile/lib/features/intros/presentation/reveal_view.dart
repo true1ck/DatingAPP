@@ -24,7 +24,8 @@ class RevealView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final at = ref.watch(weekProvider).value?.lastDrop?.at;
+    // A later send of the week has its own time.
+    final at = reveal.at ?? ref.watch(weekProvider).value?.lastDrop?.at;
     final answerBy = intros
         .map((intro) => intro.expiresAt)
         .reduce((a, b) => a.isBefore(b) ? a : b);

@@ -67,6 +67,24 @@ void main() {
     expect(find.text("See Ravi's profile"), findsOneWidget);
   });
 
+  testWidgets('a later send is revealed with its own time', (tester) async {
+    final app = _app(
+      week: {
+        ...weekJson(),
+        'reveal': {
+          'run_id': 'run-2',
+          'at': '2026-12-24T16:05:00+00:00',
+          'intro_ids': [introId],
+        },
+      },
+    );
+    await app.pump(tester);
+
+    expect(find.textContaining('9:35 PM'), findsOneWidget);
+    expect(find.textContaining('8:00 PM · '), findsNothing);
+    expect(find.textContaining('· 8:00 PM'), findsNothing);
+  });
+
   testWidgets('a reveal the server has not heard of yet stays opened', (
     tester,
   ) async {
