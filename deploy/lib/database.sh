@@ -155,7 +155,7 @@ SQL
 }
 
 # Template ids from the settings, where the database's sender looks for them. An
-# empty setting leaves what is there.
+# empty setting leaves what is there (clear_database_setting removes it).
 apply_sms_templates() {
   local kind id
   has_relation public.notification_templates || return 0
@@ -167,6 +167,31 @@ update public.notification_templates set dlt_template_id = :'id'
 where channel = 'sms' and kind = :'kind';
 SQL
   done
+}
+
+# What `mila` wrote into the database for a setting that has been cleared. An
+# empty setting otherwise leaves what staff set, so this is for `config set` only.
+clear_database_setting() {
+  local key=$1 kind
+  case $key in
+    SMS_TEMPLATE_*)
+      kind=${key#SMS_TEMPLATE_}
+      db_psql -q -v "kind=${kind,,}" -f - >/dev/null <<'SQL'
+update public.notification_templates set dlt_template_id = null
+where channel = 'sms' and kind = :'kind';
+SQL
+      ;;
+    SUPPORT_EMAIL) set_app_config support_email '""' ;;
+    PRIVACY_EMAIL) set_app_config privacy_contact '{"name": "", "email": ""}' ;;
+    GRIEVANCE_EMAIL) set_app_config grievance_officer '{"name": "", "email": ""}' ;;
+    VERIFICATION_PROVIDER) set_app_config verification_mode '"manual"' ;;
+  esac
+}
+
+set_app_config() {
+  db_psql -q -v "key=$1" -v "value=$2" -f - >/dev/null <<'SQL'
+update public.app_config set value = :'value'::jsonb where key = :'key';
+SQL
 }
 
 # Auth gets the sign-up hook only once the function exists, or every sign-up fails.

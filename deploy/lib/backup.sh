@@ -16,7 +16,11 @@ run_restic() {
   if [[ $repo == s3:* ]]; then
     RESTIC_TARGET=$repo
   else
-    mkdir -p "$repo"
+    # Docker would make a missing folder, on this PC's own disk.
+    [ -d "$repo" ] || {
+      warn "there is no folder $repo: is its disk or share plugged in and mounted?"
+      return 1
+    }
     args+=(-v "$repo:/repo")
     RESTIC_TARGET=/repo
   fi
@@ -24,6 +28,48 @@ run_restic() {
     AWS_ACCESS_KEY_ID=${key:-${AWS_ACCESS_KEY_ID:-}} \
     AWS_SECRET_ACCESS_KEY=${secret:-${AWS_SECRET_ACCESS_KEY:-}} \
     docker "${args[@]}" "${RESTIC_MOUNTS[@]}" "$(locked RESTIC_IMAGE)" -r "$RESTIC_TARGET" "$@"
+}
+
+# The folders that have been given a repository. One of them without it means
+# that its disk or share is not there, and starting again would put the copies
+# on this PC, so that is a failure until `mila config set` names it again.
+repositories_file() { printf '%s' "$MILA_DATA/state/repositories"; }
+
+knows_repository() { grep -qxF -- "$1" "$(repositories_file)" 2>/dev/null; }
+
+forget_repository() {
+  local file
+  file=$(repositories_file)
+  [ -f "$file" ] || return 0
+  grep -vxF -- "$1" "$file" >"$file.new" || true
+  mv "$file.new" "$file"
+}
+
+# Makes a destination ready for a backup, or says why it can't be.
+prepare_repository() {
+  local repo=$1 key=$2
+  if [[ $repo == s3:* ]]; then
+    run_restic "$repo" cat config >/dev/null 2>&1 || run_restic "$repo" init --quiet
+    return
+  fi
+  if [ ! -f "$repo/config" ]; then
+    if knows_repository "$repo"; then
+      warn "the backups that were in $repo are not there: is its disk or share plugged in and mounted? (To start new ones there: sudo mila config set $key)"
+      return 1
+    fi
+    # Our own folder is made; the off-site one has to be there already.
+    if [ "$key" = BACKUP_LOCAL ]; then
+      mkdir -p "$repo"
+    elif ! check_place "$key" "$repo"; then
+      warn "$WRONG"
+      return 1
+    fi
+    run_restic "$repo" init --quiet || return 1
+  fi
+  if ! knows_repository "$repo"; then
+    mkdir -p "$MILA_DATA/state"
+    printf '%s\n' "$repo" >>"$(repositories_file)"
+  fi
 }
 
 backup_lock() {
@@ -60,7 +106,7 @@ erasure_rows() {
 }
 
 cmd_backup() {
-  local dump='' db stage before repo failed=0 last_dump tags=()
+  local dump='' db stage before key repo failed=0 last_dump tags=()
   if [ "${1:-}" = --dump ]; then dump=1; fi
   [ -n "$(cfg BACKUP_PASSWORD)" ] || die "BACKUP_PASSWORD is empty"
   db=$(container_of db)
@@ -87,10 +133,11 @@ cmd_backup() {
 
   RESTIC_MOUNTS=(-v "$MILA_DATA/state/pgbackup:/mila/db:ro" -v "$MILA_DATA/storage:/mila/storage:ro"
     -v "$stage:/mila/meta:ro")
-  for repo in "$(cfg BACKUP_LOCAL)" "$(cfg BACKUP_OFFSITE)"; do
+  for key in BACKUP_LOCAL BACKUP_OFFSITE; do
+    repo=$(cfg "$key")
     [ -n "$repo" ] || continue
     say "  files and database -> $repo"
-    if ! { run_restic "$repo" cat config >/dev/null 2>&1 || run_restic "$repo" init --quiet; } ||
+    if ! prepare_repository "$repo" "$key" ||
       ! run_restic "$repo" backup --quiet --host mila --tag mila "${tags[@]}" /mila ||
       # Only some snapshots hold a dump, so those age among themselves.
       ! run_restic "$repo" forget --quiet --host mila --tag dump \
@@ -279,7 +326,10 @@ cmd_restore() {
   # A new machine has no timers yet, and no backup of its own.
   if ! internal_mode; then install_timers; fi
   step "Backup of the restored install"
-  cmd_backup --dump
+  # The install is up: a destination this machine doesn't have yet must not
+  # make the restore look failed.
+  "$MILA_DEPLOY/mila" backup --dump ||
+    warn "the backup did not work: see above, then run: sudo mila backup --dump"
   say "Restored. Run: mila doctor"
 }
 

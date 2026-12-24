@@ -1,0 +1,328 @@
+#!/usr/bin/env bash
+# What `mila` does with what a person types, and with what goes wrong on the day:
+# the real functions, with Docker and the database stood in for. Needs only bash.
+#   deploy/test/settings.sh
+# shellcheck disable=SC2329,SC2030,SC2031,SC2034,SC2317,SC1112  # stand-ins, and each case in a subshell of its own
+set -euo pipefail
+
+MILA_DEPLOY=$(cd "$(dirname "$0")/.." && pwd)
+MILA_REPO=$(dirname "$MILA_DEPLOY")
+export MILA_DEPLOY MILA_REPO
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+failed=0
+for part in common settings setup database stack backup health admin; do
+  # shellcheck source=/dev/null
+  . "$MILA_DEPLOY/lib/$part.sh"
+done
+
+# A settings file as setup makes it, with data in the work folder.
+fresh() {
+  MILA_ENV_FILE="$work/env"
+  cp "$MILA_DEPLOY/env.example" "$MILA_ENV_FILE"
+  CFG=()
+  read_env_file "$MILA_ENV_FILE"
+  MILA_DATA="$work/data"
+  CFG[MILA_DATA]=$MILA_DATA
+  rm -rf "$MILA_DATA"
+  mkdir -p "$MILA_DATA/state"
+  # Questions are answered from standard input.
+  ASK_NOTHING=''
+  can_ask() { [ -z "$ASK_NOTHING" ]; }
+  check_mail_server() { :; }
+}
+
+saved() { (CFG=() && read_env_file "$MILA_ENV_FILE" && cfg "$1"); }
+
+# run <what> <case>: the case passes if it says nothing went wrong.
+run() {
+  if ("$2") >"$work/out" 2>&1; then
+    printf 'ok    %s\n' "$1"
+  else
+    printf 'FAIL  %s\n' "$1"
+    sed 's/^/      /' "$work/out"
+    failed=1
+  fi
+}
+
+is() {
+  [ "$1" = "$2" ] || {
+    echo "got '$1', expected '$2'"
+    exit 1
+  }
+}
+
+holds() {
+  [[ $1 == *"$2"* ]] || {
+    echo "'$2' is not in: $1"
+    exit 1
+  }
+}
+
+cleaned() {
+  clean_setting "$1" "$2" || {
+    echo "$1 '$2' was refused: $WRONG"
+    exit 1
+  }
+  is "$CLEANED" "$3"
+}
+
+refused() {
+  if clean_setting "$1" "$2"; then
+    echo "$1 '$2' was accepted as '$CLEANED'"
+    exit 1
+  fi
+  [ -n "$WRONG" ] || exit 1
+}
+
+values_are_checked() {
+  fresh
+  cleaned MILA_DOMAIN 'https://Mila.Inst.Test/' mila.inst.test
+  refused MILA_DOMAIN 'mila inst'
+  cleaned MILA_MODE Tunnel tunnel
+  refused MILA_MODE tunel
+  refused MILA_MODE internal
+  refused OWNER_EMAIL owner@inst12
+  cleaned ONCALL_PHONES '9812000001, +91 98120 00002,09812000003' +919812000001,+919812000002,+919812000003
+  refused ONCALL_PHONES 98120
+  refused ONCALL_PHONES +9112345
+  refused SMTP_PORT 58O
+  refused SMTP_PORT 70000
+  cleaned SMTP_PORT ' 587 ' 587
+  refused SMTP_HOST smtp.gmail.com:587
+  cleaned TUNNEL_TOKEN 'sudo cloudflared service install eyJhIjoiMDEyMzQ1Njc4OWFiY2RlZiJ9' eyJhIjoiMDEyMzQ1Njc4OWFiY2RlZiJ9
+  refused TUNNEL_TOKEN my-token
+  cleaned LEGAL_ENTITY_NAME "D'Souza Dating" 'D’Souza Dating'
+  refused BACKUP_OFFSITE backups
+  refused RESEND_API_KEY abc
+  cleaned SUPPORT_EMAIL '' ''
+}
+
+# Doctor checks saved values with the same rules, so what setup and the tests
+# write must pass them unchanged.
+own_values_pass() {
+  fresh
+  CFG[MILA_MODE]=internal
+  local file key value
+  for file in "$MILA_DEPLOY/env.example" "$MILA_DEPLOY/test/answers.example"; do
+    while IFS= read -r line; do
+      [[ $line =~ ^([A-Z][A-Z0-9_]*)=\'(.*)\'$ ]] || continue
+      key=${BASH_REMATCH[1]} value=${BASH_REMATCH[2]}
+      cleaned "$key" "$value" "$value"
+    done <"$file"
+  done
+}
+
+a_bad_answer_is_asked_again() {
+  fresh
+  ask OWNER_EMAIL 'Your email' '' required >"$work/said" <<<$'owner@inst12\n\nowner@example.in'
+  is "$(saved OWNER_EMAIL)" owner@example.in
+  holds "$(cat "$work/said")" "type an email address"
+  holds "$(cat "$work/said")" "This one is needed"
+}
+
+a_bad_saved_answer_is_asked_again() {
+  fresh
+  env_set OWNER_EMAIL owner@inst12
+  env_set MILA_MODE Tunnel
+  ask MILA_MODE 'How' tunnel required </dev/null
+  is "$(saved MILA_MODE)" tunnel
+  ask OWNER_EMAIL 'Your email' '' required >"$work/said" <<<'owner@example.in'
+  is "$(saved OWNER_EMAIL)" owner@example.in
+  holds "$(cat "$work/said")" "can't be used"
+  # With nobody to ask, the setting is named.
+  env_set OWNER_EMAIL owner@inst12
+  ASK_NOTHING=1
+  local said
+  said=$( (ask OWNER_EMAIL 'Your email') 2>&1) && exit 1
+  holds "$said" OWNER_EMAIL
+}
+
+a_skipped_question_stays_skipped() {
+  fresh
+  ask ALERT_WEBHOOK_URL 'Webhook' <<<''
+  ask ALERT_WEBHOOK_URL 'Webhook' <<<'https://hooks.example/x'
+  is "$(saved ALERT_WEBHOOK_URL)" ''
+  holds "$(saved SETUP_SKIPPED)" ALERT_WEBHOOK_URL
+}
+
+mail_is_asked_for() {
+  fresh
+  ask_mail >/dev/null <<<$'smtp.example.in\n58O\n2525\nme@example.in\napp password\nmila@example.in'
+  is "$(saved SMTP_HOST) $(saved SMTP_PORT) $(saved SMTP_ADMIN_EMAIL)" 'smtp.example.in 2525 mila@example.in'
+  is "$(saved SMTP_PASS)" 'app password'
+}
+
+config_set_keeps_the_old_value_if_mila_would_not_start() {
+  fresh
+  run_config_apply() {
+    echo "apply $(saved SMTP_PORT)" >>"$work/applied"
+    [ "$(saved SMTP_PORT)" != 2525 ]
+  }
+  : >"$work/applied"
+  local said
+  said=$( (cmd_config set SMTP_PORT <<<'58O') 2>&1) && exit 1
+  holds "$said" "was not changed"
+  is "$(cat "$work/applied")" ''
+  said=$( (cmd_config set SMTP_PORT <<<'2525') 2>&1) && exit 1
+  holds "$said" "NOT changed"
+  is "$(saved SMTP_PORT)" 587
+  is "$(cat "$work/applied")" $'apply 2525\napply 587'
+}
+
+config_set_clears_what_the_database_holds() {
+  fresh
+  run_config_apply() { :; }
+  db_psql() {
+    echo "$*" >>"$work/sql"
+    cat >>"$work/sql"
+  }
+  : >"$work/sql"
+  cmd_config set SMS_TEMPLATE_INTRO_WAITING <<<''
+  holds "$(cat "$work/sql")" 'kind=intro_waiting'
+  holds "$(cat "$work/sql")" 'set dlt_template_id = null'
+  # And a cleared port is the usual one, not none.
+  cmd_config set SMTP_PORT <<<''
+  is "$(saved SMTP_PORT)" 587
+}
+
+a_missing_backup_disk_is_not_replaced() {
+  fresh
+  CFG[MILA_MODE]=internal
+  CFG[BACKUP_OFFSITE]="$work/disk/copies"
+  run_restic() {
+    case $2 in
+      init) : >"$1/config" ;;
+      *) [ -f "$1/config" ] ;;
+    esac
+  }
+  rm -rf "$work/disk"
+  # Not mounted yet: nothing is made in its place.
+  ! prepare_repository "$work/disk/copies" BACKUP_OFFSITE || exit 1
+  [ ! -e "$work/disk" ] || exit 1
+  mkdir -p "$work/disk/copies"
+  prepare_repository "$work/disk/copies" BACKUP_OFFSITE
+  # Unplugged, its mount point left empty.
+  rm -rf "$work/disk" && mkdir -p "$work/disk/copies"
+  local said
+  said=$(prepare_repository "$work/disk/copies" BACKUP_OFFSITE 2>&1) && exit 1
+  holds "$said" mounted
+  [ ! -e "$work/disk/copies/config" ] || exit 1
+  # Naming it again says to start new ones.
+  forget_repository "$work/disk/copies"
+  prepare_repository "$work/disk/copies" BACKUP_OFFSITE
+}
+
+restic_makes_no_folder() {
+  fresh
+  docker() { : >"$work/docker-ran"; }
+  rm -f "$work/docker-ran"
+  ! run_restic "$work/nowhere" cat config || exit 1
+  [ ! -e "$work/nowhere" ] && [ ! -e "$work/docker-ran" ]
+}
+
+a_folder_on_the_same_disk_is_not_off_site() {
+  fresh
+  CFG[MILA_MODE]=tunnel
+  mkdir -p "$work/here"
+  ! check_place BACKUP_OFFSITE "$work/here" || exit 1
+  holds "$WRONG" "own disk"
+  ! check_place BACKUP_OFFSITE "$work/nowhere" || exit 1
+  check_place BACKUP_OFFSITE s3:https://example.in/bucket
+}
+
+doctor_names_a_missing_certificate() {
+  fresh
+  CFG[MILA_API_DOMAIN]=api.mila.example.in
+  proxy_status() { return 60; }
+  ! proxy_serves api.mila.example.in || exit 1
+  holds "$PROXY_WRONG" "no certificate for api.mila.example.in"
+  holds "$PROXY_WRONG" "DNS"
+}
+
+doctor_checks_saved_values() {
+  fresh
+  env_set ONCALL_PHONES 9812000001
+  env_set SMTP_PORT 58O
+  local said
+  said=$(doctor_settings)
+  holds "$said" "FAIL  ONCALL_PHONES"
+  holds "$said" "+919812000001"
+  holds "$said" "FAIL  SMTP_PORT"
+}
+
+doctor_looks_for_an_open_city() {
+  fresh
+  sql_value() {
+    case $1 in
+      *"not is_open"*) echo "$closed_but_matching" ;;
+      *) echo "$cities_open" ;;
+    esac
+  }
+  local cities_open=0 closed_but_matching=Bengaluru
+  holds "$(doctor_cities)" "FAIL  weekly introductions are on for a city that is not open (Bengaluru)"
+  closed_but_matching=''
+  holds "$(doctor_cities)" "WARN  no city is open"
+  cities_open=1
+  holds "$(doctor_cities)" "ok    a city is open"
+}
+
+a_test_number_can_be_added_after_seeding() {
+  fresh
+  CFG[SMS_TEST_OTP]=910000000001:111111,910000000002:222222,910000000003:333333
+  set_test_codes() { echo "$1" >"$work/codes"; }
+  cmd_test_login add +910000000099 >/dev/null
+  holds "$(cat "$work/codes")" 910000000003:333333,910000000099:
+}
+
+seeding_keeps_a_code_given_by_hand() {
+  fresh
+  CFG[SMS_TEST_OTP]=910000000099:999999
+  set_test_codes() { echo "$1" >"$work/codes"; }
+  has_column() { return 0; }
+  sql_value() { case $1 in *coalesce*) echo 1 ;; *) echo 0 ;; esac; }
+  in_web() {
+    printf '{"phone":"+910000000001"}{"phone":"+910000000002"}{"phone":"+910000000003"}{"phone":"+910000000004"}\n'
+  }
+  cmd_seed_test >/dev/null
+  holds "$(cat "$work/codes")" 910000000099:999999
+  holds "$(cat "$work/codes")" 910000000003:
+}
+
+old_images_are_removed() {
+  fresh
+  CFG[MILA_MODE]=tunnel
+  docker() {
+    case "$1 $2" in
+      "image ls") printf 'mila/web:aaa\nmila/web:bbb\nmila/engine:ccc\n' ;;
+      "image rm") echo "$3" >>"$work/removed" ;;
+    esac
+  }
+  : >"$work/removed"
+  prune_images ccc bbb
+  is "$(cat "$work/removed")" mila/web:aaa
+  CFG[MILA_MODE]=internal
+  : >"$work/removed"
+  prune_images ccc
+  is "$(cat "$work/removed")" ''
+}
+
+run "typed values are checked, and tidied" values_are_checked
+run "setup's own values pass its checks" own_values_pass
+run "a bad answer is asked again" a_bad_answer_is_asked_again
+run "a bad saved answer is asked again" a_bad_saved_answer_is_asked_again
+run "a skipped question stays skipped" a_skipped_question_stays_skipped
+run "setup asks for the mail server" mail_is_asked_for
+run "config set keeps the old value if Mila would not start" config_set_keeps_the_old_value_if_mila_would_not_start
+run "config set clears what the database holds" config_set_clears_what_the_database_holds
+run "a missing backup disk is not replaced" a_missing_backup_disk_is_not_replaced
+run "a backup never makes its folder by accident" restic_makes_no_folder
+run "the off-site folder is on another disk" a_folder_on_the_same_disk_is_not_off_site
+run "doctor names a missing certificate" doctor_names_a_missing_certificate
+run "doctor checks what was typed" doctor_checks_saved_values
+run "doctor looks for an open city" doctor_looks_for_an_open_city
+run "a test number can be added after seeding" a_test_number_can_be_added_after_seeding
+run "seeding keeps a code given by hand" seeding_keeps_a_code_given_by_hand
+run "old releases' images are removed" old_images_are_removed
+
+exit $failed
