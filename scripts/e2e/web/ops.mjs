@@ -326,9 +326,15 @@ async function handPick(page) {
   await alert.waitFor();
   const why = await alert.innerText();
   check("a pair that breaks a rule says which", /aren't looking to meet each other/.test(why), why);
+  await page.goto(`${web}/admin/matches/introduce?city=pnq`);
+  await page.getByLabel("Find any member by first name").fill("Chit");
+  await page.getByRole("button", { name: "Find" }).click();
+  await page.waitForURL(/q=Chit/);
+  const found = page.getByRole("list", { name: "Found by name" });
   check(
-    "looking members up by name isn't offered to a reviewer",
-    (await page.getByLabel("Find any member by first name").count()) === 0,
+    "a reviewer finds anyone in the city by first name, without their number",
+    (await found.getByRole("link", { name: /^Chitra/ }).count()) === 1 &&
+      !/\d{10}/.test(await found.innerText()),
     page.url(),
   );
   return people;
