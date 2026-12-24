@@ -24,6 +24,8 @@ const secrets = functionEnv();
 const call = client(env);
 const engineDir = fileURLToPath(new URL("../../services/engine", import.meta.url));
 const venv = `${engineDir}/.venv/bin/python`;
+// Where the local functions look for the engine.
+const ENGINE_PORT = new URL(secrets.ENGINE_URL || "http://127.0.0.1:8100").port || "8100";
 const python = process.env.ENGINE_PYTHON ?? (existsSync(venv) ? venv : "python3");
 // The engine gets the role the migration made for it, not the owner's.
 const enginePassword = randomUUID();
@@ -112,11 +114,11 @@ try {
   server = spawn(
     python,
     ["-m", "uvicorn", "mila_engine.api:create_app", "--factory", "--host", "0.0.0.0",
-      "--port", "8100"],
+      "--port", ENGINE_PORT],
     { cwd: engineDir, env: engineEnv, stdio: ["ignore", "inherit", "inherit"] },
   );
   await waitFor("the engine", () =>
-    fetch("http://127.0.0.1:8100/health").then((r) => r.ok, () => false));
+    fetch(`http://127.0.0.1:${ENGINE_PORT}/health`).then((r) => r.ok, () => false));
 
   const created = await call("/auth/v1/admin/users", {
     token: env.SECRET_KEY,
