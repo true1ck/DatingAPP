@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { button } from "@/components/button";
+import { CopyButton } from "@/components/copy-button";
+import { normalizeCode } from "@/lib/codes";
 import { downloads } from "@/lib/downloads";
 import { fileSize } from "@/lib/format";
 import { getPublicConfig } from "@/lib/rpc/public";
 
 export const metadata: Metadata = { title: "Get the app" };
 
-export default async function DownloadPage() {
+export default async function DownloadPage({ searchParams }: PageProps<"/download">) {
+  // Carried from an invite page, so that it is to hand when they sign up.
+  const given = (await searchParams).code;
+  const code = typeof given === "string" ? normalizeCode(given) : null;
   const config = await getPublicConfig();
   const { play, apk, appStore, web } = downloads(config?.store_url, process.env);
   const android = play || apk;
@@ -21,6 +26,16 @@ export default async function DownloadPage() {
           that can receive a text.
         </p>
       </div>
+
+      {code ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-t-ink border-b-hairline py-4">
+          <p>
+            Your invite code is <span className="font-medium break-all">{code}</span>. Enter it when
+            you sign up.
+          </p>
+          <CopyButton text={code} label="Copy code" />
+        </div>
+      ) : null}
 
       {!android && !iphone ? (
         <p className="border-y border-t-ink border-b-hairline py-6">
