@@ -303,6 +303,32 @@ void main() {
     expect(app.location, '/dates/book/$introId');
   });
 
+  testWidgets('a mutual yes that arrives on the open profile is read once', (
+    tester,
+  ) async {
+    final app = _app(
+      week: _week(intros: [introJson(status: 'waiting')]),
+    );
+    await app.pump(tester);
+    app.router.go('/intros/$introId');
+    await tester.pumpAndSettle();
+
+    app.dates.list = dateList(upcoming: [cardJson('choose_slot')]);
+    app.intros.weekIntros = _weekOf(
+      _week(intros: [introJson(status: 'mutual')]),
+    );
+    app.intros.changed.add(null);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pick a time'), findsOneWidget);
+    // The live channel speaks as it opens: that must not reopen it for ever.
+    expect(app.dates.calls.where((c) => c == 'dates').length, lessThan(4));
+    app.dates.list = dateList(upcoming: [bookedJson()]);
+    app.dates.changed.add(null);
+    await tester.pumpAndSettle();
+    expect(find.text('See your date'), findsOneWidget);
+  });
+
   testWidgets('a booked date is shown, not offered for booking again', (
     tester,
   ) async {

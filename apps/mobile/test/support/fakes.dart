@@ -361,8 +361,13 @@ final class FakeDatesRepository extends Faked implements DatesRepository {
     }),
   );
 
+  /// Like the live channel, it says "connected" as soon as it is listened to.
   @override
-  Stream<void> changes() => changed.stream;
+  Stream<void> changes() => Stream.multi((listener) {
+    listener.add(null);
+    final heard = changed.stream.listen(listener.add);
+    listener.onCancel = heard.cancel;
+  });
 }
 
 final class FakePaymentsRepository extends Faked implements PaymentsRepository {

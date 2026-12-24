@@ -55,7 +55,7 @@ String matchLine(DateCard? date, AppLocalizations l10n) => switch (date?.step) {
 
 /// What to do about a mutual yes.
 String matchAction(DateCard? date, AppLocalizations l10n) =>
-    date != null && date.isBeingArranged
+    date == null || date.isBeingArranged
     ? l10n.introsPickTime
     : l10n.introsSeeDate;
 

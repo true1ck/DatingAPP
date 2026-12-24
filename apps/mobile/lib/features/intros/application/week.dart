@@ -210,18 +210,37 @@ class OpenedDropNotifier extends Notifier<String?> {
   void open(String runId) => state = runId;
 }
 
+/// Open while a mutual introduction is on screen. It is not rebuilt by what it
+/// bumps: the channel says "connected" as it opens, which would reopen it for
+/// ever.
+final Provider<void> _datesLive = Provider.autoDispose<void>((ref) {
+  final changes = ref
+      .watch(datesRepositoryProvider)
+      .changes()
+      .listen(
+        (_) => ref.read(datesRevisionProvider.notifier).bump(),
+        onError: (Object error) => logError('date changes', error),
+      );
+  ref.onDispose(() => unawaited(changes.cancel()));
+});
+
 /// The dates behind the mutual introductions, by introduction. An introduction
 /// stays "mutual" for good, so what to offer for one comes from its date.
 final FutureProvider<Map<String, DateCard>> introDatesProvider =
     FutureProvider.autoDispose<Map<String, DateCard>>((ref) async {
-      ref.watch(datesRevisionProvider);
-      final repository = ref.watch(datesRepositoryProvider);
-      final changes = repository.changes().listen(
-        (_) => ref.read(datesRevisionProvider.notifier).bump(),
-        onError: (Object error) => logError('date changes', error),
-      );
-      ref.onDispose(() => unawaited(changes.cancel()));
-      final list = await repository.dates();
+      ref
+        ..watch(_datesLive)
+        ..watch(datesRevisionProvider)
+        // A new mutual yes has a new date behind it.
+        ..watch(
+          weekProvider.select(
+            (week) => [
+              for (final intro in week.value?.intros ?? const <Intro>[])
+                if (intro.status == IntroStatus.mutual) intro.introId,
+            ].join(),
+          ),
+        );
+      final list = await ref.watch(datesRepositoryProvider).dates();
       return {
         for (final date in [...list.upcoming, ...list.past]) date.introId: date,
       };
