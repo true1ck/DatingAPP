@@ -93,8 +93,16 @@ class _MilaFieldState extends State<MilaField> {
           ExcludeSemantics(
             child: Text(text, style: type.label.copyWith(color: colors.ink2)),
           ),
-        Semantics(
-          label: widget.label,
+        ListenableBuilder(
+          listenable: _controller,
+          // The hint names a field with no label only while it is empty; once
+          // there is text it has to be said here or the field has no name.
+          builder: (context, field) => Semantics(
+            label:
+                widget.label ??
+                (_controller.text.isEmpty ? null : widget.hintText),
+            child: field,
+          ),
           child: TextField(
             controller: _controller,
             focusNode: widget.focusNode,

@@ -222,6 +222,35 @@ void main() {
     expect(find.text('About you'), findsOneWidget);
   });
 
+  testWidgets('a height is found as people write it, and the list opens in '
+      'the middle', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = _app(has: _done)
+      ..onboarding.current = onboardingAt(
+        'id_verified',
+        '/onboarding/interview/1',
+      );
+    await app.pump(tester);
+    await goTo(tester, app, Paths.basics(5));
+    await tapOn(tester, find.text('Height'));
+    expect(find.text('165 cm (5 ft 5 in)'), findsOneWidget);
+    expect(find.text('120 cm (3 ft 11 in)'), findsNothing);
+
+    final search = find.byType(EditableText).last;
+    for (final written in ["5'4", '5’4"', '5 ft 4 in', '5 feet 4', '5.4']) {
+      await tester.enterText(search, written);
+      await tester.pumpAndSettle();
+      expect(find.text('163 cm (5 ft 4 in)'), findsOneWidget, reason: written);
+      expect(find.textContaining('5 ft 6'), findsNothing, reason: written);
+    }
+    // Typed into, the box keeps its name.
+    expect(tester.getSemantics(search).label, contains('Search'));
+    await tester.enterText(search, '5 feet');
+    await tester.pumpAndSettle();
+    expect(find.text('153 cm (5 ft 0 in)'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('the optional step saves what was chosen', (tester) async {
     final app = _app(has: _done)
       ..onboarding.current = onboardingAt(

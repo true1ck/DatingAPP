@@ -141,8 +141,7 @@ class _PhoneFormatter extends TextInputFormatter {
     // Ten digits may start 91; only a twelfth shows it was the country code.
     if (digits.length == 12 && digits.startsWith('91')) drop(2);
     final tooMany =
-        digits.length > 10 &&
-        !(digits.length == 11 && digits.startsWith('91'));
+        digits.length > 10 && !(digits.length == 11 && digits.startsWith('91'));
     if (tooMany) return oldValue;
     return _at(
       digits.length > 5

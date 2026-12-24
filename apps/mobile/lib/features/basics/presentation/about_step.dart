@@ -15,6 +15,9 @@ import 'package:mila/ui/mila_ui.dart';
 const _minHeight = 120;
 const _maxHeight = 230;
 
+/// Where the list of heights opens before one is chosen.
+const _commonHeight = 165;
+
 /// Everything here may be left empty.
 class AboutStep extends ConsumerStatefulWidget {
   const new({required this.profile, required this.editing, super.key});
@@ -95,12 +98,26 @@ class _AboutStepState extends ConsumerState<AboutStep> {
         .basicsHeightValue(cm, inches ~/ 12, inches % 12);
   }
 
+  /// As people type it: 5'4.
+  static String _feet(int cm) {
+    final inches = (cm / 2.54).round();
+    return "${inches ~/ 12}'${inches % 12}";
+  }
+
+  /// Reads "5'4", "5.4", "5 ft 4 in" and "5 feet 4" alike.
+  static String _asFeet(String query) => query
+      .replaceAll(RegExp(r'\s*(feet|foot|ft|[’′‘.])\s*'), "'")
+      .replaceAll(RegExp(r'\s*(inches|inch|in|"|”|″)'), '')
+      .replaceAll(' ', '');
+
   Future<void> _pick({
     required String title,
     required List<PickerOption> options,
     required Set<String> selected,
     required ValueChanged<Set<String>> onChosen,
     bool multiple = false,
+    String? startAt,
+    String Function(String query)? tidy,
   }) async {
     final l10n = AppLocalizations.of(context);
     await showMilaSheet<void>(
@@ -111,6 +128,8 @@ class _AboutStepState extends ConsumerState<AboutStep> {
         options: options,
         selected: selected,
         multiple: multiple,
+        startAt: startAt,
+        tidy: tidy,
         doneLabel: multiple ? l10n.basicsDone : null,
         searchLabel: l10n.basicsSearch,
         emptyLabel: l10n.basicsNoMatch,
@@ -191,9 +210,16 @@ class _AboutStepState extends ConsumerState<AboutStep> {
                   options: [
                     PickerOption(value: '', label: l10n.basicsNotShared),
                     for (var cm = _minHeight; cm <= _maxHeight; cm++)
-                      PickerOption(value: '$cm', label: _heightText(cm)),
+                      PickerOption(
+                        value: '$cm',
+                        label: _heightText(cm),
+                        alsoFoundBy: [_feet(cm)],
+                      ),
                   ],
                   selected: {'${height ?? ''}'},
+                  // Not the shortest the server takes, a long way from most.
+                  startAt: '${height ?? _commonHeight}',
+                  tidy: _asFeet,
                   onChosen: (chosen) =>
                       _height = int.tryParse(chosen.firstOrNull ?? ''),
                 ),
