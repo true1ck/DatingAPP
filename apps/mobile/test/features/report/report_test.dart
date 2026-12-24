@@ -310,6 +310,22 @@ void main() {
       expect(find.text('Your ₹399 date pass is refunded.'), findsOneWidget);
     });
 
+    for (final device in [Devices.small, Devices.landscape]) {
+      testWidgets('the money line fits $device at twice the text', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        final app = paid(refund: 'none');
+        await _open(tester, app, type: ContextType.date, on: device);
+        await _tap(tester, find.text('Something else'));
+        expect(find.textContaining("isn't refunded."), findsOneWidget);
+        await _tap(tester, find.text('Block without reporting'));
+        expect(find.textContaining("isn't refunded."), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('a serious report returns it, a lesser one does not', (
       tester,
     ) async {
