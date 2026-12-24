@@ -16,6 +16,10 @@ final class Popups extends NavigatorObserver {
 
   final _open = <Route<Object?>>[];
 
+  /// Counts the pages, sheets and dialogs opened or closed on the root
+  /// navigator.
+  final changed = ValueNotifier<int>(0);
+
   bool get isEmpty => _open.isEmpty;
 
   /// Closes the topmost one, as its own close button would.
@@ -27,15 +31,20 @@ final class Popups extends NavigatorObserver {
   @override
   void didPush(Route<Object?> route, Route<Object?>? previousRoute) {
     if (_counts(route)) _open.add(route);
+    changed.value++;
   }
 
   @override
-  void didPop(Route<Object?> route, Route<Object?>? previousRoute) =>
-      _open.remove(route);
+  void didPop(Route<Object?> route, Route<Object?>? previousRoute) {
+    _open.remove(route);
+    changed.value++;
+  }
 
   @override
-  void didRemove(Route<Object?> route, Route<Object?>? previousRoute) =>
-      _open.remove(route);
+  void didRemove(Route<Object?> route, Route<Object?>? previousRoute) {
+    _open.remove(route);
+    changed.value++;
+  }
 
   @override
   void didReplace({Route<Object?>? newRoute, Route<Object?>? oldRoute}) {

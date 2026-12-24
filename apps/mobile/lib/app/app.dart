@@ -4,9 +4,11 @@ import 'package:mila/app/lifecycle.dart';
 import 'package:mila/app/router.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/connectivity.dart';
+import 'package:mila/core/platform/popups.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/components/banner.dart';
 import 'package:mila/ui/components/focus_ring.dart';
+import 'package:mila/ui/components/tap_guard.dart';
 import 'package:mila/ui/theme.dart';
 import 'package:mila/ui/tokens/context.dart';
 
@@ -31,8 +33,11 @@ class _MilaAppState extends ConsumerState<MilaApp> {
     routerConfig: ref.watch(routerProvider),
     builder: (context, child) => AppLifecycle(
       messengerKey: _messengerKey,
-      child: FocusRing(
-        child: OfflineBanner(child: child ?? const SizedBox.shrink()),
+      child: TapGuard(
+        changed: Popups.current!.changed,
+        child: FocusRing(
+          child: OfflineBanner(child: child ?? const SizedBox.shrink()),
+        ),
       ),
     ),
   );

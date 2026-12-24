@@ -369,6 +369,43 @@ void main() {
       expect(find.text('Reserve a place'), findsOneWidget);
     });
 
+    testWidgets('a double tap on the question does not answer it', (
+      tester,
+    ) async {
+      final t = _app(one: _event(rsvp: 'going'));
+      await _open(tester, t, _detail);
+      await tester.ensureVisible(find.text('Give up my place'));
+      await tester.pumpAndSettle();
+
+      final ask = tester.getCenter(find.text('Give up my place'));
+      await tester.tapAt(ask);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tapAt(ask);
+      await tester.pumpAndSettle();
+      expect(find.text('Give up your place?'), findsOneWidget);
+      expect(t.events.calls.where((c) => c.startsWith('rsvp')), isEmpty);
+    });
+
+    testWidgets('a double tap on the answer presses nothing under it', (
+      tester,
+    ) async {
+      final t = _app(one: _event(rsvp: 'going'));
+      await _open(tester, t, _detail);
+      await _tap(tester, find.text('Give up my place'));
+      t.events.one = Event.fromJson(_event(rsvp: 'cancelled'));
+
+      final answer = tester.getCenter(find.text('Give up my place').last);
+      await tester.tapAt(answer);
+      await tester.pump(const Duration(milliseconds: 400));
+      // The page's own button is here now.
+      await tester.tapAt(answer);
+      await tester.pumpAndSettle();
+      expect(t.location, _detail);
+      expect(t.events.calls.where((c) => c.startsWith('rsvp')), [
+        'rsvp $eventId false',
+      ]);
+    });
+
     testWidgets('shows why the server refused', (tester) async {
       final t = _app();
       await _open(tester, t, _detail);
