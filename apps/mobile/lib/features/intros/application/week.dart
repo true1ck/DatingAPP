@@ -16,6 +16,13 @@ import 'package:mila/core/stale.dart';
 import 'package:mila/data/dates_revision.dart';
 import 'package:mila/data/providers.dart';
 
+/// Notes typed under a yes and not sent yet, by introduction: a sheet closed
+/// by a stray tap gives its words back.
+final noteDraftsProvider = Provider<Map<String, String>>((ref) {
+  ref.watch(sessionProvider.select((session) => session.userId));
+  return {};
+});
+
 final weekProvider = AsyncNotifierProvider<WeekNotifier, WeekIntros>(
   WeekNotifier.new,
 );

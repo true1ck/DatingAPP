@@ -164,6 +164,30 @@ void main() {
 
     expect(find.text('Leave out phone numbers and handles.'), findsOneWidget);
     expect(find.text('Say yes to Ravi'), findsOneWidget);
+
+    // It was about the old words.
+    await tester.enterText(find.byType(EditableText), 'Chai on me.');
+    await tester.pumpAndSettle();
+    expect(find.text('Leave out phone numbers and handles.'), findsNothing);
+  });
+
+  testWidgets('a note is still there after the sheet was closed', (
+    tester,
+  ) async {
+    final app = _app(week: _week(intros: [introJson()]));
+    await app.pump(tester);
+    app.router.go('/intros/$introId/yes');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'Chai on me.');
+
+    // A tap beside the sheet.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Say yes to Ravi'), findsNothing);
+
+    app.router.go('/intros/$introId/yes');
+    await tester.pumpAndSettle();
+    expect(find.text('Chai on me.'), findsOneWidget);
   });
 
   testWidgets('a note that is too long cannot be sent', (tester) async {

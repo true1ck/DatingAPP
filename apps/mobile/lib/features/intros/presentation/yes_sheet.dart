@@ -43,6 +43,32 @@ class _YesSheetState extends ConsumerState<YesSheet> {
   bool _sent = false;
   AppError? _error;
 
+  /// The note that [_error] was about.
+  String? _refused;
+  late final Map<String, String> _drafts;
+
+  @override
+  void initState() {
+    super.initState();
+    _drafts = ref.read(noteDraftsProvider);
+    _note
+      ..text = _drafts[widget.introId] ?? ''
+      ..addListener(_noteChanged);
+  }
+
+  void _noteChanged() {
+    final text = _note.text;
+    if (text.isEmpty) {
+      _drafts.remove(widget.introId);
+    } else {
+      _drafts[widget.introId] = text;
+    }
+    // What was said about the old words is not about the new ones.
+    if (_error != null && text.trim() != _refused) {
+      setState(() => _error = null);
+    }
+  }
+
   @override
   void dispose() {
     _note.dispose();
@@ -77,6 +103,7 @@ class _YesSheetState extends ConsumerState<YesSheet> {
     if (!mounted) return;
     switch (result) {
       case Ok(:final value):
+        _drafts.remove(widget.introId);
         setState(() => _sent = true);
         navigator.pop();
         if (value.status == IntroStatus.mutual) {
@@ -86,6 +113,7 @@ class _YesSheetState extends ConsumerState<YesSheet> {
       case Failed(:final error):
         setState(() {
           _sending = false;
+          _refused = note;
           _error = error;
         });
     }
