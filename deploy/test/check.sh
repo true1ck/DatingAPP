@@ -74,6 +74,14 @@ else
 fi
 
 flutter=$(locked FLUTTER_VERSION)
+# shellcheck disable=SC2016  # the text as it is written in those files
+if [[ $(locked FLUTTER_COMMIT) =~ ^[0-9a-f]{40}$ ]] &&
+  grep -q 'rev-parse HEAD)" = "${FLUTTER_COMMIT}"' "$MILA_DEPLOY/caddy.Dockerfile" &&
+  grep -q 'FLUTTER_COMMIT: ${FLUTTER_COMMIT}' "$MILA_DEPLOY/compose.yml"; then
+  passed "the web client's Flutter is checked against a commit"
+else
+  problem "versions.lock, compose.yml and caddy.Dockerfile must pin FLUTTER_COMMIT"
+fi
 if ! grep -q 'flutter-version:' "$MILA_REPO/.github/workflows/mobile.yml" 2>/dev/null ||
   grep -q "flutter-version: \"$flutter\"" "$MILA_REPO/.github/workflows/mobile.yml"; then
   passed "the web client is built with the app's Flutter version"
