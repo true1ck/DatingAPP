@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 
 # eq=False: pairs are compared by identity, which the lookups below rely on.
-@dataclass(eq=False)
+@dataclass(eq=False, slots=True)
 class Pair:
     a: int
     b: int
