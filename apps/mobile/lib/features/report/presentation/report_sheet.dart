@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/analytics.dart';
+import 'package:mila/core/clock.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/connectivity.dart';
 import 'package:mila/core/error_text.dart';
@@ -52,6 +53,15 @@ final FutureProviderFamily<DateCard?, String> _paidPlanProvider = FutureProvider
         }
       }
       return null;
+    });
+
+/// Whether a date's time has come, so that "they didn't come" can be true.
+final FutureProviderFamily<bool, String> _startedProvider = FutureProvider
+    .autoDispose
+    .family<bool, String>((ref, dateId) async {
+      final date = await ref.watch(datesRepositoryProvider).date(dateId);
+      final starts = date.slot?.startsAt;
+      return starts != null && !ref.watch(clockProvider)().isBefore(starts);
     });
 
 class ReportSheet extends ConsumerStatefulWidget {
@@ -312,7 +322,11 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
     final online = ref.watch(connectivityProvider);
     final age = ref.watch(configProvider).value?.minJoinAge ?? 21;
     final error = _error;
-    final about = type == ContextType.date || type == ContextType.feedback;
+    // Feedback opens only after a date; a date can be reported before it.
+    final about =
+        type == ContextType.feedback ||
+        (type == ContextType.date &&
+            (ref.watch(_startedProvider(widget.contextId)).value ?? false));
 
     String label(ReportCategory value) => switch (value) {
       ReportCategory.fake => l10n.reportFake,
