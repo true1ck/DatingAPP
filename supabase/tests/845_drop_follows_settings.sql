@@ -5,6 +5,8 @@
 begin;
 select no_plan();
 
+-- A running install has alerts of its own; all of this is rolled back.
+delete from public.ops_alerts;
 update public.cities set is_open = true, weekly_matching_open = true,
   require_pair_review = true where code = 'blr';
 delete from vault.secrets where name in ('project_url', 'cron_secret');

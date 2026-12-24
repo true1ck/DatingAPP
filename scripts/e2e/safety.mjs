@@ -180,7 +180,7 @@ try {
     report.status === 200 && /^R-[0-9A-F]{8}$/.test(report.body.reference), report.body);
   const theirs = (await rpc(kiran, "get_date", { date_id: second.date })).body;
   check("their date is off, without saying who asked",
-    theirs.status === "cancelled" && theirs.cancelled_by === "mila", theirs);
+    theirs.status === "cancelled" && theirs.cancelled_by === "unknown", theirs);
   for (const table of ["reports", "blocks", "report_evidence"]) {
     const seen = await rows(kiran, `${table}?select=*`);
     check(`he can read no ${table}`, seen.status >= 400 || seen.body.length === 0, seen.body);
