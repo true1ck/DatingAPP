@@ -189,7 +189,13 @@ try {
   await owner.page.getByLabel("Work email", { exact: true }).fill("host@e2e.test");
   await owner.page.getByRole("button", { name: "Invite" }).click();
   const link = await invitedLink(owner.page, "host@e2e.test");
-  check("the host's link points at this site", link.startsWith(`${web}/auth/callback?token_hash=`), link.split("?")[0]);
+  check("the host's link points at this site", link.startsWith(`${web}/auth/confirm?token_hash=`), link.split("?")[0]);
+  const invitation = (await received("email")).findLast((m) => m.to.includes("host@e2e.test"));
+  if (invitation) {
+    check("the invitation says who it is from and for",
+      invitation.subject.includes(PARTNER) && /dating app/.test(invitation.text) &&
+        invitation.text.includes(`${web}/login`), [invitation.subject, invitation.text]);
+  }
   await owner.page.goto(partnerUrl);
   check("they are listed as never signed in",
     (await says(owner.page, "host@e2e.test")) && (await says(owner.page, "Never")));
@@ -491,7 +497,7 @@ try {
   await owner.page.getByRole("button", { name: "Send a new sign-in link to host@e2e.test" }).click();
   const again = await invitedLink(owner.page, "host@e2e.test");
   check("someone who has signed in can be sent a new link",
-    again.startsWith(`${web}/auth/callback?token_hash=`) && again !== link, again.split("?")[0]);
+    again.startsWith(`${web}/auth/confirm?token_hash=`) && again !== link, again.split("?")[0]);
 
   // ------------------------------------------------------------ a hidden host
   const vetting = psql(`select vetting::text from public.partners where id = '${partnerId}'`);
@@ -531,6 +537,11 @@ try {
     (await says(page, "12.5% of date passes")) && (await says(page, "12 months")) &&
       (await says(page, "Run club")));
   await look(page, "partner-settings");
+  await page.goto(`${web}/partner/evnets`);
+  check("a mistyped portal address keeps the menu and the help",
+    (await says(page, "Page not found")) && (await says(page, "Need help?")) &&
+      (await page.getByRole("navigation", { name: "Sections" }).count()) > 0);
+  check("which says what to do if someone is in danger", await says(page, "call 112 first"));
   await page.goto(`${web}/partner/events`);
   await look(page, "partner-events");
 

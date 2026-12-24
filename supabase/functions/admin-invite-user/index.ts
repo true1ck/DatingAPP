@@ -45,6 +45,18 @@ Deno.serve(endpoint(async (req) => {
         if (error) throw fromPostgres(error);
         return typeof data?.value === "string" ? data.value : "";
       },
+      async partnerName(partnerId) {
+        const { data, error } = await db.from("partners").select("name")
+          .eq("id", partnerId).maybeSingle();
+        if (error) throw fromPostgres(error);
+        return data?.name ?? null;
+      },
+      async supportEmail() {
+        const { data, error } = await db.from("app_config").select("value")
+          .eq("key", "support_email").maybeSingle();
+        if (error) throw fromPostgres(error);
+        return typeof data?.value === "string" ? data.value : "";
+      },
       noteResend: (userId) => rpc("note_sign_in_link", { p_user_id: userId, p_by: owner }),
       mail: apiKey && from
         ? (to, subject, text) =>
