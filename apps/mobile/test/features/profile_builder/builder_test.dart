@@ -133,6 +133,27 @@ void main() {
     expect(app.profile.calls, isNot(contains('submitProfile')));
   });
 
+  testWidgets('has a way back, help, and a way out', (tester) async {
+    final app = _app();
+    await app.pump(tester);
+    await _tap(tester, find.text('Help'));
+    for (final way in [
+      'Email us',
+      'Updates',
+      'Sign out',
+      'Delete my account',
+    ]) {
+      expect(find.text(way), findsOneWidget);
+    }
+    await _tap(tester, find.text('Delete my account'));
+    expect(_at(app), '/account/delete');
+    expect(find.text('Type DELETE to confirm'), findsWidgets);
+    await _tap(tester, find.byTooltip('Back'));
+
+    await _tap(tester, find.byTooltip('Back'));
+    expect(_at(app), '/onboarding/preferences');
+  });
+
   testWidgets('a photo is chosen, cropped to 4:5 and uploaded', (tester) async {
     final app = _app();
     app.picker.photo = _jpeg(900, 1200);

@@ -95,3 +95,11 @@ List<RouteBase> earlyUpdatesRoutes() => [
     builder: (context, state) => const UpdatesScreen(backTo: Paths.root),
   ),
 ];
+
+/// Deleting the account of someone still joining.
+List<RouteBase> earlyDeleteRoutes() => [
+  GoRoute(
+    path: Paths.earlyDelete,
+    builder: (context, state) => const DeleteAccountScreen(backTo: Paths.root),
+  ),
+];

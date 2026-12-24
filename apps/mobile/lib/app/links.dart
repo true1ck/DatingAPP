@@ -80,6 +80,9 @@ abstract final class Paths {
 
   /// The same list for someone signed in and still joining, who has no You tab.
   static const earlyUpdates = '/updates';
+
+  /// Deleting the account, for the same person.
+  static const earlyDelete = '/account/delete';
   static const notificationSettings = '/you/notifications';
   static const receipts = '/you/receipts';
   static const privacy = '/you/privacy';

@@ -60,6 +60,9 @@ Redirect redirect({
   if (member && path == Paths.earlyUpdates) {
     return (to: Paths.updates, remember: null);
   }
+  if (member && path == Paths.earlyDelete) {
+    return (to: Paths.deleteAccount, remember: null);
+  }
   var kept = remembered;
   if (kept != null && !member) {
     if (_codeOfEventLink(Uri.parse(kept)) case final code?) {
@@ -196,7 +199,9 @@ bool _allowed(Session session, Uri uri) {
             ].any((root) => path == root || path.startsWith('$root/'));
       }
       if (path == target) return true;
-      if (path == Paths.earlyUpdates) return _isJoining(session);
+      if (path == Paths.earlyUpdates || path == Paths.earlyDelete) {
+        return _isJoining(session);
+      }
       // While a profile is being reviewed the server refuses edits.
       if (onboarding.state == OnboardingState.profileSubmitted) {
         return path == Paths.preview;

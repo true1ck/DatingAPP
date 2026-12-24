@@ -20,7 +20,10 @@ import 'package:mila/ui/mila_ui.dart';
 const _word = 'DELETE';
 
 class DeleteAccountScreen extends ConsumerStatefulWidget {
-  const new({super.key});
+  const new({this.backTo = Paths.privacy, super.key});
+
+  /// Where back goes when the page was opened by its address.
+  final String backTo;
 
   @override
   ConsumerState<DeleteAccountScreen> createState() =>
@@ -101,7 +104,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final error = _error;
     return YouPage(
       title: l10n.youDeleteTitle,
-      backTo: Paths.privacy,
+      backTo: widget.backTo,
       footer: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -330,6 +330,17 @@ void main() {
     );
   });
 
+  test('an account can be deleted before joining', () {
+    for (final joining in [
+      _at('interview_done', '/onboarding/profile'),
+      _at('profile_submitted', '/onboarding/review'),
+    ]) {
+      expect(_go(joining, '/account/delete'), '/account/delete');
+    }
+    expect(_go(member, '/account/delete'), '/you/privacy/delete');
+    expect(_go(out, '/account/delete'), '/welcome');
+  });
+
   test('updates are open to anyone on the way to joining', () {
     for (final joining in [
       _at('phone_verified', '/join'),
