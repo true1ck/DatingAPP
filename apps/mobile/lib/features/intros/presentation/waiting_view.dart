@@ -182,10 +182,12 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
         ],
       );
     }
-    final first = week.lastDrop == null;
+    // Ones made by hand count too: the next are not their first.
+    final first = week.lastDrop == null && !week.hadIntros;
+    final kicker = first ? l10n.introsFirstKicker : l10n.introsNextKicker;
     return MilaHeading(
-      kicker: first ? l10n.introsFirstKicker : l10n.introsNextKicker,
-      title: date ?? l10n.introsFirstKicker,
+      kicker: kicker,
+      title: date ?? kicker,
       subtitle: [?soon, if (first) l10n.introsFirstMessage, notify].join(' '),
       large: true,
     );

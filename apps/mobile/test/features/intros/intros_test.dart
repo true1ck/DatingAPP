@@ -455,6 +455,14 @@ void main() {
     expect(find.text('Thursday, 8 PM.'), findsOneWidget);
   });
 
+  testWidgets('introductions made by hand are not forgotten', (tester) async {
+    final app = _app(week: {..._week(outcome: null), 'had_intros': true});
+    await app.pump(tester);
+    expect(find.text('Your first introductions'), findsNothing);
+    expect(find.text('Next introductions'), findsOneWidget);
+    expect(find.text('Thursday, 8 PM.'), findsOneWidget);
+  });
+
   testWidgets('a week with nobody good enough says so', (tester) async {
     final app = _app(week: _week(outcome: 'no_strong_match'));
     await app.pump(tester);
