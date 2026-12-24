@@ -31,8 +31,10 @@ jobs:
           deno-version: v2.9.x
       - run: deno fmt --check
       - run: deno lint
-      - run: deno check $(find . -name '*.ts')
-      - run: deno test --allow-env --allow-net
+      # --frozen: deno.lock must already say what every import resolves to. The
+      # production image checks each package against it.
+      - run: deno check --frozen $(find . -name '*.ts')
+      - run: deno test --frozen --allow-env --allow-net
 
   database:
     runs-on: ubuntu-24.04
