@@ -10,13 +10,18 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/core/env.dart';
 import 'package:mila/core/logger.dart';
+import 'package:mila/core/platform/back_web.dart';
 import 'package:mila/core/platform/interfaces.dart';
 import 'package:mila/core/platform/shared.dart';
+import 'package:mila/core/platform/text_focus_web.dart';
 import 'package:mila/domain/payment.dart';
 import 'package:sembast_web/sembast_web.dart';
 import 'package:web/web.dart' as web;
 
-void configurePlatform() {}
+void configurePlatform() {
+  installTextFocusGuard();
+  installBrowserBack();
+}
 
 Future<Database> openCacheDatabase(String name, {SembastCodec? codec}) =>
     databaseFactoryWeb.openDatabase(name, codec: codec);

@@ -10,6 +10,7 @@ import 'package:mila/app/redirect.dart';
 import 'package:mila/app/shell.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/env.dart';
+import 'package:mila/core/platform/popups.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/features/auth/routes.dart';
 import 'package:mila/features/basics/routes.dart';
@@ -67,6 +68,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   final pending = ref.watch(pendingLinkProvider);
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,
+    observers: [Popups()],
     refreshListenable: changes,
     redirect: (context, state) {
       final decision = redirect(

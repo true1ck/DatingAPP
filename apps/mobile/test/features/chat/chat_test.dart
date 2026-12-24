@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -96,6 +98,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(t.chat.calls, contains('send With the keyboard'));
   });
+
+  // In a browser a button pressed through the accessibility tree counts as a
+  // tap outside a field, unless the button belongs to it.
+  testWidgets(
+    'Send leaves the field focused, so the keyboard stays',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      final t = app();
+      await open(tester, t);
+      await tester.enterText(find.byType(TextField), 'On my way');
+      await tester.pump();
+      // The way the engine delivers it; `tester.semantics` goes around the
+      // listeners that tap regions use.
+      tester.platformDispatcher.onSemanticsActionEvent!(
+        SemanticsActionEvent(
+          type: SemanticsAction.tap,
+          viewId: tester.view.viewId,
+          nodeId: find.semantics
+              .byPredicate((node) => node.tooltip == 'Send')
+              .evaluate()
+              .single
+              .id,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(sends(t), 1);
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      semantics.dispose();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
 
   testWidgets('waits for a connection and then sends', (tester) async {
     final t = app();
