@@ -331,6 +331,26 @@ old_images_are_removed() {
   is "$(cat "$work/removed")" ''
 }
 
+receipts_name_the_business_setup_asked_for() {
+  fresh
+  CFG[LEGAL_ENTITY_NAME]='Mila Social Private Limited' CFG[LEGAL_ENTITY_ADDRESS]='1 Test Road, Bengaluru'
+  db_psql() {
+    printf '%s\n' "$@" >>"$work/sql"
+    cat >>"$work/sql"
+  }
+  has_relation() { return 1; }
+  : >"$work/sql"
+  apply_app_config
+  holds "$(cat "$work/sql")" 'seller=Mila Social Private Limited'
+  holds "$(cat "$work/sql")" 'seller_address=1 Test Road, Bengaluru'
+  holds "$(cat "$work/sql")" "('legal_entity_name'"
+  holds "$(cat "$work/sql")" "('legal_entity_address'"
+  sql_value() { echo 2; }
+  holds "$(doctor_receipts)" "FAIL  the date pass is on"
+  sql_value() { echo 0; }
+  is "$(doctor_receipts)" ''
+}
+
 # Auth's own words for a mail it could not send, and for a text.
 auth_log() {
   cat <<'LOG'
@@ -401,6 +421,7 @@ run "doctor looks for an open city" doctor_looks_for_an_open_city
 run "a test number can be added after seeding" a_test_number_can_be_added_after_seeding
 run "seeding keeps a code given by hand" seeding_keeps_a_code_given_by_hand
 run "old releases' images are removed" old_images_are_removed
+run "receipts name the business setup asked for" receipts_name_the_business_setup_asked_for
 run "doctor tries the sign-in mail" doctor_tries_the_sign_in_mail
 run "health raises a sign-in mail that did not go" health_raises_mail_that_did_not_go
 

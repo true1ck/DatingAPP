@@ -134,6 +134,8 @@ for kind in $(db "select kind from public.notification_templates where channel =
 done
 # Links to public files are built from the API's public address.
 [ "$(db "select value #>> '{}' from public.app_config where key = 'api_url'")" = "$(value SUPABASE_PUBLIC_URL)" ]
+# Receipts name the business setup asked for.
+[ "$(db "select value #>> '{}' from public.app_config where key = 'legal_entity_name'")" = "$(value LEGAL_ENTITY_NAME)" ]
 step "Setup again changes nothing"
 before=$(sha256sum "$MILA_ENV_FILE")
 mila setup --answers "$work/answers" --internal-tls >"$work/setup-again.log" 2>&1 ||

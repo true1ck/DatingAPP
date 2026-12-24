@@ -309,13 +309,12 @@ you can also set each with `sudo mila config set`. In the Razorpay dashboard add
 that same secret for
 `https://api.mila.example.in/functions/v1/razorpay-webhook` and the events `payment.authorized`,
 `payment.captured`, `payment.failed`, `order.paid`, `refund.created`, `refund.processed` and
-`refund.failed`. Then:
-
-```sh
-db "update public.app_config set value = 'true' where key = 'payments_enabled'"
-```
-
-The apps show it within five minutes. This has only been tried against a stand-in.
+`refund.failed`. Every receipt keeps the business's name and address as they were when the money
+was taken: they are the `LEGAL_ENTITY_NAME` and `LEGAL_ENTITY_ADDRESS` you gave setup (`mila config
+set` changes them), so check them under **Money** on `/admin/config`, with your GSTIN if you have
+one. Then switch **Payments enabled** on there; the review says what is still missing. Use the
+screen, not the database. The apps show it within five minutes. This has only been tried against a
+stand-in.
 
 **A second opinion on chat messages (off).** The scam rules in the database always run. A model can
 also be asked to queue suspicious messages for a person; the words are sent without names or ids.

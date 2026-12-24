@@ -319,6 +319,18 @@ doctor_mail() {
   esac
 }
 
+# Receipts keep the seller as it was when the money was taken.
+doctor_receipts() {
+  local blank
+  blank=$(sql_value "select count(*) from public.app_config s, public.app_config on_
+    where on_.key = 'payments_enabled' and on_.value = 'true'::jsonb
+      and s.key in ('legal_entity_name', 'legal_entity_address')
+      and coalesce(s.value #>> '{}', '') = ''" 2>/dev/null) || return 0
+  if [ "$blank" != 0 ]; then
+    fail "the date pass is on and receipts would have no business name or address: sudo mila config set LEGAL_ENTITY_NAME, then LEGAL_ENTITY_ADDRESS"
+  fi
+}
+
 # What a release can get wrong. `mila update` goes back if one of these fails.
 check_release() {
   local rls
@@ -452,6 +464,7 @@ cmd_doctor() {
     fi
     doctor_database_calls
     doctor_cities
+    doctor_receipts
     if [ "$(cfg HOOK_BEFORE_USER_CREATED)" != true ]; then
       note "anyone can create an email account through the API: the sign-up check arrives with a later migration"
     fi
