@@ -112,7 +112,8 @@ export async function startRun(formData: FormData) {
     if (made) {
       formData.set("run", made);
       formData.delete("page");
-      back(formData, { error: "already_run" });
+      const found = await supabase.from("match_runs").select("status").eq("id", made).maybeSingle();
+      back(formData, { error: found.data?.status === "running" ? "busy" : "already_run" });
     }
   }
   const run = await triggerEngine(runRequest(kind, city));

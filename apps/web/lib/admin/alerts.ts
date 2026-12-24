@@ -22,6 +22,7 @@ export function alertLink(
     checkin_id?: unknown;
     partner_id?: unknown;
     payment_id?: unknown;
+    city_code?: unknown;
   };
   const may = (allowed: readonly StaffRole[]) => hasRole([...roles], allowed);
   if (may(safetyRoles)) {
@@ -59,6 +60,15 @@ export function alertLink(
       return may(moneyRoles) ? { href: paymentsPath("all"), label: "Open payments" } : null;
     case "review_late":
       return may(reviewerRoles) ? { href: "/admin/review", label: "Review profiles" } : null;
+    case "match_run_failed":
+    case "match_run_missing":
+    case "match_run_slow":
+      return may(reviewerRoles) && typeof context.city_code === "string"
+        ? {
+            href: `/admin/matches?city=${encodeURIComponent(context.city_code)}`,
+            label: "Open matching",
+          }
+        : null;
     default:
       return alert.kind.startsWith("slots_") && may(ownerOnly)
         ? { href: "/admin/venues", label: "Add times" }

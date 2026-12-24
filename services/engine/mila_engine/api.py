@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+import threading
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -51,9 +52,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not hmac.compare_digest(x_engine_secret.encode(), config.engine_secret.encode()):
             raise HTTPException(401, "bad secret")
 
+    # One run at a time, so that the container's memory limit has to hold the
+    # largest city and not all of them at once.
+    turn = threading.Lock()
+
     def run(request: RunRequest) -> None:
         try:
-            with connect(config.database_url) as conn:
+            with turn, connect(config.database_url) as conn:
                 if request.event_id:
                     result = run_event(conn, config, str(request.event_id))
                 else:

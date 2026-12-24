@@ -23,21 +23,32 @@ def _lock(conn: Connection, city: str) -> None:
     conn.execute("select pg_advisory_xact_lock(hashtext('mila-run:' || %s))", (city,))
 
 
-def write_weekly(
+def _with_test(params: Params, test: bool) -> Jsonb:
+    # A test run is marked, so that the drop watch and the alerts look past it.
+    return Jsonb(params.to_json() | ({"test": True} if test else {}))
+
+
+def start_run(
     conn: Connection,
-    pool: Pool,
-    proposal: Proposal,
-    params: Params,
+    city: str,
     kind: str,
     week_start: date,
-    notes: Sequence[tuple[str, str]],
+    params: Params,
     test: bool = False,
 ) -> str:
-    """`notes` holds (note_for_a, note_for_b) for each of proposal.pairs."""
-    city = pool.city_code
+    """Records the run as 'running' before any work, and locks it for as long as
+    this connection lives, so that the database can tell a run whose process is
+    gone from one still working (match_run_watch). The caller holds the city."""
     with conn.transaction():
         _lock(conn, city)
         if kind == "weekly":
+            # The city is ours, so a run still marked as going was left behind.
+            conn.execute(
+                "update public.match_runs set status = 'failed', finished_at = now(), "
+                "error = 'stopped before it finished' where city_code = %s "
+                "and kind = 'weekly' and week_start = %s and status = 'running'",
+                (city, week_start),
+            )
             existing = rows(
                 conn,
                 "select id::text as id from public.match_runs where city_code = %s "
@@ -46,26 +57,48 @@ def write_weekly(
             )
             if existing:
                 raise AlreadyRun(existing[0]["id"])
-        conn.execute("select public.cancel_stale_intros(%s, %s, %s)", (city, week_start, test))
         run_id: str = rows(
             conn,
+            "insert into public.match_runs (city_code, kind, week_start, params, status) "
+            "values (%s, %s, %s, %s, 'running') returning id::text as id",
+            (city, kind, week_start, _with_test(params, test)),
+        )[0]["id"]
+        # Taken before the row can be seen, and kept after the commit.
+        conn.execute("select pg_advisory_lock(hashtext('mila-run-alive'), hashtext(%s))", (run_id,))
+    return run_id
+
+
+def end_run(conn: Connection, run_id: str) -> None:
+    conn.execute("select pg_advisory_unlock(hashtext('mila-run-alive'), hashtext(%s))", (run_id,))
+
+
+def write_weekly(
+    conn: Connection,
+    run_id: str,
+    pool: Pool,
+    proposal: Proposal,
+    kind: str,
+    week_start: date,
+    notes: Sequence[tuple[str, str]],
+    test: bool = False,
+) -> None:
+    """`notes` holds (note_for_a, note_for_b) for each of proposal.pairs."""
+    city = pool.city_code
+    with conn.transaction():
+        _lock(conn, city)
+        conn.execute("select public.cancel_stale_intros(%s, %s, %s)", (city, week_start, test))
+        finished = rows(
+            conn,
             """
-            insert into public.match_runs (city_code, kind, week_start, params, pool_size,
-              pairs_considered, pairs_proposed, status, finished_at)
-            values (%s, %s, %s, %s, %s, %s, %s, 'proposed', now())
+            update public.match_runs set pool_size = %s, pairs_considered = %s,
+              pairs_proposed = %s, status = 'proposed', finished_at = now()
+            where id = %s and status = 'running'
             returning id::text as id
             """,
-            (
-                city,
-                kind,
-                week_start,
-                # Marked, so that the drop watch looks past it.
-                Jsonb(params.to_json() | ({"test": True} if test else {})),
-                len(pool.members),
-                proposal.considered,
-                len(proposal.pairs),
-            ),
-        )[0]["id"]
+            (len(pool.members), proposal.considered, len(proposal.pairs), run_id),
+        )
+        if not finished:
+            raise RuntimeError("the run was closed while it was being made")
 
         with conn.cursor() as cursor:
             cursor.executemany(
@@ -120,7 +153,6 @@ def write_weekly(
                 "select public.enqueue_notification(%s, 'musts_too_narrow', '{}', 'in_app')",
                 (member,),
             )
-    return run_id
 
 
 def write_event(
@@ -172,10 +204,45 @@ def write_event(
 
 
 def write_failure(
-    conn: Connection, city: str, kind: str, params: Params, error: str, test: bool = False
+    conn: Connection,
+    run_id: str | None,
+    city: str,
+    kind: str,
+    week_start: date,
+    params: Params,
+    error: str,
+    test: bool = False,
 ) -> None:
+    """Marks the run failed, or records one if it failed before it was written."""
+    if run_id is not None:
+        conn.execute(
+            "update public.match_runs set status = 'failed', finished_at = now(), error = %s "
+            "where id = %s and status = 'running'",
+            (error[:500], run_id),
+        )
+        return
     conn.execute(
-        "insert into public.match_runs (city_code, kind, params, status, finished_at, error) "
-        "values (%s, %s, %s, 'failed', now(), %s)",
-        (city, kind, Jsonb(params.to_json() | ({"test": True} if test else {})), error[:500]),
+        "insert into public.match_runs (city_code, kind, week_start, params, status, "
+        "finished_at, error) values (%s, %s, %s, %s, 'failed', now(), %s)",
+        (city, kind, week_start, _with_test(params, test), error[:500]),
     )
+
+
+def write_event_failure(conn: Connection, event_id: str, error: str) -> None:
+    """One failed run per event: the database asks again every quarter of an hour."""
+    with conn.transaction():
+        updated = rows(
+            conn,
+            "update public.match_runs set finished_at = now(), error = %s "
+            "where kind = 'event' and params ->> 'event_id' = %s and status = 'failed' "
+            "returning id::text as id",
+            (error[:500], event_id),
+        )
+        if not updated:
+            conn.execute(
+                "insert into public.match_runs (city_code, kind, params, status, finished_at, "
+                "error) select e.city_code, 'event', "
+                "jsonb_build_object('event_id', e.id::text, 'test', e.is_test), "
+                "'failed', now(), %s from public.events e where e.id = %s::uuid",
+                (error[:500], event_id),
+            )
