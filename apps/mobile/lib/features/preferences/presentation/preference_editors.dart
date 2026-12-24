@@ -111,6 +111,12 @@ class _RangeEditorState extends State<_RangeEditor> {
   late int _min = widget.initial.min.clamp(widget.lowest, widget.highest);
   late int _max = widget.initial.max.clamp(widget.lowest, widget.highest);
 
+  static RangeEnd _end(AppLocalizations l10n, String label) => RangeEnd(
+    label: label,
+    less: l10n.preferencesOneLess(label),
+    more: l10n.preferencesOneMore(label),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -121,6 +127,13 @@ class _RangeEditorState extends State<_RangeEditor> {
       value: value,
       child: RangeRow(
         label: attributeLabel(widget.attribute, l10n),
+        ends: RangeEnds(
+          _end(
+            l10n,
+            height ? l10n.preferencesShortest : l10n.preferencesYoungest,
+          ),
+          _end(l10n, height ? l10n.preferencesTallest : l10n.preferencesOldest),
+        ),
         valueText: height
             ? l10n.preferencesHeightRange(_min, _max)
             : l10n.preferencesAgeRange(_min, _max),

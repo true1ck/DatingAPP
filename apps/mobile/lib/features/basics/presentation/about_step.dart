@@ -144,6 +144,7 @@ class _AboutStepState extends ConsumerState<AboutStep> {
             for (final value in values)
               MilaChip(
                 label: text(value),
+                exclusive: true,
                 selected: value == chosen,
                 onSelected: (selected) =>
                     setState(() => onChanged(selected ? value : null)),

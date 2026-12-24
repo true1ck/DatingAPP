@@ -291,6 +291,11 @@ void main() {
           isInMutuallyExclusiveGroup: true,
         ),
       );
+      // Choose all that fit: a checkbox, not a button that may be "current".
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Cooking')),
+        isSemantics(hasCheckedState: true, isChecked: true),
+      );
       semantics.dispose();
     });
   });

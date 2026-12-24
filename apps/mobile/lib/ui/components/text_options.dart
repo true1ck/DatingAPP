@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsRole;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,8 +15,12 @@ class TextOptions extends StatelessWidget {
     this.spacing = 20,
     this.fontSize = 15,
     this.padding = 0,
+    this.label,
     super.key,
   });
+
+  /// What the choices are about, read with them as the name of the group.
+  final String? label;
 
   final List<String> options;
 
@@ -36,7 +41,7 @@ class TextOptions extends StatelessWidget {
     final colors = context.colors;
     final change = onSelected;
     final flush = padding == 0;
-    return Material(
+    final choices = Material(
       type: MaterialType.transparency,
       child: Wrap(
         spacing: flush ? 0 : spacing,
@@ -97,6 +102,15 @@ class TextOptions extends StatelessWidget {
             ),
         ],
       ),
+    );
+    final name = label;
+    if (name == null) return choices;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      role: SemanticsRole.radioGroup,
+      label: name,
+      child: choices,
     );
   }
 }

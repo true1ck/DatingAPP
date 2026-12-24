@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/links.dart';
@@ -205,6 +207,43 @@ void main() {
     });
     expect(find.text('Up to 180 min'), findsOneWidget);
     expect(find.text('150 to 190 cm'), findsOneWidget);
+  });
+
+  testWidgets('each weighing is a group named for what it weighs', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final app = _app();
+    await app.pump(tester);
+    for (final name in ['Age', 'Travel time']) {
+      expect(
+        find.semantics.byPredicate((node) {
+          final data = node.getSemanticsData();
+          return data.role == SemanticsRole.radioGroup && data.label == name;
+        }),
+        findsOne,
+      );
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('the ends of a span are named and move by one', (tester) async {
+    final app = _app();
+    await app.pump(tester);
+    await tapOn(tester, find.text('Age'));
+    final before = tester.widget<RangeSlider>(find.byType(RangeSlider)).values;
+
+    await tapOn(tester, find.byTooltip('Youngest, one more'));
+    await tapOn(tester, find.byTooltip('Oldest, one less'));
+    final after = tester.widget<RangeSlider>(find.byType(RangeSlider)).values;
+    expect(after, RangeValues(before.start + 1, before.end - 1));
+
+    await tapOn(tester, find.text('Done'));
+    await _settle(tester);
+    expect(_sent(app, PreferenceAttribute.age)['value'], {
+      'min': after.start.round(),
+      'max': after.end.round(),
+    });
   });
 
   testWidgets('a save that fails is kept and sent with the next', (
