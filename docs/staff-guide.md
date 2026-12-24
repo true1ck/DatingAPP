@@ -35,7 +35,7 @@ approved goes out at 20:00. If no run has been made, an alert says so.
 ### The 15-minute clock
 
 A report is urgent (P0) when it says someone is under age, or is about safety during a date that is
-happening. So is a member pressing **I need help**. A missed check-in becomes urgent too: a member
+happening. So is a member pressing **Get help now** on a date. A missed check-in becomes urgent too: a member
 is asked to check in 45 minutes after a date starts, is asked again with a text 10 minutes later,
 and 30 minutes after the first time it is yours to ring.
 
