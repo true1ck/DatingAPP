@@ -84,6 +84,43 @@ void main() {
     );
   });
 
+  testWidgets('help asked for by mistake can be taken back at any time', (
+    tester,
+  ) async {
+    // Hours before the check-in window opens.
+    final app = _app(now: DateTime.utc(2026, 12, 27, 6));
+    await _open(tester, app);
+    expect(_enabled(tester, "I'm okay"), isFalse);
+
+    await tester.tap(find.text('Get help now'));
+    await tester.pumpAndSettle();
+    expect(_enabled(tester, "I'm okay"), isTrue);
+
+    await tester.tap(find.text("I'm okay"));
+    await tester.pumpAndSettle();
+    expect(app.safety.calls.where((c) => c.startsWith('checkin')), [
+      'checkin $dateId need_help',
+      'checkin $dateId all_good',
+    ]);
+  });
+
+  testWidgets('a button that does nothing yet does not look ready', (
+    tester,
+  ) async {
+    final app = _app(now: DateTime.utc(2026, 12, 27, 6));
+    await _open(tester, app);
+    final button = tester.widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text("I've left"),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+    );
+    expect(button.enabled, isFalse);
+    // No outline to read as a live button: a flat fill, like the others.
+    expect(button.style!.side!.resolve({}), BorderSide.none);
+    expect(button.style!.backgroundColor!.resolve({})!.a, greaterThan(0));
+  });
+
   testWidgets('help calls 112 at once and tells Mila', (tester) async {
     final app = _app();
     await _open(tester, app);

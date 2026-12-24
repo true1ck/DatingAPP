@@ -44,6 +44,19 @@ export function checkinWords(state: string, name: string): CheckinWords {
         text: `${name} said they've left and are fine.`,
         worry: false,
       };
+    // Someone on the team has closed the matter.
+    case "reached":
+      return {
+        headline: "Reached, and safe",
+        text: `Our team reached ${name}, who is safe.`,
+        worry: false,
+      };
+    case "not_reached":
+      return {
+        headline: "Not confirmed safe",
+        text: `Our team couldn't confirm that ${name} is safe. Call them, and call 112 if you're worried.`,
+        worry: true,
+      };
     case "following_up":
       return {
         headline: "We're following up",

@@ -197,6 +197,7 @@
       }
     }
   },
+  "dateDayLeftHintPlain": "If something was wrong, you can report it.",
   "dateDayReport": "Report or block {name}",
   "@dateDayReport": {
     "placeholders": {

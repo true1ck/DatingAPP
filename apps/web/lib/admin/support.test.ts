@@ -14,6 +14,15 @@ test("says whether a reply reached them", () => {
   assert.match(deliveryWords({ push: "no_phone", email: null }), /no phone to notify/);
   assert.equal(deliveryWords({ push: null, email: "not_delivered" }), "the email failed");
   assert.equal(deliveryWords(null), "");
+  // A web member is told by text: staff are not left thinking nothing reached them.
+  assert.equal(
+    deliveryWords({ push: "no_phone", text: "sent", email: null }),
+    "texted to say there is a message",
+  );
+  assert.equal(
+    deliveryWords({ push: "no_phone", text: "failed", email: "delivered" }),
+    "the text failed, emailed",
+  );
 });
 
 test("an unanswered grievance can't be closed without a reply", () => {

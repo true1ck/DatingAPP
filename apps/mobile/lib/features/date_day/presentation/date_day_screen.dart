@@ -145,6 +145,8 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
   void _answer(CheckinAnswer answer) {
     unawaited(ref.read(checkinProvider.notifier).answer(widget.dateId, answer));
     ref.read(hapticsProvider).success();
+    // "I'm okay" takes the help panel away; the team still sees what was asked.
+    if (answer == CheckinAnswer.allGood) setState(() => _askedForHelp = false);
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
@@ -261,7 +263,15 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
             SkeletonRows(semanticLabel: l10n.dateDayLoading),
         ],
       ),
-      footer: _actions(context, l10n, card, now, number),
+      footer: _actions(
+        context,
+        l10n,
+        card,
+        now,
+        number,
+        // Help asked for by mistake can be taken back at any time.
+        helped: helpOn && _canTell(card, now),
+      ),
     );
   }
 
@@ -282,7 +292,7 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
       return [
         MilaHeading(
           title: cancelled ? l10n.dateDayCancelled : l10n.dateDayNoTime,
-          subtitle: l10n.dateDayWithName(name),
+          subtitle: date.other.isBlank ? null : l10n.dateDayWithName(name),
         ),
         const SizedBox(height: 16),
         MilaRowGroup(
@@ -316,7 +326,9 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
       MilaHeading(
         kicker: today ? l10n.dateDayTitle : formatDay(starts),
         title: l10n.dateDayHeadline(formatTime(starts), venue.name),
-        subtitle: venue.address.isEmpty
+        subtitle: date.other.isBlank
+            ? (venue.address.isEmpty ? null : venue.address)
+            : venue.address.isEmpty
             ? l10n.dateDayWithName(name)
             : l10n.dateDayWith(name, venue.address),
         large: true,
@@ -343,11 +355,15 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
         const SizedBox(height: 16),
         MilaHeading(
           title: l10n.dateDayLeftTitle,
-          subtitle: l10n.dateDayLeftHint(name),
+          subtitle: date.other.isBlank
+              ? l10n.dateDayLeftHintPlain
+              : l10n.dateDayLeftHint(name),
         ),
         const SizedBox(height: 12),
         MilaButton(
-          label: l10n.dateDayReport(name),
+          label: date.other.isBlank
+              ? l10n.dateDayReportPerson
+              : l10n.dateDayReport(name),
           variant: MilaButtonVariant.outlineOnDark,
           onPressed: () => _report(date),
         ),
@@ -543,8 +559,9 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
     AppLocalizations l10n,
     DateCard? date,
     DateTime now,
-    String number,
-  ) {
+    String number, {
+    required bool helped,
+  }) {
     final colors = context.colors;
     final starts = date?.slot?.startsAt;
     final open =
@@ -579,7 +596,7 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
     final okay = MilaButton(
       label: l10n.dateDayOkay,
       variant: MilaButtonVariant.white,
-      onPressed: open ? () => _answer(CheckinAnswer.allGood) : null,
+      onPressed: open || helped ? () => _answer(CheckinAnswer.allGood) : null,
     );
     final gone = MilaButton(
       label: l10n.dateDayIveLeft,

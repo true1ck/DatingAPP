@@ -40,7 +40,7 @@ select is(pg_temp.texts('phone'), 'none', 'a phone that takes pushes gets no tex
 select pg_temp.tell('web', 'date_booked', '2027-03-05 23:15', '{"date_id": "d1"}', true);
 select pg_temp.tell('web', 'slot_held', '2027-03-05 12:00', '{"intro_id": "i1", "name": "Ravi"}');
 select is(pg_temp.texts('web'),
-  'intro_waiting 04 20:00, action_needed 05 12:00, action_needed 06 08:00',
+  'intro_waiting 04 20:00, booking_due 05 12:00, date_set 06 08:00',
   'each thing to do is texted, and never in quiet hours');
 select is(
   (select count(*)::int from public.notifications

@@ -151,11 +151,7 @@ void main() {
       expect(FocusManager.instance.primaryFocus, on);
       expect(
         tester.getSemantics(find.byType(FilledButton)),
-        containsSemantics(
-          label: 'Choose this time',
-          isButton: true,
-          isFocused: true,
-        ),
+        isSemantics(label: 'Choose this time', isButton: true, isFocused: true),
       );
       // Nothing happens to a second press, here or next door.
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);

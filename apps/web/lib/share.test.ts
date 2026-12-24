@@ -10,13 +10,24 @@ test("only something shaped like a share token is looked up", () => {
 });
 
 test("every check-in state has words, and the worrying ones say so", () => {
-  const states = ["not_due", "waiting", "all_good", "left", "following_up"];
+  const states = [
+    "not_due",
+    "waiting",
+    "all_good",
+    "left",
+    "following_up",
+    "reached",
+    "not_reached",
+  ];
   const heads = states.map((s) => checkinWords(s, "Asha").headline);
   assert.equal(new Set(heads).size, states.length);
   assert.deepEqual(
     states.filter((s) => checkinWords(s, "Asha").worry),
-    ["waiting", "following_up"],
+    ["waiting", "following_up", "not_reached"],
   );
+  // What the team found isn't told as if it were still being looked into.
+  assert.match(checkinWords("reached", "Asha").text, /is safe/);
+  assert.match(checkinWords("not_reached", "Asha").text, /112/);
   for (const state of states) assert.match(checkinWords(state, "Asha").text, /Asha/);
   // A state added later is treated with care rather than as fine.
   assert.equal(checkinWords("something_new", "Asha").worry, true);

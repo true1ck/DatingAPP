@@ -108,13 +108,20 @@ abstract final class Paths {
   static const gallery = '/gallery';
 
   /// The report sheet about [userId], met in [context] with id [contextId].
+  /// [more] adds to the report that feedback about a date has already made.
   static String report({
     required ContextType context,
     required String contextId,
     required String userId,
+    bool more = false,
   }) => Uri(
     path: '/report',
-    queryParameters: {'type': context.wire, 'id': contextId, 'user': userId},
+    queryParameters: {
+      'type': context.wire,
+      'id': contextId,
+      'user': userId,
+      if (more) 'more': '1',
+    },
   ).toString();
 }
 

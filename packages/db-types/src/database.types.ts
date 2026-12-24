@@ -415,17 +415,35 @@ isOneToOne: false
                   ]
                 },"dates": {
                   Row: {
-                    "a_showed": boolean | null,"b_showed": boolean | null,"book_by": string | null,"cancel_kind": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"confirmed_at": string | null,"created_at": string,"held_by": string | null,"held_until": string | null,"id": string,"intro_id": string,"meet_again_both": boolean | null,"mutual_at": string | null,"no_slots_since": string | null,"offered_slot_ids": (string)[],"offers_round": number,"pay_by": string | null,"payer_id": string | null,"picked_by": string | null,"slot_id": string | null,"status": Database["public"]['Enums']["date_status"],"times_requested": number,"updated_at": string
+                    "a_showed": boolean | null,"account_closed_by": string | null,"b_showed": boolean | null,"book_by": string | null,"cancel_kind": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"confirmed_at": string | null,"created_at": string,"held_by": string | null,"held_until": string | null,"id": string,"intro_id": string,"meet_again_both": boolean | null,"mutual_at": string | null,"no_slots_since": string | null,"offered_slot_ids": (string)[],"offers_round": number,"pay_by": string | null,"payer_id": string | null,"picked_by": string | null,"seen_slot_ids": (string)[],"slot_id": string | null,"status": Database["public"]['Enums']["date_status"],"times_requested": number,"updated_at": string,"withdrawn_slot_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "a_showed"?: boolean | null,"b_showed"?: boolean | null,"book_by"?: string | null,"cancel_kind"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id": string,"meet_again_both"?: boolean | null,"mutual_at"?: string | null,"no_slots_since"?: string | null,"offered_slot_ids": (string)[],"offers_round"?: number,"pay_by"?: string | null,"payer_id"?: string | null,"picked_by"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"times_requested"?: number,"updated_at"?: string
+                    "a_showed"?: boolean | null,"account_closed_by"?: string | null,"b_showed"?: boolean | null,"book_by"?: string | null,"cancel_kind"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id": string,"meet_again_both"?: boolean | null,"mutual_at"?: string | null,"no_slots_since"?: string | null,"offered_slot_ids": (string)[],"offers_round"?: number,"pay_by"?: string | null,"payer_id"?: string | null,"picked_by"?: string | null,"seen_slot_ids"?: (string)[],"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"times_requested"?: number,"updated_at"?: string,"withdrawn_slot_id"?: string | null
                   }
                   Update: {
-                    "a_showed"?: boolean | null,"b_showed"?: boolean | null,"book_by"?: string | null,"cancel_kind"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id"?: string,"meet_again_both"?: boolean | null,"mutual_at"?: string | null,"no_slots_since"?: string | null,"offered_slot_ids"?: (string)[],"offers_round"?: number,"pay_by"?: string | null,"payer_id"?: string | null,"picked_by"?: string | null,"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"times_requested"?: number,"updated_at"?: string
+                    "a_showed"?: boolean | null,"account_closed_by"?: string | null,"b_showed"?: boolean | null,"book_by"?: string | null,"cancel_kind"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id"?: string,"meet_again_both"?: boolean | null,"mutual_at"?: string | null,"no_slots_since"?: string | null,"offered_slot_ids"?: (string)[],"offers_round"?: number,"pay_by"?: string | null,"payer_id"?: string | null,"picked_by"?: string | null,"seen_slot_ids"?: (string)[],"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"times_requested"?: number,"updated_at"?: string,"withdrawn_slot_id"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "dates_account_closed_by_fkey"
+      columns: ["account_closed_by"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_account_closed_by_fkey"
+      columns: ["account_closed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_account_closed_by_fkey"
+      columns: ["account_closed_by"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "dates_cancelled_by_fkey"
       columns: ["cancelled_by"]
 isOneToOne: false
@@ -512,6 +530,12 @@ isOneToOne: false
     },{
       foreignKeyName: "dates_slot_id_fkey"
       columns: ["slot_id"]
+isOneToOne: false
+      referencedRelation: "venue_slots"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_withdrawn_slot_id_fkey"
+      columns: ["withdrawn_slot_id"]
 isOneToOne: false
       referencedRelation: "venue_slots"
       referencedColumns: ["id"]
@@ -3088,6 +3112,7 @@ isOneToOne: false
 "lock_my_date":
 { Args: { "p_date_id": string,"p_user_id": string }; Returns: {
               "a_showed": boolean | null,
+"account_closed_by": string | null,
 "b_showed": boolean | null,
 "book_by": string | null,
 "cancel_kind": string | null,
@@ -3108,10 +3133,12 @@ isOneToOne: false
 "pay_by": string | null,
 "payer_id": string | null,
 "picked_by": string | null,
+"seen_slot_ids": (string)[],
 "slot_id": string | null,
 "status": Database["public"]['Enums']["date_status"],
 "times_requested": number,
-"updated_at": string
+"updated_at": string,
+"withdrawn_slot_id": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -3233,6 +3260,9 @@ isOneToOne: false
                            },
 "note_sign_in_link":
 { Args: { "p_by": string,"p_user_id": string }; Returns: undefined
+                           },
+"notice_is_moot":
+{ Args: { "p_id": string }; Returns: boolean
                            },
 "notify_admitted":
 { Args: { "p_joined_at": string,"p_phone": string }; Returns: undefined
@@ -3682,6 +3712,9 @@ isOneToOne: false
                            },
 "tell_reporter":
 { Args: { "p_report": Omit<Database["public"]['Tables']["reports"]['Row'], Database["public"]['Tables']["reports"]['ComputedFields']>,"p_text": string }; Returns: undefined
+                           },
+"text_is_moot":
+{ Args: { "p_kind": string,"p_payload": Json,"p_user_id": string }; Returns: boolean
                            },
 "text_kind":
 { Args: { "p_kind": string }; Returns: string

@@ -91,7 +91,7 @@ void main() {
       expect(await safety.sharedUntil(date.dateId), isNull);
     });
 
-    test('a date that is not today refuses a check-in', () async {
+    test('a check-in waits for the day, unless help was asked for', () async {
       final asha = await member('Asha', 'woman');
       final ravi = await member('Ravi', 'man');
       final date = await bookedDate(
@@ -102,9 +102,14 @@ void main() {
         startsAt: DateTime.now().add(const Duration(days: 3)),
       );
       await expectLater(
-        repository(asha).checkin(date.dateId, CheckinAnswer.needHelp),
+        repository(asha).checkin(date.dateId, CheckinAnswer.allGood),
         _rule('not_today'),
       );
+      // Help can be asked for at any time, and taken back.
+      await repository(asha).checkin(date.dateId, CheckinAnswer.needHelp);
+      final back = await repository(asha)
+          .checkin(date.dateId, CheckinAnswer.allGood);
+      expect(back.checkin.answer, CheckinAnswer.allGood);
     });
 
     test('feedback opens after the date and is taken once', () async {

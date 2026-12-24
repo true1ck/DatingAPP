@@ -494,6 +494,146 @@ void main() {
     });
   });
 
+  group('a date that did not go to plan', () {
+    const noCancel = {
+      'can_cancel': false,
+      'refund_if_i_cancel_now': 'not_applicable',
+      'free_until': null,
+    };
+    const blank = {
+      'id': otherId,
+      'first_name': 'A member',
+      'age': 29,
+      'area': null,
+      'verified': false,
+      'private_photos': false,
+      'photo': null,
+    };
+
+    Json past(Map<String, Object?> more) => {
+      ...bookedJson(),
+      'slot': slotJson(startsAt: '2026-12-13T11:30:00+00:00'),
+      'cancel_policy': noCancel,
+      ...more,
+    };
+
+    testWidgets('says which time the café took back', (tester) async {
+      final date = cardJson(
+        'choose_slot',
+        more: {
+          'withdrawn': {
+            'starts_at': '2026-12-27T11:30:00+00:00',
+            'venue': 'Corner Cafe',
+          },
+          'payment': {
+            'payment_id': 'payment-1',
+            'amount_paise': 39900,
+            'currency': 'INR',
+            'status': 'captured',
+            'receipt_number': 'M-1',
+            'refund': {'amount_paise': 39900, 'status': 'pending'},
+          },
+        },
+      );
+      final t = app(date: date, datePass: true);
+      t.dates.list = dateList(upcoming: [date]);
+      await t.pump(tester);
+      await open(tester, t, '/dates');
+      expect(
+        find.text('Sun, 27 Dec, 5:00 PM is off. Pick a new time.'),
+        findsOneWidget,
+      );
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text('Pick a new time'), findsOneWidget);
+      expect(
+        find.text("Corner Cafe can't host Sun, 27 Dec, 5:00 PM."),
+        findsOneWidget,
+      );
+      expect(find.textContaining('A refund of ₹399'), findsOneWidget);
+      expect(find.text("It's mutual."), findsNothing);
+    });
+
+    testWidgets('a no-show they reported is not a date that happened', (
+      tester,
+    ) async {
+      final date = past({
+        'status': 'completed',
+        'step': 'no_show',
+        'feedback_given': true,
+        'missed': {'by': 'them', 'state': 'checking', 'can_contest': false},
+      });
+      final t = app(date: date);
+      t.dates.list = dateList(past: [date]);
+      await t.pump(tester);
+      await open(tester, t, '/dates');
+      expect(find.text("We're checking what happened"), findsOneWidget);
+      expect(find.textContaining('You met'), findsNothing);
+      await open(tester, t, '/dates/$dateId');
+      expect(
+        find.text("You told us Ravi didn't come. We're checking."),
+        findsOneWidget,
+      );
+      expect(find.text('You met. Thank you for going.'), findsNothing);
+      expect(find.text('Tell us what happened'), findsNothing);
+    });
+
+    testWidgets('one marked against the member can be answered', (
+      tester,
+    ) async {
+      final date = past({
+        'status': 'completed',
+        'step': 'no_show',
+        'missed': {'by': 'me', 'state': 'confirmed', 'can_contest': true},
+      });
+      final t = app(date: date);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text('This date was marked as missed.'), findsOneWidget);
+      await tap(tester, 'Tell us what happened');
+      expect(t.location, '/dates/$dateId/feedback');
+    });
+
+    for (final (by, words) in [
+      ('my_account', 'Cancelled when you closed your account.'),
+      ('closed', 'This introduction has closed.'),
+    ]) {
+      testWidgets('cancelled by $by is not put on Mila', (tester) async {
+        final date = past({
+          'status': 'cancelled',
+          'step': 'cancelled',
+          'cancelled_by': by,
+        });
+        final t = app(date: date);
+        await t.pump(tester);
+        await open(tester, t, '/dates/$dateId');
+        expect(find.text(words), findsOneWidget);
+        expect(find.text('Mila cancelled this date.'), findsNothing);
+      });
+    }
+
+    testWidgets('someone no longer shown is not called by a name', (
+      tester,
+    ) async {
+      final date = past({
+        'status': 'cancelled',
+        'step': 'cancelled',
+        'cancelled_by': 'closed',
+        'slot': null,
+        'other': blank,
+      });
+      final t = app(date: date);
+      t.dates.list = dateList(past: [date]);
+      await t.pump(tester);
+      await open(tester, t, '/dates');
+      expect(find.text('Coffee date'), findsOneWidget);
+      expect(find.text('Closed'), findsOneWidget);
+      expect(find.textContaining('A member'), findsNothing);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text('Coffee date'), findsWidgets);
+      expect(find.textContaining('A member'), findsNothing);
+    });
+  });
+
   group('dates screens fit', () {
     for (final device in Devices.all) {
       testWidgets('$device, at twice the text size', (tester) async {

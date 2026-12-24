@@ -12,6 +12,7 @@ import '../../support/app.dart';
 import '../../support/devices.dart';
 import '../../support/json.dart';
 import '../../support/surfaces.dart';
+import '../dates/cards.dart';
 
 Future<void> _open(
   WidgetTester tester,
@@ -245,6 +246,101 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Report Ravi'), findsOneWidget);
+  });
+
+  testWidgets('picking a reason keeps the box for what happened in view', (
+    tester,
+  ) async {
+    final app = TestApp.member();
+    await _open(tester, app, type: ContextType.date, on: Devices.phone);
+    final field = find.byType(MilaField);
+
+    await _tap(tester, find.text('Made me feel unsafe'));
+
+    expect(field.hitTestable(), findsOneWidget);
+    expect(
+      tester.getRect(field).bottom,
+      lessThanOrEqualTo(tester.getRect(find.text('Send report')).top),
+    );
+  });
+
+  group('a paid date with them', () {
+    TestApp paid({required String refund}) {
+      final app = TestApp.member();
+      app.config.config = PublicConfig.fromJson(configJson(datePass: true));
+      final date = bookedJson(paid: true);
+      app.dates.list = dateList(
+        upcoming: [
+          {
+            ...date,
+            'other': {...personJson(), 'id': otherId},
+            'cancel_policy': {
+              'can_cancel': true,
+              'refund_if_i_cancel_now': refund,
+              'free_until': null,
+            },
+          },
+        ],
+      );
+      return app;
+    }
+
+    testWidgets('a block too close to it says the money stays', (tester) async {
+      final app = paid(refund: 'none');
+      await _open(tester, app, type: ContextType.date);
+
+      await _tap(tester, find.text('Block without reporting'));
+
+      expect(
+        find.text(
+          "Your date starts within 6 hours, so your ₹399 date pass isn't "
+          'refunded.',
+        ),
+        findsOneWidget,
+      );
+      expect(app.safety.calls, isEmpty);
+    });
+
+    testWidgets('a block in time says it comes back', (tester) async {
+      final app = paid(refund: 'full');
+      await _open(tester, app, type: ContextType.date);
+
+      await _tap(tester, find.text('Block without reporting'));
+
+      expect(find.text('Your ₹399 date pass is refunded.'), findsOneWidget);
+    });
+
+    for (final device in [Devices.small, Devices.landscape]) {
+      testWidgets('the money line fits $device at twice the text', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearAllTestValues);
+        final app = paid(refund: 'none');
+        await _open(tester, app, type: ContextType.date, on: device);
+        await _tap(tester, find.text('Something else'));
+        expect(find.textContaining("isn't refunded."), findsOneWidget);
+        await _tap(tester, find.text('Block without reporting'));
+        expect(find.textContaining("isn't refunded."), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a serious report returns it, a lesser one does not', (
+      tester,
+    ) async {
+      final app = paid(refund: 'none');
+      await _open(tester, app, type: ContextType.date);
+
+      await _tap(tester, find.text('Made me feel unsafe'));
+      expect(
+        find.textContaining('Your ₹399 date pass is refunded.'),
+        findsOneWidget,
+      );
+
+      await _tap(tester, find.text('Something else'));
+      expect(find.textContaining("isn't refunded."), findsOneWidget);
+    });
   });
 
   group('fits every window', () {

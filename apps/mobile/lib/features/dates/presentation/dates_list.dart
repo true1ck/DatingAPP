@@ -181,7 +181,9 @@ class _DateRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final row = MilaRow(
-      title: date.other.firstName,
+      title: date.other.isBlank
+          ? AppLocalizations.of(context).datesCoffeeBlank
+          : date.other.firstName,
       subtitle: line,
       leading: PersonThumb(date.other, muted: past),
       trailing: date.unread > 0 ? _Unread(date.unread) : null,
@@ -211,7 +213,6 @@ class _NextDate extends ConsumerWidget {
     final type = context.type;
     final window = MilaWindow.of(context);
     final slot = date.slot;
-    final name = date.other.firstName;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -241,7 +242,7 @@ class _NextDate extends ConsumerWidget {
                 ],
                 const SizedBox(height: 4),
                 Text(
-                  l10n.datesWith(name),
+                  dateTitle(date, l10n),
                   style: type.headline.copyWith(color: colors.ink),
                 ),
                 if (slot != null)

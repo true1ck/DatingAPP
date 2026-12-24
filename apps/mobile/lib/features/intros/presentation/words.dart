@@ -50,14 +50,21 @@ String matchLine(DateCard? date, AppLocalizations l10n) => switch (date?.step) {
   DateStep.feedbackDue => l10n.introsStatusBooked,
   DateStep.cancelled => l10n.introsStatusCancelled,
   DateStep.completed || DateStep.noShow => l10n.introsStatusMet,
+  DateStep.confirmSlot => l10n.introsStatusConfirm,
+  DateStep.waitForOther => l10n.introsStatusWaitForOther,
+  DateStep.pay => l10n.introsStatusPay,
+  DateStep.waitForPayment => l10n.introsStatusWaitForPayment,
   _ => l10n.introsStatusMutual,
 };
 
 /// What to do about a mutual yes.
 String matchAction(DateCard? date, AppLocalizations l10n) =>
-    date == null || date.isBeingArranged
-    ? l10n.introsPickTime
-    : l10n.introsSeeDate;
+    switch (date?.step) {
+      null || DateStep.chooseSlot => l10n.introsPickTime,
+      DateStep.confirmSlot => l10n.introsConfirmTime,
+      DateStep.pay => l10n.introsPay,
+      _ => l10n.introsSeeDate,
+    };
 
 /// Where that leads: arranging by introduction, the rest by date.
 String matchPath(String introId, DateCard? date) =>
