@@ -2311,14 +2311,14 @@ isOneToOne: false
                   ]
                 },"waitlist": {
                   Row: {
-                    "admitted_at": string | null,"city_code": string,"created_at": string,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"phone_e164": string,"source": string | null,"waitlist_band": string | null
+                    "admitted_at": string | null,"city_code": string,"created_at": string,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"phone_e164": string,"sent_back_at": string | null,"source": string | null,"waitlist_band": string | null
                   }
                   ComputedFields: "waitlist_band"
                   Insert: {
-                    "admitted_at"?: string | null,"city_code": string,"created_at"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"phone_e164": string,"source"?: string | null
+                    "admitted_at"?: string | null,"city_code": string,"created_at"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"phone_e164": string,"sent_back_at"?: string | null,"source"?: string | null
                   }
                   Update: {
-                    "admitted_at"?: string | null,"city_code"?: string,"created_at"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"phone_e164"?: string,"source"?: string | null
+                    "admitted_at"?: string | null,"city_code"?: string,"created_at"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"phone_e164"?: string,"sent_back_at"?: string | null,"source"?: string | null
                   }
                   Relationships: [
                     {
@@ -3205,6 +3205,9 @@ isOneToOne: false
 "is_production":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"is_sent_back":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
 "is_staff":
 { Args: { "roles"?: (Database["public"]['Enums']["staff_role"])[] }; Returns: boolean
                            },
@@ -3581,7 +3584,7 @@ isOneToOne: false
 { Args: { "p_results": Json }; Returns: undefined
                            },
 "record_underage":
-{ Args: { "p_phone_hash": string,"p_user_id": string }; Returns: undefined
+{ Args: { "p_phone_hash": string,"p_user_id": string }; Returns: boolean
                            },
 "redeem_code":
 { Args: { "code": string,"move_city"?: boolean }; Returns: Json
