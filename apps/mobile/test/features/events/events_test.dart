@@ -162,6 +162,7 @@ void main() {
       expect(find.text('Sunday walk'), findsOneWidget);
       expect(find.text('18 places left'), findsOneWidget);
       expect(find.text('Hosted by Corner Cafe'), findsOneWidget);
+      expect(find.text('Ages 23 to 35'), findsOneWidget);
       expect(find.textContaining('6:00 PM at Corner Cafe'), findsOneWidget);
       expectNoBareText(tester);
 
