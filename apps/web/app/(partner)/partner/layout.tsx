@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
+import { PartnerHelp } from "@/components/partner-help";
 import { requirePartner } from "@/lib/auth";
 
 const sections = [
@@ -13,7 +14,7 @@ const sections = [
 export default async function PartnerLayout({ children }: { children: ReactNode }) {
   const { partner } = await requirePartner();
   return (
-    <AppShell product="partner" subtitle={partner.name} items={sections}>
+    <AppShell product="partner" subtitle={partner.name} items={sections} footer={<PartnerHelp />}>
       {children}
     </AppShell>
   );

@@ -120,8 +120,8 @@ export function EventForm({
         </select>
         <p id="venue-help" className={help}>
           {venues.length === 0
-            ? "There are no cafés open in your city yet. Ask us to add yours; you can save a draft meanwhile."
-            : "Needed before you send it. Ask us if your café is missing."}
+            ? "There are no cafés open in your city yet. Write to us (below) to add yours; you can save a draft meanwhile."
+            : "Needed before you send it. Write to us (below) if your café is missing."}
         </p>
       </div>
 
