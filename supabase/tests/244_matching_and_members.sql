@@ -142,17 +142,30 @@ select pg_temp.keep('export', (pg_temp.call('support', format(
 select pg_temp.refused('support', format(
   'select public.admin_request_export(%L, ''Asked again.'')', pg_temp.t('mira')),
   'request_pending', 'one at a time');
-select pg_temp.refused('support', format('select to_jsonb(public.admin_export_file(%L))',
+select pg_temp.refused('owner', format('select to_jsonb(public.admin_export_file(%L))',
   pg_temp.t('export')), 'not_found', 'nothing to fetch yet');
 update public.data_requests set status = 'processing' where id = pg_temp.t('export');
 select public.finish_export(pg_temp.t('export'), 'u/copy.json', null);
 select is((select count(*)::int from public.notifications
   where user_id = pg_temp.t('mira') and kind = 'export_ready'), 0,
   'a closed account is not told by the app');
-select is(pg_temp.call('support', format('select to_jsonb(public.admin_export_file(%L))',
-  pg_temp.t('export'))) #>> '{}', 'u/copy.json', 'staff fetch it to send');
+-- The copy holds their chats and answers: support asks for it, an owner sends it.
+select pg_temp.refused('support', format('select to_jsonb(public.admin_export_file(%L))',
+  pg_temp.t('export')), 'not_allowed', 'support may not read it');
+select is(pg_temp.call('support', 'select to_jsonb(public.staff_may_read_export(''u/copy.json''))')
+  #>> '{}', 'false', 'nor its file in storage');
+select is((select (x ->> 'staff_can_download') || ' ' || (x ->> 'sent_by_staff')
+  from jsonb_array_elements(pg_temp.call('support', 'select public.admin_data_requests()')
+    -> 'exports') x where x ->> 'request_id' = pg_temp.t('export')::text),
+  'false true', 'support sees that it waits for an owner');
+select is((select x ->> 'staff_can_download'
+  from jsonb_array_elements(pg_temp.call('owner', 'select public.admin_data_requests()')
+    -> 'exports') x where x ->> 'request_id' = pg_temp.t('export')::text), 'true',
+  'who may download it');
+select is(pg_temp.call('owner', format('select to_jsonb(public.admin_export_file(%L))',
+  pg_temp.t('export'))) #>> '{}', 'u/copy.json', 'and does');
 select pg_temp.refused('safety', format('select to_jsonb(public.admin_export_file(%L))',
-  pg_temp.t('export')), 'not_allowed', 'owner and support only');
+  pg_temp.t('export')), 'not_allowed', 'nobody else');
 -- A copy someone asked for themselves stays theirs.
 insert into public.data_requests (user_id, kind, status, file_path, completed_at)
 values (pg_temp.t('asha'), 'export', 'done', 'u/own.json', now());

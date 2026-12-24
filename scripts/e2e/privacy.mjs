@@ -230,6 +230,37 @@ try {
   check("the number then makes a new account", fresh.id !== asha.id, fresh.id);
   made.push(fresh.id);
 
+  // ------------------------------------- someone else's copy is the owner's alone
+  const owner = await staffUser(call, env, "owner");
+  staff.push(owner);
+  const meera = await member("Meera", "woman");
+  const reason = { user_id: meera.id, reason: "Asked by phone." };
+  const closed = await rpc(support, "admin_delete_member", reason);
+  const wanted = await rpc(support, "admin_request_export", reason);
+  check("support can close an account and ask for its copy",
+    closed.status === 200 && wanted.status === 200, [closed.body, wanted.body]);
+  await cron("export-build");
+  const path = await until(() => psql(`select file_path from public.data_requests
+    where id = '${wanted.body.request_id}' and status = 'done'`), 60, 1000);
+  const request = { request_id: wanted.body.request_id };
+  const refused = await rpc(support, "admin_export_file", request);
+  check("but not read it", refused.body?.message === "not_allowed", refused.body);
+  const stored = (who) => fetch(`${env.API_URL}/storage/v1/object/authenticated/exports/${path}`,
+    { headers: { apikey: env.PUBLISHABLE_KEY, authorization: `Bearer ${who.token}` } });
+  const direct = await stored(support);
+  check("nor from storage", path && direct.status >= 400, [path, direct.status]);
+  const signed = await call(`/storage/v1/object/sign/exports/${path}`,
+    { token: support.token, body: { expiresIn: 60 } });
+  check("nor through a signed link", signed.status >= 400, signed);
+  const listed = await call("/storage/v1/object/list/exports",
+    { token: support.token, body: { prefix: meera.id } });
+  check("nor see it listed", listed.body?.length === 0, listed.body);
+  const allowed = await rpc(owner, "admin_export_file", request);
+  const fetched = await stored(owner);
+  check("the owner downloads it",
+    allowed.body === path && fetched.status === 200 &&
+      (await fetched.text()).includes(meera.phone), [allowed.body, fetched.status]);
+
   // ------------------------------------------------------------- expired copies
   const his = await fn(ravi, "export-my-data");
   await cron("export-build");
