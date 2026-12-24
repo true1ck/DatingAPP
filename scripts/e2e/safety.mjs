@@ -15,6 +15,7 @@ import {
   received,
   setUpMember,
   signInByPhone,
+  sleep,
   smsCode,
   stackEnv,
   staffUser,
@@ -210,8 +211,11 @@ try {
   check("his session can't be refreshed", refresh.status >= 400, refresh.body);
   const profile = await rpc(kiran, "get_profile", { user_id: asha.id });
   check("his old token opens nothing", profile.body?.message === "account_closed", profile.body);
+  await fetch(`${FAKES}/sent`, { method: "DELETE" });
   const code = await call("/auth/v1/otp", { body: { phone: kiran.phone } });
-  check("and no new code is sent to his number", code.status >= 400, code);
+  await sleep(2000);
+  check("his number is answered like any other, and no code is sent to it",
+    code.status === 200 && !(await received("sms")).some((m) => m.to === kiran.phone), code);
   check("the number is blocked",
     psql(`select count(*) from public.blocked_phones where reason = 'banned'`) !== "0");
 
@@ -225,6 +229,10 @@ try {
           where user_id = '${kiran.id}' and action = 'unban' and done_at is not null`) === "1";
   check("and the sign-in service is told", await until(lifted, 30));
   await fetch(`${FAKES}/sent`, { method: "DELETE" });
+  // Half a minute after the last time he asked.
+  psql(`update public.sms_sends set created_at = created_at - interval '31 seconds';
+        update auth.users set confirmation_sent_at = confirmation_sent_at - interval '31 seconds'
+        where id = '${kiran.id}'`);
   const again = await call("/auth/v1/otp", { body: { phone: kiran.phone } });
   check("he can ask for a code again", again.status === 200, again.body);
   const back = await call("/auth/v1/verify", {
