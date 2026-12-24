@@ -352,6 +352,26 @@ void main() {
       expect(find.text("You're going"), findsOneWidget);
     });
 
+    testWidgets('once checked in, says so and offers nothing to give up', (
+      tester,
+    ) async {
+      final t = _app(one: _event(rsvp: 'going', checkedIn: true));
+      await _open(tester, t, _detail);
+      expect(find.text("You're checked in."), findsOneWidget);
+      expect(find.text("You're going"), findsNothing);
+      expect(find.text('Give up my place'), findsNothing);
+    });
+
+    testWidgets('an event that is over does not say you are going', (
+      tester,
+    ) async {
+      final t = _app(one: _event(rsvp: 'going'));
+      t.now = DateTime.utc(2027, 2);
+      await _open(tester, t, _detail);
+      expect(find.text('This event is over.'), findsOneWidget);
+      expect(find.text("You're going"), findsNothing);
+    });
+
     testWidgets('asks before giving up a place', (tester) async {
       final t = _app(one: _event(rsvp: 'going'));
       await _open(tester, t, _detail);

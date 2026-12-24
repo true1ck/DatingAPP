@@ -122,6 +122,9 @@ class _EventViewState extends ConsumerState<EventView> {
     final description = event.description?.trim() ?? '';
 
     final standing = switch (null) {
+      // "This event is over." says all there is to say.
+      _ when phase == EventPhase.over => null,
+      _ when !event.cancelled && checkedIn(event) => l10n.eventsCheckedIn,
       _ when isGoing(event) => l10n.eventsYoureGoing,
       _ when isWaitlisted(event) => l10n.eventsOnWaitlist,
       _ => null,
@@ -262,7 +265,7 @@ class _EventViewState extends ConsumerState<EventView> {
               ],
             ),
           ],
-          if (ahead && isGoing(event))
+          if (ahead && isGoing(event) && !checkedIn(event))
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: MilaButton(
