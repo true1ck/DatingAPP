@@ -46,3 +46,12 @@ test("a café that can't host leads the owner to that time", () => {
   assert.equal(link("cafe_cannot_host", context, "safety"), null);
   assert.equal(link("cafe_cannot_host", {}, "owner"), null);
 });
+
+test("the drop's warnings and an unreachable café lead to where they are put right", () => {
+  for (const kind of ["drop_run_missing", "drop_not_sent", "drop_unreviewed"]) {
+    assert.equal(link(kind, { city_code: "blr" }, "reviewer"), "/admin/matches?city=blr");
+    assert.equal(link(kind, { city_code: "blr" }, "safety"), null);
+  }
+  assert.equal(link("cafe_not_told", { venue_id: "v" }, "owner"), "/admin/venues/v");
+  assert.equal(link("cafe_not_told", { venue_id: "v" }, "reviewer"), null);
+});

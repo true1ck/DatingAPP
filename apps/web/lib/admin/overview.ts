@@ -1,21 +1,47 @@
 /** What the staff home shows beyond the queues. */
-import { hasRole, safetyRoles, type StaffRole } from "../roles.ts";
+import { hasRole, ownerOnly, safetyRoles, type StaffRole } from "../roles.ts";
 import type { Json, Setting } from "./config.ts";
 
-// Alerts only those who can open the thing behind them may take.
-const forSafety = ["report_p0", "report_p1", "chat_scam", "checkin_missed", "checkin_help", "reported_has_dates"];
+// Who can open the thing behind each kind of alert, so who may take it: the same
+// lists as `alert_roles` in the database (0133_alert_ack_by_kind.sql).
+const takers: { kinds: string[]; roles: StaffRole[] }[] = [
+  {
+    kinds: ["report_p0", "report_p1", "chat_scam", "checkin_missed", "checkin_help",
+      "reported_has_dates", "late_refund", "erasure_held"],
+    roles: ["owner", "safety"],
+  },
+  { kinds: ["support_safety"], roles: ["owner", "safety", "support"] },
+  {
+    kinds: ["match_run_failed", "match_run_missing", "match_run_slow", "drop_run_missing",
+      "drop_not_sent", "drop_unreviewed", "review_late"],
+    roles: ["owner", "reviewer"],
+  },
+  {
+    kinds: ["captured_not_booked", "payment_unknown", "payment_amount_mismatch",
+      "payment_event_failed", "refund_failed", "refund_mismatch", "refund_retrying",
+      "refund_stuck", "export_failed", "erasure_late"],
+    roles: ["owner", "support"],
+  },
+  // Venues, partners, settings, staff and the server: the owner's pages.
+  {
+    kinds: ["slots_low", "slots_none", "cafe_cannot_host", "cafe_not_told", "partner_held",
+      "payments_keys_missing", "push_auth_failed", "mfa_locked", "access_change", "cron_failed",
+      "cron_stale", "edge_errors", "outbox_stuck", "otp_failures", "disk_full", "backup_old",
+      "host_silent", "host"],
+    roles: ["owner"],
+  },
+];
 
 /** The same rule as `admin_ack_alert`: taking one says "I have it". */
 export function canAcknowledge(
   alert: { severity: string; kind: string },
   roles: readonly StaffRole[],
 ): boolean {
-  if (alert.severity === "p0" || forSafety.includes(alert.kind)) {
-    return hasRole([...roles], safetyRoles);
-  }
-  if (alert.kind === "support_safety") return hasRole([...roles], ["owner", "safety", "support"]);
-  // Everyone but the analyst, who only reads.
-  return hasRole([...roles], ["owner", "reviewer", "safety", "support"]);
+  const listed =
+    takers.find((t) => t.kinds.includes(alert.kind))?.roles ??
+    // One not listed that rings goes to whoever is on call.
+    (alert.kind.startsWith("sms_") || alert.severity !== "p0" ? ownerOnly : safetyRoles);
+  return hasRole(roles, listed);
 }
 
 export function acknowledgedWords(

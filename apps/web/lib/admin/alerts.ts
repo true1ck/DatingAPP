@@ -44,6 +44,11 @@ export function alertLink(
       alert.kind === "refund_retrying" || alert.kind === "refund_mismatch" ? "all" : "problem";
     return { href: paymentsPath(view), label: "Open payments" };
   }
+  if (alert.kind === "cafe_not_told" && typeof context.venue_id === "string") {
+    return may(ownerOnly)
+      ? { href: `/admin/venues/${context.venue_id}`, label: "Open café" }
+      : null;
+  }
   if (alert.kind === "cafe_cannot_host" && typeof context.venue_id === "string") {
     // The time's own panel has the café's reason and whose dates were on it.
     return may(ownerOnly) && typeof context.slot_id === "string"
@@ -79,6 +84,9 @@ export function alertLink(
     case "match_run_failed":
     case "match_run_missing":
     case "match_run_slow":
+    case "drop_run_missing":
+    case "drop_not_sent":
+    case "drop_unreviewed":
       return may(reviewerRoles) && typeof context.city_code === "string"
         ? {
             href: `/admin/matches?city=${encodeURIComponent(context.city_code)}`,
