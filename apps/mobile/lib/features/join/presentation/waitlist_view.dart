@@ -184,13 +184,16 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
     final entry = ref.watch(waitlistProvider);
     final signupError = ref.watch(signupErrorProvider);
     final admitted = _letIn || (entry.value?.admitted ?? false);
+    final verified = ref.watch(sessionProvider.select(_checked));
 
     final Widget body;
     Widget? footer;
     if (admitted) {
       body = MilaHeading(
         title: l10n.joinAdmittedTitle,
-        subtitle: l10n.joinAdmittedBody,
+        subtitle: verified
+            ? l10n.joinAdmittedCheckedBody
+            : l10n.joinAdmittedBody,
         large: true,
       );
       footer = Column(
@@ -214,7 +217,7 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
             )
           : SkeletonRows(semanticLabel: l10n.joinLoading);
     } else if (entry.value case final listed?) {
-      body = _listed(context, listed);
+      body = _listed(context, listed, verified: verified);
     } else {
       body = _form(context);
       footer = MilaButton(
@@ -317,7 +320,18 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
     );
   }
 
-  Widget _listed(BuildContext context, WaitlistEntry entry) {
+  /// Past the identity check and still here: let straight in, then back in line
+  /// when the gender was corrected to man.
+  static bool _checked(Session session) =>
+      session is SignedIn &&
+      (session.onboarding.state == OnboardingState.idVerified ||
+          session.onboarding.state == OnboardingState.interviewDone);
+
+  Widget _listed(
+    BuildContext context,
+    WaitlistEntry entry, {
+    required bool verified,
+  }) {
     final l10n = AppLocalizations.of(context);
     final colors = context.colors;
     final type = context.type;
@@ -354,7 +368,11 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
         ),
         const SizedBox(height: 12),
         Text(
-          closed ? l10n.joinClosedWhy(city.name) : l10n.joinListedWhy,
+          closed
+              ? l10n.joinClosedWhy(city.name)
+              : verified
+              ? l10n.joinListedCheckedWhy
+              : l10n.joinListedWhy,
           style: body,
         ),
         if (!closed) ...[
