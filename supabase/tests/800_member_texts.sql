@@ -254,5 +254,75 @@ select is(pg_temp.waiting('omar'), 'action_needed', 'a change is texted');
 update public.events set cancelled_at = now() where id = pg_temp.t('event');
 select is(pg_temp.claimed_texts('omar'), 'none', 'not after it is called off');
 
+---------------------------------------------------------------------------
+-- Holding a time and letting it go doesn't text the other again and again
+---------------------------------------------------------------------------
+select pg_temp.member('nila', '+919800008007', 'woman');
+select pg_temp.member('dev', '+919800008008', 'man');
+select pg_temp.match('h', 'dev', 'nila');
+
+create function pg_temp.hold(p_who text) returns void language plpgsql as $$
+declare v_slot uuid := (select offered_slot_ids[1] from public.dates where id = pg_temp.t('h'));
+begin
+  perform pg_temp.run(p_who, format('select public.book_date(%L, %L)', pg_temp.t('h'), v_slot));
+end $$;
+create function pg_temp.release(p_who text) returns text language plpgsql as $$
+begin
+  perform pg_temp.run(p_who, format('select public.release_slot(%L)', pg_temp.t('h')));
+  return 'gone';
+exception when sqlstate 'P0001' then
+  return sqlerrm;
+end $$;
+-- The deadline the text to nila names, and the one that holds now.
+create function pg_temp.named_deadline() returns boolean language sql as $$
+  select n.payload ->> 'deadline' = public.format_when(d.held_until)
+    and position(public.format_when(d.held_until) in n.body) > 0
+  from public.notifications n, public.dates d
+  where n.user_id = pg_temp.t('nila') and n.kind = 'booking_due' and n.sent_at is null
+    and d.id = pg_temp.t('h');
+$$;
+
+select pg_temp.hold('dev');
+select is(pg_temp.texts('nila', 'booking_due'), 1, 'a held time is texted');
+update public.app_config set value = '20' where key = 'slot_hold_hours';
+select is(pg_temp.release('dev'), 'gone', 'let go');
+select pg_temp.hold('dev');
+select is(pg_temp.texts('nila', 'booking_due'), 1,
+  'a new hold in the same hour is not another text, whatever its deadline');
+select ok(pg_temp.named_deadline(), 'the one waiting names the newest deadline');
+select pg_temp.sent('nila');
+select pg_temp.release('dev');
+select pg_temp.hold('dev');
+select is(pg_temp.texts('nila', 'booking_due'), 1, 'nor once the first has gone');
+update public.notifications set sent_at = now() - interval '61 minutes'
+where user_id = pg_temp.t('nila') and kind = 'booking_due';
+select pg_temp.release('dev');
+select pg_temp.hold('dev');
+select is(pg_temp.texts('nila', 'booking_due'), 2, 'an hour later it is news again');
+
+-- "Pay now" is its own: a notice that a time was held doesn't swallow it.
+select pg_temp.run('nila', format('select public.book_date(%L, %L)', pg_temp.t('h'),
+  (select slot_id from public.dates where id = pg_temp.t('h'))));
+select is((select payer_id from public.dates where id = pg_temp.t('h')), pg_temp.t('dev'),
+  'dev is to pay');
+select is(pg_temp.texts('dev', 'booking_due'), 1, 'and is told to');
+select public.tell_date(pg_temp.t('h'), pg_temp.t('nila'), 'payment_due', 'pay-800', true);
+select is(pg_temp.texts('nila', 'booking_due'), 3, 'a demand to pay after a hold is texted');
+select public.tell_date(pg_temp.t('h'), pg_temp.t('nila'), 'payment_due', 'pay-800-again', true);
+select public.tell_date(pg_temp.t('h'), pg_temp.t('nila'), 'slot_held', 'held-800', true);
+select is(pg_temp.texts('nila', 'booking_due'), 3, 'and then neither is repeated');
+
+-- Letting go has a daily limit, far above what arranging a date takes.
+create function pg_temp.again() returns text language plpgsql as $$
+declare v_released text := pg_temp.release('dev');
+begin
+  perform pg_temp.hold('dev');
+  return v_released;
+end $$;
+select is((select string_agg(pg_temp.again(), ' ') from generate_series(1, 7)),
+  'gone gone gone gone gone gone gone', 'ten times in a day');
+select is(pg_temp.release('dev'), 'release_limit', 'not an eleventh');
+select is(pg_temp.release('nila'), 'gone', 'the other can still let it go');
+
 select * from finish();
 rollback;
