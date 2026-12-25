@@ -29,7 +29,6 @@ from (values
   ('blr', 'Hebbal', 13.0358, 77.5970),
   ('blr', 'Yelahanka', 13.1007, 77.5963),
   ('blr', 'Domlur', 12.9609, 77.6387),
-  ('blr', 'Ulsoor', 12.9820, 77.6210),
   ('blr', 'Richmond Town', 12.9624, 77.6010),
   ('blr', 'Shantinagar', 12.9570, 77.5990),
   ('blr', 'Shivajinagar', 12.9857, 77.6057),
