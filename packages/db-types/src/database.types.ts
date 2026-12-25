@@ -2532,11 +2532,23 @@ isOneToOne: false
             "accept_consents":
 { Args: { "notice_version": string,"purposes": (string)[] }; Returns: undefined
                            },
+"access_review_state":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"access_review_watch":
+{ Args: { "p_now"?: string }; Returns: undefined
+                           },
 "account_by_email":
 { Args: { "p_email": string }; Returns: Json
                            },
 "add_share":
 { Args: { "p_payment_id": string }; Returns: undefined
+                           },
+"admin_access_review":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_access_reviewed":
+{ Args: { "note"?: string }; Returns: Json
                            },
 "admin_ack_alert":
 { Args: { "alert_id": string }; Returns: undefined

@@ -65,6 +65,7 @@ export function alertLink(
         ? { href: `/admin/events/${context.event_id}`, label: "Open event" }
         : null;
     case "mfa_locked":
+    case "access_review_due":
       return may(ownerOnly) ? { href: "/admin/staff", label: "Open staff" } : null;
     case "support_safety":
       return may(supportRoles)

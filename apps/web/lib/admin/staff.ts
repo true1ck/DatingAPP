@@ -12,6 +12,12 @@ export type StaffMember = {
   last_sign_in_at: string | null;
 };
 
+/** `admin_access_review`: the last quarterly look at who can get in. */
+export type AccessReview = {
+  last: { at: string; by: string | null; note: string | null } | null;
+  due_at: string | null;
+};
+
 export const staffRoles: { role: StaffRole; label: string; can: string }[] = [
   { role: "owner", label: "Owner", can: "Everything, including staff and cafés." },
   {
@@ -44,6 +50,7 @@ const messages: ErrorTable = {
   site_url_missing:
     "The website's address hasn't been set, so no link can be made. Set it in Settings, then invite them again.",
   last_owner: "There must always be an owner. Add another owner first.",
+  too_long: "Keep the note under 500 characters.",
   not_allowed: "Your role can't do this. Nobody can reset their own authenticator.",
   not_found: "They don't have that role any more.",
 };
@@ -56,6 +63,7 @@ const notices: Record<string, string> = {
   removed: "Role removed. It takes effect at once.",
   mfa_reset:
     "Authenticator removed and they are signed out. They set up a new one when they next sign in.",
+  reviewed: "Access review recorded.",
 };
 
 export function staffNotice(code: unknown): string | null {

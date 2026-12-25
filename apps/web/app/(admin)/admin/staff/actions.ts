@@ -51,3 +51,13 @@ export async function resetAuthenticator(_: FormState, data: FormData): Promise<
   revalidatePath("/admin/staff");
   redirect("/admin/staff?done=mfa_reset");
 }
+
+/** The quarterly look at who can get in, recorded. */
+export async function recordReview(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(ownerOnly);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_access_reviewed", { note: field(data, "note") });
+  if (error) return { error: staffError(rpcCode(error))! };
+  revalidatePath("/admin/staff");
+  redirect("/admin/staff?done=reviewed");
+}
