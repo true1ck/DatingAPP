@@ -236,7 +236,7 @@ ask_legal() {
   for key in LEGAL_ENTITY_NAME LEGAL_ENTITY_ADDRESS LEGAL_COURT_CITY LEGAL_HOSTING \
     LEGAL_IDENTITY_PROVIDER LEGAL_PHOTO_PROVIDER; do
     if will_ask "$key" "$need"; then
-      say "These appear on the website's privacy and terms pages:"
+      say "These appear on the website's privacy and terms pages, and in the notice members agree to:"
       break
     fi
   done

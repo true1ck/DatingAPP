@@ -431,6 +431,42 @@ receipts_name_the_business_setup_asked_for() {
   is "$(doctor_receipts)" ''
 }
 
+the_notice_is_told_what_the_server_uses() {
+  fresh
+  db_psql() {
+    printf '%s\n' "$@" >>"$work/sql"
+    cat >>"$work/sql"
+  }
+  has_relation() { return 1; }
+  # The version before, then after: the database found something new to say.
+  : >"$work/asked"
+  sql_value() {
+    echo x >>"$work/asked"
+    echo "v$(($(grep -c x "$work/asked") + 1))"
+  }
+  CFG[MILA_MODE]=tunnel CFG[LEGAL_HOSTING]='our own server in Bengaluru, India'
+  CFG[LEGAL_IDENTITY_PROVIDER]='our own staff' CFG[LEGAL_PHOTO_PROVIDER]='our own staff'
+  CFG[MSG91_AUTH_KEY]=abcdefgh12345678 CFG[OPENAI_API_KEY]=sk-abcdefgh12345
+  # A key alone, with no model named, sends nothing to it.
+  CFG[ANTHROPIC_API_KEY]=sk-ant-abcdefgh12345
+  : >"$work/sql"
+  local said sql
+  said=$(apply_app_config)
+  holds "$said" "every member is asked to agree to it again"
+  sql=$(cat "$work/sql")
+  holds "$sql" 'hosting=our own server in Bengaluru, India'
+  holds "$sql" 'identity=our own staff'
+  holds "$sql" "('legal_hosting'"
+  holds "$sql" 'services={"sms": "MSG91", "tunnel": true, "written_answers": true, "intro_notes": false, "chat_model": false, "push": false, "email": false, "error_reports": false, "offsite_backup": false, "photo_rekognition": false}'
+
+  # Twilio, a public address, and everything else set up.
+  CFG[MILA_MODE]=public CFG[SMS_PROVIDER]=twilio CFG[TWILIO_ACCOUNT_SID]=AC123
+  CFG[NOTE_MODEL]=model CFG[CHAT_SCREEN_MODEL]=model CFG[FCM_SERVICE_ACCOUNT]=abc
+  CFG[RESEND_API_KEY]=re_abc CFG[APP_SENTRY_DSN]=https://a@b.example/1
+  CFG[BACKUP_OFFSITE]=s3:https://s3.example/bucket CFG[PHOTO_MODERATION]=rekognition
+  is "$(host_services)" '{"sms": "Twilio", "tunnel": false, "written_answers": true, "intro_notes": true, "chat_model": true, "push": true, "email": true, "error_reports": true, "offsite_backup": true, "photo_rekognition": true}'
+}
+
 # Auth's own words for a mail it could not send, and for a text.
 auth_log() {
   cat <<'LOG'
@@ -567,6 +603,7 @@ run "only questions that follow are introduced" only_questions_that_follow_are_i
 run "the next steps are those still to do" the_next_steps_are_those_left
 run "the runbook asks for every text before inviting" the_runbook_asks_for_every_text_before_inviting
 run "receipts name the business setup asked for" receipts_name_the_business_setup_asked_for
+run "the notice is told what the server uses" the_notice_is_told_what_the_server_uses
 run "doctor tries the sign-in mail" doctor_tries_the_sign_in_mail
 run "health raises a sign-in mail that did not go" health_raises_mail_that_did_not_go
 run "a stopped install is said to be stopped" a_stopped_install_is_said_to_be_stopped

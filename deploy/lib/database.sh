@@ -115,9 +115,44 @@ select vault.update_secret(id, :'secret') from vault.secrets where name = 'cron_
 SQL
 }
 
+# true when every one of the settings named is filled in.
+all_filled() {
+  local key
+  for key; do
+    [ -n "$(cfg "$key")" ] || { printf false; return 0; }
+  done
+  printf true
+}
+
+# The outside services this install is set up to use, as JSON. The notice members
+# agree to names them, so a new one asks every member to agree again.
+host_services() {
+  local sms='' tunnel=false reports=false offsite=false rekognition=false
+  case $(cfg SMS_PROVIDER) in
+    twilio) [ -z "$(cfg TWILIO_ACCOUNT_SID)" ] || sms=Twilio ;;
+    *) [ -z "$(cfg MSG91_AUTH_KEY)" ] || sms=MSG91 ;;
+  esac
+  if [ "$(cfg MILA_MODE)" = tunnel ]; then tunnel=true; fi
+  if [ -n "$(cfg SENTRY_DSN)$(cfg APP_SENTRY_DSN)" ]; then reports=true; fi
+  if [[ $(cfg BACKUP_OFFSITE) == s3:* ]]; then offsite=true; fi
+  if [ "$(cfg PHOTO_MODERATION)" = rekognition ]; then rekognition=true; fi
+  printf '{"sms": "%s", "tunnel": %s, "written_answers": %s, "intro_notes": %s, "chat_model": %s' \
+    "$sms" "$tunnel" "$(all_filled OPENAI_API_KEY)" \
+    "$(all_filled ANTHROPIC_API_KEY NOTE_MODEL)" "$(all_filled ANTHROPIC_API_KEY CHAT_SCREEN_MODEL)"
+  printf ', "push": %s, "email": %s, "error_reports": %s, "offsite_backup": %s, "photo_rekognition": %s}' \
+    "$(all_filled FCM_SERVICE_ACCOUNT)" "$(all_filled RESEND_API_KEY)" "$reports" "$offsite" \
+    "$rekognition"
+}
+
+notice_version() {
+  sql_value "select value #>> '{}' from public.app_config where key = 'consent_notice_version'" \
+    </dev/null 2>/dev/null || true
+}
+
 apply_app_config() {
-  local mfa=true check
+  local mfa=true check notice
   if internal_mode; then mfa=false; fi
+  notice=$(notice_version)
   # The apps read the database's answer, and the functions the settings file's
   # if it names a provider, else the database's. Writing a named one into the
   # database keeps the two from disagreeing; empty leaves the database's choice.
@@ -127,6 +162,8 @@ apply_app_config() {
     -v "privacy_name=$(cfg PRIVACY_NAME)" -v "privacy_email=$(cfg PRIVACY_EMAIL)" \
     -v "grievance_name=$(cfg GRIEVANCE_NAME)" -v "grievance_email=$(cfg GRIEVANCE_EMAIL)" \
     -v "seller=$(cfg LEGAL_ENTITY_NAME)" -v "seller_address=$(cfg LEGAL_ENTITY_ADDRESS)" \
+    -v "hosting=$(cfg LEGAL_HOSTING)" -v "identity=$(cfg LEGAL_IDENTITY_PROVIDER)" \
+    -v "photo=$(cfg LEGAL_PHOTO_PROVIDER)" -v "services=$(host_services)" \
     -f - >/dev/null <<'SQL'
 -- What the host decides. Everything the owner changes later is only inserted.
 insert into public.app_config (key, value, is_public)
@@ -145,7 +182,12 @@ from (values
   -- Who a receipt says was paid: the business the legal pages name.
   ('legal_entity_name', case when :'seller' <> '' then to_jsonb(:'seller'::text) end, false),
   ('legal_entity_address',
-     case when :'seller_address' <> '' then to_jsonb(:'seller_address'::text) end, false)
+     case when :'seller_address' <> '' then to_jsonb(:'seller_address'::text) end, false),
+  -- What the notice names, empty included: the settings file is what is true.
+  ('legal_hosting', to_jsonb(:'hosting'::text), false),
+  ('legal_identity_provider', to_jsonb(:'identity'::text), false),
+  ('legal_photo_provider', to_jsonb(:'photo'::text), false),
+  ('host_services', :'services'::jsonb, false)
 ) v(key, value, is_public)
 where v.value is not null
 on conflict (key) do update set value = excluded.value, is_public = excluded.is_public;
@@ -157,6 +199,9 @@ insert into public.app_config (key, value, is_public) values
 on conflict (key) do nothing;
 SQL
   apply_sms_templates
+  if [ "$(notice_version)" != "$notice" ]; then
+    say "The privacy notice now says more than it did: every member is asked to agree to it again."
+  fi
 }
 
 # Template ids from the settings, where the database's sender looks for them. An
