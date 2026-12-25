@@ -256,7 +256,7 @@ def load_event_pool(conn: Connection, event_id: str) -> tuple[Pool, list[tuple[s
             "select id::text as id from public.profiles "
             "where id = any (%s::uuid[]) and public.member_is_safe(id) "
             # Nobody is introduced, after an event either, before they agree.
-            "and public.has_core_consent(id) "
+            "and public.has_core_consent(id) and public.age_is_matched(id) "
             # A test event is only ever met by test members, and a real one by real ones.
             "and is_test = (select e.is_test from public.events e where e.id = %s::uuid)",
             (sorted({x for pick in picks for x in pick}), event_id),
