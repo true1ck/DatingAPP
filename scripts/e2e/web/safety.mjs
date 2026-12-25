@@ -101,9 +101,6 @@ async function world() {
        interested_in = array['${gender === "woman" ? "man" : "woman"}']::public.gender[],
        area_id = (select id from public.areas where city_code = 'blr' and name = 'Indiranagar')`,
     );
-    // What a member has agreed to, without which they can't act.
-    psql(`insert into public.consents (user_id, purpose, notice_version, granted)
-          values ('${ids[name]}', 'core_service', public.cfg('consent_notice_version') #>> '{}', true)`);
   }
 
   await storePhoto(ids.Kiran, 0);

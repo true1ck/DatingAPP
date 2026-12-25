@@ -102,12 +102,18 @@ export const TINY_JPEG = Buffer.from(
   "base64",
 );
 
+/** What everyone past sign-up has on record; without it nobody is introduced. */
+const agree = (id) =>
+  psql(`insert into public.consents (user_id, purpose, notice_version, granted)
+        values ('${id}', 'core_service', public.cfg('consent_notice_version') #>> '{}', true)`);
+
 export async function member(phone, columns) {
   const id = randomUUID();
   psql(`insert into auth.users (id, instance_id, aud, role, phone, phone_confirmed_at)
         values ('${id}', '00000000-0000-0000-0000-000000000000', 'authenticated',
                 'authenticated', '${phone}', now());
         update public.profiles set ${columns} where id = '${id}';`);
+  agree(id);
   return id;
 }
 
@@ -152,6 +158,7 @@ export async function proposedPair([phoneA, phoneB]) {
           update public.profiles set first_name = '${name}', gender = '${gender}',
             city_code = 'blr', birth_date = date '1996-01-01', onboarding_state = 'active'
           where id = '${id}';`);
+    agree(id);
   }
   const [a, b] = ids;
   psql(`with run as (

@@ -93,6 +93,12 @@ const cityBefore = psql(
   "select is_open || ',' || weekly_matching_open from public.cities where code = 'blr'",
 ).split(",");
 const fakeMembers = "select id from auth.users where ltrim(phone, '+') like '9100%'";
+/** The member's latest answer: to the notice in force, or to an earlier one. */
+const agreed = (id, current) =>
+  psql(`insert into public.consents (user_id, purpose, notice_version, granted)
+        values ('${id}', 'core_service', ${
+          current ? "public.cfg('consent_notice_version') #>> '{}'" : "'before'"
+        }, true)`);
 const cleanUp = () =>
   psql(`delete from public.event_picks where picker_id in (${fakeMembers});
         delete from public.events where title = 'E2E Sunday Run';
@@ -201,8 +207,15 @@ try {
   check("a pair can be swapped", swapped?.status === "proposed", swapped);
   const partial = (await rpc("admin_approve_all", { run_id: first, min_score: 0 })).body;
   check("a swapped pair waits for its note", partial.skipped_no_note === 1, partial);
+  const [asked] = psql(`select a_id from public.introductions
+    where id = '${swapped.intro_id}'`).split(",");
+  agreed(asked, false);
+  const unagreed = await trigger({ kind: "notes", intro_ids: [swapped.intro_id] });
+  check("no note is written about someone yet to agree again", unagreed.body.rewritten === 0,
+    unagreed.body);
+  agreed(asked, true);
   const rewritten = await trigger({ kind: "notes", intro_ids: [swapped.intro_id] });
-  check("the engine writes it", rewritten.body.rewritten === 1, rewritten.body);
+  check("the engine writes it once they have", rewritten.body.rewritten === 1, rewritten.body);
   check("and it can then be approved",
     (await act(swapped.intro_id, "approve")).body.status === "approved");
 
@@ -266,13 +279,18 @@ try {
     where run_id = '${next.run_id}' and sent_at is not null`));
   check("an unreviewed drop sends nothing", unreviewed === 0, unreviewed);
 
-  // An event: two members who ticked each other.
-  const [one, two] = psql(`select w.id || ',' || m.id from public.profiles w, public.profiles m
+  // An event: two pairs who ticked each other, one of the four yet to agree again.
+  const couple = (not) => psql(`select w.id || ',' || m.id
+    from public.profiles w, public.profiles m
     where w.id in (${fakeMembers}) and m.id in (${fakeMembers})
       and w.gender = 'woman' and m.gender = 'man'
+      and w.id <> all (array[${not}]::uuid[]) and m.id <> all (array[${not}]::uuid[])
       and not public.pair_is_excluded(w.id, m.id)
       and public.member_is_safe(w.id) and public.member_is_safe(m.id)
     limit 1`).split(",");
+  const [one, two] = couple("");
+  const [three, four] = couple(`'${one}', '${two}'`);
+  agreed(three, false);
   psql(`with p as (
           insert into public.partners (name, kind, city_code, contact_email)
           values ('E2E Runners', 'run_club', 'blr', 'runners@e2e.test') returning id)
@@ -284,7 +302,8 @@ try {
         where title = 'E2E Sunday Run';
         insert into public.event_picks (event_id, picker_id, picked_id)
         select e.id, v.picker::uuid, v.picked::uuid from public.events e,
-          (values ('${one}', '${two}'), ('${two}', '${one}')) v(picker, picked)
+          (values ('${one}', '${two}'), ('${two}', '${one}'),
+                  ('${three}', '${four}'), ('${four}', '${three}')) v(picker, picked)
         where e.title = 'E2E Sunday Run';
         select public.start_event_runs();`);
   const matched = await waitFor("the event match", () =>
@@ -293,6 +312,10 @@ try {
         and b_id = greatest('${one}'::uuid, '${two}'::uuid)`));
   check("mutual picks are introduced without review",
     matched === "event|sent|You both picked each other at E2E Sunday Run.", matched);
+  const early = psql(`select count(*) from public.introductions where source = 'event'
+    and a_id = least('${three}'::uuid, '${four}'::uuid)
+    and b_id = greatest('${three}'::uuid, '${four}'::uuid)`);
+  check("but not with someone yet to agree again", early === "0", early);
 
   await checkAlerts({ call, staffToken: token });
 } finally {

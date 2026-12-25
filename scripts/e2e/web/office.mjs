@@ -13,16 +13,12 @@ export function cleanOffice() {
         delete from auth.users where phone in (${PHONES.map((p) => `'${p}'`).join(",")});`);
 }
 
-async function person(phone, name) {
-  const id = await member(
+const person = (phone, name) =>
+  member(
     phone,
     `first_name = '${name}', gender = 'woman', city_code = 'pnq',
      birth_date = date '1995-05-05', onboarding_state = 'active'`,
   );
-  psql(`insert into public.consents (user_id, purpose, notice_version, granted)
-        values ('${id}', 'core_service', public.cfg('consent_notice_version') #>> '{}', true)`);
-  return id;
-}
 
 async function supportInbox(page) {
   const writer = await person(PHONES[0], "Ishani");
@@ -167,7 +163,7 @@ async function settings(page) {
   check("and the history says who", /ops@e2e\.test/.test(history), null);
   psql(`update public.app_config set value = '${before}' where key = 'sms_ip_hourly_cap'`);
 
-  // Reviewed and not saved: nobody is to be asked again by this run.
+  // Reviewed, saved, and put back with the version, so this run leaves nobody to ask again.
   const days = () => psql("select value::text from public.app_config where key = 'hard_delete_after_days'");
   const kept = days();
   await page.goto(`${web}/admin/config/hard_delete_after_days`);
@@ -180,6 +176,19 @@ async function settings(page) {
     /asked to agree again/.test(said) && days() === kept,
     said,
   );
+
+  // Saved through the API, as the owner does it: its role refuses what psql lets by.
+  const version = () => psql("select value::text from public.app_config where key = 'consent_notice_version'");
+  const told = version();
+  await page.getByRole("button", { name: "Save this change" }).click();
+  await Promise.race([
+    page.waitForURL(/\/admin\/config\?done=/),
+    page.getByRole("main").getByRole("alert").waitFor(),
+  ]);
+  check("and it can be saved", days() === String(Number(kept) + 1),
+    await page.getByRole("main").innerText());
+  psql(`update public.app_config set value = '${kept}' where key = 'hard_delete_after_days';
+        update public.app_config set value = '${told}' where key = 'consent_notice_version'`);
 
   // A switch for one city, and back to following the rest.
   await page.goto(`${web}/admin/config`);
