@@ -17,7 +17,7 @@ Deno.serve(endpoint(async (req) => {
   return json(
     await buildExports({
       claim: () => rpc<Claim[]>("claim_exports", { p_limit: 5 }),
-      data: (userId) => rpc("export_data", { p_user_id: userId }),
+      data: (userId) => rpc("export_data_all", { p_user_id: userId }),
       async photo(path) {
         // A file that is gone leaves a gap; the rest of the copy is still made.
         const { data, error } = await db.storage.from("photos").download(path);

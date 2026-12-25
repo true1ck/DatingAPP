@@ -79,6 +79,9 @@ abstract final class Paths {
   static const invites = '/you/invites';
   static const updates = '/you/updates';
 
+  /// A new selfie, asked of a member.
+  static const newSelfie = '/you/selfie';
+
   /// The same list for someone signed in and still joining, who has no You tab.
   static const earlyUpdates = '/updates';
 
@@ -193,7 +196,7 @@ final List<RegExp> _pushable = [
   r'/dates(/[\w-]+(/(chat|today|feedback))?)?',
   r'/dates/book/[\w-]+',
   r'/events(/[\w-]+(/(ticket|picks))?)?',
-  '/you(/(edit|preferences|answers|invites|updates|notifications))?',
+  '/you(/(edit|preferences|answers|invites|updates|notifications|selfie))?',
   '/you/(receipts|privacy|help(/messages)?)',
   '/onboarding/(verify|profile|preferences|review)',
   // Where the notice that the privacy notice changed leads.

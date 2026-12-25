@@ -15,6 +15,7 @@ import 'package:mila/core/session.dart';
 import 'package:mila/core/stale.dart';
 import 'package:mila/data/dates_revision.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/data/standing.dart';
 
 /// Notes typed under a yes and not sent yet, by introduction: a sheet closed
 /// by a stray tap gives its words back.
@@ -71,6 +72,7 @@ class WeekNotifier extends AsyncNotifier<WeekIntros> {
         if (!ref.mounted) return;
         state = AsyncData(week);
         _keepProfiles(week);
+        ref.invalidate(standingProvider);
       } on AppError catch (error, stack) {
         if (!ref.mounted) return;
         state = AsyncError(error, stack);

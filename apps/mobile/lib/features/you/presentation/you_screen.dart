@@ -19,6 +19,7 @@ import 'package:mila/core/photo_urls.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/core/stale.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/data/standing.dart';
 import 'package:mila/domain/enums.dart';
 import 'package:mila/features/you/application/you.dart';
 import 'package:mila/features/you/presentation/you_page.dart';
@@ -77,6 +78,7 @@ class _YouScreenState extends ConsumerState<YouScreen> {
       ..invalidate(meProvider)
       ..invalidate(myEmailProvider)
       ..invalidate(missedPauseProvider)
+      ..invalidate(standingProvider)
       ..invalidate(myPhotosProvider)
       ..invalidate(receiptsProvider);
     await ref.read(badgesProvider.notifier).refresh();
@@ -137,6 +139,9 @@ class _YouScreenState extends ConsumerState<YouScreen> {
     final badges = ref.watch(badgesProvider);
     // A missed date pauses introductions whatever this switch says.
     final missedUntil = ref.watch(missedPauseProvider).value;
+    final standing = ref.watch(standingProvider).value;
+    String day(DateTime at) =>
+        DateFormat('EEEE d MMMM', l10n.localeName).format(toIst(at));
     final config = ref.watch(configProvider).value;
     final receipts =
         (config?.datePassEnabled ?? false) ||
@@ -160,12 +165,11 @@ class _YouScreenState extends ConsumerState<YouScreen> {
             subtitle: paused
                 ? l10n.youMatchingOff
                 : switch (missedUntil) {
-                    final until? => l10n.youMatchingMissed(
-                      DateFormat(
-                        'EEEE d MMMM',
-                        l10n.localeName,
-                      ).format(toIst(until)),
-                    ),
+                    final until?
+                        when standing?.pauseReason ==
+                            PauseReason.cancellations =>
+                      l10n.youMatchingCancelled(day(until)),
+                    final until? => l10n.youMatchingMissed(day(until)),
                     null => l10n.youMatchingOn,
                   },
             value: !paused,
@@ -174,6 +178,16 @@ class _YouScreenState extends ConsumerState<YouScreen> {
                 : (on) => unawaited(_setMatching(on: on)),
           ),
           if (_error case final error?) Problem(error),
+          if (standing?.newSelfie case final selfie?)
+            MilaRow(
+              title: l10n.youSelfieTitle,
+              subtitle: selfie.waiting
+                  ? l10n.youSelfieWaiting
+                  : selfie.held
+                  ? l10n.youSelfieHeld
+                  : l10n.youSelfieDue(day(selfie.dueBy)),
+              onTap: () => context.go(Paths.newSelfie),
+            ),
           MilaRow(
             title: l10n.youMatters,
             onTap: () => _go(Paths.myPreferences),

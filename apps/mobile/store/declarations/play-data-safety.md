@@ -46,7 +46,7 @@ data to the authorities only where the law requires.
 | Health and fitness | No | | |
 | Other in-app messages (chat) | Yes | Optional | App functionality, Fraud prevention |
 | Emails, SMS or MMS | No (on Android the member may let the app read the one message with the sign-in code; only the code is sent, to check it) | | |
-| Photos | Yes (profile photos and the verification selfie) | Required | App functionality, Fraud prevention |
+| Photos | Yes (profile photos, the verification selfie and any later one asked for) | Required | App functionality, Fraud prevention |
 | Videos, audio, files, calendar, contacts, web history | No | | |
 | App interactions | Yes, only with PostHog set and the member's consent | Optional | Analytics |
 | Other user-generated content (prompts, answers, notes, feedback, reports) | Yes | Required (prompts and answers) | App functionality, Personalization, Fraud prevention |
@@ -54,6 +54,10 @@ data to the authorities only where the law requires.
 | In-app search history, installed apps | No | | |
 | Crash logs and diagnostics | Yes, only with Sentry set | Optional. **CONFIRM** | App functionality |
 | Device or other IDs (push token, Firebase installation ID) | Yes | Optional | App functionality |
+
+Selfies are compared with the faces of banned accounts (by staff, and by Amazon Rekognition if you
+switch it on), and one face picture of a banned account is kept while the ban stands, also after the
+account is erased. It is covered by Photos above and by Fraud prevention; the privacy policy says it.
 
 **CONFIRM**: if a build has no `POSTHOG_KEY`, `SENTRY_DSN` or Firebase settings, leave those rows out.
 If you switch payments on, check Razorpay's own "Google data safety" page: its SDK records taps on the

@@ -20,6 +20,10 @@ export interface SelfieDeps {
   store(verificationId: string, jpeg: Uint8Array): Promise<void>;
   /** Moves the check on and notes that the selfie is in. */
   step(ref: string, step: "digilocker" | "call"): Promise<void>;
+  /** Notes that a later selfie check's picture is in and waits for staff. */
+  checkSent(checkId: string): Promise<void>;
+  /** How many banned faces it looks like; absent without a photo provider. */
+  lookAlikes?: (selfieId: string, jpeg: Uint8Array) => Promise<number>;
   fail(result: VerificationResult): Promise<void>;
   cashfree(): CashfreeClient | null;
 }
@@ -65,6 +69,23 @@ export async function takeSelfie(
   }
 
   await deps.store(check.verification_id, jpeg);
+
+  // A look-alike, or a comparison that could not be made, waits for a person.
+  let clear = true;
+  if (deps.lookAlikes) {
+    try {
+      clear = await deps.lookAlikes(check.verification_id, jpeg) === 0;
+    } catch (error) {
+      clear = false;
+      console.error("face_search_failed", error instanceof Error ? error.message : "");
+    }
+  }
+
+  // A check asked for later: staff compare it with the photos.
+  if (check.provider === "check") {
+    await deps.checkSent(check.verification_id);
+    return { step: "call" };
+  }
   if (!client) {
     await deps.step(ref, "call");
     return { step: "call" };
@@ -93,7 +114,7 @@ export async function takeSelfie(
     return { step: "done" };
   }
   // Unsure, or the service is down: a person looks.
-  const next = live === "live" ? "digilocker" : "call";
+  const next = live === "live" && clear ? "digilocker" : "call";
   await deps.step(ref, next);
   return { step: next };
 }

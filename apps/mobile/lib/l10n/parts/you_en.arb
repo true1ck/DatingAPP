@@ -472,5 +472,12 @@
     }
   },
   "youReceiptWhat": "{place}, {day} at {time}",
-  "@youReceiptWhat": {"placeholders": {"place": {"type": "String"}, "day": {"type": "String"}, "time": {"type": "String"}}}
+  "@youReceiptWhat": {"placeholders": {"place": {"type": "String"}, "day": {"type": "String"}, "time": {"type": "String"}}},
+  "youMatchingCancelled": "Paused until {date}, after two cancellations in 30 days.",
+  "@youMatchingCancelled": {"placeholders": {"date": {"type": "String"}}},
+  "youSelfieTitle": "Take a new selfie",
+  "youSelfieDue": "By {date}",
+  "@youSelfieDue": {"placeholders": {"date": {"type": "String"}}},
+  "youSelfieHeld": "New introductions wait for it",
+  "youSelfieWaiting": "We're checking it"
 }

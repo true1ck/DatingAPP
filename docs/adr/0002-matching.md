@@ -29,6 +29,13 @@ same ones, so a block or a report made after a run still stops the send.
   Two ignored weeks running pause introductions (`pause_after_ignored_weeks`). This is on
   (`count_ignored_intros`) now that members can answer. A week is not counted against someone whose
   only counterpart was on hold, or who had less than a day before the other side passed.
+- **Matching ages** (`matching_age_range`) limit the weekly and event runs, not hand picks, which
+  are staff's own choice. A member outside them is told which ages are matched.
+- **Cancelling.** A member cancelling an agreed time less than 6 hours ahead loses 0.15
+  reliability; two cancellations of an agreed time in 30 days, whatever the notice, pause
+  introductions for a week.
+- **New selfies.** Once one is overdue (or staff ask), the member is introduced to nobody by any
+  route until it has been sent (or, for a staff request, accepted). Chats and dates go on.
 - **Two worlds.** A run matches real members or, when a manual run asks for it, test members
   (`+91 00` numbers); never both. A test run releases only test pairs and the drop watch ignores it.
 - **The weekly run starts from the database** (`start_weekly_runs`), due from Wednesday 23:00 IST

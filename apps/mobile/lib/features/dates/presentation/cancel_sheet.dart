@@ -92,6 +92,8 @@ class _CancelSheetState extends ConsumerState<CancelSheet> {
       RefundIfCancel.unknown => null,
     };
     final problem = state.problem;
+    // Said if it can be read; cancelling does not wait for it.
+    final cost = ref.watch(cancelWarningProvider(widget.dateId)).value;
 
     if (!policy.canCancel || money == null) {
       return MilaSheet(
@@ -132,6 +134,24 @@ class _CancelSheetState extends ConsumerState<CancelSheet> {
               child: Text(
                 l10n.datesCancelTell(card.other.firstName),
                 style: type.body.copyWith(color: colors.ink2),
+              ),
+            ),
+          if (cost != null && cost.counts)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  switch ((cost.late, cost.pauses)) {
+                    (true, true) => l10n.datesCancelLatePauses,
+                    (false, true) => l10n.datesCancelPauses,
+                    (true, false) => l10n.datesCancelLate,
+                    (false, false) => l10n.datesCancelRule,
+                  },
+                  style: cost.late || cost.pauses
+                      ? type.bodyStrong.copyWith(color: colors.ink)
+                      : type.body.copyWith(color: colors.ink2),
+                ),
               ),
             ),
           const SizedBox(height: 16),

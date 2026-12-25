@@ -23,6 +23,10 @@ function fake(provider = "manual", over: Partial<SelfieDeps> = {}) {
       steps.push(step);
       return Promise.resolve();
     },
+    checkSent: (id) => {
+      steps.push(`check ${id}`);
+      return Promise.resolve();
+    },
     fail: (result) => {
       failed.push(result);
       return Promise.resolve();
@@ -84,4 +88,31 @@ Deno.test("cashfree without keys stores nothing", async () => {
   const t = fake("cashfree");
   assertEquals(await code(takeSelfie(REF, picture(), t.deps)), "verification_unavailable");
   assertEquals(t.stored, []);
+});
+
+Deno.test("a selfie like a banned member's waits for a person, live or not", async () => {
+  const live = () => Promise.resolve("live" as const);
+  const run = async (lookAlikes: SelfieDeps["lookAlikes"]) => {
+    const t = fake("cashfree", {
+      cashfree: () => ({ liveness: live }) as unknown as CashfreeClient,
+      lookAlikes,
+    });
+    return [await takeSelfie(REF, picture(), t.deps), t.steps];
+  };
+  assertEquals(await run(() => Promise.resolve(0)), [{ step: "digilocker" }, ["digilocker"]]);
+  assertEquals(await run(() => Promise.resolve(1)), [{ step: "call" }, ["call"]]);
+  // Nor does a comparison that could not be made let it through by itself.
+  assertEquals(await run(() => Promise.reject(new Error("down"))), [{ step: "call" }, ["call"]]);
+});
+
+Deno.test("a later selfie check is compared and left for staff", async () => {
+  const seen: string[] = [];
+  const t = fake("check", {
+    lookAlikes: (id) => {
+      seen.push(id);
+      return Promise.resolve(0);
+    },
+  });
+  assertEquals(await takeSelfie(REF, picture(), t.deps), { step: "call" });
+  assertEquals([t.stored, t.steps, seen], [["v1"], ["check v1"], ["v1"]]);
 });

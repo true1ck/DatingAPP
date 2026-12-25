@@ -1,16 +1,35 @@
-// NOT YET TRIED against AWS. Loaded only when PHOTO_MODERATION=rekognition.
+// NOT YET TRIED against AWS. Loaded only when PHOTO_MODERATION=rekognition. The
+// stand-in (tools/fakes) answers the same calls for tests.
 import { requireEnv } from "./env.ts";
-import type { FaceApi } from "./moderation.ts";
+import type { BannedFaces, FaceApi } from "./moderation.ts";
+import { vendorUrl } from "./stage.ts";
 
-export async function rekognitionApi(): Promise<FaceApi> {
+/** The collection that holds banned members' faces and nobody else's. */
+const BANNED = "mila-banned-faces";
+
+export async function rekognitionApi(): Promise<FaceApi & BannedFaces> {
   const sdk = await import("@aws-sdk/client-rekognition");
+  const region = requireEnv("AWS_REGION");
+  const real = `https://rekognition.${region}.amazonaws.com`;
+  const endpoint = vendorUrl("faces", "REKOGNITION_BASE_URL", real);
   const client = new sdk.RekognitionClient({
-    region: requireEnv("AWS_REGION"),
+    region,
     credentials: {
       accessKeyId: requireEnv("AWS_ACCESS_KEY_ID"),
       secretAccessKey: requireEnv("AWS_SECRET_ACCESS_KEY"),
     },
+    ...(endpoint === real ? {} : { endpoint }),
   });
+  const named = (error: unknown, name: string) => (error as { name?: string })?.name === name;
+  const index = (bytes: Uint8Array, label: string) =>
+    client.send(
+      new sdk.IndexFacesCommand({
+        CollectionId: BANNED,
+        Image: { Bytes: bytes },
+        ExternalImageId: label,
+        MaxFaces: 1,
+      }),
+    );
   return {
     async moderationLabels(bytes) {
       const out = await client.send(
@@ -38,6 +57,55 @@ export async function rekognitionApi(): Promise<FaceApi> {
         }),
       );
       return (out.FaceMatches?.length ?? 0) > 0;
+    },
+    async searchBanned(bytes) {
+      try {
+        const out = await client.send(
+          new sdk.SearchFacesByImageCommand({
+            CollectionId: BANNED,
+            Image: { Bytes: bytes },
+            FaceMatchThreshold: 90,
+            MaxFaces: 5,
+          }),
+        );
+        const matches: { Similarity?: number; Face?: { FaceId?: string } }[] = out.FaceMatches ??
+          [];
+        return matches.flatMap((m) =>
+          m.Face?.FaceId ? [{ faceId: m.Face.FaceId, similarity: m.Similarity ?? 0 }] : []
+        );
+      } catch (error) {
+        // Nobody banned yet, or no face in the picture.
+        if (
+          named(error, "ResourceNotFoundException") || named(error, "InvalidParameterException")
+        ) {
+          return [];
+        }
+        throw error;
+      }
+    },
+    async addBanned(bytes, label) {
+      let out;
+      try {
+        out = await index(bytes, label);
+      } catch (error) {
+        if (!named(error, "ResourceNotFoundException")) throw error;
+        try {
+          await client.send(new sdk.CreateCollectionCommand({ CollectionId: BANNED }));
+        } catch (made) {
+          if (!named(made, "ResourceAlreadyExistsException")) throw made;
+        }
+        out = await index(bytes, label);
+      }
+      return out.FaceRecords?.[0]?.Face?.FaceId ?? null;
+    },
+    async removeBanned(faceId) {
+      try {
+        await client.send(
+          new sdk.DeleteFacesCommand({ CollectionId: BANNED, FaceIds: [faceId] }),
+        );
+      } catch (error) {
+        if (!named(error, "ResourceNotFoundException")) throw error;
+      }
     },
   };
 }

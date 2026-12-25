@@ -9,6 +9,7 @@ import 'package:mila/core/analytics.dart';
 import 'package:mila/core/clock.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/data/standing.dart';
 import 'package:mila/features/dates/application/dates_providers.dart';
 
 final class CancelState {
@@ -53,7 +54,10 @@ class CancelController extends Notifier<CancelState> {
         'refund': result.refund.wire,
       });
       await reloadDate(ref, dateId);
-      if (ref.mounted) state = const CancelState();
+      if (ref.mounted) {
+        ref.invalidate(standingProvider);
+        state = const CancelState();
+      }
       return true;
     } on AppError catch (error) {
       if (error is RuleError) await reloadDate(ref, dateId);

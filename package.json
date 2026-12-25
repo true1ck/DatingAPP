@@ -23,7 +23,7 @@
     "web:typecheck": "npm run typecheck --workspace apps/web",
     "web:build": "npm run build --workspace apps/web",
     "e2e:phone": "node scripts/e2e/phone_sign_in.mjs && node scripts/e2e/code_requests.mjs",
-    "e2e:web": "node scripts/e2e/web_sign_in.mjs && node scripts/e2e/web/pages.mjs && node scripts/e2e/web/ops.mjs && node scripts/e2e/web/safety.mjs && node scripts/e2e/web/verification.mjs && node scripts/e2e/web/payments.mjs && node scripts/e2e/web/partner.mjs",
+    "e2e:web": "node scripts/e2e/web_sign_in.mjs && node scripts/e2e/web/pages.mjs && node scripts/e2e/web/ops.mjs && node scripts/e2e/web/safety.mjs && node scripts/e2e/web/verification.mjs && node scripts/e2e/web/trust.mjs && node scripts/e2e/web/payments.mjs && node scripts/e2e/web/partner.mjs",
     "e2e:onboarding": "node scripts/e2e/onboarding.mjs",
     "e2e:matching": "node scripts/e2e/matching.mjs",
     "e2e:intros": "node scripts/e2e/intros.mjs",
@@ -35,6 +35,7 @@
     "e2e:privacy": "node scripts/e2e/privacy.mjs",
     "e2e:ops": "node scripts/e2e/ops.mjs",
     "e2e:verification": "node scripts/e2e/verification.mjs",
+    "e2e:trust": "node scripts/e2e/trust.mjs",
     "e2e:app-onboarding": "node scripts/e2e/app/onboarding.mjs",
     "e2e:app": "node scripts/e2e/app/surface.mjs && node scripts/e2e/app/onboarding.mjs && node scripts/e2e/app/mutual_yes.mjs && node scripts/e2e/app/book_and_chat.mjs && node scripts/e2e/app/events.mjs && node scripts/e2e/app/safety_and_you.mjs && node scripts/e2e/app/privacy.mjs && node scripts/e2e/app/journey.mjs && node scripts/e2e/app/typing.mjs"
   },

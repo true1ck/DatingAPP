@@ -62,3 +62,10 @@ Future<void> reloadDate(Ref ref, String dateId) async {
     // The screen shows its own failure.
   }
 }
+
+/// What cancelling this date would cost, shown before it is confirmed.
+final FutureProviderFamily<CancelWarning, String> cancelWarningProvider =
+    FutureProvider.autoDispose.family<CancelWarning, String>(
+      (ref, dateId) =>
+          ref.watch(standingRepositoryProvider).cancelWarning(dateId),
+    );

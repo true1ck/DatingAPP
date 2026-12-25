@@ -156,7 +156,8 @@ select is(public.admin_pair_action(current_setting('t.ab')::uuid, 'swap',
   'proposed', 'swapping proposes the new pair');
 select tests.as_postgres();
 select is(pg_temp.status_of('asha', 'bala'), 'cancelled', 'and cancels the old one');
-select is((select count(*)::int from public.audit_log where action like 'pair_%'), 4,
+select is((select count(*)::int from public.audit_log
+           where action like 'pair_%' and action <> 'pair_changed'), 4,
   'every change is in the audit log');
 
 ---------------------------------------------------------------------------

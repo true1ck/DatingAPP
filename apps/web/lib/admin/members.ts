@@ -265,6 +265,11 @@ const actions: Record<string, string> = {
   gender_corrected: "Corrected their gender",
   verification_call_missed: "Didn't answer the identity call",
   identity_viewed: "Identity details opened",
+  selfie_asked: "Asked for a new selfie",
+  selfie_accepted: "New selfie accepted",
+  selfie_refused: "New selfie refused",
+  selfie_viewed: "Selfie opened",
+  selfie_check_read: "New selfie check opened",
 };
 
 export function auditWords(action: string, meta?: AuditEntry["meta"]): string {
@@ -405,6 +410,7 @@ const notices: Record<string, string> = {
   deletion: "Deletion ordered. They are signed out now and erased after the waiting period.",
   lifted: "Lifted. They are told.",
   messaged: "Message sent.",
+  selfie_asked: "Asked. They are told, and get no new introductions until you accept it.",
   identity_corrected: "Identity record corrected.",
   underage_closed:
     "Closed as under age. They are texted, their number is refused for 90 days and the account is being erased (after any open safety case about it is closed, or any date of theirs that is under way). If it was a mistake, an owner can lift the block under Safety, then Bans and appeals.",

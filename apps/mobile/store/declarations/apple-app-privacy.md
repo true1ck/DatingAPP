@@ -36,8 +36,10 @@ Enter exactly the types below. The app's `ios/Runner/PrivacyInfo.xcprivacy` says
 - **Email Address**: optional, only if the member adds one under You, for receipts and notices about
   their account.
 - **Coarse Location**: the city and neighbourhood the member picks. The phone's location is never read.
-- **Sensitive Info**: gender together with who they want to meet, religion (optional), and the match
-  between the selfie and the ID (by staff, or by Cashfree if you switch it on).
+- **Sensitive Info**: gender together with who they want to meet, religion (optional), the match
+  between the selfie and the ID (by staff, or by Cashfree if you switch it on), and the comparison of
+  selfies with banned accounts' faces (by staff, or by Amazon Rekognition if you switch it on). One
+  face picture of a banned account is kept while the ban stands.
 - **Other User Content**: prompts, written and chosen answers, preferences, the note sent with a yes,
   feedback after a date, reports.
 - **Other Data**: date of birth, gender, height, job, company, education, languages, diet, smoking,

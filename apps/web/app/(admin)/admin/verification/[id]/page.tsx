@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Badge } from "@/components/badge";
+import { BannedFaces } from "@/components/banned-faces";
 import { button, input, textLink } from "@/components/button";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
@@ -232,6 +233,8 @@ export default async function CheckPage({
         </figure>
         <CallSteps minAge={minAge} />
       </div>
+
+      <BannedFaces selfieId={check.verification_id} />
 
       <section aria-labelledby="result" className="space-y-4">
         <h2 id="result" className={heading}>

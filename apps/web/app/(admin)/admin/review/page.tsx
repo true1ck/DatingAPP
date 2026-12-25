@@ -11,6 +11,7 @@ import { getSentToSafety, SentToSafetyList } from "@/components/sent-to-safety";
 import { labelText } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
 import { signedPhotoUrls } from "@/lib/admin/photos";
+import { reviewStatsWords, type ReviewStats } from "@/lib/admin/trust";
 import { decidedAbout, safetyOutcome } from "@/lib/admin/sent-to-safety";
 import {
   decidedWords,
@@ -59,6 +60,7 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
   }
   const held = profile?.claim && !profile.claim.mine ? profile.claim : null;
   const sent = await getSentToSafety();
+  const stats = await supabase.rpc("admin_review_stats");
   const count = queue.length >= PROFILE_QUEUE_LIMIT ? `${queue.length}+` : String(queue.length);
 
   return (
@@ -74,6 +76,11 @@ export default async function ReviewPage({ searchParams }: PageProps<"/admin/rev
           ) : null
         }
       />
+      {stats.error ? null : (
+        <p className="text-sm text-ink2">
+          {reviewStatsWords(stats.data as unknown as ReviewStats)}
+        </p>
+      )}
       {message ? <ErrorNotice>{message}</ErrorNotice> : null}
       {decided ? <Notice>{decided}</Notice> : null}
       {params.flagged ? (

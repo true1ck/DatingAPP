@@ -93,6 +93,11 @@ begin
   insert into public.photos (user_id, storage_path, position, moderation)
   values (a, a || '/checked/one.jpg', 0, 'approved'),
          (b, b || '/checked/barty.jpg', 0, 'approved');
+  perform public.mark_photos_checked(a);
+  insert into public.selfie_checks (user_id, reason, due_by, done_at, passed)
+  values (a, 'yearly', now(), now(), true);
+  insert into public.date_cancellations (user_id, date_id, late)
+  values (a, gen_random_uuid(), true);
   insert into public.profile_prompts (user_id, prompt_id, answer, position, moderation)
   select a, id, 'zel-prompt-answer', 1, 'approved' from public.prompts order by sort limit 1;
   insert into public.profile_prompts (user_id, prompt_id, answer, position, moderation)
@@ -229,11 +234,13 @@ insert into coverage values
   ('access_changes', 'user_id', 'member', 'excluded: the queue that tells sign-in of a ban'),
   ('blocks', 'blocker_id', 'member', 'people_you_blocked'),
   ('blocks', 'blocked_id', 'member', 'excluded: would tell them who blocked them'),
+  ('checked_photos', 'user_id', 'member', 'excluded: which of their photos were compared'),
   ('consents', 'user_id', 'member', 'consents'),
   ('conversation_reads', 'user_id', 'member', 'excluded: read markers'),
   ('conversations', 'a_id', 'member', 'messages_you_sent'),
   ('conversations', 'b_id', 'member', 'messages_you_sent'),
   ('data_requests', 'user_id', 'member', 'data_requests'),
+  ('date_cancellations', 'user_id', 'member', 'date_cancellations'),
   ('date_checkins', 'user_id', 'member', 'dates'),
   ('date_checkins', 'claimed_by', 'staff', null),
   ('date_checkins', 'resolved_by', 'staff', null),
@@ -283,6 +290,9 @@ insert into coverage values
   ('reports', 'reported_id', 'member', 'excluded: would show who reported them'),
   ('reports', 'assigned_to', 'staff', null),
   ('reports', 'resolved_by', 'staff', null),
+  ('selfie_checks', 'user_id', 'member', 'selfie_checks'),
+  ('selfie_checks', 'asked_by', 'staff', null),
+  ('selfie_checks', 'decided_by', 'staff', null),
   ('share_links', 'user_id', 'member', 'dates'),
   ('staff_roles', 'user_id', 'staff', null),
   ('staff_roles', 'granted_by', 'staff', null),
@@ -348,7 +358,8 @@ select is(
 ---------------------------------------------------------------------------
 -- The copy
 ---------------------------------------------------------------------------
-create temp table copy as select public.export_data(pg_temp.v('a')) as data;
+-- The copy as export-build asks for it.
+create temp table copy as select public.export_data_all(pg_temp.v('a')) as data;
 
 select is(
   (select coalesce(string_agg(distinct v.export, ', '), '') from coverage v, copy

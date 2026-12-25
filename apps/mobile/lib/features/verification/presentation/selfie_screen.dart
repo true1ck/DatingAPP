@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/links.dart';
+import 'package:mila/core/error_text.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/ids.dart';
 import 'package:mila/core/logger.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/data/standing.dart';
 import 'package:mila/features/verification/application/verification.dart';
 import 'package:mila/features/verification/presentation/verification_text.dart';
 import 'package:mila/l10n/app_localizations.dart';
@@ -19,10 +21,55 @@ import 'package:mila/ui/mila_ui.dart';
 /// and far under the server's 5 MB.
 const _selfieShortSide = 1080;
 
+/// The selfie asked of a member later: the same camera, sent under the check's
+/// own id. With nothing asked, or one already in, it says so.
+class NewSelfieScreen extends ConsumerWidget {
+  const new({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final standing = ref.watch(standingProvider);
+    final asked = standing.value?.newSelfie;
+    if (asked != null && !asked.waiting) {
+      return SelfieScreen(checkId: asked.id);
+    }
+    return MilaScaffold(
+      onBack: () => context.go(Paths.intros),
+      backLabel: l10n.verificationBack,
+      body: Padding(
+        padding: const EdgeInsets.only(top: 32),
+        child: switch (standing) {
+          AsyncValue(value: null, :final error?) => ErrorBlock(
+            message: errorText(error, l10n),
+            retryLabel: l10n.coreRetry,
+            onRetry: () => ref.invalidate(standingProvider),
+          ),
+          AsyncValue(value: null) => SkeletonRows(
+            semanticLabel: l10n.verificationLoading,
+            count: 2,
+          ),
+          _ => MilaHeading(
+            title: asked == null
+                ? l10n.verificationNewNoneTitle
+                : l10n.verificationNewSentTitle,
+            subtitle: asked == null
+                ? l10n.verificationNewNoneMessage
+                : l10n.verificationNewSentMessage,
+          ),
+        },
+      ),
+    );
+  }
+}
+
 /// A photo taken now with the front camera. There is no way to pick one from
 /// the gallery.
 class SelfieScreen extends ConsumerStatefulWidget {
-  const new({super.key});
+  const new({this.checkId, super.key});
+
+  /// A later check; null for the first selfie, part of the identity check.
+  final String? checkId;
 
   @override
   ConsumerState<SelfieScreen> createState() => _SelfieScreenState();
@@ -87,6 +134,8 @@ class _SelfieScreenState extends ConsumerState<SelfieScreen> {
       if (!mounted) return;
       switch (error.code) {
         // The server has moved on: the status screen says where to.
+        case 'not_found' when widget.checkId != null:
+          _done();
         case 'already_done' ||
             'already_verified' ||
             'not_admitted' ||
@@ -115,6 +164,12 @@ class _SelfieScreenState extends ConsumerState<SelfieScreen> {
   /// Sends the photo under the attempt in hand. An attempt the server no longer
   /// knows is replaced once.
   Future<void> _upload(Uint8List photo, {bool retried = false}) async {
+    if (widget.checkId case final check?) {
+      await ref
+          .read(verificationRepositoryProvider)
+          .submitSelfie(ref: check, jpeg: photo, idempotencyKey: _uploadKey);
+      return;
+    }
     final attempt = ref.read(verificationAttemptProvider.notifier);
     final session = await attempt.ensure();
     try {
@@ -133,11 +188,16 @@ class _SelfieScreenState extends ConsumerState<SelfieScreen> {
     }
   }
 
+  /// Where Back and a finished send lead.
+  String get _from => widget.checkId == null ? Paths.verify : Paths.intros;
+
   void _done() {
     if (!mounted) return;
-    ref.invalidate(verificationProvider);
+    ref.invalidate(
+      widget.checkId == null ? verificationProvider : standingProvider,
+    );
     ref.read(hapticsProvider).success();
-    context.go(Paths.verify);
+    context.go(_from);
   }
 
   @override
@@ -149,10 +209,10 @@ class _SelfieScreenState extends ConsumerState<SelfieScreen> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) context.go(Paths.verify);
+        if (!didPop) context.go(_from);
       },
       child: MilaScaffold(
-        onBack: () => context.go(Paths.verify),
+        onBack: () => context.go(_from),
         backLabel: l10n.verificationBack,
         footer: Column(
           mainAxisSize: MainAxisSize.min,

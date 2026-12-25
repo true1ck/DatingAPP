@@ -10,6 +10,7 @@ import type { FormState } from "@/components/action-form";
 import { functionCode } from "@/lib/admin/invite";
 import { memberError, paiseFrom, type MemberHit } from "@/lib/admin/members";
 import { paymentsPath, paymentView } from "@/lib/admin/payments";
+import { selfieError } from "@/lib/admin/trust";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
@@ -60,6 +61,20 @@ export async function suspendMember(_: FormState, data: FormData): Promise<FormS
   });
   if (error) return failed(error);
   done(data, "suspended");
+}
+
+export async function askNewSelfie(_: FormState, data: FormData): Promise<FormState> {
+  await requireStaff(safetyRoles);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_ask_new_selfie", {
+    user_id: field(data, "user_id"),
+    note: field(data, "note"),
+  });
+  if (error) {
+    const code = rpcCode(error);
+    return { error: (code === "not_verified" ? selfieError(code) : memberError(code))! };
+  }
+  done(data, "selfie_asked");
 }
 
 export async function unsuspendMember(_: FormState, data: FormData): Promise<FormState> {

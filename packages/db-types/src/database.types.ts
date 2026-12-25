@@ -93,6 +93,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"banned_faces": {
+                  Row: {
+                    "banned_at": string,"banned_user_id": string,"birth_year": number | null,"city_code": string | null,"claimed_at": string | null,"face_id": string | null,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"image_path": string | null,"removed_at": string | null,"tries": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "banned_at"?: string,"banned_user_id": string,"birth_year"?: number | null,"city_code"?: string | null,"claimed_at"?: string | null,"face_id"?: string | null,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"image_path"?: string | null,"removed_at"?: string | null,"tries"?: number
+                  }
+                  Update: {
+                    "banned_at"?: string,"banned_user_id"?: string,"birth_year"?: number | null,"city_code"?: string | null,"claimed_at"?: string | null,"face_id"?: string | null,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"image_path"?: string | null,"removed_at"?: string | null,"tries"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"blocked_phones": {
                   Row: {
                     "created_at": string,"expires_at": string,"phone_hash": string,"reason": string
@@ -157,64 +171,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"breach_notices": {
-                  Row: {
-                    "audience_key": string,"created_at": string,"created_by": string | null,"emails": number,"everyone": boolean,"id": string,"members": number,"message": string,"subject": string,"texts": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "audience_key": string,"created_at"?: string,"created_by"?: string | null,"emails": number,"everyone": boolean,"id"?: string,"members": number,"message": string,"subject": string,"texts": number
-                  }
-                  Update: {
-                    "audience_key"?: string,"created_at"?: string,"created_by"?: string | null,"emails"?: number,"everyone"?: boolean,"id"?: string,"members"?: number,"message"?: string,"subject"?: string,"texts"?: number
-                  }
-                  Relationships: [
-                    
-                  ]
-                },"cafe_attendance": {
-                  Row: {
-                    "came": boolean,"date_id": string,"marked_at": string,"marked_by": string | null,"user_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "came": boolean,"date_id": string,"marked_at"?: string,"marked_by"?: string | null,"user_id": string
-                  }
-                  Update: {
-                    "came"?: boolean,"date_id"?: string,"marked_at"?: string,"marked_by"?: string | null,"user_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "cafe_attendance_date_id_fkey"
-      columns: ["date_id"]
-isOneToOne: false
-      referencedRelation: "dates"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "cafe_attendance_date_id_fkey"
-      columns: ["date_id"]
-isOneToOne: false
-      referencedRelation: "kpi_intros"
-      referencedColumns: ["date_id"]
-    },{
-      foreignKeyName: "cafe_attendance_user_id_fkey"
-      columns: ["user_id"]
-isOneToOne: false
-      referencedRelation: "kpi_members"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "cafe_attendance_user_id_fkey"
-      columns: ["user_id"]
-isOneToOne: false
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "cafe_attendance_user_id_fkey"
-      columns: ["user_id"]
-isOneToOne: false
-      referencedRelation: "public_profiles"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"cafe_closed_days": {
                   Row: {
                     "day": string,"partner_id": string
@@ -266,6 +222,38 @@ isOneToOne: false
       columns: ["message_id"]
 isOneToOne: true
       referencedRelation: "messages"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"checked_photos": {
+                  Row: {
+                    "checked_at": string,"photo_ids": (string)[],"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checked_at"?: string,"photo_ids": (string)[],"user_id": string
+                  }
+                  Update: {
+                    "checked_at"?: string,"photo_ids"?: (string)[],"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checked_photos_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checked_photos_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "checked_photos_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "public_profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -441,6 +429,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "data_requests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"date_cancellations": {
+                  Row: {
+                    "cancelled_at": string,"date_id": string,"late": boolean,"paused_until": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cancelled_at"?: string,"date_id": string,"late": boolean,"paused_until"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "cancelled_at"?: string,"date_id"?: string,"late"?: boolean,"paused_until"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "date_cancellations_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "date_cancellations_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "date_cancellations_user_id_fkey"
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "public_profiles"
@@ -713,38 +733,6 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"email_checks": {
-                  Row: {
-                    "code_hash": string,"email": string,"expires_at": string,"tries": number,"user_id": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "code_hash": string,"email": string,"expires_at": string,"tries"?: number,"user_id": string
-                  }
-                  Update: {
-                    "code_hash"?: string,"email"?: string,"expires_at"?: string,"tries"?: number,"user_id"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "email_checks_user_id_fkey"
-      columns: ["user_id"]
-isOneToOne: true
-      referencedRelation: "kpi_members"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "email_checks_user_id_fkey"
-      columns: ["user_id"]
-isOneToOne: true
-      referencedRelation: "profiles"
-      referencedColumns: ["id"]
-    },{
-      foreignKeyName: "email_checks_user_id_fkey"
-      columns: ["user_id"]
-isOneToOne: true
-      referencedRelation: "public_profiles"
-      referencedColumns: ["id"]
-    }
-                  ]
                 },"erased_blocks": {
                   Row: {
                     "blocker_id": string,"expires_at": string,"phone_key": string
@@ -928,6 +916,26 @@ isOneToOne: false
       columns: ["venue_id"]
 isOneToOne: false
       referencedRelation: "venues"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"face_matches": {
+                  Row: {
+                    "banned_face_id": string,"found_at": string,"selfie_id": string,"similarity": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "banned_face_id": string,"found_at"?: string,"selfie_id": string,"similarity": number
+                  }
+                  Update: {
+                    "banned_face_id"?: string,"found_at"?: string,"selfie_id"?: string,"similarity"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "face_matches_banned_face_id_fkey"
+      columns: ["banned_face_id"]
+isOneToOne: false
+      referencedRelation: "banned_faces"
       referencedColumns: ["id"]
     }
                   ]
@@ -2149,6 +2157,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"review_times": {
+                  Row: {
+                    "decided_at": string,"id": number,"submitted_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "decided_at"?: string,"id"?: never,"submitted_at": string
+                  }
+                  Update: {
+                    "decided_at"?: string,"id"?: never,"submitted_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"selfie_checks": {
+                  Row: {
+                    "asked_at": string,"asked_by": string | null,"decided_by": string | null,"done_at": string | null,"due_by": string,"id": string,"passed": boolean | null,"reason": string,"refusals": number,"refused_note": string | null,"selfie_at": string | null,"selfie_deleted_at": string | null,"staff_note": string | null,"uploaded_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "asked_at"?: string,"asked_by"?: string | null,"decided_by"?: string | null,"done_at"?: string | null,"due_by": string,"id"?: string,"passed"?: boolean | null,"reason": string,"refusals"?: number,"refused_note"?: string | null,"selfie_at"?: string | null,"selfie_deleted_at"?: string | null,"staff_note"?: string | null,"uploaded_at"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "asked_at"?: string,"asked_by"?: string | null,"decided_by"?: string | null,"done_at"?: string | null,"due_by"?: string,"id"?: string,"passed"?: boolean | null,"reason"?: string,"refusals"?: number,"refused_note"?: string | null,"selfie_at"?: string | null,"selfie_deleted_at"?: string | null,"staff_note"?: string | null,"uploaded_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "selfie_checks_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "selfie_checks_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "selfie_checks_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"server_secrets": {
                   Row: {
                     "name": string,"value": string
@@ -2352,20 +2406,6 @@ isOneToOne: false
       referencedRelation: "public_profiles"
       referencedColumns: ["id"]
     }
-                  ]
-                },"underage_refusals": {
-                  Row: {
-                    "at": string,"user_hash": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "at"?: string,"user_hash": string
-                  }
-                  Update: {
-                    "at"?: string,"user_hash"?: string
-                  }
-                  Relationships: [
-                    
                   ]
                 },"venue_contacts": {
                   Row: {
@@ -2578,23 +2618,11 @@ isOneToOne: false
             "accept_consents":
 { Args: { "notice_version": string,"purposes": (string)[] }; Returns: undefined
                            },
-"access_review_state":
-{ Args: Record<PropertyKey, never>; Returns: Json
-                           },
-"access_review_watch":
-{ Args: { "p_now"?: string }; Returns: undefined
-                           },
 "account_by_email":
 { Args: { "p_email": string }; Returns: Json
                            },
 "add_share":
 { Args: { "p_payment_id": string }; Returns: undefined
-                           },
-"admin_access_review":
-{ Args: Record<PropertyKey, never>; Returns: Json
-                           },
-"admin_access_reviewed":
-{ Args: { "note"?: string }; Returns: Json
                            },
 "admin_ack_alert":
 { Args: { "alert_id": string }; Returns: undefined
@@ -2611,26 +2639,14 @@ isOneToOne: false
 "admin_areas":
 { Args: { "city_code": string }; Returns: Json
                            },
+"admin_ask_new_selfie":
+{ Args: { "note": string,"user_id": string }; Returns: Json
+                           },
 "admin_ban":
 { Args: { "reason": string,"user_id": string }; Returns: Json
                            },
-"admin_breach_notices":
-{ Args: Record<PropertyKey, never>; Returns: Json
-                           },
-"admin_breach_preview":
-{ Args: { "people"?: (string)[] }; Returns: Json
-                           },
-"admin_breach_retry":
-{ Args: { "notice_id": string }; Returns: number
-                           },
-"admin_breach_send":
-{ Args: { "message": string,"people"?: (string)[],"subject": string }; Returns: Json
-                           },
-"admin_cafe_attendance":
-{ Args: { "date_ids": (string)[] }; Returns: Json
-                           },
-"admin_cafe_no_shows":
-{ Args: Record<PropertyKey, never>; Returns: Json
+"admin_banned_face_path":
+{ Args: { "face_id": string }; Returns: string
                            },
 "admin_cancel_date":
 { Args: { "date_id": string,"note": string }; Returns: Json
@@ -2643,9 +2659,6 @@ isOneToOne: false
                            },
 "admin_city_json":
 { Args: { "p_city": Omit<Database["public"]['Tables']["cities"]['Row'], Database["public"]['Tables']["cities"]['ComputedFields']> }; Returns: Json
-                           },
-"admin_city_pool":
-{ Args: { "city_code": string }; Returns: Json
                            },
 "admin_city_set":
 { Args: { "city_code": string,"is_open"?: boolean,"max_male_share"?: number,"require_pair_review"?: boolean,"weekly_matching_open"?: boolean }; Returns: Json
@@ -2673,6 +2686,9 @@ isOneToOne: false
                            },
 "admin_data_requests":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_decide_selfie_check":
+{ Args: { "check_id": string,"note"?: string,"passed": boolean }; Returns: Json
                            },
 "admin_delete_member":
 { Args: { "reason": string,"user_id": string }; Returns: Json
@@ -2706,6 +2722,9 @@ isOneToOne: false
                            },
 "admin_export_file":
 { Args: { "request_id": string }; Returns: string
+                           },
+"admin_face_check":
+{ Args: { "selfie_id": string }; Returns: Json
                            },
 "admin_flag_set":
 { Args: { "city_code": string,"enabled": boolean,"key": string }; Returns: Json
@@ -2748,6 +2767,9 @@ isOneToOne: false
                            },
 "admin_member_search":
 { Args: { "q": string }; Returns: Json
+                           },
+"admin_member_standing":
+{ Args: { "user_id": string }; Returns: Json
                            },
 "admin_members_by_state":
 { Args: { "state"?: string }; Returns: Json
@@ -2839,6 +2861,9 @@ isOneToOne: false
 "admin_review_selfie":
 { Args: { "user_id": string }; Returns: string
                            },
+"admin_review_stats":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "admin_runs":
 { Args: { "city_code"?: string }; Returns: Json
                            },
@@ -2846,6 +2871,15 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "admin_safety_queue":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_selfie_check":
+{ Args: { "check_id": string }; Returns: Json
+                           },
+"admin_selfie_check_path":
+{ Args: { "check_id": string }; Returns: string
+                           },
+"admin_selfie_checks":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "admin_send_drop":
@@ -2935,6 +2969,9 @@ isOneToOne: false
 "admit_waitlist":
 { Args: { "p_city": string }; Returns: number
                            },
+"age_is_matched":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
 "alert_event_held":
 { Args: { "p_event_id": string,"p_why": string }; Returns: undefined
                            },
@@ -2965,13 +3002,14 @@ isOneToOne: false
 "ask_for_feedback":
 { Args: { "p_now"?: string }; Returns: number
                            },
+"ask_new_selfie":
+{ Args: { "p_by"?: string,"p_note"?: string,"p_reason": string,"p_user_id": string }; Returns: string
+                           },
+"ask_yearly_selfies":
+{ Args: { "p_now"?: string }; Returns: number
+                           },
 "attempts_in_window":
 { Args: { "p_bucket": string,"p_key": string,"p_window_seconds": number }; Returns: number
-                           },
-"attendance_dates":
-{ Args: Record<PropertyKey, never>; Returns: {
-              "date_id": string,"intro_id": string,"partner_id": string,"starts_at": string,"venue": string
-            }[]
                            },
 "audit":
 { Args: { "p_action": string,"p_actor_kind": string,"p_meta"?: Json,"p_target_id"?: string,"p_target_type"?: string }; Returns: undefined
@@ -2985,6 +3023,18 @@ isOneToOne: false
 "ban_member":
 { Args: { "p_reason": string,"p_staff": string,"p_user_id": string }; Returns: Json
                            },
+"banned_face_failed":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"banned_face_forgotten":
+{ Args: { "p_id": string }; Returns: undefined
+                           },
+"banned_face_json":
+{ Args: { "p_face": Omit<Database["public"]['Tables']["banned_faces"]['Row'], Database["public"]['Tables']["banned_faces"]['ComputedFields']>,"p_similarity": number }; Returns: Json
+                           },
+"banned_face_kept":
+{ Args: { "p_face_id"?: string,"p_id": string,"p_image_path": string }; Returns: undefined
+                           },
 "block_user":
 { Args: { "blocked_id": string }; Returns: undefined
                            },
@@ -2993,17 +3043,6 @@ isOneToOne: false
                            },
 "book_paid_date":
 { Args: { "p_payment_id": string }; Returns: string
-                           },
-"breach_audience":
-{ Args: { "p_people": (string)[] }; Returns: {
-              "email": string,"given": (string)[],"has_device": boolean,"user_id": string
-            }[]
-                           },
-"breach_contact":
-{ Args: { "p_given": string }; Returns: string
-                           },
-"breach_contact_line":
-{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "cafe_addresses":
 { Args: { "p_venue_id": string }; Returns: string[]
@@ -3035,8 +3074,14 @@ isOneToOne: false
 "cancel_event":
 { Args: { "p_event_id": string,"p_reason": string }; Returns: undefined
                            },
+"cancel_is_late":
+{ Args: { "p_slot_id": string }; Returns: boolean
+                           },
 "cancel_stale_intros":
 { Args: { "p_city": string,"p_test"?: boolean,"p_week_start": string }; Returns: number
+                           },
+"cancel_warning":
+{ Args: { "date_id": string }; Returns: Json
                            },
 "cfg":
 { Args: { "p_key": string }; Returns: Json
@@ -3057,6 +3102,9 @@ isOneToOne: false
 { Args: { "code": string }; Returns: Json
                            },
 "check_main_photo":
+{ Args: { "p_user_id": string }; Returns: undefined
+                           },
+"check_photo_change":
 { Args: { "p_user_id": string }; Returns: undefined
                            },
 "check_slot_supply":
@@ -3089,6 +3137,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"claim_banned_faces":
+{ Args: { "p_index": boolean,"p_limit"?: number }; Returns: Json
+                           },
 "claim_chat_screen":
 { Args: { "p_limit"?: number }; Returns: Json
                            },
@@ -3175,9 +3226,6 @@ isOneToOne: false
 "confirm_booking":
 { Args: { "p_actor"?: string,"p_date_id": string }; Returns: undefined
                            },
-"confirm_email":
-{ Args: { "code": string }; Returns: Json
-                           },
 "consume_rate_limit":
 { Args: { "p_bucket": string,"p_limit": number,"p_user_id": string,"p_window_seconds": number }; Returns: boolean
                            },
@@ -3256,9 +3304,6 @@ isOneToOne: false
 "drop_week_taken":
 { Args: { "p_city": string,"p_date": string }; Returns: boolean
                            },
-"email_available":
-{ Args: Record<PropertyKey, never>; Returns: boolean
-                           },
 "email_link_allowed":
 { Args: { "p_token_hash": string }; Returns: boolean
                            },
@@ -3301,10 +3346,13 @@ isOneToOne: false
 "excluded_shares":
 { Args: { "p_user_id": string }; Returns: Json
                            },
+"export_checks":
+{ Args: { "p_user_id": string }; Returns: Json
+                           },
 "export_data":
 { Args: { "p_user_id": string }; Returns: Json
                            },
-"export_data_before_cafes":
+"export_data_all":
 { Args: { "p_user_id": string }; Returns: Json
                            },
 "export_expires_at":
@@ -3390,6 +3438,9 @@ isOneToOne: false
                            },
 "get_shared_date":
 { Args: { "token": string }; Returns: Json
+                           },
+"get_standing":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "get_support_threads":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -3503,7 +3554,7 @@ isOneToOne: false
 { Args: { "p_at": string }; Returns: string
                            },
 "join_waitlist":
-{ Args: { "city_code": string,"code"?: string,"gender": Database["public"]['Enums']["gender"],"source"?: string }; Returns: Json
+{ Args: { "city_code": string,"gender": Database["public"]['Enums']["gender"] }; Returns: Json
                            },
 "json_int":
 { Args: { "p": Json,"p_high": number,"p_low": number }; Returns: boolean
@@ -3528,9 +3579,6 @@ isOneToOne: false
                            },
 "list_events":
 { Args: Record<PropertyKey, never>; Returns: Json
-                           },
-"listed_word":
-{ Args: { "p_text": string }; Returns: string
                            },
 "lock_my_date":
 { Args: { "p_date_id": string,"p_user_id": string }; Returns: {
@@ -3615,6 +3663,9 @@ isOneToOne: false
 "mark_notifications_read":
 { Args: { "ids"?: (string)[] }; Returns: Json
                            },
+"mark_photos_checked":
+{ Args: { "p_user_id": string }; Returns: undefined
+                           },
 "mark_read":
 { Args: { "conversation_id": string }; Returns: undefined
                            },
@@ -3670,12 +3721,6 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
-"my_email":
-{ Args: Record<PropertyKey, never>; Returns: Json
-                           },
-"my_refusal":
-{ Args: Record<PropertyKey, never>; Returns: Json
-                           },
 "new_ticket_code":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -3749,12 +3794,6 @@ isOneToOne: false
                            },
 "pair_is_excluded":
 { Args: { "p_one": string,"p_two": string }; Returns: boolean
-                           },
-"partner_attendance":
-{ Args: Record<PropertyKey, never>; Returns: Json
-                           },
-"partner_attendance_set":
-{ Args: { "date_id": string,"first_came"?: boolean,"second_came"?: boolean }; Returns: undefined
                            },
 "partner_check_in":
 { Args: { "event_id": string,"ticket_code": string }; Returns: Json
@@ -3896,6 +3935,9 @@ isOneToOne: false
 "record_chat_screen":
 { Args: { "p_message_id": string,"p_verdict": string }; Returns: undefined
                            },
+"record_face_matches":
+{ Args: { "p_matches": Json,"p_selfie_id": string }; Returns: number
+                           },
 "record_payment_event":
 { Args: { "p_event": Json,"p_event_id": string }; Returns: string
                            },
@@ -3931,9 +3973,6 @@ isOneToOne: false
                            },
 "release_slot":
 { Args: { "date_id": string }; Returns: Json
-                           },
-"remove_email":
-{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "render_text":
 { Args: { "p_data": Json,"p_text": string }; Returns: string
@@ -4108,8 +4147,17 @@ isOneToOne: false
 "scrub_profile_text":
 { Args: { "p_text": string }; Returns: string
                            },
+"selfie_check_holds":
+{ Args: { "p_user_id": string }; Returns: boolean
+                           },
+"selfie_check_sent":
+{ Args: { "p_check_id": string }; Returns: undefined
+                           },
 "selfie_under_review":
 { Args: { "p_name": string }; Returns: boolean
+                           },
+"selfie_watch":
+{ Args: { "p_now"?: string }; Returns: undefined
                            },
 "selfies_due_for_deletion":
 { Args: { "p_limit"?: number }; Returns: {
@@ -4151,9 +4199,6 @@ isOneToOne: false
 "sign_in_code_matches":
 { Args: { "p_code": string,"p_phone": string }; Returns: boolean
                            },
-"sign_up_source":
-{ Args: { "p_code": string,"p_link": string }; Returns: string
-                           },
 "slot_bookable":
 { Args: { "p_intro_id": string,"p_slot_id": string }; Returns: boolean
                            },
@@ -4180,9 +4225,6 @@ isOneToOne: false
                            },
 "start_date_payment":
 { Args: { "p_date_id": string,"p_user_id": string }; Returns: Json
-                           },
-"start_email":
-{ Args: { "email": string }; Returns: Json
                            },
 "start_event_runs":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -4267,9 +4309,6 @@ isOneToOne: false
                            },
 "verification_step":
 { Args: { "p_ref": string,"p_selfie"?: boolean,"p_state"?: Json,"p_step"?: string }; Returns: undefined
-                           },
-"verification_without_digilocker":
-{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "vetting_complete":
 { Args: { "p_vetting": Json }; Returns: boolean

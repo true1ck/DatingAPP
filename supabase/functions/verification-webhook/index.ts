@@ -4,6 +4,7 @@
 import { cashfreeFromEnv } from "../_shared/cashfree.ts";
 import { requireCron } from "../_shared/cron.ts";
 import { fromPostgres, serviceClient } from "../_shared/db.ts";
+import { bannedFacesFromEnv, screenSelfie } from "../_shared/faces.ts";
 import { endpoint, json } from "../_shared/http.ts";
 import { applyResult } from "../_shared/results.ts";
 import { eraseUnderage } from "../_shared/underage.ts";
@@ -13,6 +14,16 @@ import { sweep, type SweepDeps, type Waiting } from "./sweep.ts";
 
 const db = serviceClient();
 const cashfree = cashfreeFromEnv();
+const banned = await bannedFacesFromEnv();
+
+async function storeSelfie(userId: string, verificationId: string, jpeg: Uint8Array) {
+  const { error } = await db.storage.from("selfies")
+    .upload(`${userId}/${verificationId}.jpg`, jpeg, {
+      contentType: "image/jpeg",
+      upsert: true,
+    });
+  if (error) throw new Error(error.message);
+}
 
 const sweepDeps: SweepDeps = {
   async claim() {
@@ -55,13 +66,23 @@ Deno.serve(endpoint(async (req) => {
     provider: Deno.env.get("VERIFICATION_PROVIDER") ? providerFromEnv() : sandboxFromEnv(),
     apply: (result) => applyResult(db, result),
     eraseUnderage: (userId) => eraseUnderage(db, userId),
-    async storeSelfie(userId, verificationId, jpeg) {
-      const { error } = await db.storage.from("selfies")
-        .upload(`${userId}/${verificationId}.jpg`, jpeg, {
-          contentType: "image/jpeg",
-          upsert: true,
+    storeSelfie,
+    screen: banned
+      ? async (result) => {
+        if (!result.passed || !result.selfie) return false;
+        const { data, error } = await db.from("verifications").select("id,user_id")
+          .match({ provider_ref: result.ref, status: "pending" }).maybeSingle();
+        if (error) throw new Error(error.message);
+        if (!data || await screenSelfie(db, banned, data.id, result.selfie) === 0) return false;
+        await storeSelfie(data.user_id, data.id, result.selfie);
+        const moved = await db.rpc("verification_step", {
+          p_ref: result.ref,
+          p_step: "call",
+          p_selfie: true,
         });
-      if (error) throw new Error(error.message);
-    },
+        if (moved.error) throw fromPostgres(moved.error);
+        return true;
+      }
+      : undefined,
   });
 }));
