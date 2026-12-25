@@ -90,6 +90,13 @@ export function alertLink(
       return may(safetyRoles)
         ? { href: "/admin/verification", label: "Open identity checks" }
         : null;
+    case "fairness_gap":
+      return { href: "/admin/fairness", label: "Open fairness" };
+    case "api_slow":
+    case "api_errors":
+    case "slow_queries":
+      return { href: "/admin/service", label: "Open service levels" };
+    case "match_run_empty":
     case "match_run_failed":
     case "match_run_missing":
     case "match_run_slow":

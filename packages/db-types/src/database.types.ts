@@ -841,6 +841,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"fairness_checks": {
+                  Row: {
+                    "checked_at": string,"city_code": string,"month": string,"report": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checked_at"?: string,"city_code": string,"month": string,"report": NonNullable<Json>
+                  }
+                  Update: {
+                    "checked_at"?: string,"city_code"?: string,"month"?: string,"report"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "fairness_checks_city_code_fkey"
+      columns: ["city_code"]
+isOneToOne: false
+      referencedRelation: "cities"
+      referencedColumns: ["code"]
+    }
+                  ]
                 },"feature_flags": {
                   Row: {
                     "city_code": string | null,"enabled": boolean,"key": string,"updated_at": string
@@ -2073,6 +2093,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"service_samples": {
+                  Row: {
+                    "api_requests": number,"api_under_400": number,"at": string,"errors": number,"healthy_minutes": number,"minutes": number,"p95_ms": number | null,"requests": number,"slow_queries": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "api_requests": number,"api_under_400": number,"at": string,"errors": number,"healthy_minutes": number,"minutes": number,"p95_ms"?: number | null,"requests": number,"slow_queries"?: number
+                  }
+                  Update: {
+                    "api_requests"?: number,"api_under_400"?: number,"at"?: string,"errors"?: number,"healthy_minutes"?: number,"minutes"?: number,"p95_ms"?: number | null,"requests"?: number,"slow_queries"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"share_links": {
                   Row: {
                     "created_at": string,"date_id": string,"expires_at": string,"revoked_at": string | null,"token": string,"user_id": string
@@ -2537,6 +2571,9 @@ isOneToOne: false
 "admin_data_requests":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"admin_date_feedback":
+{ Args: { "before"?: string,"city_code"?: string,"show"?: string }; Returns: Json
+                           },
 "admin_delete_member":
 { Args: { "reason": string,"user_id": string }; Returns: Json
                            },
@@ -2569,6 +2606,9 @@ isOneToOne: false
                            },
 "admin_export_file":
 { Args: { "request_id": string }; Returns: string
+                           },
+"admin_fairness":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "admin_flag_set":
 { Args: { "city_code": string,"enabled": boolean,"key": string }; Returns: Json
@@ -2638,6 +2678,9 @@ isOneToOne: false
                            },
 "admin_pair_action":
 { Args: { "action": string,"intro_id": string,"keep_id"?: string,"note_for_a"?: string,"note_for_b"?: string,"swap_with"?: string }; Returns: Json
+                           },
+"admin_pair_profiles":
+{ Args: { "intro_id": string }; Returns: Json
                            },
 "admin_partner_json":
 { Args: { "p_partner_id": string }; Returns: Json
@@ -2715,6 +2758,9 @@ isOneToOne: false
 { Args: { "run_id": string }; Returns: Json
                            },
 "admin_sent_to_safety":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_service_levels":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "admin_slot_cancel":
@@ -3153,6 +3199,12 @@ isOneToOne: false
                            },
 "exports_due_for_deletion":
 { Args: { "p_limit"?: number }; Returns: Json
+                           },
+"fairness_report":
+{ Args: { "p_city": string,"p_now"?: string }; Returns: Json
+                           },
+"fairness_watch":
+{ Args: { "p_now"?: string }; Returns: number
                            },
 "file_report":
 { Args: { "p_category": string,"p_context_id": string,"p_context_type": string,"p_details": string,"p_holds"?: boolean,"p_priority": Database["public"]['Enums']["report_priority"],"p_reported": string,"p_reporter": string }; Returns: string
@@ -3791,6 +3843,9 @@ isOneToOne: false
 "report_raised_by_staff":
 { Args: { "p_report": Omit<Database["public"]['Tables']["reports"]['Row'], Database["public"]['Tables']["reports"]['ComputedFields']> }; Returns: Json
                            },
+"report_service_sample":
+{ Args: { "p_api_requests": number,"p_api_under_400": number,"p_at"?: string,"p_errors": number,"p_healthy_minutes": number,"p_minutes": number,"p_p95_ms": number,"p_requests": number,"p_slow_queries": number }; Returns: undefined
+                           },
 "report_user":
 { Args: { "also_block"?: boolean,"category": string,"context_id": string,"context_type": string,"details"?: string,"reported_id": string }; Returns: Json
                            },
@@ -3877,6 +3932,9 @@ isOneToOne: false
 "reverse_share":
 { Args: { "p_refund_id": string }; Returns: undefined
                            },
+"review_full_profile":
+{ Args: { "p_user_id": string }; Returns: Json
+                           },
 "review_mini_profile":
 { Args: { "p_user_id": string }; Returns: Json
                            },
@@ -3950,6 +4008,9 @@ isOneToOne: false
                            },
 "send_receipt":
 { Args: { "p_payment_id": string }; Returns: undefined
+                           },
+"service_watch":
+{ Args: { "p_now"?: string }; Returns: undefined
                            },
 "set_consent":
 { Args: { "granted": boolean,"purpose": string }; Returns: undefined

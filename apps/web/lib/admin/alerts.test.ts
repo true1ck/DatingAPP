@@ -25,7 +25,7 @@ test("a locked staff account and a refund inside the notice period lead somewher
 });
 
 test("a matching run that failed leads to its city's review page", () => {
-  for (const kind of ["match_run_failed", "match_run_missing", "match_run_slow"]) {
+  for (const kind of ["match_run_failed", "match_run_missing", "match_run_slow", "match_run_empty"]) {
     assert.equal(link(kind, { city_code: "blr" }, "reviewer"), "/admin/matches?city=blr");
     assert.equal(link(kind, { city_code: "blr" }, "owner"), "/admin/matches?city=blr");
     assert.equal(link(kind, { city_code: "blr" }, "support"), null);
@@ -67,4 +67,11 @@ test("late identity calls lead to the call list, never to a reviewer", () => {
   assert.equal(alertLink(alert, ["safety"])?.href, "/admin/verification");
   assert.equal(alertLink(alert, ["owner"])?.href, "/admin/verification");
   assert.equal(alertLink(alert, ["reviewer"]), null);
+});
+
+test("fairness and service alerts lead to their pages", () => {
+  assert.equal(link("fairness_gap", { city_code: "blr" }, "reviewer"), "/admin/fairness");
+  for (const kind of ["api_slow", "api_errors", "slow_queries"]) {
+    assert.equal(link(kind, {}, "owner"), "/admin/service");
+  }
 });

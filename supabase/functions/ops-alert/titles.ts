@@ -1,6 +1,8 @@
 // What each kind of alert is, in words, for a mail's subject line.
 const titles: Record<string, string> = {
   access_change: "sign-in change not applied",
+  api_errors: "requests are failing",
+  api_slow: "the app is slow",
   backup_old: "no recent backup",
   cafe_cannot_host: "a cafe can't host",
   cafe_event_clash: "event at a closed cafe",
@@ -20,9 +22,11 @@ const titles: Record<string, string> = {
   erasure_held: "an erasure is on hold",
   erasure_late: "erasures are late",
   export_failed: "a data copy failed",
+  fairness_gap: "some members are left out",
   host: "the server needs attention",
   host_silent: "server stopped reporting",
   late_refund: "late refund to check",
+  match_run_empty: "matching found no pairs",
   match_run_failed: "matching run failed",
   match_run_missing: "matching run not started",
   match_run_slow: "matching run is slow",
@@ -45,6 +49,7 @@ const titles: Record<string, string> = {
   review_late: "reviews are late",
   slots_low: "few cafe times left",
   slots_none: "no cafe times left",
+  slow_queries: "database is slow",
   sms_cap_near: "sign-in texts running low",
   sms_cap_reached: "sign-in text limit reached",
   sms_failing: "sign-in texts failing",
