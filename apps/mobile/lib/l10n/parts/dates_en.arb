@@ -152,6 +152,14 @@
       }
     }
   },
+  "datesClosedChat": "{count, plural, =0{Closed chat} =1{Closed chat (1 new)} other{Closed chat ({count} new)}}",
+  "@datesClosedChat": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "datesDirections": "Directions",
   "datesAddToCalendar": "Add to calendar",
   "datesNoMaps": "We couldn't open maps on this device.",

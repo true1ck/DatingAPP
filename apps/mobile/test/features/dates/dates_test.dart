@@ -799,6 +799,23 @@ void main() {
       });
     }
 
+    testWidgets('a chat that has closed is not offered as one to write in', (
+      tester,
+    ) async {
+      final date = past({
+        'status': 'cancelled',
+        'step': 'cancelled',
+        'cancelled_by': 'other',
+        'conversation_id': 'conversation-1',
+        'chat_open': false,
+      });
+      final t = app(date: date);
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text('Closed chat'), findsOneWidget);
+      expect(find.text('Message'), findsNothing);
+    });
+
     testWidgets('someone no longer shown is not called by a name', (
       tester,
     ) async {

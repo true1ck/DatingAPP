@@ -80,7 +80,10 @@ class DateActions extends ConsumerWidget {
       children: [
         if (date.conversationId != null)
           MilaButton(
-            label: date.unread > 0
+            // A closed chat can still be read, and reported from, for a while.
+            label: !date.chatOpen
+                ? l10n.datesClosedChat(date.unread)
+                : date.unread > 0
                 ? l10n.datesMessageUnread(date.unread)
                 : l10n.datesMessage,
             variant: MilaButtonVariant.outline,
