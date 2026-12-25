@@ -195,23 +195,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     settings = Settings.from_env()
     failed = False
-    with connect(settings.database_url) as conn:
-        if args.event_id:
-            try:
+    try:
+        with connect(settings.database_url) as conn:
+            if args.event_id:
                 print(json.dumps(run_event(conn, settings, args.event_id)))
-            except Exception as error:
-                report(error, "run", settings.sentry_dsn)
-                raise
-            return 0
-        for city in open_cities(conn) if args.all_open else [args.city]:
-            try:
-                result = run_weekly(conn, settings, city, args.kind, test=args.test)
-                print(json.dumps({"city": city, **result}))
-            except Exception as error:
-                # One city's failure must not stop the others.
-                log.error("run failed for %s: %s", city, type(error).__name__)
-                report(error, "run", settings.sentry_dsn)
-                failed = True
+                return 0
+            for city in open_cities(conn) if args.all_open else [args.city]:
+                try:
+                    result = run_weekly(conn, settings, city, args.kind, test=args.test)
+                    print(json.dumps({"city": city, **result}))
+                except Exception as error:
+                    # One city's failure must not stop the others.
+                    log.error("run failed for %s: %s", city, type(error).__name__)
+                    report(error, "run", settings.sentry_dsn)
+                    failed = True
+    except Exception as error:
+        report(error, "run", settings.sentry_dsn)
+        raise
     return 1 if failed else 0
 
 
