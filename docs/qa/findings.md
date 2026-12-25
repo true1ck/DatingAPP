@@ -187,6 +187,26 @@ behind when the processor is busy. Measure it again on the real PC with the gene
 it still misses, the fix is to send chat messages by broadcast instead of by database changes, in
 the server and the app.
 
+## Plan check (25 December)
+
+Testers try what exists, so two read-only checks compared the plan with the code. They found 2 gaps that
+should block launch and about 20 others. These are now built, with automated tests.
+
+| Was missing | Now |
+|---|---|
+| No way to tell affected members about a data breach | Owner's page and a runbook |
+| Logs kept for days; the privacy policy promises a year | Kept 400 days and backed up |
+| No cost for late cancelling; no repeat identity checks; no face check for banned people | Built |
+| The matching age range setting did nothing | Applied to weekly and event matching |
+| Members could not add an email, so receipts never arrived | Added, confirmed by a code |
+| No fairness report, date-feedback screen, monitoring, load test or dependency scanning | Built |
+| No launch gates or runbooks for incidents, drop night and data requests | Written |
+| Cafés could not say who came; sign-up source was not recorded | Built |
+
+Not built on purpose: a sign-in code by phone call (needs the text provider), in-app purchase as a second
+way to pay, chat before a booking, blurred private photos, an emailed data file. A picked time is held for
+24 hours, not the plan's 2; it is a setting.
+
 ## Where this stands (25 December)
 
 - Every blocker and high finding from all nine rounds is fixed, each with a test.
@@ -194,6 +214,7 @@ the server and the app.
   some corner until no untried path was left, so expect real use to find more.
 - Nothing here has met a real phone, a real vendor or a real member. Start with a small trial among people
   you know, and open to the public after that.
+- What the plan check added has automated tests, but no tester has used it yet.
 
 ## Still open
 
@@ -215,8 +236,6 @@ the server and the app.
 - Accepted limits on sign-in codes are listed in the runbook.
 - A held pair still counts toward both members' limit for the week, and there is no "drop this pair".
 - No screen shows the audit log of setting and staff changes.
-- A café cannot mark whether a pair came.
-- The waiting list does not record where a sign-up came from. Named partner codes count their uses.
 - Other dating apps already use the name "Mila", from search results. Settle the name before publishing.
 - Once new times are asked for, the earlier ones cannot be brought back.
 - A banned member who is signed out gets no sign-in code and no text about the ban. They are answered by
