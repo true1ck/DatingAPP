@@ -19,6 +19,7 @@ import 'package:mila/core/errors.dart';
 import 'package:mila/core/formats.dart';
 import 'package:mila/core/notifications.dart';
 import 'package:mila/core/platform/platform.dart';
+import 'package:mila/core/session.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/features/date_day/application/check_in.dart';
 import 'package:mila/features/date_day/application/date_day.dart';
@@ -117,7 +118,15 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
     }
   }
 
-  void _back() => context.canPop() ? context.pop() : context.go(Paths.dates);
+  /// Someone asked to agree again has no tabs behind this screen.
+  bool get _askedAgain {
+    final session = ref.read(sessionProvider);
+    return session is SignedIn && session.onboarding.mustAgreeAgain;
+  }
+
+  void _back() => context.canPop()
+      ? context.pop()
+      : context.go(_askedAgain ? Paths.safety : Paths.dates);
 
   String get _number =>
       ref.read(configProvider).value?.emergencyNumber ?? '112';
@@ -402,7 +411,9 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
         children: [
           MilaRow(
             title: l10n.dateDaySafetyTips,
-            onTap: () => unawaited(context.push(Paths.help)),
+            onTap: () => unawaited(
+              context.push(_askedAgain ? Paths.safety : Paths.help),
+            ),
           ),
           MilaRow(
             title: date.other.isBlank

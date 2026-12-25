@@ -12,6 +12,7 @@ import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/features/consent/application/notice.dart';
+import 'package:mila/features/consent/presentation/safety_card.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
 
@@ -110,6 +111,11 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
     final signedOut = ref.watch(
       sessionProvider.select((session) => session is SignedOut),
     );
+    final askedAgain = ref.watch(
+      sessionProvider.select(
+        (session) => session is SignedIn && session.onboarding.mustAgreeAgain,
+      ),
+    );
     final signupError = ref.watch(signupErrorProvider);
     final hasCode = ref.watch(
       pendingSignupProvider.select((pending) => pending.code != null),
@@ -143,6 +149,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
               title: l10n.consentOutdatedTitle,
               subtitle: l10n.consentOutdatedBody,
             ),
+            if (askedAgain) const SafetyCard(),
             if (_storeUrl(config) case final url?)
               Padding(
                 padding: const EdgeInsets.only(top: 20),
@@ -211,6 +218,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             MilaHeading(title: l10n.consentHeading),
+            if (askedAgain) const SafetyCard(),
             const SizedBox(height: 8),
             ..._notice(context, config),
             Align(

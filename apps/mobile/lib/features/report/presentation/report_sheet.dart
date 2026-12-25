@@ -20,6 +20,7 @@ import 'package:mila/core/errors.dart';
 import 'package:mila/core/formats.dart';
 import 'package:mila/core/notifications.dart';
 import 'package:mila/core/platform/platform.dart';
+import 'package:mila/core/session.dart';
 import 'package:mila/core/stale.dart';
 import 'package:mila/data/dates_revision.dart';
 import 'package:mila/data/providers.dart';
@@ -251,7 +252,10 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
       // one, and the member stays where they were.
       ContextType.event => null,
     };
-    if (leave != null) router.go(leave);
+    // Someone asked to agree again is on a safety screen, and stays there.
+    final session = ref.read(sessionProvider);
+    final askedAgain = session is SignedIn && session.onboarding.mustAgreeAgain;
+    if (leave != null && !askedAgain) router.go(leave);
   }
 
   @override

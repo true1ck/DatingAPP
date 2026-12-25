@@ -99,6 +99,14 @@ List<RouteBase> youRoutes({required List<RouteBase> children}) => [
   ),
 ];
 
+/// Help, dates and reporting for someone asked to agree to the notice again.
+List<RouteBase> safetyRoutes() => [
+  GoRoute(
+    path: Paths.safety,
+    builder: (context, state) => const HelpScreen(hub: true),
+  ),
+];
+
 /// The updates of someone who has not joined yet: outside the tabs.
 List<RouteBase> earlyUpdatesRoutes() => [
   GoRoute(

@@ -442,11 +442,15 @@ final class FakeChatRepository extends Faked implements ChatRepository {
 
 final class FakeSafetyRepository extends Faked implements SafetyRepository {
   List<BlockedMember> blocked = [];
+  List<SafetyPerson> people = [];
   List<MyReport> reports = [];
   DateTime? shared;
 
   /// The report goes into one already made.
   bool added = false;
+
+  @override
+  Future<List<SafetyPerson>> reportable() => answer('reportable', () => people);
 
   @override
   Future<DateTime?> sharedUntil(String dateId) =>

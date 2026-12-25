@@ -37,6 +37,10 @@ abstract interface class SafetyRepository {
 
   Future<List<BlockedMember>> blocks();
 
+  /// Everyone the member can report or block, newest first. Needs no agreement
+  /// to the notice.
+  Future<List<SafetyPerson>> reportable();
+
   Future<void> unblock(String userId);
 
   Future<List<MyReport>> myReports();

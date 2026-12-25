@@ -118,6 +118,8 @@ List<RouteBase> appRoutes({required bool dev}) => [
   ...welcomeRoutes(),
   ...joinRoutes(),
   ...consentRoutes(),
+  ...safetyRoutes(),
+  ...dateDaySafetyRoutes(),
   ...authRoutes(),
   ...verificationRoutes(),
   ...basicsRoutes(),
