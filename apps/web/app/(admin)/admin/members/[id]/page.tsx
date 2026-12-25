@@ -36,6 +36,7 @@ import {
   type MemberReport,
 } from "@/lib/admin/members";
 import { paymentStateWords, type Payment } from "@/lib/admin/payments";
+import { cafeWords, type CafeRecord } from "@/lib/admin/cafe";
 import { cityName } from "@/lib/admin/cities";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import { intentWords } from "@/lib/admin/review";
@@ -247,6 +248,15 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
   if (paid.error) throw new Error(`admin_member_payments failed: ${paid.error.code}`);
   const payments = paid.data as unknown as Payment[];
   const cities = await getCities();
+  // Beside each no-show, what the café saw.
+  let cafe: CafeRecord[] = [];
+  if (member.no_shows.length > 0) {
+    const said = await supabase.rpc("admin_cafe_attendance", {
+      date_ids: member.no_shows.map((claim) => claim.date_id),
+    });
+    if (said.error) throw new Error(`admin_cafe_attendance failed: ${said.error.code}`);
+    cafe = said.data as unknown as CafeRecord[];
+  }
 
   const safety = hasRole(viewer.roles, safetyRoles);
   const money = hasRole(viewer.roles, moneyRoles);
@@ -633,6 +643,9 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
                     {name(claim.by)}
                   </Link>
                   , {formatDateTime(claim.at)} · {noShowWords(claim.outcome)}
+                </p>
+                <p className="text-ink2">
+                  {cafeWords(cafe, claim.date_id, profile.id, profile.first_name || "this member")}
                 </p>
                 {safety && canLift(claim) ? (
                   <ReasonForm

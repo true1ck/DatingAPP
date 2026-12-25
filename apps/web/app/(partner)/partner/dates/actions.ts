@@ -1,7 +1,8 @@
 "use server";
 
 // A café saying it can't host a time, or whole days (`partner_slot_cancel`,
-// `partner_days_close`, docs/api.md section 10).
+// `partner_days_close`), and who came to a date (`partner_attendance_set`),
+// docs/api.md section 10.
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -36,6 +37,31 @@ export async function cannotHost(_: FormState, data: FormData): Promise<FormStat
   const { dates_moved } = result as unknown as { dates_moved: number };
   revalidatePath("/partner/dates");
   redirect(`/partner/dates?done=${dates_moved > 0 ? "moved" : "removed"}`);
+}
+
+/** Who came to a date: yes, no, or not said for each of the two. */
+export async function recordAttendance(_: FormState, data: FormData): Promise<FormState> {
+  await requirePartner();
+  const id = String(data.get("date_id") ?? "");
+  if (!isUuid(id)) return { error: datesError("attendance_closed")! };
+  const said = (name: string) => {
+    const value = data.get(name);
+    return value === "yes" ? true : value === "no" ? false : undefined;
+  };
+  const first = said("first_came");
+  const second = said("second_came");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("partner_attendance_set", {
+    date_id: id,
+    ...(first === undefined ? {} : { first_came: first }),
+    ...(second === undefined ? {} : { second_came: second }),
+  });
+  if (error) {
+    const code = rpcCode(error);
+    return { error: datesError(code === "not_found" ? "attendance_closed" : code)! };
+  }
+  revalidatePath("/partner/dates");
+  redirect("/partner/dates?done=attendance");
 }
 
 /**
