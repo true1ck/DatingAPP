@@ -35,6 +35,8 @@ cloud server (backup, then restore there) when members depend on it.
 | AWS Rekognition | `PHOTO_MODERATION`, `AWS_*` | staff check every photo |
 | Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | no date pass: the apps never mention money |
 | Cashfree | `CASHFREE_*` | identity checks stay manual |
+| A Google Maps Platform key with the Routes API, or an Ola Maps key | `GOOGLE_ROUTES_API_KEY` or `OLA_MAPS_API_KEY` | travel times are straight-line guesses |
+| Sentry | `SENTRY_DSN` (website, server, engine), `APP_SENTRY_DSN` (the web app) | errors are only in the logs |
 
 ## The first day, in order
 
@@ -387,6 +389,27 @@ them on the staff site under **Service levels**. It alerts when, over the last h
 100 requests were slower, more than 5 in 1,000 failed, or the database logged a request over 500 ms.
 The statements are in `sudo mila logs db` (search for `duration:`); the values in them are not
 logged.
+
+**Travel times.** Who can meet depends on the minutes between the areas members live in. A new
+install guesses them from the straight line. Before the first matching, give it a map key and
+import real ones:
+
+```sh
+sudo mila config set GOOGLE_ROUTES_API_KEY   # or OLA_MAPS_API_KEY
+sudo mila travel-times
+```
+
+It asks for every pair of areas of each city (about 4,500 pairs for the two cities: check the
+provider's price for that many), as typical drives on a Saturday at noon, and again once a month.
+A failed monthly import alerts and is retried the next day. The figures are estimates, not live
+traffic; a time you type under `/admin/config` is kept, and no import changes it. Neither
+provider is sent anything about a member: only the middle of each area. Neither integration has
+been tried against the real service, so compare a few pairs with a map after the first run.
+
+**Error reports.** With `SENTRY_DSN` set, an error nobody expected on the website, in the server
+functions or in the matching engine is sent to Sentry: its kind, its message with numbers,
+addresses, keys and quoted words taken out, and where in the code it happened; never a request or
+who it was. Both DSNs add Sentry to the privacy notice (see "What the privacy notice names").
 
 **Open a city.** A new install has every city closed: people can sign up and wait, and nobody gets
 in. Under `/admin/config`, press **Change Bengaluru**, tick **Open to members** and **Weekly
