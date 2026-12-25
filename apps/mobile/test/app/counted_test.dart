@@ -161,6 +161,25 @@ void main() {
     expect(read(), start + 4);
   });
 
+  testWidgets('a link is still the source after reading the code', (
+    tester,
+  ) async {
+    final (app, sent) = _counting(signedInAs: null);
+    await app.pump(tester);
+    app.links.opened.add(Uri.parse('https://site.test/join?src=insta'));
+    await tester.pumpAndSettle();
+    // Off to the messages, and back, before there is anyone to count.
+    await _leave(tester);
+    await _comeBack(tester);
+    app.running.read(pendingSignupProvider.notifier).agree('v3', {
+      ConsentPurpose.coreService,
+      ConsentPurpose.analytics,
+    });
+    app.auth.emit(userId);
+    await tester.pumpAndSettle();
+    expect(sent, contains('app_opened {source: link}'));
+  });
+
   testWidgets('signing up with a code counts its steps', (tester) async {
     final (app, sent) = _counting(signedInAs: null);
     app.onboarding.current = onboardingAt('phone_verified', '/join');

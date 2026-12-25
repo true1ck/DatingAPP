@@ -148,10 +148,14 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
   }
 
   void _countOpening() {
-    _counted = ref.read(analyticsProvider).enabled;
-    ref.read(analyticsProvider).track(AnalyticsEvent.appOpened, {
+    final analytics = ref.read(analyticsProvider);
+    // Until someone is counted, what brought the app up is kept: a new member
+    // leaves to read their sign-in code before they can be.
+    if (!analytics.enabled) return;
+    analytics.track(AnalyticsEvent.appOpened, {
       'source': _openedBy ?? 'organic',
     });
+    _counted = true;
     _openedBy = null;
   }
 
