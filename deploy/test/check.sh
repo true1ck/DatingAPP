@@ -114,7 +114,7 @@ fi
 
 if docker run --rm -v "$MILA_DEPLOY:/mnt:ro" -w /mnt "$SHELLCHECK_IMAGE" -x \
   mila lib/common.sh lib/settings.sh lib/setup.sh lib/database.sh lib/stack.sh lib/backup.sh lib/health.sh \
-  lib/admin.sh lib/logs.sh test/check.sh test/settings.sh test/door.sh test/e2e.sh test/run.sh test/shim/npx test/shim/docker; then
+  lib/admin.sh lib/logs.sh lib/service.sh lib/travel.sh test/check.sh test/settings.sh test/door.sh test/e2e.sh test/run.sh test/shim/npx test/shim/docker; then
   passed "shellcheck"
 else
   problem "shellcheck"

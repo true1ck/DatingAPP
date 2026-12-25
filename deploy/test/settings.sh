@@ -709,7 +709,8 @@ containers_are_copied_from_before_they_are_replaced() {
     read -r first second <<<'aaa functions'
     printf '%s|%s\n' "$first" "$second" >>"$work/words"
   }
-  : >"$work/order" >"$work/words"
+  : >"$work/order"
+  : >"$work/words"
   compose up -d db
   is "$(cat "$work/words")" 'aaa|functions'
   holds "$(cat "$work/order")" "-f $work/one.yml -f $work/two.yml"
