@@ -138,6 +138,8 @@ def rewrite_notes(conn: Connection, settings: Settings, intro_ids: Sequence[str]
           on s.run_id = i.run_id and s.a_id = i.a_id and s.b_id = i.b_id
         where i.id = any (%s::uuid[]) and i.sent_at is null
           and i.status in ('proposed', 'approved', 'held')
+          -- Their words go to a model only once both have agreed.
+          and public.has_core_consent(i.a_id) and public.has_core_consent(i.b_id)
         """,
         (list(intro_ids),),
     )
