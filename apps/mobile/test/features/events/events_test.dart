@@ -334,6 +334,35 @@ void main() {
       expect(find.text('Join the waitlist'), findsOneWidget);
     });
 
+    testWidgets('offers no place on an event that takes no new names', (
+      tester,
+    ) async {
+      // Free places, but the cafe closed that day: reserving always failed.
+      final t = _app(one: _event(more: {'taking_names': false}));
+      await _open(tester, t, '/events');
+      expect(find.text('Not taking new names'), findsOneWidget);
+      expect(find.textContaining('places left'), findsNothing);
+
+      t.router.go(_detail);
+      await tester.pumpAndSettle();
+      expect(
+        find.text("This event isn't taking new names for now."),
+        findsOneWidget,
+      );
+      expect(find.text('Reserve a place'), findsNothing);
+      expect(find.text('Join the waitlist'), findsNothing);
+    });
+
+    testWidgets('lets them leave the waitlist of one that takes no names', (
+      tester,
+    ) async {
+      final t = _app(
+        one: _event(rsvp: 'waitlisted', more: {'taking_names': false}),
+      );
+      await _open(tester, t, _detail);
+      expect(find.text('Leave the waitlist'), findsOneWidget);
+    });
+
     testWidgets('stops saying waitlist once a place opens', (tester) async {
       final t = _app(one: _event(more: {'spots_left': 0}));
       await _open(tester, t, _detail);
