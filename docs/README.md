@@ -9,3 +9,7 @@
 - [runbooks/production.md](runbooks/production.md): installing and running it on one host.
 - [runbooks/environments.md](runbooks/environments.md): local development, stand-ins and matching.
 - [runbooks/publishing.md](runbooks/publishing.md): getting the apps into the two stores.
+- [runbooks/incident.md](runbooks/incident.md), [runbooks/breach.md](runbooks/breach.md),
+  [runbooks/drop-night.md](runbooks/drop-night.md),
+  [runbooks/data-request.md](runbooks/data-request.md): when something goes wrong, the weekly
+  send, and a member asking about their data.
