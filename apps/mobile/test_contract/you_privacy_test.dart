@@ -48,7 +48,10 @@ void main() {
     tearDown(() => member.remove());
 
     test('a message for every topic gets a reference, then no more', () async {
-      for (final topic in SupportTopic.values) {
+      // Appeal is offered only where there is a decision to appeal.
+      for (final topic in SupportTopic.values.where(
+        (t) => t != SupportTopic.appeal,
+      )) {
         expect(
           await _account(member).contactSupport(topic, 'A question for you.'),
           _reference,
@@ -144,7 +147,12 @@ void main() {
       final url = Uri.parse(await account.exportDownloadUrl(asked.requestId));
       final file = await http.get(url);
       expect(file.statusCode, 200);
-      final copy = jsonDecode(file.body) as Map<String, Object?>;
+      // A page to read, with the same data inside it for another program.
+      final data = RegExp(
+        '<script type="application/json" id="data">(.*?)</script>',
+        dotAll: true,
+      ).firstMatch(file.body)!.group(1)!;
+      final copy = jsonDecode(data) as Map<String, Object?>;
       expect((copy['profile']! as Map)['first_name'], 'Meera');
 
       await expectLater(account.requestExport(), rule('rate_limited'));

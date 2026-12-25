@@ -123,6 +123,15 @@ jobs:
             --dart-define=SUPABASE_URL="$API_URL" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY"
       - run: npm run e2e:app
+      - name: The app's server calls against the real server
+        run: |
+          eval "$(npx supabase status -o env)"
+          node tools/fakes/server.mjs >fakes.log 2>&1 &
+          cd apps/mobile
+          flutter test test_contract \
+            --dart-define=SUPABASE_URL="$API_URL" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="$PUBLISHABLE_KEY" \
+            --dart-define=SUPABASE_SECRET_KEY="$SECRET_KEY"
       - name: Logs on failure
         if: failure()
         run: |
