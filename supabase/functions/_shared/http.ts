@@ -1,5 +1,7 @@
 // One response shape for every function (plan section 10).
 
+import { reportError } from "./report.ts";
+
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -25,7 +27,7 @@ export class AppError extends Error {
   }
 }
 
-export function errorResponse(error: unknown): Response {
+export function errorResponse(error: unknown, where = "unknown"): Response {
   if (error instanceof AppError) {
     return json({
       error: {
@@ -42,6 +44,7 @@ export function errorResponse(error: unknown): Response {
     "unhandled",
     error instanceof Error ? `${error.name}: ${error.message}` : "unknown",
   );
+  reportError(error, where);
   return json({
     error: {
       code: "server",
@@ -52,6 +55,12 @@ export function errorResponse(error: unknown): Response {
   }, 500);
 }
 
+/** The function's own name, from the address it was reached at. */
+export function functionName(req: Request): string {
+  const parts = new URL(req.url).pathname.split("/").filter(Boolean);
+  return parts.find((p) => p !== "functions" && p !== "v1") ?? "unknown";
+}
+
 /** CORS preflight, POST only, and the shared error shape around a handler. */
 export function endpoint(handler: (req: Request) => Promise<Response>) {
   return async (req: Request): Promise<Response> => {
@@ -60,7 +69,7 @@ export function endpoint(handler: (req: Request) => Promise<Response>) {
     try {
       return await handler(req);
     } catch (error) {
-      return errorResponse(error);
+      return errorResponse(error, functionName(req));
     }
   };
 }

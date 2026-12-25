@@ -51,6 +51,9 @@ To let the admin tool start runs, also serve the API, with the `ENGINE_SECRET` t
 ENGINE_SECRET=local-only-engine-secret uvicorn mila_engine.api:create_app --factory --host 0.0.0.0 --port 8100
 ```
 
+With `SENTRY_DSN` set, unexpected errors and failed runs are sent to Sentry, scrubbed
+(`report.py`; a database error's message is left out whole).
+
 Set `ANTHROPIC_API_KEY` and `NOTE_MODEL` (the plan calls for a Claude Haiku model) for
 model-written notes. Without both, every note comes from the template.
 

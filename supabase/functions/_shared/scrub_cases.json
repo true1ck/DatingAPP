@@ -1,0 +1,29 @@
+[
+  {
+    "in": "duplicate key value violates unique constraint \"profiles_pkey\"",
+    "out": "duplicate key value violates unique constraint [text]"
+  },
+  {
+    "in": "Key (phone)=(+919812345678) already exists.",
+    "out": "Key (phone)=([value]) already exists."
+  },
+  { "in": "no user for asha.rao@example.com", "out": "no user for [address]" },
+  { "in": "sms to +91 98765 43210 failed", "out": "sms to [phone] failed" },
+  { "in": "code 482913 did not match", "out": "code [number] did not match" },
+  {
+    "in": "GET https://x.test/v1?token=abc&phone=1 answered 502",
+    "out": "GET https://x.test/v1?[query] answered 502"
+  },
+  { "in": "bad message: 'see you at 8, my place'", "out": "bad message: [text]" },
+  {
+    "in": "Unexpected token 'h', \"hello there\"... is not valid JSON",
+    "out": "Unexpected token [text], [text]... is not valid JSON"
+  },
+  { "in": "an unfinished \"quote from a message", "out": "an unfinished [text]" },
+  {
+    "in": "Authorization: Bearer abc.def.ghi refused",
+    "out": "Authorization: Bearer [token] refused"
+  },
+  { "in": "key rzp_live_AbCdEf123456 refused", "out": "key [key] refused" },
+  { "in": "first line\nDETAIL: Key (name)=(Asha) exists", "out": "first line" }
+]

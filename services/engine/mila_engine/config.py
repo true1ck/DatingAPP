@@ -52,6 +52,8 @@ class Settings:
     anthropic_api_key: str | None = None
     # Which model writes notes. Unset means every note is the template.
     note_model: str | None = None
+    # Where errors are reported. Unset sends nothing.
+    sentry_dsn: str | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Settings:
@@ -64,4 +66,5 @@ class Settings:
             engine_secret=env.get("ENGINE_SECRET") or None,
             anthropic_api_key=env.get("ANTHROPIC_API_KEY") or None,
             note_model=env.get("NOTE_MODEL") or None,
+            sentry_dsn=env.get("SENTRY_DSN") or None,
         )

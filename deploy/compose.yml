@@ -251,6 +251,7 @@ services:
       ENGINE_SECRET: ${ENGINE_SECRET}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       NOTE_MODEL: ${NOTE_MODEL:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)"]
       interval: 10s
@@ -289,6 +290,7 @@ services:
       # Server-side calls stay inside the stack.
       SUPABASE_INTERNAL_URL: http://api-gw:8000
       ENGINE_HEALTH_URL: http://engine:8100/health
+      SENTRY_DSN: ${SENTRY_DSN:-}
       WEB_APP_URL: ${WEB_APP_URL:-}
       ANDROID_APK_URL: ${ANDROID_APK_URL:-}
       ANDROID_APK_VERSION: ${ANDROID_APK_VERSION:-}

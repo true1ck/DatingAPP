@@ -5,6 +5,7 @@
 // names nobody and so could be guessed without any lock. A hash is passed on
 // only when it belongs to an account that signs in by email (staff, partners).
 import { corsHeaders } from "../_shared/http.ts";
+import { reportError } from "../_shared/report.ts";
 
 export interface VerifyDeps {
   /** Auth's verify endpoint, reached directly and not through the proxy. */
@@ -242,6 +243,7 @@ export async function handleVerify(req: Request, deps: VerifyDeps): Promise<Resp
   } catch (error) {
     // No count, no sign-in: an unreachable database must not lift the lock.
     console.error("verify_unavailable", error instanceof Error ? error.message : "unknown");
+    reportError(error, "auth-verify");
     return authError(503, "unexpected_failure", "Sign-in is unavailable. Try again shortly.");
   }
 }

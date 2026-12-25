@@ -3,6 +3,7 @@
 // than an hour. Who may sign what is still Storage's decision, on the caller's
 // own token.
 import { corsHeaders } from "../_shared/http.ts";
+import { reportError } from "../_shared/report.ts";
 
 export interface SignDeps {
   /** Storage's signing endpoint, reached directly and not through the proxy. */
@@ -107,6 +108,7 @@ export async function handleSign(req: Request, deps: SignDeps): Promise<Response
     return new Response(response.body, { status: response.status, headers: reply });
   } catch (error) {
     console.error("sign_unavailable", error instanceof Error ? error.message : "unknown");
+    reportError(error, "storage-sign");
     return refuse(503, "Unavailable", "Try again shortly.");
   }
 }

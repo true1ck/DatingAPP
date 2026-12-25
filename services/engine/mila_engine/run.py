@@ -24,6 +24,7 @@ from .events import event_note, event_pairs
 from .notes import NoteJob, NoteWriter
 from .pipeline import Proposal, propose
 from .pool import load_event_pool, load_members, load_params, load_questions, load_weekly_pool
+from .report import report
 from .writer import (
     AlreadyRun,
     end_run,
@@ -196,7 +197,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     failed = False
     with connect(settings.database_url) as conn:
         if args.event_id:
-            print(json.dumps(run_event(conn, settings, args.event_id)))
+            try:
+                print(json.dumps(run_event(conn, settings, args.event_id)))
+            except Exception as error:
+                report(error, "run", settings.sentry_dsn)
+                raise
             return 0
         for city in open_cities(conn) if args.all_open else [args.city]:
             try:
@@ -205,6 +210,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             except Exception as error:
                 # One city's failure must not stop the others.
                 log.error("run failed for %s: %s", city, type(error).__name__)
+                report(error, "run", settings.sentry_dsn)
                 failed = True
     return 1 if failed else 0
 

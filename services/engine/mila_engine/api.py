@@ -8,14 +8,16 @@ from __future__ import annotations
 import hmac
 import logging
 import threading
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Literal
 from uuid import UUID
 
 import pydantic
-from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request, Response
 
 from .config import Settings
 from .db import connect
+from .report import report
 from .run import rewrite_notes, run_event, run_weekly
 
 log = logging.getLogger("mila_engine")
@@ -46,6 +48,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     logging.basicConfig(level=logging.INFO)
     app = FastAPI(title="Mila matching engine", docs_url=None, redoc_url=None, openapi_url=None)
 
+    @app.middleware("http")
+    async def report_errors(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        try:
+            return await call_next(request)
+        except Exception as error:
+            report(error, request.url.path, config.sentry_dsn)
+            raise
+
     def authorised(x_engine_secret: Annotated[str, Header()] = "") -> None:
         if not config.engine_secret:
             raise HTTPException(503, "ENGINE_SECRET is not set")
@@ -68,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             log.info("run finished: %s", result)
         except Exception as error:
             log.error("run failed for %s: %s", request.city_code, type(error).__name__)
+            report(error, "run", config.sentry_dsn)
 
     @app.get("/health")
     def health() -> dict[str, bool]:
