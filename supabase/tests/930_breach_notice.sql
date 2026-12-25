@@ -3,6 +3,9 @@
 -- settings, and what was said is kept and audited.
 begin;
 select no_plan();
+-- An installed server has its own template ids; all of this is rolled back.
+update public.notification_templates set dlt_template_id = null
+where kind = 'breach_notice' and channel = 'sms';
 
 create function pg_temp.t(p_name text) returns uuid language sql as $$
   select current_setting('t.' || p_name)::uuid;

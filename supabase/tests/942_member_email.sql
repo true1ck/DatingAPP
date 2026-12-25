@@ -1,6 +1,8 @@
 -- A member gives an address, confirms it with a code, and mail reaches it.
 begin;
 select no_plan();
+-- An installed server may have no email service; all of this is rolled back.
+update public.app_config set value = 'null' where key = 'host_services';
 
 select set_config('t.asha', tests.create_member('919800009421', 'active')::text, true);
 select set_config('t.ravi', tests.create_member('919800009422', 'active', 'man')::text, true);

@@ -8,7 +8,15 @@
 export type Env = (name: string) => string | undefined;
 export const processEnv: Env = (name) => Deno.env.get(name);
 
-export type StandIn = "sms" | "verification" | "payments" | "push" | "email" | "ai" | "faces" | "maps";
+export type StandIn =
+  | "sms"
+  | "verification"
+  | "payments"
+  | "push"
+  | "email"
+  | "ai"
+  | "faces"
+  | "maps";
 
 export function isProduction(env: Env = processEnv): boolean {
   return !["local", "ci"].includes(env("MILA_ENV") ?? "");
