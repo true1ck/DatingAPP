@@ -58,7 +58,7 @@ Every decision closes the report and needs a note for the record.
 | --- | --- |
 | **Dismiss** | Nothing. |
 | **Send a warning** | They get the standard warning, not your note. |
-| **Suspend** | No new introductions, bookings or messages until you lift it. They are told. Dates already booked stay: cancel them yourself if they should not go ahead. |
+| **Suspend** | No new introductions, bookings or messages until you lift it. They are told. Dates already booked stay: cancel them yourself if they should not go ahead. A date still being arranged goes on hold: neither of the two is offered a time. |
 | **Ban** | Their dates are cancelled and the others refunded, they are signed out and their number cannot sign in. |
 | **Close as under age** | For anyone under 21, however you learn it. Dates are cancelled and both refunded, they are texted, their number is refused for 90 days and the account is erased within minutes, or, while a safety case about them or one of their dates is open, once that case is closed. If a date of theirs is under way or starts within the hour, it is erased after that date's check-in hours, 12 hours from its start. It cannot be undone. Ban and Suspend are not answers to this. |
 
@@ -67,7 +67,9 @@ does not undo anything: lift a suspension or ban on the member's page. The revie
 concern sees what you decided.
 
 For a disputed no-show, **Uphold** lets the claim stand and **Lift** penalises nobody. The page
-says what happens to money before you press, and what did happen afterwards.
+says what happens to money before you press, and what did happen afterwards. The one it is said of
+is asked whether they were there, and if they say they couldn't make it the claim is settled
+without you. Both are told what you decide, on the date's own page.
 
 ### Identity checks
 
