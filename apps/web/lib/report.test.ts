@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-// The same cases the Edge Functions' and the engine's scrubbers are held to.
-import cases from "../../../supabase/functions/_shared/scrub_cases.json" with { type: "json" };
 import { frames, limiter, maskPath, parseDsn, reported, scrub, sendReport } from "./report.ts";
+
+// The same cases the Edge Functions' and the engine's scrubbers are held to. Read,
+// not imported: the site's image is built without supabase/.
+const cases = JSON.parse(
+  readFileSync(new URL("../../../supabase/functions/_shared/scrub_cases.json", import.meta.url), "utf8"),
+) as { in: string; out: string }[];
 
 test("messages are scrubbed as everywhere else", () => {
   for (const c of cases) assert.equal(scrub(c.in), c.out, c.in);
