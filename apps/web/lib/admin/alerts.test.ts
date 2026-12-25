@@ -74,4 +74,5 @@ test("fairness and service alerts lead to their pages", () => {
   for (const kind of ["api_slow", "api_errors", "slow_queries"]) {
     assert.equal(link(kind, {}, "owner"), "/admin/service");
   }
+  assert.equal(link("travel_times_failed", {}, "owner"), "/admin/config");
 });

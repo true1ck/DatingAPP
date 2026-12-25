@@ -235,6 +235,9 @@ services:
       ONCALL_PHONES: ${ONCALL_PHONES:-}
       ONCALL_EMAILS: ${ONCALL_EMAILS:-}
       SENTRY_DSN: ${SENTRY_DSN:-}
+      # Real travel times between areas, imported monthly; either one is enough.
+      GOOGLE_ROUTES_API_KEY: ${GOOGLE_ROUTES_API_KEY:-}
+      OLA_MAPS_API_KEY: ${OLA_MAPS_API_KEY:-}
 
   engine:
     <<: *mila

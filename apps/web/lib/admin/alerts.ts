@@ -82,6 +82,8 @@ export function alertLink(
     case "sms_newcomers_full":
     case "sms_ip_near":
       return may(ownerOnly) ? { href: "/admin/config", label: "Open settings" } : null;
+    case "travel_times_failed":
+      return may(ownerOnly) ? { href: "/admin/config", label: "Open settings" } : null;
     case "captured_not_booked":
       return may(moneyRoles) ? { href: paymentsPath("all"), label: "Open payments" } : null;
     case "review_late":

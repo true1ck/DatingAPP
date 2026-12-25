@@ -2,9 +2,9 @@
 -- Fake members for dev and staging come from scripts/fake_city.py.
 --
 -- Area centroids are approximate. The travel matrix below is an ESTIMATE from
--- straight-line distance so local matching works; import real Ola Maps or
--- Google Routes times before launch (plan section 7). Extend each city to
--- 40-60 areas at the same time.
+-- straight-line distance, so that matching works from the start; with a map key
+-- the travel-times function replaces it with typical drives from Ola Maps or
+-- Google Routes (`mila travel-times`), themselves estimates (plan section 7).
 
 insert into public.areas (city_code, name, centroid)
 select city, name,
@@ -28,6 +28,36 @@ from (values
   ('blr', 'Banashankari', 12.9255, 77.5468),
   ('blr', 'Hebbal', 13.0358, 77.5970),
   ('blr', 'Yelahanka', 13.1007, 77.5963),
+  ('blr', 'Domlur', 12.9609, 77.6387),
+  ('blr', 'Ulsoor', 12.9820, 77.6210),
+  ('blr', 'Richmond Town', 12.9624, 77.6010),
+  ('blr', 'Shantinagar', 12.9570, 77.5990),
+  ('blr', 'Shivajinagar', 12.9857, 77.6057),
+  ('blr', 'Vasanth Nagar', 12.9918, 77.5925),
+  ('blr', 'Cooke Town', 13.0000, 77.6220),
+  ('blr', 'Basavanagudi', 12.9416, 77.5755),
+  ('blr', 'Vijayanagar', 12.9719, 77.5320),
+  ('blr', 'Basaveshwaranagar', 12.9930, 77.5390),
+  ('blr', 'Yeshwanthpur', 13.0285, 77.5400),
+  ('blr', 'Sadashivanagar', 13.0070, 77.5810),
+  ('blr', 'RT Nagar', 13.0240, 77.5950),
+  ('blr', 'Jalahalli', 13.0465, 77.5480),
+  ('blr', 'Sahakar Nagar', 13.0620, 77.5880),
+  ('blr', 'Thanisandra', 13.0590, 77.6330),
+  ('blr', 'Hennur', 13.0370, 77.6430),
+  ('blr', 'Kalyan Nagar', 13.0240, 77.6400),
+  ('blr', 'Banaswadi', 13.0140, 77.6510),
+  ('blr', 'CV Raman Nagar', 12.9855, 77.6639),
+  ('blr', 'KR Puram', 13.0075, 77.6950),
+  ('blr', 'Mahadevapura', 12.9915, 77.6870),
+  ('blr', 'Brookefield', 12.9660, 77.7170),
+  ('blr', 'Kadugodi', 12.9985, 77.7610),
+  ('blr', 'Varthur', 12.9400, 77.7470),
+  ('blr', 'Bommanahalli', 12.9030, 77.6240),
+  ('blr', 'Bannerghatta Road', 12.8880, 77.5970),
+  ('blr', 'Uttarahalli', 12.9060, 77.5450),
+  ('blr', 'Rajarajeshwari Nagar', 12.9270, 77.5150),
+  ('blr', 'Kengeri', 12.9080, 77.4850),
   ('pnq', 'Koregaon Park', 18.5362, 73.8940),
   ('pnq', 'Kalyani Nagar', 18.5463, 73.9033),
   ('pnq', 'Viman Nagar', 18.5679, 73.9143),
@@ -44,7 +74,37 @@ from (values
   ('pnq', 'Wakad', 18.5975, 73.7700),
   ('pnq', 'Hinjawadi', 18.5913, 73.7389),
   ('pnq', 'Pimple Saudagar', 18.5989, 73.7986),
-  ('pnq', 'Kondhwa', 18.4771, 73.8907)
+  ('pnq', 'Kondhwa', 18.4771, 73.8907),
+  ('pnq', 'Yerawada', 18.5529, 73.8796),
+  ('pnq', 'Vishrantwadi', 18.5730, 73.8780),
+  ('pnq', 'Dhanori', 18.5940, 73.8970),
+  ('pnq', 'Lohegaon', 18.5990, 73.9200),
+  ('pnq', 'Wagholi', 18.5808, 73.9787),
+  ('pnq', 'Mundhwa', 18.5330, 73.9310),
+  ('pnq', 'Magarpatta', 18.5145, 73.9290),
+  ('pnq', 'Wanowrie', 18.4880, 73.9000),
+  ('pnq', 'NIBM Road', 18.4750, 73.9020),
+  ('pnq', 'Undri', 18.4560, 73.9160),
+  ('pnq', 'Bibwewadi', 18.4690, 73.8640),
+  ('pnq', 'Katraj', 18.4529, 73.8600),
+  ('pnq', 'Dhankawadi', 18.4640, 73.8540),
+  ('pnq', 'Sahakarnagar', 18.4830, 73.8500),
+  ('pnq', 'Swargate', 18.5010, 73.8586),
+  ('pnq', 'Sadashiv Peth', 18.5090, 73.8490),
+  ('pnq', 'Erandwane', 18.5100, 73.8330),
+  ('pnq', 'Warje', 18.4830, 73.8020),
+  ('pnq', 'Sinhagad Road', 18.4780, 73.8250),
+  ('pnq', 'Pashan', 18.5390, 73.7920),
+  ('pnq', 'Sus', 18.5500, 73.7520),
+  ('pnq', 'Balewadi', 18.5760, 73.7790),
+  ('pnq', 'Pimple Nilakh', 18.5780, 73.7920),
+  ('pnq', 'Sangvi', 18.5760, 73.8150),
+  ('pnq', 'Bopodi', 18.5650, 73.8330),
+  ('pnq', 'Pimpri', 18.6279, 73.8009),
+  ('pnq', 'Chinchwad', 18.6440, 73.7840),
+  ('pnq', 'Nigdi', 18.6520, 73.7700),
+  ('pnq', 'Ravet', 18.6490, 73.7420),
+  ('pnq', 'Bhosari', 18.6210, 73.8470)
 ) as v(city, name, lat, lng)
 on conflict (city_code, name) do nothing;
 

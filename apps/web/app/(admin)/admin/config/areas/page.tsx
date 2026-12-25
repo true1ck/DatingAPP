@@ -10,11 +10,14 @@ import { SubmitButton } from "@/components/submit-button";
 import {
   configError,
   configNotice,
+  travelWords,
   type Area,
   type Travel,
+  type TravelStatus,
 } from "@/lib/admin/config";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
+import { formatDate } from "@/lib/format";
 import { ownerOnly } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
 import { saveArea, saveTravel } from "../actions";
@@ -65,12 +68,14 @@ export default async function AreasPage({ searchParams }: PageProps<"/admin/conf
   const code = typeof params.city === "string" ? params.city : "";
   if (!/^[a-z]{2,8}$/.test(code)) notFound();
   const supabase = await createClient();
-  const [listed, city] = await Promise.all([
+  const [listed, city, imports] = await Promise.all([
     supabase.rpc("admin_areas", { city_code: code }),
     supabase.from("cities").select("name").eq("code", code).maybeSingle(),
+    supabase.rpc("admin_travel_status", { city_code: code }),
   ]);
   if (listed.error) return <ErrorNotice>{configError(rpcCode(listed.error))}</ErrorNotice>;
   if (city.error) throw new Error(`cities failed: ${city.error.code}`);
+  if (imports.error) throw new Error(`admin_travel_status failed: ${imports.error.code}`);
   if (!city.data) notFound();
   const { areas, travel } = listed.data as unknown as { areas: Area[]; travel: Travel[] };
   const from = areas.find((a) => a.area_id === params.from) ?? areas[0];
@@ -141,6 +146,9 @@ export default async function AreasPage({ searchParams }: PageProps<"/admin/conf
           <h2 id="travel" className={heading}>
             Travel times
           </h2>
+          <p className="max-w-prose text-sm text-ink2">
+            {travelWords(imports.data as unknown as TravelStatus, formatDate)}
+          </p>
           <form method="get" className="flex flex-wrap items-end gap-3">
             <input type="hidden" name="city" value={code} />
             <div>

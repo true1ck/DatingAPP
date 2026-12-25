@@ -57,6 +57,7 @@ const titles: Record<string, string> = {
   sms_ip_near: "many codes from one network",
   sms_newcomers_full: "no texts for new numbers",
   support_safety: "a safety message waits",
+  travel_times_failed: "travel times not imported",
 };
 
 export const alertTitle = (kind: string): string => titles[kind] ?? kind.replaceAll("_", " ");

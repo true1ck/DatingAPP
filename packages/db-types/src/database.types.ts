@@ -35,14 +35,14 @@ export type Database = {
                   ]
                 },"area_travel_minutes": {
                   Row: {
-                    "from_area": string,"minutes": number,"refreshed_at": string,"to_area": string
+                    "from_area": string,"minutes": number,"refreshed_at": string,"source": string,"to_area": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "from_area": string,"minutes": number,"refreshed_at"?: string,"to_area": string
+                    "from_area": string,"minutes": number,"refreshed_at"?: string,"source"?: string,"to_area": string
                   }
                   Update: {
-                    "from_area"?: string,"minutes"?: number,"refreshed_at"?: string,"to_area"?: string
+                    "from_area"?: string,"minutes"?: number,"refreshed_at"?: string,"source"?: string,"to_area"?: string
                   }
                   Relationships: [
                     {
@@ -2297,6 +2297,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"travel_imports": {
+                  Row: {
+                    "at": string,"error": string | null,"id": number,"missed": number,"saved": number,"source": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"error"?: string | null,"id"?: never,"missed": number,"saved": number,"source": string
+                  }
+                  Update: {
+                    "at"?: string,"error"?: string | null,"id"?: never,"missed"?: number,"saved"?: number,"source"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"venue_contacts": {
                   Row: {
                     "contact_email": string | null,"contact_name": string | null,"contact_phone": string | null,"venue_id": string
@@ -2798,6 +2812,9 @@ isOneToOne: false
                            },
 "admin_travel_set":
 { Args: { "times": Json }; Returns: Json
+                           },
+"admin_travel_status":
+{ Args: { "city_code": string }; Returns: Json
                            },
 "admin_unban":
 { Args: { "note": string,"user_id": string }; Returns: Json
@@ -3783,6 +3800,9 @@ isOneToOne: false
 "record_sends":
 { Args: { "p_results": Json }; Returns: undefined
                            },
+"record_travel_import":
+{ Args: { "p_error"?: string,"p_missed": number,"p_saved": number,"p_source": string }; Returns: undefined
+                           },
 "record_underage":
 { Args: { "p_phone_hash": string,"p_user_id": string }; Returns: boolean
                            },
@@ -3977,6 +3997,9 @@ isOneToOne: false
 "save_prompt":
 { Args: { "answer": string,"position": number,"prompt_id": string }; Returns: undefined
                            },
+"save_travel_minutes":
+{ Args: { "p_rows": Json,"p_source": string }; Returns: number
+                           },
 "scan_message":
 { Args: { "p_first_day"?: boolean,"p_text": string }; Returns: Json
                            },
@@ -4115,6 +4138,9 @@ isOneToOne: false
                            },
 "text_when":
 { Args: { "p_at": string,"p_sent"?: string }; Returns: string
+                           },
+"travel_areas":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "travel_minutes":
 { Args: { "p_from": string,"p_to": string }; Returns: number

@@ -15,6 +15,7 @@ import {
   shownValue,
   specFor,
   type Json,
+  travelWords,
 } from "./config.ts";
 
 /** What a form holding `value` would give back. */
@@ -239,4 +240,16 @@ test("every setting the privacy notice speaks of warns before members are asked 
 test("the join age can't be set under the age every page promises", () => {
   assert.equal(typed("min_join_age", { value: ["18"] }).ok, false);
   assert.equal(typed("min_join_age", { value: ["21"] }).ok, true);
+});
+
+test("travel times say where they came from, and that they are estimates", () => {
+  assert.equal(
+    travelWords({ last: null, pairs: { estimate: 6 } }, () => "then"),
+    "All travel times are estimates. 6 are guesses from the straight line.",
+  );
+  const last = { at: "x", source: "ola" as const, saved: 4, missed: 0, failed: true };
+  assert.equal(
+    travelWords({ last, pairs: { ola: 4, staff: 2 } }, () => "Monday 1 April"),
+    "All travel times are estimates. 4 are typical weekend drives from Ola Maps, last asked Monday 1 April. 2 were typed here and are left as they are. The last import failed.",
+  );
 });

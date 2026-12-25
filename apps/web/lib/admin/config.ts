@@ -834,3 +834,29 @@ export function hostNote(key: string, host: HostFacts): string | null {
     ? "If the host names a provider (VERIFICATION_PROVIDER), it is put back at every start."
     : null;
 }
+
+/** What `admin_travel_status` says about a city's travel times. */
+export type TravelStatus = {
+  last: { at: string; source: "google" | "ola"; saved: number; missed: number; failed: boolean } | null;
+  /** Pairs by where their time came from. */
+  pairs: Partial<Record<"estimate" | "staff" | "google" | "ola", number>>;
+};
+
+const providers = { google: "Google Routes", ola: "Ola Maps" } as const;
+
+/** Where a city's times come from, in a sentence or two. All of them are estimates. */
+export function travelWords(status: TravelStatus, when: (iso: string) => string): string {
+  const { pairs, last } = status;
+  const guessed = pairs.estimate ?? 0;
+  const imported = (pairs.google ?? 0) + (pairs.ola ?? 0);
+  const typed = pairs.staff ?? 0;
+  const said = [
+    imported > 0 && last
+      ? `${imported} are typical weekend drives from ${providers[last.source]}, last asked ${when(last.at)}.`
+      : null,
+    guessed > 0 ? `${guessed} are guesses from the straight line.` : null,
+    typed > 0 ? `${typed} were typed here and are left as they are.` : null,
+    last?.failed ? "The last import failed." : null,
+  ];
+  return ["All travel times are estimates.", ...said.filter(Boolean)].join(" ");
+}
