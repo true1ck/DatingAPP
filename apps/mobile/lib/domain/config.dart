@@ -25,6 +25,29 @@ final class Contact {
   final String email;
 }
 
+/// What the privacy notice says that the host and the settings decide, so that
+/// no build states where the data is or who handles it in words of its own.
+final class DataHandling {
+  new fromJson(Json json)
+    : hosting = json['hosting'] as String? ?? '',
+      identity = json['identity'] as String? ?? '',
+      photo = json['photo'] as String? ?? '',
+      others = asStrings(json['others']),
+      deleteDays = asInt(json['delete_days']),
+      inactiveMonths = asInt(json['inactive_months']);
+
+  /// Where the data is kept and who checks identities and photos, as the host
+  /// names them. Empty until it does.
+  final String hosting;
+  final String identity;
+  final String photo;
+
+  /// Whole sentences about everyone else the server is set up to use.
+  final List<String> others;
+  final int deleteDays;
+  final int inactiveMonths;
+}
+
 /// `get_public_config()`.
 final class PublicConfig {
   new fromJson(Json json)
@@ -37,6 +60,14 @@ final class PublicConfig {
       storeUrlAndroid = _platform(json['store_url'], 'android'),
       minJoinAge = asIntOrNull(json['min_join_age']) ?? 21,
       consentNoticeVersion = json['consent_notice_version'] as String? ?? '',
+      noticeWordsVersion =
+          json['notice_words_version'] as String? ??
+          json['consent_notice_version'] as String? ??
+          '',
+      dataHandling = switch (asJsonOrNull(json['data_handling'])) {
+        final data? => DataHandling.fromJson(data),
+        null => null,
+      },
       dropWeekday = asIntOrNull(json['drop_weekday']) ?? 4,
       dropTime = json['drop_time'] as String? ?? '20:00',
       introWindowHours = asIntOrNull(json['intro_window_hours']) ?? 48,
@@ -72,7 +103,15 @@ final class PublicConfig {
   final String? storeUrlIos;
   final String? storeUrlAndroid;
   final int minJoinAge;
+
+  /// What is recorded as agreed to. It moves whenever members are asked again.
   final String consentNoticeVersion;
+
+  /// The words a build must have to show the notice.
+  final String noticeWordsVersion;
+
+  /// Null only for a server that does not say.
+  final DataHandling? dataHandling;
 
   /// ISO weekday, 1 = Monday.
   final int dropWeekday;

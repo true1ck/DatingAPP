@@ -476,6 +476,29 @@ void main() {
     });
   });
 
+  group('deleting the account', () {
+    testWidgets('says when it is erased, as the settings have it', (
+      tester,
+    ) async {
+      final app = TestApp.member()
+        ..config.config = PublicConfig.fromJson({
+          ...configJson(),
+          'data_handling': {...handlingJson(), 'delete_days': 14},
+        });
+      await _open(tester, app, '/you/privacy/delete');
+      expect(find.textContaining('erased after 14 days'), findsOneWidget);
+    });
+
+    testWidgets('claims no number of days it was not told', (tester) async {
+      final app = TestApp.member()
+        ..config.config = PublicConfig.fromJson({
+          ...configJson()..remove('data_handling'),
+        });
+      await _open(tester, app, '/you/privacy/delete');
+      expect(find.textContaining('erased later'), findsOneWidget);
+    });
+  });
+
   group('blocked people', () {
     testWidgets('unblocks after asking', (tester) async {
       final app = TestApp.member();

@@ -18,11 +18,14 @@ TestApp appAt(String state, String next) =>
 
 /// The settings with the notice version this build has the words for.
 PublicConfig configWith({
-  String notice = 'v1',
+  String notice = 'v2',
   String verification = 'manual',
+  Map<String, Object?> handling = const {},
 }) => PublicConfig.fromJson({
   ...configJson(),
   'consent_notice_version': notice,
+  'notice_words_version': notice,
+  'data_handling': {...handlingJson(), ...handling},
   'verification_mode': verification,
 });
 
