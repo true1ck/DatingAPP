@@ -85,13 +85,12 @@ restore_logs() {
   if compgen -G "$(logs_dir)/*.log*" >/dev/null; then return 0; fi
   mkdir -p "$work"
   RESTIC_MOUNTS=(-v "$work:/out")
-  if run_restic "$repo" restore latest --quiet --host mila-logs --target /out; then
-    mkdir -p "$(logs_dir)" "$(access_logs_dir)"
-    chmod 700 "$(logs_dir)"
-    cp -a "$work/mila-logs/services/." "$(logs_dir)/"
-    cp -a "$work/mila-logs/access/." "$(access_logs_dir)/"
-  else
-    warn "no copy of the logs in $repo: they start afresh"
+  # Never fails the restore: the logs are not what members are waiting for.
+  if ! { run_restic "$repo" restore latest --quiet --host mila-logs --target /out &&
+    mkdir -p "$(logs_dir)" "$(access_logs_dir)" && chmod 700 "$(logs_dir)" &&
+    cp -a "$work/mila-logs/services/." "$(logs_dir)/" &&
+    cp -a "$work/mila-logs/access/." "$(access_logs_dir)/"; }; then
+    warn "the logs could not be brought back from $repo (backups made before they were copied have none)"
   fi
   RESTIC_MOUNTS=()
   rm -rf "$work"

@@ -226,7 +226,8 @@ a_restore_can_back_up_what_it_restored() {
   fetch_snapshot() { mkdir -p "$3/mila/meta" && : >"$3/mila/meta/manifest"; }
   make_directories() { mkdir -p "$MILA_DATA/state"; }
   local stub
-  for stub in compose lay_out_snapshot row_counts confirm apply_database replay_erasure_list start_stack; do
+  for stub in compose lay_out_snapshot row_counts confirm apply_database replay_erasure_list start_stack \
+    restore_logs; do
     eval "$stub() { :; }"
   done
   # The backup as a command of its own: it needs the lock for itself.

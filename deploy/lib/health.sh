@@ -517,7 +517,7 @@ doctor_logs() {
     [ ! -d "$dir" ] || dirs+=("$dir")
   done
   size=0
-  [ ${#dirs[@]} = 0 ] || size=$(du -shc "${dirs[@]}" 2>/dev/null | tail -n 1 | cut -f1)
+  [ ${#dirs[@]} = 0 ] || size=$(du -shc "${dirs[@]}" 2>/dev/null | tail -n 1 | cut -f1) || size='?'
   if [ "$(age_of "$MILA_DATA/state/last-log-archive")" -gt 900 ]; then
     note "the services' logs have not been copied for 15 minutes: check the timers, or run sudo mila logs archive"
   else
