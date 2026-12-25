@@ -304,6 +304,52 @@ void main() {
     });
   });
 
+  group('while the call is awaited', () {
+    const waiting = {'status': 'pending', 'step': 'call'};
+
+    testWidgets('moves on by itself once staff pass the check', (tester) async {
+      final app = _app(waiting);
+      await app.pump(tester);
+      expect(find.text("We'll ring you"), findsWidgets);
+      // A call can take a day: it does not give up after a minute.
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(callPollEvery);
+        await tester.pumpAndSettle();
+      }
+      app
+        ..verification.state = _state(const {
+          'status': 'passed',
+          'step': 'done',
+        })
+        ..onboarding.current = onboardingAt(
+          'id_verified',
+          '/onboarding/basics',
+        );
+      await tester.pump(callPollEvery);
+      await tester.pumpAndSettle();
+      expect(app.location, startsWith('/onboarding/basics'));
+    });
+
+    testWidgets('does not ask while the screen is out of view', (tester) async {
+      final app = _app(waiting);
+      await app.pump(tester);
+      [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
+      final before = _count(app, 'status');
+      await tester.pump(callPollEvery * 3);
+      expect(_count(app, 'status'), before);
+
+      // Back in view, and not yet given the keyboard: it asks again.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump(callPollEvery);
+      await tester.pumpAndSettle();
+      expect(_count(app, 'status'), greaterThan(before));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+  });
+
   group('while the result is worked out', () {
     const checking = {'status': 'pending', 'step': 'checking'};
 
