@@ -153,6 +153,24 @@ fixed, except that earlier times still cannot be brought back.
 | A friend's page said "Reached, and safe" because of help settled days earlier | It goes by that date's check-in |
 | "Bring it back" offered for an account staff had ordered erased | Says it is being erased |
 
+## Round 9
+
+A last check of the round 8 fixes only: no blocker, no high, 3 medium, 4 low.
+
+| What a person saw | Now |
+|---|---|
+| Times one person had asked to replace came back, called the other's new ones | They stay gone |
+| A friend's page said the member "left, and is fine" when they only said they left | Says they left |
+| The reveal was dated by an earlier send than the member's own | Dated by their own |
+
+## Where this stands (25 December)
+
+- Every blocker and high finding from all nine rounds is fixed, each with a test.
+- The last check was narrow and found nothing serious. Broad rounds went on finding a serious fault in
+  some corner until no untried path was left, so expect real use to find more.
+- Nothing here has met a real phone, a real vendor or a real member. Start with a small trial among people
+  you know, and open to the public after that.
+
 ## Still open
 
 - Legal text: company details are blank, and the terms, refund, privacy and consent wording needs a
@@ -176,3 +194,7 @@ fixed, except that earlier times still cannot be brought back.
 - The waiting list does not record where a sign-up came from. Named partner codes count their uses.
 - Other dating apps already use the name "Mila", from search results. Settle the name before publishing.
 - Once new times are asked for, the earlier ones cannot be brought back.
+- A banned member who is signed out gets no sign-in code and no text about the ban. They are answered by
+  the email they gave with an appeal.
+- The screen for an erasure staff ordered gives no reason or contact.
+- After one person deletes their account, the other's Updates can lose an entry that was held overnight.
