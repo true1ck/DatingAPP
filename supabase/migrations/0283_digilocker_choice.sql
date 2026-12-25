@@ -26,8 +26,10 @@ begin
   )
   select jsonb_agg(jsonb_build_object('verification_id', c.id, 'user_id', c.user_id,
            'ref', c.provider_ref, 'first_name', nullif(btrim(p.first_name), ''),
-           'link_id', c.provider_state ->> 'link_id',
-           'document', c.provider_state ->> 'document'))
+           'link_id', c.provider_state ->> 'link_id')
+           || case when c.provider_state ? 'document'
+                   then jsonb_build_object('document', c.provider_state ->> 'document')
+                   else '{}'::jsonb end)
   into v_claimed
   from claimed c join public.profiles p on p.id = c.user_id;
   return coalesce(v_claimed, '[]'::jsonb);
