@@ -1,8 +1,8 @@
 // Opens a check with whichever provider is switched on:
 //   manual    a selfie, then a staff member's video call
-//   cashfree  a selfie, then the Aadhaar record through DigiLocker
+//   cashfree  a selfie, then the Aadhaar or licence record through DigiLocker
 //   sandbox   outside production only
-import type { CashfreeClient } from "../_shared/cashfree.ts";
+import type { CashfreeClient, IdDocument } from "../_shared/cashfree.ts";
 import { AppError } from "../_shared/http.ts";
 import { type Env } from "../_shared/stage.ts";
 import {
@@ -15,11 +15,13 @@ import {
 export interface Started {
   ref: string;
   step: string;
-  provider_state: { digilocker_url?: string; linked_at?: string };
+  provider_state: { digilocker_url?: string; linked_at?: string; document?: IdDocument };
 }
 
 export interface StartDeps {
   env: Env;
+  /** What the member chose to share through DigiLocker. */
+  document?: IdDocument;
   /** app_config: verification_mode, verification_call_window, site_url. */
   config(): Promise<Record<string, unknown>>;
   /** start_verification, which checks who may start and how often. */
@@ -61,13 +63,15 @@ export async function startVerification(deps: StartDeps): Promise<Record<string,
     }
     const returnUrl = `${site}/verified`;
     const { ref, step, provider_state } = await deps.start(name, deps.newId());
+    const document = deps.document ?? "aadhaar";
     let url = provider_state.digilocker_url;
     const stale = !url || !provider_state.linked_at ||
+      (provider_state.document ?? "aadhaar") !== document ||
       deps.now() - Date.parse(provider_state.linked_at) > LINK_LIFE_MS;
     if (stale && (step === "selfie" || step === "digilocker")) {
       const linkId = deps.newId();
       try {
-        url = await client.createLink(linkId, returnUrl);
+        url = await client.createLink(linkId, returnUrl, document);
       } catch (error) {
         console.error("cashfree_link_failed", error instanceof Error ? error.message : "");
         throw unavailable();
@@ -76,6 +80,7 @@ export async function startVerification(deps: StartDeps): Promise<Record<string,
         digilocker_url: url,
         link_id: linkId,
         linked_at: new Date(deps.now()).toISOString(),
+        document,
       });
     }
     return answer({
@@ -83,6 +88,7 @@ export async function startVerification(deps: StartDeps): Promise<Record<string,
       steps: ["selfie", "digilocker"],
       digilocker_url: url ?? null,
       return_url: returnUrl,
+      document,
     });
   }
 

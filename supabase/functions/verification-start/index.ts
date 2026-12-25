@@ -1,7 +1,8 @@
-// POST /functions/v1/verification-start -> {provider, session_token, sdk_config}
-import { cashfreeFromEnv } from "../_shared/cashfree.ts";
+// POST /functions/v1/verification-start {document?: "aadhaar" | "driving_licence"}
+//   -> {provider, session_token, sdk_config}
+import { cashfreeFromEnv, type IdDocument } from "../_shared/cashfree.ts";
 import { fromPostgres, requireUser, serviceClient } from "../_shared/db.ts";
-import { endpoint, json } from "../_shared/http.ts";
+import { AppError, endpoint, json } from "../_shared/http.ts";
 import { withIdempotency } from "../_shared/idempotency.ts";
 import { processEnv } from "../_shared/stage.ts";
 import { type Started, startVerification } from "./handler.ts";
@@ -10,10 +11,15 @@ const db = serviceClient();
 
 Deno.serve(endpoint(async (req) => {
   const userId = await requireUser(req, db);
+  const document = (await req.json().catch(() => null))?.document;
+  if (document !== undefined && document !== "aadhaar" && document !== "driving_licence") {
+    throw new AppError("invalid_request", "Choose Aadhaar or driving licence.");
+  }
   return json(
     await withIdempotency(db, req, userId, "verification-start", () =>
       startVerification({
         env: processEnv,
+        document: document as IdDocument | undefined,
         async config() {
           const { data, error } = await db.from("app_config").select("key,value")
             .in("key", ["verification_mode", "verification_call_window", "site_url"]);

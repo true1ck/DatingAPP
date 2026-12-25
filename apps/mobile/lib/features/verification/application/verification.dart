@@ -29,16 +29,18 @@ class VerificationAttempt extends Notifier<VerificationSession?> {
   }
 
   /// The attempt in hand, or a new one. Throws `AppError`.
-  Future<VerificationSession> ensure() async {
+  Future<VerificationSession> ensure({IdDocument? document}) async {
     final current = state;
-    if (current != null) return current;
+    if (current != null && (document == null || current.document == document)) {
+      return current;
+    }
     // The same key until the server answers, so a lost reply doesn't cost a
     // second try.
     final key = _key ??= newId();
     try {
       final session = await ref
           .read(verificationRepositoryProvider)
-          .start(idempotencyKey: key);
+          .start(idempotencyKey: key, document: document);
       _key = null;
       return state = session;
     } on RuleError {

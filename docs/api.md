@@ -116,12 +116,14 @@ A deleted account inside its 30 days gets `next_route: "/restore"` and an extra 
 → `null` or `{"city_code","gender","position_band","joined_at": ts,"admitted": bool}`. Needed so `/join` can show the honest place after a restart.
 
 ### Verification
-**`verification-start`** Edge **Idem** [EXISTS], body `{}` → `{"provider": string, "session_token": string, "sdk_config": object}`. A manual or Cashfree check that is still pending is **returned again with the same `ref`** and uses no try; that is how the app gets the `ref` back after a restart, also when `attempts_left` is 0. (A check still waiting for its selfie or DigiLocker is given up after a day.) Errors `already_verified, too_many_attempts` (3 new checks in 24 h), `consent_required, not_admitted, account_closed, verification_unavailable` (503). `sdk_config`:
+**`verification-start`** Edge **Idem** [EXISTS], body `{"document"?: "aadhaar"|"driving_licence"}` (what a Cashfree check asks DigiLocker for; `aadhaar` when left out) → `{"provider": string, "session_token": string, "sdk_config": object}`. A manual or Cashfree check that is still pending is **returned again with the same `ref`** and uses no try; that is how the app gets the `ref` back after a restart, also when `attempts_left` is 0. (A check still waiting for its selfie or DigiLocker is given up after a day.) Errors `already_verified, too_many_attempts` (3 new checks in 24 h), `consent_required, not_admitted, account_closed, verification_unavailable` (503). `sdk_config`:
 - `provider: "manual"` → `{"ref": uuid, "steps": ["selfie", "call"], "call_window": "10:00-20:00"}`
-- `provider: "cashfree"` → `{"ref": uuid, "steps": ["selfie", "digilocker"], "digilocker_url": string, "return_url": "{site_url}/verified"}`. Open the URL in a custom tab / SFSafariViewController; no native vendor SDK. A link lives about ten minutes; call again for a fresh one. The return page is an app link; coming back proves nothing, always read `get_verification`.
+- `provider: "cashfree"` → `{"ref": uuid, "steps": ["selfie", "digilocker"], "digilocker_url": string, "return_url": "{site_url}/verified", "document": string}`. Asking for the other document gets a new link. Open the URL in a custom tab / SFSafariViewController; no native vendor SDK. A link lives about ten minutes; call again for a fresh one. The return page is an app link; coming back proves nothing, always read `get_verification`.
 - `provider: "sandbox"` → `{"sandbox": true, "ref": uuid}`. Exists only outside production; the app shows no control for it. Every call is a new check.
 
 **`verification-selfie`** Edge **Idem** [EXISTS], multipart: `ref` (uuid), `selfie` (JPEG ≤ 5 MB, taken now with the front camera; the app must not offer the gallery) → `{"step": VerificationStep}`: `call` (manual, or Cashfree couldn't decide), `digilocker` (Cashfree) or `done` (failed the liveness test). Metadata is stripped and the picture is kept 30 days. Errors `not_found, invalid_image, no_face, too_large, already_done`.
+
+**`verification_without_digilocker()`** → `{"step": "call"}`: the way out for someone who can't use DigiLocker, on the `digilocker` or `checking` step of a Cashfree check; staff then check the ID on the video call. Error `not_pending`.
 
 **`get_verification()`** RPC [EXISTS]
 ```json

@@ -9,6 +9,7 @@
 //                             Twilio, the other SMS vendor
 //   POST /cashfree/verification/face-liveness, /face-match, /digilocker
 //   GET  /cashfree/verification/digilocker, /digilocker/document/AADHAAR
+//        and /document/DRIVING_LICENSE
 //                             Cashfree identity checks. The shapes are our
 //                             reading of the vendor's pages, not yet tried
 //   POST /cashfree/settings   what the next checks answer:
@@ -161,7 +162,12 @@ const routes = {
     const body = await readJson(request);
     if (!body.verification_id || !body.redirect_url) return [400, { code: "invalid_request" }];
     links.set(body.verification_id, body.redirect_url);
-    record({ channel: "cashfree", call: "link", id: body.verification_id });
+    record({
+      channel: "cashfree",
+      call: "link",
+      id: body.verification_id,
+      documents: body.document_requested,
+    });
     return [200, {
       verification_id: body.verification_id,
       url: `https://digilocker.example.test/${body.verification_id}`,
@@ -184,6 +190,18 @@ const routes = {
       dob: cashfreeSays.dob,
       gender: "F",
       uid: "xxxxxxxx4321",
+      photo_link: Buffer.from("not a real photo").toString("base64"),
+    }];
+  }),
+  "GET /cashfree/verification/digilocker/document/DRIVING_LICENSE": cashfree((_request, url) => {
+    if (!links.has(url.searchParams.get("verification_id"))) {
+      return [404, { code: "verification_id_not_found" }];
+    }
+    return [200, {
+      status: "SUCCESS",
+      name: cashfreeSays.name,
+      dob: cashfreeSays.dob,
+      dl_number: "KA0120150007788",
       photo_link: Buffer.from("not a real photo").toString("base64"),
     }];
   }),

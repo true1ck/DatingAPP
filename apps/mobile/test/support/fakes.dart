@@ -148,9 +148,25 @@ final class FakeVerificationRepository extends Faked
   /// Thrown by the next selfie uploads, one each.
   final selfieErrors = <AppError>[];
 
+  /// What DigiLocker was last asked for.
+  IdDocument? document;
+
   @override
-  Future<VerificationSession> start({required String idempotencyKey}) =>
-      answer('start', () => need(session, 'session'));
+  Future<VerificationSession> start({
+    required String idempotencyKey,
+    IdDocument? document,
+  }) => answer('start', () {
+    this.document = document;
+    return need(session, 'session');
+  });
+
+  @override
+  Future<void> withoutDigilocker() => answer('withoutDigilocker', () {
+    state = VerificationState.fromJson(
+      verificationJson()
+        ..addAll({'status': 'pending', 'provider': 'cashfree', 'step': 'call'}),
+    );
+  });
 
   @override
   Future<VerificationStep> submitSelfie({

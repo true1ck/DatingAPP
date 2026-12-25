@@ -107,11 +107,13 @@ Deno.test("cashfree opens a DigiLocker link and renews a stale one", async () =>
     steps: ["selfie", "digilocker"],
     digilocker_url: "https://digilocker.example/id-2",
     return_url: "https://mila.example/verified",
+    document: "aadhaar",
   });
   assertEquals(fresh.calls[1], ["save", {
     digilocker_url: "https://digilocker.example/id-2",
     link_id: "id-2",
     linked_at: "2026-01-01T12:00:00.000Z",
+    document: "aadhaar",
   }]);
 
   const recent = fake({ VERIFICATION_PROVIDER: "cashfree" }, {}, {}, {
@@ -131,6 +133,33 @@ Deno.test("cashfree opens a DigiLocker link and renews a stale one", async () =>
   }, "digilocker");
   await startVerification(stale.deps);
   assertEquals(stale.calls.length, 2);
+});
+
+Deno.test("a driving licence asks for a link of its own", async () => {
+  const asked: string[] = [];
+  const t = fake(
+    { VERIFICATION_PROVIDER: "cashfree" },
+    {},
+    {
+      document: "driving_licence",
+      cashfree: () =>
+        cashfree({
+          createLink: (id: string, _return: string, document: string) => {
+            asked.push(document);
+            return Promise.resolve(`https://digilocker.example/${id}`);
+          },
+        }),
+    },
+    // A link still fresh, but for Aadhaar.
+    { digilocker_url: "https://digilocker.example/old", linked_at: "2026-01-01T11:59:00Z" },
+    "digilocker",
+  );
+  const started = await startVerification(t.deps);
+  assertEquals(asked, ["driving_licence"]);
+  assertEquals(
+    (started.sdk_config as Record<string, unknown>).document,
+    "driving_licence",
+  );
 });
 
 Deno.test("a check already waiting for a call gets no new link", async () => {
