@@ -10,6 +10,8 @@ export type PublicConfig = {
   min_join_age: number;
   consent_notice_version: string;
   notice_words_version: string;
+  /** `YYYY-MM-DD`, India time: when the notice's text last changed. */
+  notice_changed_on: string;
   data_handling: DataHandling;
   drop_weekday: number;
   drop_time: string;

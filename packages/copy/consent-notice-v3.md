@@ -17,9 +17,9 @@ agree again.
 - Your mobile number, to sign you in and contact you about your account.
 - Your first name, gender, date of birth, city and area.
 - A selfie and the result of an ID check, through DigiLocker or with one of our staff on a short
-  video call. We keep your date of birth, the kind of ID, its last four characters and, after a
-  video call, the gender it shows. We never keep your full Aadhaar, passport or licence number, or
-  a picture of the document.
+  video call. We keep the name on your ID, your date of birth, the kind of ID, its last four
+  characters and, after a video call, the gender it shows. We never keep your full Aadhaar,
+  passport or licence number, or a picture of the document.
 - Your photos, prompts, interview answers and preferences. Some can be sensitive, such as
   religion, diet, smoking or drinking.
 - Which introductions you accept, your dates, payments, messages, safety reports and feedback.
@@ -39,6 +39,8 @@ and **research** to improve matching. Saying no changes nothing about your intro
 - Photo checks: [photo check provider]
 {{who else}}
 
+The café you book is told both first names and the time, so that it can hold a table.
+
 ## How long
 
 If you delete your account it is hidden at once and erased after {{erased after}}. After
@@ -48,5 +50,6 @@ are kept as long as the law requires, without your profile.
 ## Your choices
 
 You can see and download your data, correct it, delete your account, and change your consent in
-You → Privacy. Withdrawing consent for the service deletes your account. If we don't resolve a
+You → Privacy. While you are being asked to agree again, downloading your data and deleting your
+account are on that screen. Withdrawing consent for the service deletes your account. If we don't resolve a
 complaint you can go to the Data Protection Board of India.

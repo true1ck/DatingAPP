@@ -75,6 +75,15 @@ void main() {
       expect(app.router.state.uri.path, '/account/delete');
     });
 
+    testWidgets('says the name on the ID is kept', (tester) async {
+      final app = _app(const {'status': 'pending', 'step': 'call'});
+      await app.pump(tester);
+      expect(
+        find.textContaining('we keep the name on it, your date of birth'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('a try is only used once there is a photo', (tester) async {
       final app = _app();
       await app.pump(tester);

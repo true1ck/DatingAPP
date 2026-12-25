@@ -6,10 +6,10 @@ that every practice described here is one the service really follows.
 
 # Privacy policy
 
-Version 2, draft of 25 December 2026.
+Notice version {{notice version}}, last changed {{notice date}}.
 
 Mila is run by [legal entity name], [registered address] ("we"). This policy says what we do with
-your personal data. It goes with the short notice you agree to when you join (version 2), which is
+your personal data. It goes with the short notice you agree to when you join (version {{notice version}}), which is
 [at the end of this page](#notice).
 
 ## Who can use Mila
@@ -23,9 +23,9 @@ Only people aged 21 or over. We check this with your ID and remove accounts that
   choose to add, such as work, education, height, languages, religion, diet, smoking, drinking and
   whether you have or want children.
 - **Photos and answers:** your photos, prompts, interview answers and preferences.
-- **Identity check:** a live selfie, the result of the check, your date of birth, the kind of ID and
-  its last four characters, and, when our staff check you on a video call, the gender shown on the
-  ID. We never keep your full Aadhaar, licence or passport number, or a picture of the document.
+- **Identity check:** a live selfie, the result of the check, the name on the ID, your date of birth,
+  the kind of ID and its last four characters, and, when our staff check you on a video call, the
+  gender shown on the ID. We never keep your full Aadhaar, licence or passport number, or a picture of the document.
 - **Using the service:** introductions and your answers, dates, messages, events, payments (amount
   and status, never your card or UPI details), check-ins, feedback and reports.
 - **Technical:** the app version, a token to send you notifications, your internet address and

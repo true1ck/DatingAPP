@@ -40,6 +40,20 @@ export const unusedFor = (data: DataHandling | null): string =>
 const OTHERS_UNREAD =
   "- Others: companies that send our messages and handle payments. Reload this page in a few minutes to see their names.";
 
+/** Which notice is in force and since when, from `get_public_config`. */
+export type NoticeDate = { version: string; changedOn: string } | null;
+
+/** Fills `{{notice version}}` and `{{notice date}}`; neither is guessed. */
+export function withNoticeDate(markdown: string, notice: NoticeDate): string {
+  // Noon keeps the plain date on its own day in any zone.
+  const on = notice
+    ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })
+        .format(new Date(`${notice.changedOn}T12:00:00+05:30`))
+    : "recently";
+  const version = notice ? notice.version.replace(/^v/, "") : "in force";
+  return markdown.replaceAll("{{notice version}}", () => version).replaceAll("{{notice date}}", () => on);
+}
+
 /** Fills `{{who else}}`, `{{erased after}}` and `{{unused for}}` in a legal text. */
 export function withDataHandling(markdown: string, data: DataHandling | null): string {
   const others = data ? data.others.map((line) => `- ${line}`).join("\n") : OTHERS_UNREAD;

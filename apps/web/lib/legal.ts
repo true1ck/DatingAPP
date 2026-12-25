@@ -18,7 +18,7 @@ export const LEGAL_BLANKS = {
 
 /** The files in packages/copy that pages publish. */
 export const PUBLISHED_DOCUMENTS = [
-  "consent-notice-v2.md",
+  "consent-notice-v3.md",
   "privacy-policy.md",
   "terms.md",
   "safety.md",

@@ -4,6 +4,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila/domain/config.dart';
 import 'package:mila/domain/onboarding.dart';
+import 'package:mila/features/consent/application/notice.dart';
 
 import '../support/app.dart';
 import '../support/devices.dart';
@@ -16,9 +17,12 @@ Onboarding onboardingAt(String state, String next) =>
 TestApp appAt(String state, String next) =>
     TestApp.member()..onboarding.current = onboardingAt(state, next);
 
+/// A notice with later words than this build has.
+final newerNotice = 'v${int.parse(shownNoticeVersion.substring(1)) + 1}';
+
 /// The settings with the notice version this build has the words for.
 PublicConfig configWith({
-  String notice = 'v2',
+  String notice = shownNoticeVersion,
   String verification = 'manual',
   Map<String, Object?> handling = const {},
 }) => PublicConfig.fromJson({

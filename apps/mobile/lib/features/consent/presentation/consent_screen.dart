@@ -301,6 +301,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
         body(l10n.consentWhoUnknown)
       else
         ..._who(l10n, data, ref.watch(envProvider)).map(body),
+      body(l10n.consentCafe),
       title(l10n.consentKeepTitle),
       body(
         data == null

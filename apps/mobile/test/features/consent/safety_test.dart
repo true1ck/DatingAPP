@@ -7,6 +7,7 @@ import 'package:mila/app/app.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/rpc.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/features/consent/application/notice.dart';
 
 import '../../support/app.dart';
 import '../../support/json.dart';
@@ -19,7 +20,7 @@ const _open = 'Your dates, report or block';
 const _next = 'Your date: check in, share or get help';
 
 /// A member with a date today who has a new notice to answer.
-TestApp _asked({String notice = 'v2'}) {
+TestApp _asked({String notice = shownNoticeVersion}) {
   final app = appAt('active', '/consent')
     ..now = _duringDate
     ..config.config = configWith(notice: notice);
@@ -195,7 +196,7 @@ void main() {
   testWidgets('an app too old for the notice leaves it all open too', (
     tester,
   ) async {
-    final app = _asked(notice: 'v3');
+    final app = _asked(notice: newerNotice);
     await app.pump(tester);
     expect(find.text('Update Mila to continue'), findsOneWidget);
     await tapOn(tester, find.text('Call 112'));

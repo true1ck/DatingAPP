@@ -27,19 +27,19 @@ bool _canAgree(WidgetTester tester) =>
         .onPressed !=
     null;
 
-TestApp _newcomer({String notice = 'v2'}) =>
+TestApp _newcomer({String notice = shownNoticeVersion}) =>
     TestApp()..config.config = configWith(notice: notice);
 
-TestApp _signedIn({String notice = 'v2'}) =>
+TestApp _signedIn({String notice = shownNoticeVersion}) =>
     appAt('phone_verified', '/consent')
       ..config.config = configWith(notice: notice);
 
 void main() {
   test('only later words need a newer app', () {
-    expect(noticeIsNewer('v2'), isFalse);
+    expect(noticeIsNewer(shownNoticeVersion), isFalse);
     expect(noticeIsNewer('v1'), isFalse);
     expect(noticeIsNewer(''), isFalse);
-    expect(noticeIsNewer('v3'), isTrue);
+    expect(noticeIsNewer(newerNotice), isTrue);
   });
 
   group('who helps, and where the data is', () {
@@ -68,6 +68,20 @@ void main() {
       for (final word in ['Mumbai', 'Supabase', 'OpenAI', 'Sentry']) {
         expect(find.textContaining(word), findsNothing, reason: word);
       }
+    });
+
+    testWidgets('says what is kept from the ID, and what the café is told', (
+      tester,
+    ) async {
+      await notice(tester);
+      expect(
+        find.textContaining('We keep the name on your ID, your date of birth'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('café you book is told both first names'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('says so where nothing has been named', (tester) async {
@@ -163,7 +177,7 @@ void main() {
       expect(app.location, '/auth/phone');
       expect(app.consent.calls, isEmpty);
       final pending = _providers(tester).read(pendingSignupProvider);
-      expect(pending.noticeVersion, 'v2');
+      expect(pending.noticeVersion, shownNoticeVersion);
       expect(pending.purposes, {
         ConsentPurpose.coreService,
         ConsentPurpose.research,
@@ -173,7 +187,7 @@ void main() {
     testWidgets('a notice this build does not have asks for an update', (
       tester,
     ) async {
-      final app = _newcomer(notice: 'v3');
+      final app = _newcomer(notice: newerNotice);
       await app.pump(tester);
       await goTo(tester, app, '/consent');
       expect(find.text('Update Mila to continue'), findsOneWidget);
@@ -252,7 +266,10 @@ void main() {
       await tapOn(tester, find.text('Run my account'));
       app.onboarding.current = onboardingAt('phone_verified', '/join');
       await tapOn(tester, find.text('Agree and continue'));
-      expect(app.consent.calls, contains('accept v2 core_service'));
+      expect(
+        app.consent.calls,
+        contains('accept $shownNoticeVersion core_service'),
+      );
       expect(app.location, '/join');
     });
 
@@ -269,7 +286,10 @@ void main() {
       await app.pump(tester);
       await tapOn(tester, find.text('Run my account'));
       await tapOn(tester, find.text('Agree and continue'));
-      expect(app.consent.calls, contains('accept v2 marketing,core_service'));
+      expect(
+        app.consent.calls,
+        contains('accept $shownNoticeVersion marketing,core_service'),
+      );
     });
 
     testWidgets('a failure stays on the screen', (tester) async {
@@ -298,5 +318,5 @@ void main() {
   });
 
   fitsEverywhere('the notice', _signedIn);
-  fitsEverywhere('the update notice', () => _signedIn(notice: 'v3'));
+  fitsEverywhere('the update notice', () => _signedIn(notice: newerNotice));
 }

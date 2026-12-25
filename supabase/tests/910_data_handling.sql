@@ -24,8 +24,14 @@ create function pg_temp.host(p_extra jsonb default '{}') returns void language s
     'photo_rekognition', false) || p_extra);
 $$;
 
-select is(pg_temp.version(), 'v2', 'the new words are a new version');
-select is(public.get_public_config() ->> 'notice_words_version', 'v2',
+-- Versions are counted from the one the migrations leave: each change of words
+-- there moves it on.
+select set_config('t.base', ltrim(pg_temp.version(), 'v'), true);
+create function pg_temp.after(p_rounds int) returns text language sql as $$
+  select 'v' || (current_setting('t.base')::int + p_rounds);
+$$;
+select ok(current_setting('t.base')::int >= 3, 'new words are a new version');
+select is(public.get_public_config() ->> 'notice_words_version', public.notice_words_version(),
   'and apps are told which words to have');
 select is(pg_temp.facts() ->> 'hosting', '', 'no host is claimed before one is set');
 select doesnt_match(pg_temp.facts()::text, 'Mumbai|Supabase', 'none is built in');
@@ -37,7 +43,7 @@ select pg_temp.save('legal_hosting', '"our own server in Bengaluru, India"');
 select pg_temp.save('legal_identity_provider', '"our own staff"');
 select pg_temp.save('legal_photo_provider', '"our own staff"');
 select pg_temp.host();
-select is(pg_temp.version(), 'v2', 'set up before the first member: no new version');
+select is(pg_temp.version(), pg_temp.after(0), 'set up before the first member: no new version');
 select is(pg_temp.facts() ->> 'hosting', 'our own server in Bengaluru, India', 'the host named');
 select is(pg_temp.facts() ->> 'identity', 'our own staff', 'who checks identities');
 select matches(pg_temp.lines(), 'MSG91', 'the text message service in use');
@@ -49,7 +55,7 @@ select ok(public.has_core_consent(current_setting('t.m')::uuid), 'she has agreed
 
 -- A processor that starts to be used.
 select pg_temp.host('{"tunnel": true}');
-select is(pg_temp.version(), 'v3', 'a tunnel is added: everyone is asked again');
+select is(pg_temp.version(), pg_temp.after(1), 'a tunnel is added: everyone is asked again');
 select matches(pg_temp.lines(), 'Cloudflare', 'and it is named');
 select ok(not public.has_core_consent(current_setting('t.m')::uuid),
   'what she agreed to did not say it');
@@ -57,7 +63,7 @@ select is((select count(*)::int from public.audit_log
     where action = 'config_set' and target_id = 'consent_notice_version'), 1,
   'the change is in the settings history');
 select pg_temp.host('{"tunnel": true, "push": true}');
-select is(pg_temp.version(), 'v3', 'more before anyone agrees to it is the same version');
+select is(pg_temp.version(), pg_temp.after(1), 'more before anyone agrees to it is the same version');
 
 create function pg_temp.agree() returns void language sql as $$
   insert into public.consents (user_id, purpose, notice_version, granted, created_at)
@@ -68,33 +74,33 @@ select pg_temp.agree();
 
 -- What goes away asks nothing; coming back is asked for again.
 select pg_temp.host('{"push": true}');
-select is(pg_temp.version(), 'v3', 'a processor dropped: nobody is bothered');
+select is(pg_temp.version(), pg_temp.after(1), 'a processor dropped: nobody is bothered');
 select pg_temp.host('{"tunnel": true, "push": true}');
-select is(pg_temp.version(), 'v4', 'taken up again, it is asked about again');
+select is(pg_temp.version(), pg_temp.after(2), 'taken up again, it is asked about again');
 select pg_temp.agree();
 
 -- The chat check is named only when a model is set up and it is switched on.
 select pg_temp.host('{"tunnel": true, "push": true, "chat_model": true}');
 select doesnt_match(pg_temp.lines(), 'Anthropic', 'a key alone sends nothing');
-select is(pg_temp.version(), 'v4', 'so nothing changes');
+select is(pg_temp.version(), pg_temp.after(2), 'so nothing changes');
 select pg_temp.save('chat_ai_screening', 'true');
 select matches(pg_temp.lines(), 'chat messages.*Anthropic', 'switched on, it is named');
-select is(pg_temp.version(), 'v5', 'and asked about');
+select is(pg_temp.version(), pg_temp.after(3), 'and asked about');
 select pg_temp.agree();
 
 -- Kept for longer is news; for less, not.
 select pg_temp.save('hard_delete_after_days', '14');
 select pg_temp.save('inactivity_erase_months', '6');
-select is(pg_temp.version(), 'v5', 'erased sooner: nobody is asked');
+select is(pg_temp.version(), pg_temp.after(3), 'erased sooner: nobody is asked');
 select is((pg_temp.facts() ->> 'delete_days')::int, 14, 'the notice says the new time');
 select pg_temp.save('hard_delete_after_days', '60');
-select is(pg_temp.version(), 'v6', 'kept longer: asked again');
+select is(pg_temp.version(), pg_temp.after(4), 'kept longer: asked again');
 select pg_temp.agree();
 select pg_temp.save('legal_hosting', '"a rented server in Singapore"');
-select is(pg_temp.version(), 'v7', 'the data moves: asked again');
+select is(pg_temp.version(), pg_temp.after(5), 'the data moves: asked again');
 select pg_temp.save('support_email', '"help@example.test"');
 select pg_temp.save('payments_enabled', 'true');
-select is(pg_temp.version(), 'v7', 'settings the notice does not speak of change nothing');
+select is(pg_temp.version(), pg_temp.after(5), 'settings the notice does not speak of change nothing');
 
 select is(public.next_notice_version('v1.4'), 'v2', 'a hand-written version still moves on');
 select is(public.next_notice_version('draft'), 'v2', 'as does one with no number');
