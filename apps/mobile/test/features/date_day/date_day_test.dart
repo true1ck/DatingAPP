@@ -53,7 +53,7 @@ void main() {
     expect(find.text('5:00 PM at Corner Cafe.'), findsOneWidget);
     expect(find.textContaining('With Ravi'), findsOneWidget);
     expect(find.text('Check-in at 5:45 PM'), findsOneWidget);
-    expect(find.textContaining('Opens at 4:00 PM.'), findsOneWidget);
+    expect(find.textContaining('Opens at 5:00 PM.'), findsOneWidget);
     expect(
       find.textContaining('This phone reminds you around 5:45 PM.'),
       findsOneWidget,
@@ -82,6 +82,16 @@ void main() {
       app.reminders.scheduled.map((r) => r.key),
       contains('checkin:$dateId'),
     );
+  });
+
+  testWidgets('an all good before the date starts is not yet taken', (
+    tester,
+  ) async {
+    // 4:50 PM, ten minutes early.
+    final app = _app(now: DateTime.utc(2026, 12, 27, 11, 20));
+    await _open(tester, app);
+    expect(_enabled(tester, "I'm okay"), isFalse);
+    expect(_enabled(tester, "I've left"), isFalse);
   });
 
   testWidgets('help asked for by mistake can be taken back at any time', (

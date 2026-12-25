@@ -76,35 +76,79 @@ critical or high, 5 medium and 2 low.
 | Setup never asked for mail settings, so the owner could not sign in | Fixed |
 | A mistyped setting could stop sign-in for everyone | Fixed |
 | A support-role account could copy any member's data | Fixed: owner only |
-| A failed identity check showed "You're verified" with no way to retake it | In progress |
-| Members without the app missed texts after an earlier one | In progress |
-| Someone accused of not turning up was penalised without being told | In progress |
-| Two yeses to "meet again": only the second person heard | In progress |
-| A declined date time could go untexted | In progress |
+| A failed identity check showed "You're verified" with no way to retake it | Fixed |
+| Members without the app missed texts after an earlier one | Fixed |
+| Someone accused of not turning up was penalised without being told | Fixed |
+| Two yeses to "meet again": only the second person heard | Fixed |
+| A declined date time could go untexted | Fixed |
 
-Staff, café and installing findings are fixed. The two member testers' findings are being fixed.
+All were fixed.
 
 Security: the sign-in code screens could reveal whether a number had an account or was blocked, one side
 of a match could cause repeated texts to the other, and text changed while a reviewer was reading it could
 be approved unread. All fixed. One change in behaviour: `sms_daily_cap` now bounds texts to new numbers;
 existing members' codes can take the day's total to twice the limit.
 
-## Where this stands (24 December)
+## Round 4
 
-- Rounds 1 and 2 are done. Round 3 is tested; its member-app fixes are still to be merged.
-- Next: round 4 with fresh testers and the live scan (ZAP, Schemathesis) against a local copy, then
-  further rounds until one finds nothing serious. The app is not called production ready before that.
+56 findings from four testers: no blocker, 1 high, 17 medium, 38 low. Security review: 2 high, 3 medium,
+2 low. A live scan of a local copy found nothing new that could be exploited. All were fixed.
+
+| What a person saw | Now |
+|---|---|
+| The no-show form promised the other person would not hear the answer, and then they did | Fixed |
+| The sign-in code screen could still tell whether a number had an account | Fixed |
+| Free requests could stop everyone getting a sign-in code for the day | Fixed |
+
+## Round 5
+
+20 findings from three testers: no blocker, 1 high, 2 medium, 17 low. Security review: no high, 1 medium,
+4 low. All were fixed, apart from the accepted limits in the runbook.
+
+| What a person saw | Now |
+|---|---|
+| The consent screen said data was hosted in Mumbai, which is false on your own server | It states what the settings say |
+| A no-show claim made near the 14-day limit left the other person no time to answer | Fixed |
+
+The consent notice then became version 2, built from the owner's settings, and was checked twice more:
+first 2 high, 3 medium and 4 low findings, then 1 medium and 4 low. All were fixed but one, kept on
+purpose: someone who comes back through the waiting list while signed out sees the optional switches off,
+and what they then agree to is what is recorded. Members are asked to agree again when what the notice
+says about their data grows, and help, check-in, sharing and reporting stay open meanwhile. An Android
+build made before this cannot offer those while it asks for an update, so do not hand out older builds.
+
+## Round 6
+
+Two fresh testers, one as a new member from the website to a date and one running the business: no
+blocker, 1 high, 2 medium, 12 low.
+
+| What a person saw | Now |
+|---|---|
+| A pair approved after "Send approved now" was never sent, and nobody was told | It goes with the drop |
+| "I'm okay" tapped before the date switched off the date's own check-in and alarm | Check-in opens when the date starts |
+| "You both want to meet again" stayed after the other person deleted their account | Says they are no longer available |
+
+Eight of the low findings were fixed too. The other four are under "Still open".
 
 ## Still open
 
-- Legal text: company details are blank, and the terms, refund and privacy wording needs a lawyer. The
-  payment sentences on the terms and refund pages change when the payment settings change.
+- Legal text: company details are blank, and the terms, refund, privacy and consent wording needs a
+  lawyer. Parts of it change when settings change.
 - There is no staff screen for changing a member's phone number, on purpose; the runbook has the steps.
 - Staff cannot move a booked date. Cancelling the time makes both members pick again.
 - A staff review decision has no undo; a refused profile can be reopened.
-- A meeting that only happened at an event cannot be reported after the other person blocks you.
+- An event guest can be reported in the app only while the event still shows them; later, through the
+  safety team.
 - After a block that follows a date, the feedback form calls the other person "A member".
 - Text messages carry no link.
 - A café is told about another partner's event at its place, not asked.
 - A lost staff authenticator needs another owner, or the runbook step.
 - The web app fetches fallback fonts for other scripts from Google; the privacy notice says so.
+- The maintenance and forced-update screens block everything, the safety screens included.
+- Accepted limits on sign-in codes are listed in the runbook.
+- A held pair still counts toward both members' limit for the week, and there is no "drop this pair".
+- Comparing two profiles on the matching desk shows less than the profile review does.
+- No screen shows the audit log of setting and staff changes.
+- A café cannot mark whether a pair came.
+- The waiting list does not record where a sign-up came from. Named partner codes count their uses.
+- Other dating apps already use the name "Mila", from search results. Settle the name before publishing.

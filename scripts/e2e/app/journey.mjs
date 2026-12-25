@@ -306,7 +306,7 @@ try {
   await app.shot("24-chat");
 
   // ---- The day --------------------------------------------------------------
-  psql(`update public.venue_slots set starts_at = date_trunc('minute', now()) + interval '20 minutes'
+  psql(`update public.venue_slots set starts_at = date_trunc('minute', now()) - interval '5 minutes'
         where id = '${slot}'`);
   await app.restart();
   await app.arrive("/intros");

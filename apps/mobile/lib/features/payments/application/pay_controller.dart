@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:mila/core/analytics.dart';
+import 'package:mila/core/config.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/ids.dart';
 import 'package:mila/core/notifications.dart';
@@ -54,7 +55,10 @@ final FutureProviderFamily<DateCard, String> payDateProvider = FutureProvider
     .autoDispose
     .family<DateCard, String>((ref, dateId) {
       ref.watch(datesRevisionProvider);
-      return ref.watch(datesRepositoryProvider).date(dateId);
+      return ref
+          .watch(datesRepositoryProvider)
+          .date(dateId)
+          .then((card) => catchUpOnPayments(ref, card));
     });
 
 final NotifierProviderFamily<PayController, PayState, String> payProvider =

@@ -480,6 +480,7 @@
   },
   "datesRowAsked": "Tell us your side",
   "datesRowMeetAgain": "You both want to meet again",
+  "datesOtherGone": "This person is no longer available on Mila.",
   "datesMeetAgain": "You both want to meet again. Your chat stays open longer.",
   "datesContest": "Tell us what happened",
   "datesContestHint": "If you were there, say so.",

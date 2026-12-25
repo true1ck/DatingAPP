@@ -138,6 +138,7 @@
     }
   },
   "feedbackOffline": "You're offline. Send this when you're back online.",
+  "feedbackAnswerAll": "Answer each question above to send.",
   "feedbackSend": "Send",
   "feedbackThanks": "Thank you.",
   "feedbackThanksMessage": "Your answers help us choose better next time.",

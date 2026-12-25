@@ -153,3 +153,13 @@ bool isOlder(String version, String? minimum) {
   }
   return false;
 }
+
+/// Payments switched on since the settings were last read would leave a date
+/// waiting to be paid for with no way to pay.
+DateCard catchUpOnPayments(Ref ref, DateCard card) {
+  final enabled = ref.read(configProvider).value?.datePassEnabled;
+  if (card.step == DateStep.pay && !(enabled ?? true)) {
+    unawaited(ref.read(configProvider.notifier).refresh());
+  }
+  return card;
+}

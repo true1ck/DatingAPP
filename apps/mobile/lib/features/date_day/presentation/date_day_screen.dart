@@ -27,8 +27,7 @@ import 'package:mila/features/date_day/presentation/help_panel.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
 
-/// Check-in is open from an hour before the start to twelve hours after it.
-const _opensBefore = Duration(hours: 1);
+/// Check-in is open from the start of the date to twelve hours after it.
 const _closesAfter = Duration(hours: 12);
 const _dueAfter = Duration(minutes: 45);
 
@@ -514,7 +513,7 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
   ) {
     final starts = date.slot!.startsAt;
     final due = date.checkin?.dueAt ?? starts.add(_dueAfter);
-    final opens = starts.subtract(_opensBefore);
+    final opens = starts;
     final answer = checkin.sent?.checkin.answer ?? date.checkin?.answer;
     final at = checkin.sent?.checkin.answeredAt ?? date.checkin?.answeredAt;
 
@@ -582,7 +581,7 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
         date != null &&
         starts != null &&
         date.status != DateStatus.cancelled &&
-        !now.isBefore(starts.subtract(_opensBefore)) &&
+        !now.isBefore(starts) &&
         !now.isAfter(starts.add(_closesAfter));
     final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
 

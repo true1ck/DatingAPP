@@ -386,6 +386,14 @@ class _FeedbackScreenState extends ConsumerState<FeedbackScreen> {
                 l10n.feedbackOffline,
                 style: type.body.copyWith(color: colors.ink2),
               ),
+            )
+          else if (_showedUp == true && !_complete)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                l10n.feedbackAnswerAll,
+                style: type.small.copyWith(color: colors.ink2),
+              ),
             ),
           MilaButton(
             label: l10n.feedbackSend,

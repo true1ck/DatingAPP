@@ -89,6 +89,12 @@ try {
   await see(page, "Share my date");
   check("sharing can be stopped", true);
 
+  // Check-in opens when the date does: let it begin.
+  psql(`update public.venue_slots set starts_at = date_trunc('minute', now()) - interval '1 minute'
+        where id = '${slot}'`);
+  await page.close();
+  page = await openApp(browser, app, asha, `/dates/${date}/today`);
+  await see(page, "Get help now");
   await press(page, "I'm okay");
   await see(page, /You checked in at/);
   check("checking in reaches the server",

@@ -59,7 +59,7 @@ function Missed({ id, missed }: { id: string; missed: number }) {
       <input type="hidden" name="verification_id" value={id} />
       <p className="text-sm">
         The call is noted with the time, so whoever tries next can see it. It isn&apos;t one of their
-        tries and they aren&apos;t told.
+        tries. They get a message that we tried to ring them.
       </p>
       <div>
         <label htmlFor="missed-note" className={labelText}>

@@ -50,6 +50,7 @@ class DateView extends ConsumerWidget {
       ),
       DateStep.feedbackDue ||
       DateStep.completed when card.meetAgain => l10n.datesMeetAgain,
+      DateStep.completed when other.isBlank => l10n.datesOtherGone,
       DateStep.completed => l10n.datesStatusCompleted,
       DateStep.noShow => missedStatus(card, now, l10n),
       DateStep.cancelled => switch (card.cancelledBy) {

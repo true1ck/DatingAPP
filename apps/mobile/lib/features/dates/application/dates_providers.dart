@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
+import 'package:mila/core/config.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/notifications.dart';
 import 'package:mila/data/dates_revision.dart';
@@ -37,8 +38,12 @@ final FutureProviderFamily<DateCard, String> dateProvider = FutureProvider
       ref
         ..watch(_liveProvider)
         ..watch(datesRevisionProvider);
-      return ref.watch(datesRepositoryProvider).date(dateId);
+      return ref
+          .watch(datesRepositoryProvider)
+          .date(dateId)
+          .then((card) => catchUpOnPayments(ref, card));
     });
+
 
 /// The times on offer. Read only while a date is choosing one.
 final FutureProviderFamily<DateOptions, String> dateOptionsProvider =
