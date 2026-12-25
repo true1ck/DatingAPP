@@ -30,7 +30,9 @@ export default async function DeleteAccountPage() {
     <div className="max-w-2xl space-y-6">
       <h1 className="font-serif text-[40px] leading-none wide:text-[52px]">Delete your account</h1>
       <p>
-        In the Mila app, go to You, then Privacy. If you don&apos;t have the app any more, do it here.
+        In the Mila app, go to You, then Privacy. While the app is asking you to agree to a changed
+        privacy notice, Delete my account and Download my data are on that screen. If you don&apos;t
+        have the app any more, do it here.
       </p>
 
       <noscript>

@@ -85,6 +85,9 @@ abstract final class Paths {
   /// Deleting the account, for the same person.
   static const earlyDelete = '/account/delete';
 
+  /// Taking a copy of one's data, for the same person.
+  static const earlyData = '/account/data';
+
   /// Writing to Mila and reading the answers, for the same person.
   static const earlyContact = '/account/contact';
   static const earlyMessages = '/account/messages';

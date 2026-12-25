@@ -117,6 +117,12 @@ final class FakeJoinRepository extends Faked implements JoinRepository {
 }
 
 final class FakeConsentRepository extends Faked implements ConsentRepository {
+  List<String> changes = [];
+
+  @override
+  Future<List<String>> noticeChanges() =>
+      answer('noticeChanges', () => changes);
+
   List<ConsentRecord> records = [];
 
   @override

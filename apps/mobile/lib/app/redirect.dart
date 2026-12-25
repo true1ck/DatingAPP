@@ -42,17 +42,22 @@ Redirect redirect({
     return (to: path == Paths.loading ? null : Paths.loading, remember: wanted);
   }
 
-  // Someone asked to agree again reaches their safety at addresses of its own;
-  // a tapped reminder or an old link is taken to them.
-  final askedAgain = session is SignedIn && session.onboarding.mustAgreeAgain;
-  final moved = askedAgain ? _whileAskedAgain(uri) : _afterAgreeing(uri);
-  if (moved != null && (askedAgain || _isMember(session))) {
-    return (to: moved, remember: remembered);
-  }
-
   // An event's link is for members; anyone else gets its code, to join with.
   // The list of updates is under You for a member and on its own before that.
   final member = _isMember(session);
+
+  // Someone asked to agree again reaches their safety and their data at
+  // addresses of their own, and a member at theirs: a tapped reminder, an old
+  // link or a reloaded page is taken to the one that opens.
+  final askedAgain = session is SignedIn && session.onboarding.mustAgreeAgain;
+  String? moved(Uri at) => askedAgain
+      ? _whileAskedAgain(at)
+      : member
+      ? _onceAgreed(at)
+      : null;
+  if (moved(uri) case final to?) {
+    return (to: to, remember: member ? null : remembered);
+  }
   final joining = _isJoining(session);
   if (!member) {
     if (_codeOfEventLink(uri) case final code?) {
@@ -65,22 +70,8 @@ Redirect redirect({
       remember: remembered == Paths.updates ? null : remembered,
     );
   }
-  if (member && path == Paths.earlyUpdates) {
-    return (to: Paths.updates, remember: null);
-  }
-  if (member && path == Paths.earlyDelete) {
-    return (to: Paths.deleteAccount, remember: null);
-  }
-  if (member && _isEarlySupport(path)) {
-    return (
-      to: path.replaceFirst('/account/', '${Paths.help}/'),
-      remember: null,
-    );
-  }
   var kept = remembered;
-  if (kept != null && askedAgain) {
-    kept = _whileAskedAgain(Uri.parse(kept)) ?? kept;
-  }
+  if (kept != null) kept = moved(Uri.parse(kept)) ?? kept;
   if (kept != null && !member) {
     if (_codeOfEventLink(Uri.parse(kept)) case final code?) {
       kept = Paths.joinWith(code);
@@ -119,11 +110,14 @@ bool _isContent(String path) =>
       Paths.events,
       Paths.you,
       Paths.safety,
+      '/account',
     ].any((root) => path == root || path.startsWith('$root/'));
 
 /// Where a safety screen lives for someone asked to agree again, or null.
 String? _whileAskedAgain(Uri uri) => switch (uri.pathSegments) {
   ['dates', final id, 'today'] => Paths.safetyDate(id),
+  ['you', 'privacy'] => Paths.earlyData,
+  ['you', 'privacy', 'delete'] => Paths.earlyDelete,
   ['you', 'help'] => Paths.safety,
   // Writing to Mila and reading the answers, as before joining.
   ['you', 'help', ...final rest] => Uri(
@@ -133,10 +127,18 @@ String? _whileAskedAgain(Uri uri) => switch (uri.pathSegments) {
   _ => null,
 };
 
-/// The way back to a member's own screens once they have agreed.
-String? _afterAgreeing(Uri uri) => switch (uri.pathSegments) {
+/// A member's own screen for an address from before they were one, or from
+/// while they were asked to agree again.
+String? _onceAgreed(Uri uri) => switch (uri.pathSegments) {
   ['safety'] => Paths.help,
   ['safety', 'date', final id] => Paths.today(id),
+  ['account', 'data'] => Paths.privacy,
+  ['account', 'delete'] => Paths.deleteAccount,
+  ['updates'] => Paths.updates,
+  ['account', 'contact' || 'messages', ...] => Uri(
+    path: [Paths.help, ...uri.pathSegments.skip(1)].join('/'),
+    query: uri.hasQuery ? uri.query : null,
+  ).toString(),
   _ => null,
 };
 
@@ -251,6 +253,7 @@ bool _allowed(Session session, Uri uri) {
       if (path == target) return true;
       if (path == Paths.earlyUpdates ||
           path == Paths.earlyDelete ||
+          path == Paths.earlyData ||
           _isEarlySupport(path)) {
         return _isJoining(session);
       }

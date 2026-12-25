@@ -8,14 +8,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/analytics.dart';
-import 'package:mila/core/clock.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/errors.dart';
-import 'package:mila/core/formats.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/features/you/application/you.dart';
+import 'package:mila/features/you/presentation/export_section.dart';
 import 'package:mila/features/you/presentation/you_page.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
@@ -40,36 +39,6 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
   bool _saving = false;
   AppError? _photoError;
   AppError? _consentError;
-  bool _exportBusy = false;
-  AppError? _exportError;
-
-  /// Reads the copy's state again while it is being made, so that "It will
-  /// appear here" comes true.
-  Timer? _poll;
-
-  @override
-  void initState() {
-    super.initState();
-    ref.listenManual(exportProvider, fireImmediately: true, (_, next) {
-      final state = next.value?.status;
-      if (state == ExportState.pending || state == ExportState.processing) {
-        _poll ??= Timer.periodic(
-          const Duration(seconds: 10),
-          (_) => ref.invalidate(exportProvider),
-        );
-      } else if (!next.isLoading) {
-        _poll?.cancel();
-        _poll = null;
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _poll?.cancel();
-    super.dispose();
-  }
-
   Future<void> _setPrivate({required bool on, required bool before}) async {
     setState(() {
       _privatePhotos = on;
@@ -119,43 +88,6 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
         _consents[purpose] = before;
         _consentError = error;
       }
-    });
-  }
-
-  Future<void> _requestExport() async {
-    setState(() {
-      _exportBusy = true;
-      _exportError = null;
-    });
-    final repository = ref.read(accountRepositoryProvider);
-    final result = await Result.guard(repository.requestExport);
-    if (!mounted) return;
-    ref.invalidate(exportProvider);
-    setState(() {
-      _exportBusy = false;
-      // One already on its way shows as such once read again.
-      if (result case Failed(:final error)
-          when !(error is RuleError && error.code == 'request_pending')) {
-        _exportError = error;
-      }
-    });
-  }
-
-  Future<void> _download(String requestId) async {
-    setState(() {
-      _exportBusy = true;
-      _exportError = null;
-    });
-    final repository = ref.read(accountRepositoryProvider);
-    final page = ref.read(hostedPageProvider);
-    final result = await Result.guard(
-      () => repository.exportDownloadUrl(requestId),
-    );
-    if (result case Ok(:final value)) await page.open(Uri.parse(value));
-    if (!mounted) return;
-    setState(() {
-      _exportBusy = false;
-      if (result case Failed(:final error)) _exportError = error;
     });
   }
 
@@ -227,13 +159,7 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
         ),
 
         Section(l10n.youData),
-        Loaded<ExportStatus?>(
-          value: ref.watch(exportProvider),
-          onRetry: () => ref.invalidate(exportProvider),
-          rows: 2,
-          builder: (export) => _export(l10n, export),
-        ),
-        if (_exportError case final error?) Problem(error),
+        const ExportSection(),
 
         if ((config?.grievanceOfficer.email ?? '').isNotEmpty)
           _contact(l10n.youGrievance, config!.grievanceOfficer),
@@ -275,51 +201,6 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
           ? null
           : (on) =>
                 unawaited(_setConsent(purpose, granted: on, before: granted)),
-    );
-  }
-
-  Widget _export(AppLocalizations l10n, ExportStatus? export) {
-    final expires = export?.expiresAt;
-    final expired =
-        expires != null && !expires.isAfter(ref.watch(clockProvider)());
-    final state = export == null || expired ? null : export.status;
-
-    Widget button(String label, VoidCallback onPressed) => Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: MilaButton(
-        label: label,
-        variant: MilaButtonVariant.outline,
-        loading: _exportBusy,
-        onPressed: onPressed,
-      ),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: switch (state) {
-        null => [
-          Note(l10n.youDataHint),
-          button(l10n.youDataRequest, () => unawaited(_requestExport())),
-        ],
-        ExportState.failed => [
-          Note(l10n.youDataFailed),
-          button(l10n.youDataRequest, () => unawaited(_requestExport())),
-        ],
-        ExportState.pending ||
-        ExportState.processing ||
-        ExportState.unknown => [Note(l10n.youDataPending)],
-        ExportState.done => [
-          Note(
-            expires == null
-                ? l10n.youDataReady
-                : l10n.youDataReadyUntil(formatDay(expires)),
-          ),
-          button(
-            l10n.youDataDownload,
-            () => unawaited(_download(export!.requestId)),
-          ),
-        ],
-      },
     );
   }
 

@@ -11,7 +11,9 @@ import 'package:mila/core/errors.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/features/consent/application/changes.dart';
 import 'package:mila/features/consent/application/notice.dart';
+import 'package:mila/features/consent/presentation/again_cards.dart';
 import 'package:mila/features/consent/presentation/safety_card.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
@@ -116,6 +118,12 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
         (session) => session is SignedIn && session.onboarding.mustAgreeAgain,
       ),
     );
+    final signedIn = ref.watch(
+      sessionProvider.select((session) => session is SignedIn),
+    );
+    final changes = ref.watch(noticeChangesProvider).value ?? const [];
+    // Someone who has agreed before is told why they are here.
+    final again = askedAgain || changes.isNotEmpty;
     final signupError = ref.watch(signupErrorProvider);
     final hasCode = ref.watch(
       pendingSignupProvider.select((pending) => pending.code != null),
@@ -149,7 +157,9 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
               title: l10n.consentOutdatedTitle,
               subtitle: l10n.consentOutdatedBody,
             ),
+            if (again) ChangesCard(changes: changes, held: askedAgain),
             if (askedAgain) const SafetyCard(),
+            if (signedIn) const WithoutAgreeing(),
             if (_storeUrl(config) case final url?)
               Padding(
                 padding: const EdgeInsets.only(top: 20),
@@ -217,8 +227,12 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            MilaHeading(title: l10n.consentHeading),
+            MilaHeading(
+              title: again ? l10n.consentChangedHeading : l10n.consentHeading,
+            ),
+            if (again) ChangesCard(changes: changes, held: askedAgain),
             if (askedAgain) const SafetyCard(),
+            if (again) const WithoutAgreeing(),
             const SizedBox(height: 8),
             ..._notice(context, config),
             Align(
@@ -231,6 +245,8 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                     unawaited(context.push(Paths.legal('privacy'))),
               ),
             ),
+            // Someone new, who has an account and nothing agreed yet.
+            if (signedIn && !again) const WithoutAgreeing(),
             const SizedBox(height: 16),
             SwitchRow(
               key: _core,

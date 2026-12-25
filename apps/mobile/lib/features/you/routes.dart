@@ -7,6 +7,7 @@ import 'package:mila/domain/account.dart';
 import 'package:mila/domain/json.dart';
 import 'package:mila/features/you/presentation/blocked_screen.dart';
 import 'package:mila/features/you/presentation/contact_screen.dart';
+import 'package:mila/features/you/presentation/data_screen.dart';
 import 'package:mila/features/you/presentation/delete_screen.dart';
 import 'package:mila/features/you/presentation/help_screen.dart';
 import 'package:mila/features/you/presentation/invites_screen.dart';
@@ -137,11 +138,16 @@ List<RouteBase> earlySupportRoutes() => [
   ),
 ];
 
-/// Deleting the account of someone still joining.
+/// Deleting the account of someone still joining, and taking their data with
+/// them.
 List<RouteBase> earlyDeleteRoutes() => [
   GoRoute(
     path: Paths.earlyDelete,
     builder: (context, state) => const DeleteAccountScreen(backTo: Paths.root),
+  ),
+  GoRoute(
+    path: Paths.earlyData,
+    builder: (context, state) => const DataScreen(),
   ),
 ];
 

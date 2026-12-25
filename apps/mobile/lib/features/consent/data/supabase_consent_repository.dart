@@ -23,6 +23,10 @@ final class SupabaseConsentRepository implements ConsentRepository {
   );
 
   @override
+  Future<List<String>> noticeChanges() =>
+      _rpc.call('notice_changes', parse: asStrings);
+
+  @override
   Future<void> setConsent(ConsentPurpose purpose, {required bool granted}) =>
       _rpc.command('set_consent', {
         'purpose': purpose.wire,

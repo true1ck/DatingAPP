@@ -77,7 +77,6 @@ void main() {
       ('/dates/d1/feedback', '/consent'),
       ('/events', '/consent'),
       ('/you', '/consent'),
-      ('/you/privacy', '/consent'),
     ]) {
       test('$from goes to $to', () => expect(_go(asked, from), to));
     }
@@ -100,6 +99,44 @@ void main() {
         _go(asked, '/loading', remembered: '/dates/d1/today'),
         '/safety/date/d1',
       );
+    });
+
+    test('their data and the way to leave are open too', () {
+      expect(_go(asked, '/account/data'), '/account/data');
+      expect(_go(asked, '/you/privacy'), '/account/data');
+      expect(_go(asked, '/you/privacy/delete'), '/account/delete');
+    });
+
+    test('a page reloaded while waiting is the page that comes back', () {
+      for (final path in ['/account/delete', '/account/data']) {
+        // Loading parks the address; the answer brings it back.
+        final parked = redirect(
+          gate: AppGate.open,
+          session: const SessionLoading('u'),
+          uri: Uri.parse(path),
+        );
+        expect(parked.to, '/loading');
+        expect(parked.remember, path);
+        expect(_go(asked, '/loading', remembered: parked.remember), path);
+      }
+    });
+
+    test('a safety page reloaded after agreeing is the same page', () {
+      for (final (kept, to) in [
+        ('/safety', '/you/help'),
+        ('/safety/date/d1', '/dates/d1/today'),
+        ('/account/data', '/you/privacy'),
+        ('/account/delete', '/you/privacy/delete'),
+        ('/account/messages/ML-1', '/you/help/messages/ML-1'),
+      ]) {
+        final parked = redirect(
+          gate: AppGate.loading,
+          session: member,
+          uri: Uri.parse(kept),
+        );
+        expect(parked.remember, kept);
+        expect(_go(member, '/loading', remembered: parked.remember), to);
+      }
     });
 
     test('once agreed, the safety addresses lead to the usual screens', () {

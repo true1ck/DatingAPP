@@ -1,6 +1,7 @@
 /// Being asked to agree again never stands between a member and their safety.
 library;
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila/app/app.dart';
@@ -8,6 +9,7 @@ import 'package:mila/core/errors.dart';
 import 'package:mila/core/rpc.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/features/consent/application/notice.dart';
+import 'package:mila/ui/mila_ui.dart';
 
 import '../../support/app.dart';
 import '../../support/json.dart';
@@ -252,6 +254,99 @@ void main() {
     expect(_at(app), '/consent');
   });
 
+  group('why they are asked, and ways out', () {
+    TestApp changed() => _asked()
+      ..consent.changes = [
+        'We now say that we keep the name on your ID.',
+        'Where your data is kept: now a server in Pune.',
+      ];
+
+    testWidgets('says what changed and what waits for the answer', (
+      tester,
+    ) async {
+      await changed().pump(tester);
+      expect(find.text('Our privacy notice has changed'), findsOneWidget);
+      expect(find.text('What changed'), findsOneWidget);
+      expect(
+        find.text('Where your data is kept: now a server in Pune.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text("Until you agree, you won't get new introductions."),
+        findsOneWidget,
+      );
+      expect(find.text('Your data, in plain words'), findsNothing);
+    });
+
+    testWidgets('still says it changed when the list cannot be read', (
+      tester,
+    ) async {
+      final app = _asked()..consent.failWith = const NetworkError();
+      await app.pump(tester);
+      expect(
+        find.text('It has changed since you last agreed. Read it below.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the account can be deleted without agreeing', (tester) async {
+      final app = changed();
+      await app.pump(tester);
+      await tapOn(tester, find.text('Delete my account'));
+      expect(_at(app), '/account/delete');
+      await tester.enterText(find.byType(EditableText), 'DELETE');
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.widgetWithText(MilaButton, 'Delete my account'));
+      expect(_count(app.account.calls, 'deleteAccount'), 1);
+      expect(_count(app.consent.calls, 'accept'), 0);
+    });
+
+    testWidgets('a copy of the data can be taken without agreeing', (
+      tester,
+    ) async {
+      final app = changed();
+      await app.pump(tester);
+      await tapOn(tester, find.text('Download my data'));
+      expect(_at(app), '/account/data');
+      await tapOn(tester, find.text('Request my data'));
+      expect(app.account.calls, contains('requestExport'));
+      await _back(tester);
+      expect(_at(app), '/consent');
+    });
+
+    testWidgets('the screen for an app too old offers the same', (
+      tester,
+    ) async {
+      final app = _asked(notice: newerNotice)
+        ..consent.changes = ['New: something.'];
+      await app.pump(tester);
+      expect(find.text('New: something.'), findsOneWidget);
+      await tapOn(tester, find.text('Download my data'));
+      expect(_at(app), '/account/data');
+    });
+
+    testWidgets('someone new is told nothing changed, and may still leave', (
+      tester,
+    ) async {
+      final app = appAt('phone_verified', '/consent')
+        ..config.config = configWith();
+      await app.pump(tester);
+      expect(find.text('Your data, in plain words'), findsOneWidget);
+      expect(find.text('What changed'), findsNothing);
+      await tapOn(tester, find.text('Delete my account'));
+      expect(_at(app), '/account/delete');
+    });
+  });
+
+  fitsEverywhere(
+    'the notice with what changed',
+    () => _asked()
+      ..consent.changes = [
+        'Where your data is kept: now our own server in Bengaluru, India.',
+        'New: Internet connection: Cloudflare. It can read what you send us.',
+      ],
+  );
+  fitsEverywhere('the data page', _asked, path: '/account/data');
   fitsEverywhere('the notice with its safety card', _asked);
   fitsEverywhere('the safety screen', _asked, path: '/safety');
 }
