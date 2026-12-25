@@ -507,16 +507,35 @@ health_raises_mail_that_did_not_go() {
   disk_used_percent() { echo 10; }
   alert() { echo "$2" >>"$work/raised"; }
   clear_alerts() { echo "$*" >>"$work/cleared"; }
+  alert() { echo "$2 $3" >>"$work/raised"; }
   : >"$work/raised"
   : >"$work/cleared"
   cmd_health
-  holds "$(cat "$work/raised")" mail
+  holds "$(cat "$work/raised")" "mail a sign-in email could not be sent in the last hour"
   # A text that did not go is not mail.
   compose() { case $1 in logs) auth_log | grep 919812345678 ;; esac; }
   : >"$work/raised"
   cmd_health
   [[ $(cat "$work/raised") != *mail* ]] || exit 1
   holds "$(cat "$work/cleared")" mail
+  # It says when, and is over once a later mail went: doctor's own is one.
+  local lost went
+  lost='auth-1  | {"auth_event":{"actor_username":"owner@example.in"},"level":"error","path":"/otp","status":500,"time":"2026-12-25T00:48:00Z"}'
+  went='auth-1  | {"auth_event":{"actor_username":"owner@example.in"},"level":"info","msg":"request completed","path":"/otp","status":200,"time":"2026-12-25T00:55:00Z"}'
+  compose() { case $1 in logs) printf '%s\n' "$lost" ;; esac; }
+  : >"$work/raised"
+  cmd_health
+  holds "$(cat "$work/raised")" "could not be sent at 06:18 India time"
+  compose() { case $1 in logs) printf '%s\n%s\n' "$lost" "$went" ;; esac; }
+  : >"$work/raised"
+  : >"$work/cleared"
+  cmd_health
+  [[ $(cat "$work/raised") != *mail* ]] || exit 1
+  holds "$(cat "$work/cleared")" mail
+  # And one that fails after it is news again.
+  compose() { case $1 in logs) printf '%s\n%s\n' "$went" "$lost" ;; esac; }
+  cmd_health
+  holds "$(cat "$work/raised")" mail
 }
 
 a_stopped_install_is_said_to_be_stopped() {

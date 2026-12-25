@@ -113,12 +113,14 @@ send_sign_in_mail() {
   return 2
 }
 
-# What Auth logged, in the last so long, about mail it could not send. A text
-# that failed names a phone number, not an address.
-mail_errors() {
-  compose logs --since "$1" auth 2>/dev/null | grep -E '"actor_username":"[^"]*@' |
-    grep -F '"level":"error"' | grep -F '"status":500'
+# What Auth logged, in the last so long, about email. A line about a text names
+# a phone number, not an address.
+mail_log() {
+  compose logs --since "$1" auth 2>/dev/null | grep -E '"actor_username":"[^"]*@'
 }
+
+# The mail among it that could not be sent.
+mail_errors() { mail_log "$1" | grep -F '"level":"error"' | grep -F '"status":500'; }
 
 # Says at once whether the sign-in mail goes out with what was just typed.
 try_sign_in_mail() {
