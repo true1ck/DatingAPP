@@ -26,6 +26,9 @@ Only people aged 21 or over. We check this with your ID and remove accounts that
 - **Identity check:** a live selfie, the result of the check, the name on the ID, your date of birth,
   the kind of ID and its last four characters, and, when our staff check you on a video call, the
   gender shown on the ID. We never keep your full Aadhaar, licence or passport number, or a picture of the document.
+- **Later selfies:** we may ask you for a new one: once a year, when most of your photos change, when
+  someone you met says you didn't match your profile, or when our staff ask. Our staff compare it
+  with your photos. Selfies are deleted 30 days after they are checked.
 - **Using the service:** introductions and your answers, dates, messages, events, payments (amount
   and status, never your card or UPI details), check-ins, feedback and reports.
 - **Technical:** the app version, a token to send you notifications, your internet address and
@@ -37,6 +40,11 @@ We don't read your contacts and we don't track your location.
 
 We need it to check who you are, choose introductions, arrange dates, take payment where there is
 one, keep members safe and meet our legal duties. You agree to this to use Mila.
+
+To stop someone we have banned from joining again, every new selfie is compared with the faces of
+banned accounts, by our staff and, where a photo check provider is named below, by that provider.
+Cancelling a date late or often affects when and how often you are introduced, and the app says so
+before you cancel.
 
 We ask separately before using your data for analytics, marketing messages or research to improve
 matching. Saying no changes nothing about your introductions.
@@ -80,7 +88,9 @@ We don't sell your data and there are no advertisements.
 - If you block someone and their account is later erased, we keep a scrambled form of their number
   for 12 months so that your block holds.
 - If we ban an account, we keep a scrambled form of the number so that it can't be used to join
-  again.
+  again, and one picture of the person's face (with a photo check provider, also the numbers it
+  works out from the face), used only to compare with new selfies. Both stay while the ban stands,
+  also after the account is erased.
 - Backups are encrypted and expire within about 30 days.
 
 ## Your choices and rights

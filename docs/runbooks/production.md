@@ -32,7 +32,7 @@ cloud server (backup, then restore there) when members depend on it.
 | Uptime monitor (free tiers exist) | none | members notice an outage first |
 | OpenAI | `OPENAI_API_KEY` | written answers don't count in matching |
 | Anthropic | `ANTHROPIC_API_KEY`, `NOTE_MODEL` | introduction notes come from the template |
-| AWS Rekognition | `PHOTO_MODERATION`, `AWS_*` | staff check every photo |
+| AWS Rekognition | `PHOTO_MODERATION`, `AWS_*` | staff check every photo, and compare selfies with banned accounts' faces by eye |
 | Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | no date pass: the apps never mention money |
 | Cashfree | `CASHFREE_*` | identity checks stay manual |
 
@@ -262,6 +262,14 @@ to make those calls every day. `VERIFICATION_PROVIDER` set to `cashfree` (with
 `CASHFREE_CLIENT_ID` and `CASHFREE_CLIENT_SECRET`) checks by itself through DigiLocker, but has
 never been tried against Cashfree: try it with `CASHFREE_ENV` set to `sandbox` first. Set these
 with `sudo mila config set <KEY>`; to go back to calls, set it to `manual`.
+
+**Banned faces and later selfies.** A ban keeps one picture of the person's face, and every new
+selfie is held against them; members are also asked for a new selfie from time to time, which
+safety staff check on the same page. With `PHOTO_MODERATION=rekognition` the pictures also go into
+the Rekognition collection `mila-banned-faces` (the key then also needs `CreateCollection`,
+`IndexFaces`, `SearchFacesByImage` and `DeleteFaces`, beside the three `Detect`/`Compare` calls).
+This has not been tried against AWS: after switching it on, ban a test account and check that its
+face is matched. If you switch Rekognition off again, delete the collection by hand.
 
 **Cafés.** Dates are booked at cafés and times that an owner adds on the staff site, under
 `/admin/venues`. Until a city has a café with free times, a mutual yes there has nothing to book.

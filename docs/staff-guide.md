@@ -78,10 +78,23 @@ its number. If the date of birth makes them under 21, tick the box and save: tel
 people 21 and over. If you mistyped a date, an owner lifts the block under **Safety**, **Bans and
 appeals**.
 
+**New selfies.** Members are asked for one after more than half their photos change, after someone
+who met them says they didn't match, once a year, and when you press **Verify again** on their
+member page (that one stops new introductions at once; the others after a few days if it isn't
+sent). They wait on the same page, below the calls. Open one and compare it with the photos:
+**Same person: accept**, or **Ask for another** and say why (they read it). If it is not them,
+suspend or ban from the member page. Ring with video if you are unsure.
+
+**Banned faces.** Beside every selfie are banned accounts' pictures, likeliest first; with a photo
+check provider, ones it matched are marked with how alike they are. If a selfie is a banned person,
+don't pass it: fail the check, or ban the new account. Never show a banned picture to anyone outside
+the safety team.
+
 ### Profiles, edits and events
 
 - **Approve** shows the profile. **Request changes** sends your words to the member, who can send it
   in again. **Reject** is final.
+- The review page shows the median time from a profile being sent in to a decision, over 30 days.
 - Anything a change to the profile can't put right (looks under age, looks fake, asks for money):
   **Send to the safety team**, and say what you saw. You can't approve until they have decided.
 - An event at a place run by another partner says so on its card. The place is emailed when you
@@ -97,6 +110,9 @@ appeals**.
 
 - Their member page shows dates, payments, reports and a history: who cancelled a date and why, who
   asked for, made and downloaded a copy of their data, and who deleted the account.
+- **Cancellations.** Cancelling an agreed time less than 6 hours ahead lowers how often someone is
+  introduced; twice in 30 days, whatever the notice, pauses new introductions for a week. They are
+  told before and after. For a real emergency, **Lift the pause on introductions** on their page.
 - **A copy of their data.** Someone with an open account downloads it in the app (under **You**,
   then **Privacy**); nobody on the staff can download it, as it holds their chats and answers. If
   they cannot sign in because their number changed, the person who runs the server first moves the
