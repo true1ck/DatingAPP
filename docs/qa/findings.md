@@ -163,6 +163,30 @@ A last check of the round 8 fixes only: no blocker, no high, 3 medium, 4 low.
 | A friend's page said the member "left, and is fine" when they only said they left | Says they left |
 | The reveal was dated by an earlier send than the member's own | Dated by their own |
 
+## Load test of the drop
+
+`node scripts/load/run.mjs --production-limits` (plan section 20): 10,000 members, a drop of 5,000
+pairs sent by the staff button, its 10,000 pushes to the stand-in, then k6 with 3,000 members
+opening the app over 5 minutes (week, profile, signed photo links) and 500 live chats writing 25
+messages a second (the better of the two runs below opened 4,400, by a fault in the script since
+fixed). It ran on a 4-core development PC that also ran the load generator and other
+test stacks, on the local Supabase stack with production's pool and live-update limits. It did not
+go through the production proxy or gateway.
+
+| | Target | Measured |
+| --- | --- | --- |
+| Drop sent | within 8 s for the staff button | 6.4 to 7.6 s; the button now has 120 s (0295) |
+| All 10,000 pushes handed over | by 20:05 | 101 to 109 s, none twice |
+| Week, profile, photo links, sending a message | p95 under 400 ms | 58 to 98 ms in the better run, 78 to 248 ms in the busier one; no failures |
+| Chat delivery, 500 chats alone | p95 under 1 s | 0.77 s |
+| Chat delivery during the opens | p95 under 1 s | **1.5 s and 6.7 s: not met here**; every message but a few arrived |
+
+Chat delivery is the database reading its change log for the live-update server, which checks each
+change against every open chat (about 20 ms of database time a message at 500 chats), so it falls
+behind when the processor is busy. Measure it again on the real PC with the generator elsewhere. If
+it still misses, the fix is to send chat messages by broadcast instead of by database changes, in
+the server and the app.
+
 ## Where this stands (25 December)
 
 - Every blocker and high finding from all nine rounds is fixed, each with a test.
@@ -173,6 +197,8 @@ A last check of the round 8 fixes only: no blocker, no high, 3 medium, 4 low.
 
 ## Still open
 
+- Under the load test's peak, live chat messages took longer than the 1 s target to arrive (see
+  "Load test of the drop").
 - Legal text: company details are blank, and the terms, refund, privacy and consent wording needs a
   lawyer. Parts of it change when settings change.
 - There is no staff screen for changing a member's phone number, on purpose; the runbook has the steps.
@@ -188,7 +214,6 @@ A last check of the round 8 fixes only: no blocker, no high, 3 medium, 4 low.
 - The maintenance and forced-update screens block everything, the safety screens included.
 - Accepted limits on sign-in codes are listed in the runbook.
 - A held pair still counts toward both members' limit for the week, and there is no "drop this pair".
-- Comparing two profiles on the matching desk shows less than the profile review does.
 - No screen shows the audit log of setting and staff changes.
 - A café cannot mark whether a pair came.
 - The waiting list does not record where a sign-up came from. Named partner codes count their uses.
