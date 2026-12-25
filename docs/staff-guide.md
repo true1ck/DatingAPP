@@ -123,6 +123,14 @@ you open each.
 **Review the change** shows the old and new value, and a warning in plain words for a risky one.
 Read it before saving: most settings take effect at once.
 
+## Where sign-ups come from
+
+Add `?src=` and a short tag to a link you give a creator or print on a poster, such as
+`https://your-domain/download?src=insta-asha` (also on `/`, `/i/…`, `/p/…`, `/e/…`; lower case
+letters, digits, dots and dashes, up to 32). The waiting list at `/admin/waitlist` then shows who
+came that way, else the partner or invite code they arrived with. The tag is lost if someone
+installs from an app store first, so hand partners a code too.
+
 ## Cafés
 
 Sign in at `/login` with the address Mila invited.

@@ -29,7 +29,7 @@ data to the authorities only where the law requires.
 
 | Data type | Collected | Required or optional | Purposes |
 | --- | --- | --- | --- |
-| Approximate location (city and neighbourhood the member picks) | Yes | Required | App functionality, Personalization |
+| Approximate location (city and neighbourhood the member picks) | Yes | Required | App functionality, Personalization, Analytics (the city, with PostHog and consent) |
 | Precise location | No | | |
 | Name | Yes | Required | App functionality, Account management |
 | Email address (only if the member adds one under You) | Yes | Optional | App functionality, Account management |
@@ -39,7 +39,7 @@ data to the authorities only where the law requires.
 | Political or religious beliefs | Yes | Optional | App functionality, Personalization |
 | Sexual orientation (who they want to meet) | Yes | Required | App functionality, Personalization |
 | Race and ethnicity | No | | |
-| Other personal info (date of birth, gender, job, education, height, languages, habits, children) | Yes | Required (date of birth, gender); the rest optional | App functionality, Personalization, Fraud prevention |
+| Other personal info (date of birth, gender, job, education, height, languages, habits, children) | Yes | Required (date of birth, gender); the rest optional | App functionality, Personalization, Fraud prevention, Analytics (gender, with PostHog and consent) |
 | User payment info | No (typed into Razorpay's own sheet) | | |
 | Purchase history | Yes, if payments are on | Optional | App functionality |
 | Other financial info, credit score | No | | |

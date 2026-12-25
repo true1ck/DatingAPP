@@ -26,7 +26,7 @@ cloud server (backup, then restore there) when members depend on it.
 | Any SMTP sender | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` | no sign-in mail for staff and partners (only `mila staff link`) |
 | Alert webhook (Slack or similar) | `ALERT_WEBHOOK_URL` | nobody hears when something breaks |
 | On-call phone and inbox | `ONCALL_PHONES`, `MSG91_ALERT_TEMPLATE_ID`, `ONCALL_EMAILS` | alerts reach only the webhook |
-| Resend, with a verified sender domain | `RESEND_API_KEY`, `EMAIL_FROM` | no receipts and no alert email |
+| Resend, with a verified sender domain | `RESEND_API_KEY`, `EMAIL_FROM` | no receipts or other member email, and no alert email |
 | Firebase project (free) | `FCM_SERVICE_ACCOUNT` | members get no push notifications |
 | Off-site storage | `BACKUP_OFFSITE`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | theft or fire loses everything |
 | Uptime monitor (free tiers exist) | none | members notice an outage first |

@@ -16,7 +16,7 @@ Enter exactly the types below. The app's `ios/Runner/PrivacyInfo.xcprivacy` says
 | Contact Info | Name | `Name` | Yes | App Functionality |
 | Contact Info | Email Address | `EmailAddress` | Yes | App Functionality |
 | Contact Info | Phone Number | `PhoneNumber` | Yes | App Functionality |
-| Location | Coarse Location | `CoarseLocation` | Yes | App Functionality, Product Personalization |
+| Location | Coarse Location | `CoarseLocation` | Yes | App Functionality, Product Personalization, Analytics |
 | Sensitive Info | Sensitive Info | `SensitiveInfo` | Yes | App Functionality, Product Personalization |
 | User Content | Photos or Videos | `PhotosorVideos` | Yes | App Functionality |
 | User Content | Emails or Text Messages | `EmailsOrTextMessages` | Yes | App Functionality |
@@ -28,7 +28,7 @@ Enter exactly the types below. The app's `ios/Runner/PrivacyInfo.xcprivacy` says
 | Usage Data | Product Interaction | `ProductInteraction` | Yes | Analytics |
 | Diagnostics | Crash Data | `CrashData` | No | App Functionality |
 | Diagnostics | Other Diagnostic Data | `OtherDiagnosticData` | No | App Functionality |
-| Other Data | Other Data Types | `OtherDataTypes` | Yes | App Functionality, Product Personalization |
+| Other Data | Other Data Types | `OtherDataTypes` | Yes | App Functionality, Product Personalization, Analytics |
 
 ## What is behind each
 
@@ -47,6 +47,8 @@ Enter exactly the types below. The app's `ios/Runner/PrivacyInfo.xcprivacy` says
   typed into Razorpay's own sheet and never reach Mila, so "Payment Info" is not declared. Read
   Razorpay's current guidance before switching payments on in the iPhone app.
 - **Product Interaction**: only if a build has `POSTHOG_KEY` **and** the member agreed to analytics.
+  The same gives Coarse Location and Other Data their Analytics purpose: joining the waiting list
+  is counted with the city and gender.
   **CONFIRM**: without PostHog you may leave this row out and drop "Analytics" from User ID, then
   change the manifest to match.
 - **Crash and diagnostic data**: only if a build has `SENTRY_DSN`. **CONFIRM** likewise.
