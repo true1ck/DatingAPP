@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 import 'package:mila/ui/components/photo_image.dart';
 import 'package:mila/ui/tokens/context.dart';
@@ -36,7 +38,13 @@ class PlacePhoto extends StatelessWidget {
                 borderRadius: BorderRadius.circular(radius),
               ),
               child: Padding(
-                padding: const EdgeInsets.all(20),
+                // Below any bar laid over the top of the block.
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  math.max(20, MediaQuery.paddingOf(context).top + 4),
+                  20,
+                  20,
+                ),
                 child: Align(
                   alignment: AlignmentDirectional.bottomStart,
                   child: FittedBox(
