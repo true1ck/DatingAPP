@@ -377,8 +377,8 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
               <>
                 {account.reliability ?? "Not set"}
                 <span className="block text-xs text-ink2">
-                  Starts at 1 and never goes below 0.5. Not turning up takes 0.2 off; leaving
-                  introductions unanswered takes 0.1.
+                  Starts at 1 and never goes below 0.5. Not turning up takes 0.2 off; cancelling
+                  less than 6 hours ahead takes 0.15; leaving introductions unanswered takes 0.1.
                 </span>
               </>,
             ],

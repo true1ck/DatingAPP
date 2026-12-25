@@ -137,7 +137,7 @@ export default async function VerificationPage({ searchParams }: PageProps<"/adm
                     <Link
                       href={`/admin/verification/again/${selfie.check_id}`}
                       className={button.quiet}
-                      aria-label={`Check the new selfie of ${selfie.first_name ?? "this member"}`}
+                      aria-label={`Open the new selfie of ${selfie.first_name ?? "this member"}`}
                     >
                       Open
                     </Link>

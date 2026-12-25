@@ -35,6 +35,8 @@ export async function MemberStandingSection({
             <Link href={`/admin/verification/again/${check.id}`} className={textLink}>
               Sent {formatDateTime(check.selfie_at)}: check it
             </Link>
+          ) : check.reason === "staff" ? (
+            "Not sent yet."
           ) : (
             `Not sent yet; wanted by ${formatDate(check.due_by)}.`
           )}
