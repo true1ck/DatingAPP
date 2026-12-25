@@ -95,31 +95,34 @@ void main() {
       expect(await safety.blocks(), isEmpty);
     });
 
-    test('those there are to report are listed with no new agreement', () async {
-      final asha = await member('Asha', 'woman');
-      final ravi = await member('Ravi', 'man');
-      final date = await bookedDate(
-        service,
-        venue,
-        asha.id,
-        ravi.id,
-        startsAt: DateTime.now().add(const Duration(days: 2)),
-      );
-      // Her agreement is to a notice older than the one now asked for.
-      await service.from('consents').update({'notice_version': 'v0'}).eq(
-        'user_id',
-        asha.id,
-      );
-      final safety = repository(asha);
+    test(
+      'those there are to report are listed with no new agreement',
+      () async {
+        final asha = await member('Asha', 'woman');
+        final ravi = await member('Ravi', 'man');
+        final date = await bookedDate(
+          service,
+          venue,
+          asha.id,
+          ravi.id,
+          startsAt: DateTime.now().add(const Duration(days: 2)),
+        );
+        // Her agreement is to a notice older than the one now asked for.
+        await service
+            .from('consents')
+            .update({'notice_version': 'v0'})
+            .eq('user_id', asha.id);
+        final safety = repository(asha);
 
-      final person = (await safety.reportable()).single;
-      expect(person.id, ravi.id);
-      expect(person.firstName, 'Ravi');
-      expect(person.context, ContextType.date);
-      expect(person.contextId, date.dateId);
-      await safety.block(ravi.id);
-      expect(await safety.reportable(), isEmpty);
-    });
+        final person = (await safety.reportable()).single;
+        expect(person.id, ravi.id);
+        expect(person.firstName, 'Ravi');
+        expect(person.context, ContextType.date);
+        expect(person.contextId, date.dateId);
+        await safety.block(ravi.id);
+        expect(await safety.reportable(), isEmpty);
+      },
+    );
 
     test('a stranger cannot be reported or blocked', () async {
       final asha = await member('Asha', 'woman');
