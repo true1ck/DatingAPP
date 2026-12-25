@@ -8,3 +8,4 @@
 - [staff-guide.md](staff-guide.md): the daily work of staff and cafés.
 - [runbooks/production.md](runbooks/production.md): installing and running it on one host.
 - [runbooks/environments.md](runbooks/environments.md): local development, stand-ins and matching.
+- [runbooks/publishing.md](runbooks/publishing.md): getting the apps into the two stores.

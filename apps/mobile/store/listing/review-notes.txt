@@ -1,0 +1,25 @@
+HOW TO SIGN IN (no SMS is sent to these numbers; the codes do not change)
+1. Open the app and tap "I already have an account".
+2. In "Mobile number" type the ten digits of the account (they start 00), then tap "Send code".
+3. Type the six-digit code.
+
+Account A: [00XXXXXXXX]   code [123456]
+Account B: [00XXXXXXXX]   code [123456]
+
+WHAT IS SET UP
+• Account A has a booked café date with another test member: open Dates to see it, the chat, check-in, sharing, report and block.
+• Account A also has a new introduction: open Intros to read it, then say yes or pass. A yes leads to picking a time.
+• Account B is there to try the other side.
+These are test accounts. They only ever meet other test accounts, so nothing you do reaches a real member.
+
+WHAT THE APP DOES DIFFERENTLY
+It is not a swipe feed. Members get one or two introductions a week, everyone passes an ID check before anyone sees them, a match is turned into a booked date at a partner café, and each date has check-ins, sharing with a friend and a way to ask our team for help.
+
+SAFETY AND MODERATION
+Photos and profiles are reviewed before others see them. Members report or block from a profile, chat or date; blocking takes effect at once and reports go to our safety team. Published rules: https://[your domain]/community-rules and https://[your domain]/child-safety
+
+ACCOUNT DELETION
+In the app: You, Privacy, Delete my account. On the web: https://[your domain]/delete-account
+
+PAYMENTS
+Payments are switched off in this version, so no screen asks for money.

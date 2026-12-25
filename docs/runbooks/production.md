@@ -401,7 +401,7 @@ Test members only ever meet test members. Once the city is open (section 5), pre
 `/admin/matches` to match them with each other, then review and send the run there.
 
 `seed-test` refuses on a real install if a release can't keep the two apart. The fixed codes are the only way to sign in before SMS works, and can be given to an app
-store's reviewer.
+store's reviewer ([publishing.md](publishing.md), step 5).
 
 ## 7. Backups and restore
 

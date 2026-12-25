@@ -41,7 +41,8 @@
 	<!-- app_links delivers links; Flutter's own handling would open them twice. -->
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
-	<!-- Only the operating system's encryption (HTTPS), so no export paperwork. -->
+	<!-- HTTPS, and standard AES for the file kept on the phone: no export
+	     paperwork unless sold in France (store/declarations). -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<!-- Phone numbers and UPI apps. -->
