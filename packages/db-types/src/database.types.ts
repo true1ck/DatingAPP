@@ -227,14 +227,14 @@ isOneToOne: true
                   ]
                 },"consents": {
                   Row: {
-                    "created_at": string,"granted": boolean,"id": string,"notice_version": string,"purpose": string,"user_id": string
+                    "created_at": string,"granted": boolean,"id": string,"notice_facts": Json | null,"notice_version": string,"notice_words": string | null,"purpose": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"granted": boolean,"id"?: string,"notice_version": string,"purpose": string,"user_id": string
+                    "created_at"?: string,"granted": boolean,"id"?: string,"notice_facts"?: Json | null,"notice_version": string,"notice_words"?: string | null,"purpose": string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"granted"?: boolean,"id"?: string,"notice_version"?: string,"purpose"?: string,"user_id"?: string
+                    "created_at"?: string,"granted"?: boolean,"id"?: string,"notice_facts"?: Json | null,"notice_version"?: string,"notice_words"?: string | null,"purpose"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1343,14 +1343,14 @@ isOneToOne: false
                   ]
                 },"notice_told": {
                   Row: {
-                    "facts": NonNullable<Json>,"only_row": boolean
+                    "changed_at": string,"facts": NonNullable<Json>,"only_row": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "facts": NonNullable<Json>,"only_row"?: boolean
+                    "changed_at"?: string,"facts": NonNullable<Json>,"only_row"?: boolean
                   }
                   Update: {
-                    "facts"?: NonNullable<Json>,"only_row"?: boolean
+                    "changed_at"?: string,"facts"?: NonNullable<Json>,"only_row"?: boolean
                   }
                   Relationships: [
                     
@@ -3532,11 +3532,17 @@ isOneToOne: false
 "notice_awaits_answer":
 { Args: { "p_kind": string,"p_payload": Json }; Returns: boolean
                            },
+"notice_changes":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "notice_is_moot":
 { Args: { "p_id": string }; Returns: boolean
                            },
 "notice_outlives":
 { Args: { "p_kind": string,"p_payload": Json }; Returns: boolean
+                           },
+"notice_words_version":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "notify_admitted":
 { Args: { "p_joined_at": string,"p_phone": string }; Returns: undefined
