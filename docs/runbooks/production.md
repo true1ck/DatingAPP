@@ -531,6 +531,13 @@ A member who was refused as under 21 by mistake doesn't need this: an owner lift
   widely shared link could pass that; a second `web` replica or static legal pages would raise it.
 - Limits at the front door count by network address, not by person: many people behind one mobile
   network address share them.
+- Someone with many network addresses can still use up the thirty codes an hour one phone number
+  may ask for, and keep its owner from signing in while they keep it up. Asking every half minute
+  does the same, briefly each time.
+- Only requests with a text to send count towards the day's texts. So just as new numbers' part of
+  the day fills, someone can learn from their own new number whether an earlier request was texted,
+  and so whether that number had an account. It takes hundreds of paid texts for one number and
+  rings the `sms_newcomers_full` alert.
 
 ## 12. Check these yourself before inviting anyone
 

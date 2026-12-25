@@ -184,7 +184,13 @@ select is(pg_temp.asks('owner', false), 'true', 'and the owner''s own code still
 select is((select string_agg(pg_temp.asks('second'), ' ') from generate_series(1, 5)),
   'false false false false false', 'a second address has five of its own');
 select is((select string_agg(pg_temp.asks('third'), ' ') from generate_series(1, 5)),
-  'false false false false number_limit', 'fifteen in an hour is all a number gets');
+  'false false false false number_limit', 'after fifteen an address that has asked gets no more');
+-- So a few addresses can't keep the owner out.
+select is(pg_temp.asks('at home', false) || ' ' || pg_temp.asks('at home', false),
+  'true number_limit', 'one that has not asked about it gets one');
+select is((select count(*)::int from generate_series(1, 14) n
+    where pg_temp.asks('other-' || n) = 'false'), 14, 'up to thirty in the hour');
+select is(pg_temp.asks('one more', false), 'number_limit', 'and then nobody');
 
 -- The number in question gets its text exactly when it should.
 update public.app_config set value = '3' where key = 'sms_daily_cap';

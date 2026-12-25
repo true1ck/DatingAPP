@@ -8,7 +8,9 @@
 --
 -- Refusals still depend only on what was asked, never on the number asked
 -- about: every request counts against the number and the address, texted or
--- not.
+-- not. Whether a text goes out is not quite the same: only texted requests
+-- count towards the day, so the request that fills new numbers' part of it can
+-- show on one's own number (accepted; see the runbook's known limits).
 
 create index sms_sends_texts_idx on public.sms_sends (created_at) where not held;
 
