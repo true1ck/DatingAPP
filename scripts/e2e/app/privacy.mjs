@@ -1,5 +1,6 @@
 // A member takes a copy of her data, writes to the team, deletes her account
-// with a date booked, signs in again and brings it back; a banned one appeals.
+// with a date booked, signs in again and brings it back; one asked to agree
+// again takes her data and leaves without agreeing; a banned one appeals.
 // All in the web build of the app against the real server.
 //
 //   supabase start, then in apps/mobile:
@@ -155,6 +156,36 @@ try {
   ) === "active true");
   await tab.shot("08-restored");
 
+  // ---- Asked to agree again, and not wanting to --------------------------------
+  const meena = await createMember({ name: "Meena", gender: "woman", state: "active", prefix: "9198" });
+  // Her latest agreement is to an earlier notice.
+  psql(`insert into public.consents (user_id, purpose, notice_version, granted)
+        values ('${meena.id}', 'core_service', 'before', true)`);
+  const asked = await openApp(browser, app, meena, "/you/privacy");
+  const unagreed = new App(asked.context(), app.url, shots);
+  unagreed.page = asked;
+  asked.on("pageerror", (error) => tab.errors.push(String(error)));
+  // Loaded cold, the privacy address opens the page that is still hers.
+  await unagreed.arrive("/account/data");
+  await unagreed.tap("Request my data");
+  await unagreed.see("Your copy is being prepared");
+  check("she can ask for her data without agreeing", one(
+    `select status from public.data_requests where user_id = '${meena.id}' and kind = 'export'`,
+  ) === "pending");
+  await asked.goto(`${app.url}/consent`);
+  await unagreed.see("What changed");
+  await unagreed.see("We now say that we keep the name on your ID.");
+  await unagreed.shot("09-asked-again");
+  await unagreed.tap("Delete my account");
+  await unagreed.see("erased after 30 days");
+  await unagreed.type("Type DELETE to confirm", "DELETE");
+  await unagreed.tap("Delete my account");
+  await unagreed.see("Your account is closed.");
+  check("and delete the account without agreeing", one(
+    `select onboarding_state from public.profiles where id = '${meena.id}'`,
+  ) === "deleted" && one(`select notice_version from public.consents
+    where user_id = '${meena.id}' order by created_at desc limit 1`) === "before");
+
   // ---- A closed account can still write --------------------------------------
   const banned = await createMember({ name: "Nina", gender: "woman", state: "banned" });
   const closed = await openApp(browser, app, banned, "/you");
@@ -165,7 +196,7 @@ try {
   await nina.type("What should we know?", "Please look at this again, I think it is a mistake.");
   await nina.tap(/^Send$/);
   await nina.see(/Your reference is ML-[A-Z0-9]{6}/);
-  await nina.shot("09-blocked-appeal");
+  await nina.shot("10-blocked-appeal");
   check("a closed account's appeal reaches the inbox", one(
     `select count(*) from public.support_requests where user_id = '${banned.id}'`,
   ) === "1");
