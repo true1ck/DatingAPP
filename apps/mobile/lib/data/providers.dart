@@ -21,6 +21,7 @@ import 'package:mila/data/contracts/onboarding_repository.dart';
 import 'package:mila/data/contracts/payments_repository.dart';
 import 'package:mila/data/contracts/profile_repository.dart';
 import 'package:mila/data/contracts/safety_repository.dart';
+import 'package:mila/data/contracts/standing_repository.dart';
 import 'package:mila/data/contracts/verification_repository.dart';
 import 'package:mila/features/auth/data/supabase_auth_repository.dart';
 import 'package:mila/features/chat/data/supabase_chat_repository.dart';
@@ -29,6 +30,7 @@ import 'package:mila/features/dates/data/supabase_dates_repository.dart';
 import 'package:mila/features/events/data/supabase_events_repository.dart';
 import 'package:mila/features/interview/data/supabase_onboarding_repository.dart';
 import 'package:mila/features/intros/data/supabase_intros_repository.dart';
+import 'package:mila/features/intros/data/supabase_standing_repository.dart';
 import 'package:mila/features/join/data/supabase_join_repository.dart';
 import 'package:mila/features/payments/data/supabase_payments_repository.dart';
 import 'package:mila/features/profile_builder/data/supabase_profile_repository.dart';
@@ -52,6 +54,7 @@ export 'package:mila/data/contracts/onboarding_repository.dart';
 export 'package:mila/data/contracts/payments_repository.dart';
 export 'package:mila/data/contracts/profile_repository.dart';
 export 'package:mila/data/contracts/safety_repository.dart';
+export 'package:mila/data/contracts/standing_repository.dart';
 export 'package:mila/data/contracts/verification_repository.dart';
 
 final configRepositoryProvider = Provider<ConfigRepository>(
@@ -89,6 +92,9 @@ final introsRepositoryProvider = Provider<IntrosRepository>(
     ref.watch(rpcProvider),
     ref.watch(offlineCacheProvider),
   ),
+);
+final standingRepositoryProvider = Provider<StandingRepository>(
+  (ref) => SupabaseStandingRepository(ref.watch(rpcProvider)),
 );
 final datesRepositoryProvider = Provider<DatesRepository>(
   (ref) => SupabaseDatesRepository(

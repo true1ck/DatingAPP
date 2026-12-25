@@ -15,7 +15,9 @@ import 'package:mila/core/errors.dart';
 import 'package:mila/core/formats.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/data/standing.dart';
 import 'package:mila/features/intros/application/week.dart';
+import 'package:mila/features/intros/presentation/standing_notes.dart';
 import 'package:mila/features/intros/presentation/words.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
@@ -107,7 +109,11 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
     });
   }
 
-  Widget _head(BuildContext context, AppLocalizations l10n) {
+  Widget _head(
+    BuildContext context,
+    AppLocalizations l10n,
+    Standing? standing,
+  ) {
     final week = widget.week;
     if (week.paused) {
       return Column(
@@ -145,6 +151,13 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
         'EEEE d MMMM',
         l10n.localeName,
       ).format(toIst(until));
+      if (standing?.pauseReason == PauseReason.cancellations) {
+        return MilaHeading(
+          title: l10n.introsCancelledTitle,
+          subtitle: l10n.introsCancelledMessage(day),
+          large: true,
+        );
+      }
       return MilaHeading(
         title: l10n.introsMissedTitle,
         subtitle: switch (week.pauseQuestion) {
@@ -160,6 +173,13 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
       return MilaHeading(
         title: l10n.introsNotOpenTitle(city ?? l10n.introsYourCity),
         subtitle: l10n.introsNotOpenMessage,
+        large: true,
+      );
+    }
+    if (standing?.matchingAges case final ages?) {
+      return MilaHeading(
+        title: l10n.introsAgesTitle,
+        subtitle: l10n.introsAgesMessage(ages.min, ages.max),
         large: true,
       );
     }
@@ -298,6 +318,12 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
       ),
     );
 
+    final standing = ref.watch(standingProvider).value;
+    final selfie = widget.week.paused ? null : standing?.newSelfie;
+    // A selfie that holds introductions back is the news; there is no next
+    // date to promise until it is in.
+    final held = (selfie?.held ?? false) && widget.week.pausedUntil == null;
+
     return MilaScaffold(
       notice: widget.stale,
       onRefresh: () => ref.read(weekProvider.notifier).refresh(),
@@ -305,7 +331,11 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 40),
-          _head(context, l10n),
+          if (selfie != null) ...[
+            SelfieRequest(selfie),
+            if (!held) const SizedBox(height: 40),
+          ],
+          if (!held) _head(context, l10n, standing),
           if (current.isNotEmpty) ...[
             label(l10n.introsStillOn),
             for (final intro in current) _current(l10n, intro),

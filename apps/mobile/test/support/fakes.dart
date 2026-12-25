@@ -325,6 +325,18 @@ final class FakeIntrosRepository extends Faked implements IntrosRepository {
   Stream<void> changes() => changed.stream;
 }
 
+final class FakeStandingRepository extends Faked implements StandingRepository {
+  Standing now = const Standing();
+  CancelWarning warning = CancelWarning.fromJson(const {});
+
+  @override
+  Future<Standing> standing() => answer('standing', () => now);
+
+  @override
+  Future<CancelWarning> cancelWarning(String dateId) =>
+      answer('cancelWarning $dateId', () => warning);
+}
+
 final class FakeDatesRepository extends Faked implements DatesRepository {
   DateList list = DateList.fromJson({
     'upcoming': <Object>[],

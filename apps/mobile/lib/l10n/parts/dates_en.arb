@@ -626,5 +626,9 @@
     }
   },
   "datesCancelConfirm": "Cancel date",
-  "datesCancelKeep": "Keep it"
+  "datesCancelKeep": "Keep it",
+  "datesCancelRule": "Two cancellations in 30 days pause new introductions for a week.",
+  "datesCancelLate": "It's less than 6 hours away, so this counts against how often you're introduced.",
+  "datesCancelPauses": "This is your second cancellation in 30 days, so new introductions will pause for a week.",
+  "datesCancelLatePauses": "It's less than 6 hours away and your second cancellation in 30 days: it counts against how often you're introduced, and new introductions will pause for a week."
 }

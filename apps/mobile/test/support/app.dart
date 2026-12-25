@@ -57,6 +57,7 @@ final class TestApp {
   final profile = FakeProfileRepository();
   final intros = FakeIntrosRepository();
   final dates = FakeDatesRepository();
+  final standing = FakeStandingRepository();
   final payments = FakePaymentsRepository();
   final chat = FakeChatRepository();
   final safety = FakeSafetyRepository();
@@ -104,6 +105,7 @@ final class TestApp {
     profileRepositoryProvider.overrideWithValue(profile),
     introsRepositoryProvider.overrideWithValue(intros),
     datesRepositoryProvider.overrideWithValue(dates),
+    standingRepositoryProvider.overrideWithValue(standing),
     paymentsRepositoryProvider.overrideWithValue(payments),
     chatRepositoryProvider.overrideWithValue(chat),
     safetyRepositoryProvider.overrideWithValue(safety),

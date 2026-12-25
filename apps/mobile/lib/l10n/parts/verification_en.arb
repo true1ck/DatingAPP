@@ -66,5 +66,9 @@
   "verificationPreviewLabel": "Your selfie",
   "verificationNotifyAsk": "Turn on notifications so this phone can tell you the result.",
   "verificationAllowNotifications": "Allow notifications",
-  "verificationNotifyOff": "Notifications are off. You can turn them on in your phone's settings."
+  "verificationNotifyOff": "Notifications are off. You can turn them on in your phone's settings.",
+  "verificationNewNoneTitle": "No selfie needed",
+  "verificationNewNoneMessage": "There's nothing to send just now.",
+  "verificationNewSentTitle": "We're checking your selfie",
+  "verificationNewSentMessage": "Nothing else to do."
 }

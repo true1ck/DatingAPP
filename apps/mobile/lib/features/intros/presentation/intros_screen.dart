@@ -3,11 +3,15 @@ library;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mila/app/links.dart';
 import 'package:mila/core/connectivity.dart';
 import 'package:mila/core/error_text.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/data/standing.dart';
 import 'package:mila/features/intros/application/week.dart';
 import 'package:mila/features/intros/presentation/reveal_view.dart';
+import 'package:mila/features/intros/presentation/standing_notes.dart';
 import 'package:mila/features/intros/presentation/stories_view.dart';
 import 'package:mila/features/intros/presentation/waiting_view.dart';
 import 'package:mila/l10n/app_localizations.dart';
@@ -76,7 +80,33 @@ class IntrosScreen extends ConsumerWidget {
           if (intro.status == IntroStatus.expired && intro.myResponse == null)
             intro,
       ];
-      return StoriesView(intros: live, dates: dates, lapsed: lapsed);
+      final stories = StoriesView(intros: live, dates: dates, lapsed: lapsed);
+      final asked = selfieBanner(
+        ref.watch(standingProvider).value?.newSelfie,
+        l10n,
+      );
+      if (asked == null) return stories;
+      return Column(
+        children: [
+          SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: MilaBanner(
+                message: asked,
+                onTap: () => context.go(Paths.newSelfie),
+              ),
+            ),
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: stories,
+            ),
+          ),
+        ],
+      );
     }
     return WaitingView(week: data, dates: dates, stale: stale);
   }
