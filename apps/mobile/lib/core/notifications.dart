@@ -21,6 +21,8 @@ const onboardingPushKinds = {
   'profile_approved',
   'profile_changes',
   'waitlist_admitted',
+  // The privacy notice changed: the member is asked to agree to it.
+  'notice_changed',
 };
 
 /// Told when staff suspend an account or lift that: what is on screen is old.

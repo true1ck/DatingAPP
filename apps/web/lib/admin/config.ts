@@ -556,7 +556,7 @@ const fewer = (after: Json, before: Json) =>
   typeof after === "number" && typeof before === "number" && after < before;
 
 const ON_BEING_ASKED =
-  "They see this the next time they open the app; nothing is sent to tell them. Until they agree they get no new introductions. Their safety screens stay open.";
+  "Each is told by push, or by text without push. Until they agree they get no new introductions. Their safety screens stay open.";
 const ASKED_AGAIN = `Members who have agreed to the notice are asked to agree again. ${ON_BEING_ASKED} Changing this back does not undo it.`;
 
 /**

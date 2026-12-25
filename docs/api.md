@@ -367,7 +367,7 @@ Tickets are paid at the door in v1: `price_paise > 0` is shown with a note that 
 
 **While a new notice waits** (`get_onboarding` answers `/consent` to someone past their identity check) nothing that keeps a member safe asks for it: `get_dates`, `get_date`, `checkin`, `create_share_link`, `revoke_share_link`, `report_user`, `block_user`, `list_blocks`, `contact_support`, `get_support_threads`, `get_notifications`, `register_device` and `safety_people()`. The last lists whom there is to report: `[{"user_id", "first_name", "context_type": "date"|"intro"|"event", "context_id", "at"}]`, newest first, one row each, those the caller blocked left out.
 
-**A member who has not agreed** to the notice in force, asked again or new, is in no weekly pool, event round or hand-picked introduction (`admin_create_intro` answers `invalid_pair`), and nothing of theirs goes to an AI provider: written answers wait to be embedded, no note is written about them and a chat they are in is not sent for the optional check. They can still use `export-my-data`, `export-download`, `delete-my-account` and `get_export`; the app keeps them at `/account/data` and `/account/delete`. `notice_changes()` → `[string]`, plain sentences on what the notice says now that it didn't when they last agreed; `[]` for someone who never agreed or has agreed to this one.
+**A member who has not agreed** to the notice in force, asked again or new, is in no weekly pool, event round or hand-picked introduction (`admin_create_intro` answers `invalid_pair`), and nothing of theirs goes to an AI provider: written answers wait to be embedded, no note is written about them and a chat they are in is not sent for the optional check. They can still use `export-my-data`, `export-download`, `delete-my-account` and `get_export`; the app keeps them at `/account/data` and `/account/delete`. They are told with `notice_changed` (below). `notice_changes()` → `[string]`, plain sentences on what the notice says now that it didn't when they last agreed; `[]` for someone who never agreed or has agreed to this one.
 
 ## 9. You: settings, notifications, privacy
 | Call | Returns | Errors |
@@ -424,6 +424,7 @@ The list (`get_notifications`) is the other copy of every push, and the only cop
 | `report_update`, `staff_message`, `account_erase_notice` | `/you/updates` | no |
 | `account_suspended`, `account_restored` | `/you/help`, `/intros` | no |
 | `export_ready` | `/you/privacy` | no |
+| `notice_changed` (once for each version, to a member whose agreement is to another; reload `get_onboarding` first) | `/consent` | no |
 
 A route whose id the server doesn't have becomes `/you/updates`.
 
@@ -442,7 +443,7 @@ No text says who it is about, and each kind is its own template (the runbook has
 | `date_review` | `feedback_due` | none | once each |
 | `checkin_due` | `checkin_due` | none | when it is due, also in quiet hours; dropped once answered. The follow-up 10 minutes later goes by text to everyone |
 | `call_missed` | `call_missed` | none | once in six hours |
-| `action_needed` | `profile_changes`, `photo_rejected`, `prompt_rejected`, `paused_for_inactivity`, `event_spot`, `event_changed`, `picks_open`, `account_suspended`, `account_restored`, `booking_expired`, `plans_closed`, `export_ready`, `meet_again`, `no_show_penalty`, `no_show_checking` | none | see below |
+| `action_needed` | `profile_changes`, `photo_rejected`, `prompt_rejected`, `paused_for_inactivity`, `event_spot`, `event_changed`, `picks_open`, `account_suspended`, `account_restored`, `booking_expired`, `plans_closed`, `export_ready`, `meet_again`, `no_show_penalty`, `no_show_checking`, `notice_changed` | none | see below |
 
 Nothing that needs the member, has a deadline or changes a date is folded into an earlier or
 unrelated text. One text stands for more only while it is waiting to go, or for an hour after and,

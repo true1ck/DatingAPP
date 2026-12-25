@@ -350,8 +350,9 @@ take where the data is kept and who checks identities and photos from `LEGAL_HOS
 to use: the text message service, Cloudflare (tunnel mode), Firebase, Resend, Sentry, OpenAI,
 Anthropic, Rekognition and an off-site bucket. So keep those answers true. When the notice comes
 to say more than members agreed to (something new is set up, the data moves, or it is kept longer),
-every member is asked to agree to it again the next time they open the app. Nothing is sent to tell
-them. Until they agree they get no new introductions and nothing of theirs goes to OpenAI or
+every member is asked to agree to it again, and each is told once by push, or without push by the
+`action_needed` text (so a change can send as many texts as you have members without push). Until
+they agree they get no new introductions and nothing of theirs goes to OpenAI or
 Anthropic; they can still download their data or delete their account, and their safety screens
 (the date, the check-in, help, sharing, reporting and blocking) stay open. Setting the value back
 does not undo it. `mila config set`

@@ -489,7 +489,8 @@ config_set_says_first_that_members_are_asked_again() {
   : >"$work/tried"
   said=$( (cmd_config set LEGAL_HOSTING <<<'our own server') 2>&1) && exit 1
   holds "$said" "asked to agree again"
-  holds "$said" "gets no new introductions"
+  holds "$said" "told by push, or by text"
+  holds "$said" "get no new introductions"
   holds "$said" "back does not undo it"
   holds "$said" "LEGAL_HOSTING was not changed"
   is "$(saved LEGAL_HOSTING)" 'a rented server'

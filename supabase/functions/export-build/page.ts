@@ -164,6 +164,7 @@ const WORDS: Record<string, Record<string, string>> = {
     no_show_confirmed: "A date the other person didn't make",
     no_show_penalty: "A date marked as missed",
     no_strong_match: "No introduction that week",
+    notice_changed: "The privacy notice changed",
     paused_for_inactivity: "Introductions paused",
     payment_due: "A date to pay for",
     payment_receipt: "A receipt",

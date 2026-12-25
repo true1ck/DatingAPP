@@ -350,7 +350,7 @@ before_asking_again() {
     return 0
   fi
   [ "$later" != "$now" ] || return 0
-  warn "with this $key the privacy notice says more than it did: every member who has agreed is asked to agree again the next time they open the app, and gets no new introductions until they do. Nothing is sent to tell them, their safety screens stay open, and setting $key back does not undo it."
+  warn "with this $key the privacy notice says more than it did: every member who has agreed is asked to agree again and is told by push, or by text without push. They get no new introductions until they do, their safety screens stay open, and setting $key back does not undo it."
   confirm "Save it?" || die "$key was not changed"
 }
 

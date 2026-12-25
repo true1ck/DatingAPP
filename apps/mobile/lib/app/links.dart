@@ -195,6 +195,8 @@ final List<RegExp> _pushable = [
   '/you(/(edit|preferences|answers|invites|updates|notifications))?',
   '/you/(receipts|privacy|help(/messages)?)',
   '/onboarding/(verify|profile|preferences|review)',
+  // Where the notice that the privacy notice changed leads.
+  '/consent',
 ].map((pattern) => RegExp('^$pattern\$')).toList();
 
 /// Where a tapped push or notification goes: its own route if the app has it,

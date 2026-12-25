@@ -187,6 +187,10 @@ async function settings(page) {
   ]);
   check("and it can be saved", days() === String(Number(kept) + 1),
     await page.getByRole("main").innerText());
+  const word = psql(`select count(*) from public.notifications n, public.app_config c
+    where c.key = 'consent_notice_version' and n.kind = 'notice_changed'
+      and n.payload ->> 'version' = c.value #>> '{}'`);
+  check("and those who had agreed are told", Number(word) > 0, word);
   psql(`update public.app_config set value = '${kept}' where key = 'hard_delete_after_days';
         update public.app_config set value = '${told}' where key = 'consent_notice_version'`);
 

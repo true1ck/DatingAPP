@@ -147,6 +147,31 @@ void main() {
     expect(app.location, '/onboarding/verify');
   });
 
+  for (final tapped in [false, true]) {
+    testWidgets(
+      'word that the notice changed ${tapped ? 'tapped' : 'arriving'} shows it',
+      (tester) async {
+        final app = TestApp.member();
+        await app.pump(tester);
+        // The server now asks her to agree again.
+        app.onboarding.current = _onboarding('active', '/consent');
+
+        const word = PushMessage(
+          kind: 'notice_changed',
+          route: '/consent',
+          title: 'Our privacy notice has changed',
+          body: 'Open Mila and agree to it.',
+        );
+        (tapped ? app.push.taps : app.push.messages).add(word);
+        await tester.pumpAndSettle();
+
+        expect(app.location, '/consent');
+        // Nothing announces what is already on screen.
+        expect(find.byType(SnackBar), findsNothing);
+      },
+    );
+  }
+
   testWidgets('signing in applies what was agreed before', (tester) async {
     final app = TestApp()..onboarding.current = _onboarding('new', '/join');
     await app.pump(tester);

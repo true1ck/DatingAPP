@@ -4037,6 +4037,9 @@ isOneToOne: false
 "tell_event_place":
 { Args: { "p_ends_at": string,"p_event_id": string,"p_kind": string,"p_starts_at": string,"p_venue_id": string }; Returns: undefined
                            },
+"tell_notice_changed":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "tell_reporter":
 { Args: { "p_report": Omit<Database["public"]['Tables']["reports"]['Row'], Database["public"]['Tables']["reports"]['ComputedFields']>,"p_text": string }; Returns: undefined
                            },
