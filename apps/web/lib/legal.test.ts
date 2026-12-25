@@ -60,3 +60,35 @@ test("the privacy text names what is kept about a number after an account is era
   assert.match(text, /your block holds/);
   assert.match(text, /If we ban an account, we keep a scrambled form of the number/);
 });
+
+// What the app stores ask of a dating app (apps/mobile/store/README.md).
+test("the child safety standards say what Google Play asks for", () => {
+  const text = read("child-safety.md").replace(/\s+/g, " ");
+  assert.match(text, /cover Mila, the dating app run by \[legal entity name\]/);
+  assert.match(text, /do not tolerate child sexual abuse and exploitation/);
+  assert.match(text, /report child sexual abuse material, .* to the police or the National Cyber Crime Reporting Portal/);
+  assert.match(text, /point of contact for child safety is \[grievance officer name\], \[grievance officer email\]/);
+});
+
+test("the way to report that they describe is the one the app shows", () => {
+  const app = JSON.parse(
+    readFileSync(new URL("../../mobile/lib/l10n/parts/report_en.arb", import.meta.url), "utf8"),
+  ) as Record<string, string>;
+  const menu = JSON.parse(
+    readFileSync(new URL("../../mobile/lib/l10n/parts/intros_en.arb", import.meta.url), "utf8"),
+  ) as Record<string, string>;
+  const text = read("child-safety.md").replace(/\s+/g, " ");
+  const age = read("child-safety.md").match(/Nobody under (\d+) may join/)![1]!;
+  for (const label of [menu.introsMore!, app.reportUnderage!.replace("{age}", age), app.reportSafety!]) {
+    assert.ok(text.includes(`"${label}"`), `child-safety.md does not name "${label}"`);
+  }
+});
+
+test("the pages a store asks for are public and listed", () => {
+  const source = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+  for (const page of ["child-safety", "delete-account", "privacy", "contact"]) {
+    assert.ok(source("app/sitemap.ts").includes(`"/${page}"`), `${page} is not in the sitemap`);
+    assert.ok(source("components/public-shell.tsx").includes(`["/${page}"`), `${page} is not in the footer`);
+    assert.ok(source(`app/(public)/${page}/page.tsx`).length > 0);
+  }
+});
