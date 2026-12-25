@@ -40,8 +40,8 @@ export function checkinWords(state: string, name: string): CheckinWords {
       return { headline: "All good", text: `${name} checked in and said all is well.`, worry: false };
     case "left":
       return {
-        headline: "Left, and fine",
-        text: `${name} said they've left and are fine.`,
+        headline: "They've left",
+        text: `${name} said they've left.`,
         worry: false,
       };
     // Someone on the team has closed the matter.

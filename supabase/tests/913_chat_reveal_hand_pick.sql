@@ -118,7 +118,8 @@ with r as (
 )
 select pg_temp.keep(kind, id) from r;
 select pg_temp.keep('new', tests.create_intro(pg_temp.t('real'), pg_temp.t('arjun'), 'sent'));
-update public.introductions set run_id = pg_temp.t('manual'), sent_at = now()
+-- As a send leaves it: sent when its run was.
+update public.introductions set run_id = pg_temp.t('manual'), sent_at = now() - interval '1 minute'
 where id = pg_temp.t('new');
 select is((pg_temp.call('real', 'select public.get_week_intros()') #>> '{reveal,at}')::timestamptz,
   now() - interval '1 minute', 'the time of the send being revealed, not the week''s first');

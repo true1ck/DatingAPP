@@ -272,8 +272,9 @@ export default async function BansPage({ searchParams }: PageProps<"/admin/safet
       {notice ? <Notice>{notice}</Notice> : null}
 
       <p className="max-w-prose text-sm">
-        A suspended member can still write to support from the app, and it shows here. A banned
-        person can&apos;t sign in, so an appeal arrives outside the app
+        A suspended or banned member can write to support from the app while still signed in, and it
+        shows here. A banned person can&apos;t sign in again, so a later appeal arrives outside the
+        app
         {contacts.length > 0 ? `, at ${contacts.join(" or ")}` : ""}: find them below by their phone
         number. Someone whose profile was refused can also write from the app. Lifting a ban or a
         suspension doesn&apos;t bring cancelled dates or refunds back.
