@@ -3,6 +3,11 @@
 begin;
 select no_plan();
 
+-- An installed server has answered these itself; all of this is rolled back.
+update public.app_config set value = '""'
+where key in ('legal_hosting', 'legal_identity_provider', 'legal_photo_provider');
+update public.app_config set value = 'null' where key = 'host_services';
+
 create function pg_temp.facts() returns jsonb language sql security definer as $$
   select public.get_public_config() -> 'data_handling';
 $$;

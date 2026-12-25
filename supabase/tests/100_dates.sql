@@ -2,6 +2,8 @@
 -- the owner's café screens.
 begin;
 select no_plan();
+-- An installed server has its own address set; all of this is rolled back.
+update public.app_config set value = 'null' where key = 'api_url';
 
 ---------------------------------------------------------------------------
 -- Helpers
