@@ -14,7 +14,8 @@ A curated dating app: a few introductions a week, verified members, booked first
 
 To run it for real members, follow [docs/runbooks/production.md](docs/runbooks/production.md). To
 develop, start with [docs/runbooks/environments.md](docs/runbooks/environments.md). The plan the
-code follows is linked from [docs/README.md](docs/README.md).
+code follows is linked from [docs/README.md](docs/README.md). For the app stores, see
+[docs/runbooks/publishing.md](docs/runbooks/publishing.md).
 
 ## Checks
 

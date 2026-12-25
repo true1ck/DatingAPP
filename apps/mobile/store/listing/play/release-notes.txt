@@ -1,0 +1,1 @@
+First release: verified profiles, weekly introductions, café date booking, chat for booked dates, date-day check-ins and events.

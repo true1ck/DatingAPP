@@ -9,6 +9,7 @@ apps/mobile/build
 apps/mobile/.dart_tool
 apps/mobile/android
 apps/mobile/ios
+apps/mobile/store
 **/.env*
 # The developer's own copies of the build settings stay out; the build writes its own.
 apps/mobile/config

@@ -22,6 +22,9 @@ Checks: `dart format --output=none --set-exit-if-changed lib test test_contract 
 
 ## Releasing
 
+The store listings, pictures and forms are in [store](store/README.md); the owner's steps are in
+[docs/runbooks/publishing.md](../../docs/runbooks/publishing.md).
+
 Push a tag such as `app-v1.0.0`. The `mobile-release` workflow builds, checks and
 publishes a GitHub release with `mila.apk` (works on any phone), one smaller APK
 per processor type, `mila.aab` for Google Play, and `SHA256SUMS`. It also builds
