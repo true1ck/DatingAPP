@@ -4,7 +4,13 @@ import { FunctionsHttpError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { FormState } from "@/components/action-form";
-import { BULK_APPROVE_SCORE, matchError, notStarted, runRequest } from "@/lib/admin/matches";
+import {
+  BULK_APPROVE_SCORE,
+  matchError,
+  notStarted,
+  notWritten,
+  runRequest,
+} from "@/lib/admin/matches";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { reviewerRoles } from "@/lib/roles";
@@ -52,7 +58,9 @@ export async function pairAction(_: FormState, formData: FormData): Promise<Form
   const action = text(formData, "action");
   if (action === "rewrite") {
     const run = await triggerEngine({ kind: "notes", intro_ids: [text(formData, "intro_id")] });
-    if (run.failed) return { error: matchError(run.failed)! };
+    if (run.failed !== null) return { error: matchError(run.failed)! };
+    const why = notWritten(run.answer);
+    if (why) return { error: matchError(why)! };
     back(formData, { notice: "rewritten" });
   }
   const supabase = await createClient();

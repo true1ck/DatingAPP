@@ -526,7 +526,7 @@ Mini = {"id","first_name","gender","age","area","job_title","intent","photo_path
 | `admin_pair_action(intro_id uuid, action 'approve'\|'hold'\|'edit_note'\|'swap', swap_with uuid=null, note_for_a text=null, note_for_b text=null, keep_id uuid=null)` | `{"intro_id","status"}`. A note left out is kept; an empty one is cleared | `not_found, already_sent, too_long` (220), `contains_contact_details, note_required, invalid_swap, at_cap, invalid_action` |
 | `admin_approve_all(run_id uuid, min_score num=0.75)` | `{"approved","skipped_no_note"}` | `not_found` |
 | `admin_send_drop(run_id uuid)` | `{"members","cancelled"}` | `stale_run, not_found` |
-| `engine-trigger` Edge `{"kind":"weekly"\|"manual"\|"event"\|"notes","city_code"?,"event_id"?,"intro_ids"?,"test"?}` [owner, reviewer]; `"test": true` (only with `manual`) matches test members only, otherwise test members are never matched | 202 `{"accepted": true}`; `notes`: `{"rewritten","model_notes"}` | `engine_not_configured` 503, `engine_unavailable` 502, `not_allowed` 403 |
+| `engine-trigger` Edge `{"kind":"weekly"\|"manual"\|"event"\|"notes","city_code"?,"event_id"?,"intro_ids"?,"test"?}` [owner, reviewer]; `"test": true` (only with `manual`) matches test members only, otherwise test members are never matched | 202 `{"accepted": true}`; `notes`: `{"rewritten","not_agreed","model_notes"}`; `not_agreed` counts pairs left alone because one has not agreed to the notice in force | `engine_not_configured` 503, `engine_unavailable` 502, `not_allowed` 403 |
 
 Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, reviewer, analyst); `introductions` (owner, reviewer); `moderation_queue`; `reports` granted columns; `audit_log`, `staff_roles` (owner).
 

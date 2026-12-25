@@ -132,17 +132,20 @@ def rewrite_notes(conn: Connection, settings: Settings, intro_ids: Sequence[str]
     found = rows(
         conn,
         """
-        select i.id::text as id, i.a_id::text as a, i.b_id::text as b, s.parts
+        select i.id::text as id, i.a_id::text as a, i.b_id::text as b, s.parts,
+          -- Their words go to a model only once both have agreed.
+          public.has_core_consent(i.a_id) and public.has_core_consent(i.b_id) as agreed
         from public.introductions i
         left join public.pair_scores s
           on s.run_id = i.run_id and s.a_id = i.a_id and s.b_id = i.b_id
         where i.id = any (%s::uuid[]) and i.sent_at is null
           and i.status in ('proposed', 'approved', 'held')
-          -- Their words go to a model only once both have agreed.
-          and public.has_core_consent(i.a_id) and public.has_core_consent(i.b_id)
         """,
         (list(intro_ids),),
     )
+    # Said back, so that the desk can tell why nothing was written.
+    not_agreed = sum(not r["agreed"] for r in found)
+    found = [r for r in found if r["agreed"]]
     members = {
         m.id: m for m in load_members(conn, sorted({x for r in found for x in (r["a"], r["b"])}))
     }
@@ -164,7 +167,7 @@ def rewrite_notes(conn: Connection, settings: Settings, intro_ids: Sequence[str]
                 "where id = %s and sent_at is null",
                 (note_a, note_b, r["id"]),
             )
-    return {"rewritten": len(found), "model_notes": writer.from_model}
+    return {"rewritten": len(found), "not_agreed": not_agreed, "model_notes": writer.from_model}
 
 
 def open_cities(conn: Connection) -> list[str]:

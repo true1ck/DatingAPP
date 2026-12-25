@@ -9,6 +9,7 @@ import {
   isTestRun,
   matchError,
   matchNotice,
+  notWritten,
   medianScore,
   nameQuery,
   noPairsWords,
@@ -170,4 +171,14 @@ test("an empty run says why", () => {
   assert.match(noPairsWords({ pool_size: 1, pairs_considered: 0 }), /takes two/);
   assert.match(noPairsWords({ pool_size: 2, pairs_considered: 0 }), /None of the 2 members/);
   assert.match(noPairsWords({ pool_size: 9, pairs_considered: 4 }), /^4 possible pairs/);
+});
+
+test("new notes that were not written say why", () => {
+  const why = notWritten({ rewritten: 0, not_agreed: 1, model_notes: 0 });
+  assert.match(matchError(why)!, /has not agreed to the current privacy notice/);
+  assert.equal(notWritten({ rewritten: 1, not_agreed: 0, model_notes: 2 }), null);
+  // Nothing to write for another reason, or an engine that does not say.
+  assert.equal(notWritten({ rewritten: 0, not_agreed: 0 }), null);
+  assert.equal(notWritten({ rewritten: 0 }), null);
+  assert.equal(notWritten(null), null);
 });

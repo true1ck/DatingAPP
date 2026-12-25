@@ -211,8 +211,8 @@ try {
     where id = '${swapped.intro_id}'`).split(",");
   agreed(asked, false);
   const unagreed = await trigger({ kind: "notes", intro_ids: [swapped.intro_id] });
-  check("no note is written about someone yet to agree again", unagreed.body.rewritten === 0,
-    unagreed.body);
+  check("no note is written about someone yet to agree again, and the desk is told why",
+    unagreed.body.rewritten === 0 && unagreed.body.not_agreed === 1, unagreed.body);
   agreed(asked, true);
   const rewritten = await trigger({ kind: "notes", intro_ids: [swapped.intro_id] });
   check("the engine writes it once they have", rewritten.body.rewritten === 1, rewritten.body);

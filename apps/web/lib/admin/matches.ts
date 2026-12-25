@@ -106,6 +106,8 @@ const errors: ErrorTable = {
   engine_not_configured: "The matching engine isn't set up here.",
   engine_unavailable: "The matching engine didn't answer. Try again.",
   invalid_pair: "These two can't be introduced.",
+  not_agreed:
+    "No new notes: one of them has not agreed to the current privacy notice yet, so nothing of theirs goes to the note writer. Try again once they have.",
   mixed_world: "Test members and real members can't be introduced to each other.",
   too_short: "Type at least 2 letters of the name.",
   already_run:
@@ -115,6 +117,15 @@ const errors: ErrorTable = {
 
 export function matchError(code: unknown): string | null {
   return errorText(errors, code);
+}
+
+/** Why a request for new notes wrote none, when the engine says. */
+export function notWritten(answer: unknown): string | null {
+  const { rewritten, not_agreed: waiting } = (answer ?? {}) as {
+    rewritten?: unknown;
+    not_agreed?: unknown;
+  };
+  return rewritten === 0 && typeof waiting === "number" && waiting > 0 ? "not_agreed" : null;
 }
 
 export function matchNotice(
