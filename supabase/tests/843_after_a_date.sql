@@ -167,7 +167,7 @@ select pg_temp.keep('d', public.create_date(
   tests.create_intro(pg_temp.t('asha'), pg_temp.t('arun'), 'mutual')));
 select is(pg_temp.call('asha', format('select public.get_date_options(%L)', pg_temp.t('d')))
   ->> 'new_times_left', '2', 'twice');
-update public.dates set times_requested = 1 where id = pg_temp.t('d');
+update public.dates set times_requested_by = array[pg_temp.t('asha')] where id = pg_temp.t('d');
 select is(pg_temp.call('asha', format('select public.get_date_options(%L)', pg_temp.t('d')))
   ->> 'new_times_left', '1', 'then once');
 

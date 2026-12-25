@@ -356,8 +356,16 @@ select ok((select not (offered_slot_ids && current_setting('t.before')::uuid[])
 select is(jsonb_array_length(current_setting('t.r')::jsonb -> 'options'), 2, 'returned');
 select pg_temp.call(pg_temp.t('kiran'), format('select public.request_new_times(%L)',
   pg_temp.t('d2')));
+select is((pg_temp.call(pg_temp.t('meera'), format('select public.get_date_options(%L)',
+  pg_temp.t('d2'))) ->> 'new_times_left') || (pg_temp.call(pg_temp.t('kiran'),
+  format('select public.get_date_options(%L)', pg_temp.t('d2'))) ->> 'new_times_left'), '11',
+  'one asking each, and each still has one');
+update public.dates set times_requested_by = array[pg_temp.t('meera'), pg_temp.t('meera')]
+where id = pg_temp.t('d2');
 select pg_temp.refused(pg_temp.t('meera'), format('select public.request_new_times(%L)',
-  pg_temp.t('d2')), 'no_more_offers', 'twice for each date');
+  pg_temp.t('d2')), 'no_more_offers', 'twice for each person');
+select is(pg_temp.call(pg_temp.t('kiran'), format('select public.get_date_options(%L)',
+  pg_temp.t('d2'))) ->> 'new_times_left', '2', 'and hers do not count against him');
 
 -- The holder's own lapsed hold, noticed by the next booking.
 select set_config('t.s4', (select offered_slot_ids[1]::text from public.dates

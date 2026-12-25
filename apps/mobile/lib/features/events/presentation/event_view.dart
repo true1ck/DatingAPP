@@ -229,7 +229,10 @@ class _EventViewState extends ConsumerState<EventView> {
                   subtitle: !event.takingNames
                       ? l10n.eventsNotTakingHint
                       : event.spotsLeft <= 0
-                      ? l10n.eventsFull
+                      // No waitlist to offer someone who is in or on it.
+                      ? (isGoing(event) || isWaitlisted(event)
+                            ? l10n.eventsFullHeld
+                            : l10n.eventsFull)
                       : !event.room && !isGoing(event)
                       ? l10n.eventsHeld
                       : l10n.eventsSpots(event.spotsLeft),

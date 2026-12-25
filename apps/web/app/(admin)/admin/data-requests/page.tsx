@@ -141,7 +141,7 @@ export default async function DataRequestsPage({
                     ) : item.sent_by_staff ? (
                       "An owner downloads it and sends it"
                     ) : item.status === "done" ? (
-                      "They download it in the app"
+                      "They download it in the app; if the account is closed, make a copy from their member page"
                     ) : (
                       "Not ready"
                     )}

@@ -303,6 +303,7 @@
   },
   "datesChooseTime": "Choose this time",
   "datesNeither": "Neither time works",
+  "datesChangesBoth": "Neither time works? Asking gets new times for both of you. You can ask twice.",
   "datesLastChange": "You can ask for other times once more.",
   "datesNoMoreChanges": "You've asked for other times twice. Pick one of these, or cancel.",
   "datesWaitingTitle": "We've asked {name} to confirm",
@@ -484,6 +485,7 @@
   "datesMeetAgain": "You both want to meet again. Your chat stays open longer.",
   "datesContest": "Tell us what happened",
   "datesContestHint": "If you were there, say so.",
+  "datesPassKept": "The date pass for this date isn't being refunded.",
   "datesCancelledByMe": "You cancelled this date.",
   "datesCancelledByOther": "{name} cancelled this date.",
   "@datesCancelledByOther": {

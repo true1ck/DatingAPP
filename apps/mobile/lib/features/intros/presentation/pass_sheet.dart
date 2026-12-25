@@ -111,6 +111,8 @@ class _PassSheetState extends ConsumerState<PassSheet> {
 
     return MilaSheet(
       title: l10n.introsPassSheetTitle(intro.other.firstName),
+      // Passing can't be undone: a way out that says so.
+      closeLabel: l10n.coreClose,
       primaryAction: open
           ? MilaButton(
               label: l10n.introsConfirmPass,

@@ -236,6 +236,39 @@ void main() {
     expect(find.textContaining('S-0001'), findsOneWidget);
   });
 
+  testWidgets('a closed account can read what was answered', (tester) async {
+    final app = TestApp.member();
+    await app.pump(tester);
+    app.account.threads = [
+      {
+        'reference': 'S-0001',
+        'topic': 'appeal',
+        'status': 'open',
+        'created_at': '2026-12-22T09:00:00+00:00',
+        'messages': [
+          {
+            'from': 'you',
+            'body': 'Please look at it again.',
+            'at': '2026-12-22T09:00:00+00:00',
+          },
+          {
+            'from': 'mila',
+            'body': 'We have, and it stays closed.',
+            'at': '2026-12-23T09:00:00+00:00',
+          },
+        ],
+      },
+    ];
+    app.onboarding.current = _onboarding('banned', '/blocked');
+    _reader(tester)
+        .read(errorBusProvider)
+        .add(const RuleError('account_closed'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('it stays closed'), findsOneWidget);
+    expect(find.text('Check for a reply'), findsOneWidget);
+  });
+
   testWidgets('a deleted account can be brought back', (tester) async {
     final app = TestApp.member()
       ..onboarding.current = Onboarding.fromJson({

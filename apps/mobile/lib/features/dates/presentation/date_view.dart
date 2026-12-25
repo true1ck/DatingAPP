@@ -121,6 +121,17 @@ class DateView extends ConsumerWidget {
             gap(8),
             Text(status, style: type.bodyStrong.copyWith(color: colors.ink)),
           ],
+          // A late cancel keeps the money: said here too, not only beforehand.
+          if (card.step == DateStep.cancelled &&
+              card.cancelledBy == CancelledBy.me &&
+              paid?.status == PaymentStatus.captured &&
+              refund == null) ...[
+            gap(8),
+            Text(
+              l10n.datesPassKept,
+              style: type.body.copyWith(color: colors.ink2),
+            ),
+          ],
           gap(16),
           DateActions(date: card),
           gap(16),

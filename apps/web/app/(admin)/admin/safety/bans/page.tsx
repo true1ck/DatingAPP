@@ -205,6 +205,7 @@ function Restricted({ member }: { member: RestrictedMember }) {
               <ReplyForm
                 key={appeal.replies.length}
                 requestId={appeal.request_id}
+                closed
                 summary={`Reply to ${appeal.reference}`}
                 fields={{ back: "bans", seen: String(appeal.replies.length) }}
               />

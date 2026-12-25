@@ -9,9 +9,12 @@ export function ReplyForm({
   requestId,
   summary,
   fields,
+  closed = false,
 }: {
   requestId: string;
   summary: string;
+  /** Their account is closed. */
+  closed?: boolean;
   /** Where to come back to. */
   fields: Record<string, string>;
 }) {
@@ -25,6 +28,9 @@ export function ReplyForm({
       <p className="text-sm">
         They get it in the app, and by email too if they gave one. Don&apos;t ask for passwords,
         codes or ID numbers.
+        {closed
+          ? " Their account is closed: they can read it there only while still signed in, so email is the sure way."
+          : ""}
       </p>
       <div>
         <label htmlFor={id} className={labelText}>

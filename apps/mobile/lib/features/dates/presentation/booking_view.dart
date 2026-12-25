@@ -218,7 +218,9 @@ class BookingView extends ConsumerWidget {
               ? null
               : () => unawaited(book(selected)),
         );
-        if (left == 1 && slots.isNotEmpty) {
+        if (left == 2 && slots.isNotEmpty) {
+          body.add(note(l10n.datesChangesBoth));
+        } else if (left == 1 && slots.isNotEmpty) {
           body.add(note(l10n.datesLastChange));
         } else if (left == 0 && slots.isNotEmpty) {
           body.add(note(l10n.datesNoMoreChanges));

@@ -9,6 +9,7 @@ import 'package:mila/core/errors.dart';
 import 'package:mila/core/formats.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/data/providers.dart';
+import 'package:mila/features/system/application/answers.dart';
 import 'package:mila/features/system/presentation/system_page.dart';
 import 'package:mila/l10n/app_localizations.dart';
 
@@ -57,6 +58,7 @@ class _BlockedScreenState extends ConsumerState<BlockedScreen> {
       switch (result) {
         case Ok(:final value):
           _reference = value;
+          ref.invalidate(closedThreadsProvider);
         case Failed(:final error):
           _error = errorText(error, l10n);
       }
@@ -67,6 +69,12 @@ class _BlockedScreenState extends ConsumerState<BlockedScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final reference = _reference;
+    final threads = ref.watch(closedThreadsProvider).value ?? const [];
+    // Only the ones with something of ours to read.
+    final answered = [
+      for (final thread in threads)
+        if (thread.messages.any((message) => !message.mine)) thread,
+    ];
     return SystemPage(
       title: l10n.systemBlockedTitle,
       children: [
@@ -100,6 +108,23 @@ class _BlockedScreenState extends ConsumerState<BlockedScreen> {
           FilledButton(
             onPressed: () => setState(() => _writing = true),
             child: Text(l10n.systemWriteToUs),
+          ),
+        for (final thread in answered) ...[
+          const Divider(),
+          Text(thread.reference, style: Theme.of(context).textTheme.labelLarge),
+          for (final message in thread.messages)
+            MergeSemantics(
+              child: Text(
+                message.mine
+                    ? l10n.systemYouWrote(formatDay(message.at), message.body)
+                    : l10n.systemWeWrote(formatDay(message.at), message.body),
+              ),
+            ),
+        ],
+        if (threads.isNotEmpty)
+          TextButton(
+            onPressed: () => ref.invalidate(closedThreadsProvider),
+            child: Text(l10n.systemCheckReplies),
           ),
         TextButton(
           onPressed: () => ref.read(sessionProvider.notifier).signOut(),

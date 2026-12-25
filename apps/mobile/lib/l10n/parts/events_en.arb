@@ -94,6 +94,7 @@
       }
     }
   },
+  "eventsFullHeld": "Full.",
   "eventsFull": "Full. You can join the waitlist.",
   "eventsHeld": "The places left are being held to keep the room balanced.",
   "eventsWaitlistOnly": "Waitlist only for now",

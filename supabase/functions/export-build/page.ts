@@ -271,9 +271,21 @@ function label(key: string): string {
 // The words the member picked from, for the answers kept as 1 to 5.
 const AGREEMENT = ["Strongly disagree", "Disagree", "In between", "Agree", "Strongly agree"];
 
+// Questions a member may leave unanswered: "None" would read as an answer.
+const ASKED = new Set([
+  "diet",
+  "smoking",
+  "drinking",
+  "religion",
+  "has_children",
+  "wants_children",
+]);
+
 /** `part` is the name of what holds the field. */
 function scalar(key: string, value: unknown, part = ""): string {
-  if (value === null || value === undefined || value === "") return "None";
+  if (value === null || value === undefined || value === "") {
+    return ASKED.has(key) ? "Not answered" : "None";
+  }
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number") {
     if (part === "interview_answers" && key === "answer") return AGREEMENT[value - 1] ?? "None";

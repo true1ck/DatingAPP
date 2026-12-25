@@ -12,6 +12,15 @@
   "systemReload": "Reload",
   "systemBlockedTitle": "This account is closed",
   "systemBlockedBody": "If you think this is a mistake, write to us and we'll look again.",
+  "systemCheckReplies": "Check for a reply",
+  "systemYouWrote": "You, {day}: {message}",
+  "@systemYouWrote": {
+    "placeholders": {"day": {"type": "String"}, "message": {"type": "String"}}
+  },
+  "systemWeWrote": "Mila, {day}: {message}",
+  "@systemWeWrote": {
+    "placeholders": {"day": {"type": "String"}, "message": {"type": "String"}}
+  },
   "systemWriteToUs": "Write to us",
   "systemMessageLabel": "What should we know?",
   "systemMessageTooShort": "Write at least 10 characters.",

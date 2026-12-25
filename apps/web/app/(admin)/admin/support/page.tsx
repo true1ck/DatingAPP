@@ -45,7 +45,11 @@ function Message({ item, view, viewer }: { item: SupportItem; view: SupportView;
         </Badge>
         {open && item.overdue ? <Badge tone="urgent">Past its time</Badge> : null}
         {open && item.respond_by === null ? <Badge>Answered, still open</Badge> : null}
-        {member?.suspended ? <Badge tone="urgent">Suspended</Badge> : null}
+        {member?.state === "banned" ? (
+          <Badge tone="urgent">Banned</Badge>
+        ) : member?.suspended ? (
+          <Badge tone="urgent">Suspended</Badge>
+        ) : null}
         {member?.refused ? <Badge tone="warn">Profile refused</Badge> : null}
         {open && item.claim ? (
           <Badge tone="strong">
@@ -112,6 +116,7 @@ function Message({ item, view, viewer }: { item: SupportItem; view: SupportView;
             // Comes back folded and empty once something new is in the thread.
             key={item.replies.length}
             requestId={item.request_id}
+            closed={item.member?.state === "banned"}
             summary={item.replies.length > 0 ? "Reply again" : "Reply"}
             fields={{ show: view, seen: String(item.replies.length) }}
           />
