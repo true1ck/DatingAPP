@@ -114,5 +114,10 @@ select is(public.next_notice_version('draft'), 'v2', 'as does one with no number
 select is(public.config_problem('legal_hosting', '"our own server"'), null, 'typed by staff');
 select is(public.config_problem('host_services', '{}'), 'not_supported', 'reported only');
 
+-- Email goes to the café booked too, whether or not a member gave an address.
+select pg_temp.host('{"email": true}');
+select matches(pg_temp.lines(), 'Resend, outside India\. .*to the café you book',
+  'the email line says the café is written to');
+
 select * from finish();
 rollback;
