@@ -3506,6 +3506,9 @@ isOneToOne: false
 "note_sign_in_link":
 { Args: { "p_by": string,"p_user_id": string }; Returns: undefined
                            },
+"notice_awaits_answer":
+{ Args: { "p_kind": string,"p_payload": Json }; Returns: boolean
+                           },
 "notice_is_moot":
 { Args: { "p_id": string }; Returns: boolean
                            },
@@ -3758,6 +3761,9 @@ isOneToOne: false
                            },
 "report_user":
 { Args: { "also_block"?: boolean,"category": string,"context_id": string,"context_type": string,"details"?: string,"reported_id": string }; Returns: Json
+                           },
+"reported_about_date":
+{ Args: { "p_date_id": string,"p_reported": string,"p_reporter": string }; Returns: boolean
                            },
 "reporter_is_unreliable":
 { Args: { "p_user_id": string }; Returns: boolean
