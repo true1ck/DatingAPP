@@ -14,12 +14,15 @@ agree again.
 
 ## What we collect
 
-- Your mobile number, to sign you in and contact you about your account.
+- Your mobile number, to sign you in and contact you about your account, and an email address if
+  you add one.
 - Your first name, gender, date of birth, city and area.
 - A selfie and the result of an ID check, through DigiLocker or with one of our staff on a short
   video call. We keep the name on your ID, your date of birth, the kind of ID, its last four
   characters and, after a video call, the gender it shows. We never keep your full Aadhaar,
   passport or licence number, or a picture of the document.
+- A new selfie from time to time, to check it is still you. If we ban an account, we keep that
+  person's face to recognise them if they come back.
 - Your photos, prompts, interview answers and preferences. Some can be sensitive, such as
   religion, diet, smoking or drinking.
 - Which introductions you accept, your dates, payments, messages, safety reports and feedback.

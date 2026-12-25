@@ -308,6 +308,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
       body(l10n.consentCollectPhone),
       body(l10n.consentCollectProfile),
       body(l10n.consentCollectCheck),
+      body(l10n.consentCollectLater),
       body(l10n.consentCollectAnswers),
       body(l10n.consentCollectActivity),
       title(l10n.consentWhyTitle),
