@@ -24,7 +24,7 @@ export default async function NoAccessPage() {
           {home.label}
         </Link>
       ) : (
-        <p>Ask the person who runs Mila to add your email address, then sign in again.</p>
+        <p>Ask the person who runs Mila to add your email address or switch it back on, then sign in again.</p>
       )}
       {viewer ? (
         <div className="space-y-3">

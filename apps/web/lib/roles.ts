@@ -92,7 +92,7 @@ export function noAccess(viewer: { roles: readonly StaffRole[]; partner: boolean
     };
   }
   return {
-    say: "This account isn't set up for the partner dashboard or the admin tool.",
+    say: "This account isn't set up for the partner dashboard or the admin tool, or has been switched off.",
     home: null,
   };
 }
