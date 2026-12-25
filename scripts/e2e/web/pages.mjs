@@ -368,7 +368,8 @@ async function owner() {
     "with every section",
     menu.join() ===
       "Overview,Safety,Identity checks,Support,Members,Waiting list,Payments,Match review,Profile review," +
-        "Edits and flags,Events,Venues,Partners,Numbers,Data requests,Settings,Staff,Two-step sign-in",
+        "Edits and flags,Events,Venues,Partners,Numbers,Data requests,Breach notice,Settings,Staff," +
+        "Two-step sign-in",
     menu,
   );
   const cookies = await context.cookies();
@@ -485,7 +486,7 @@ async function support() {
     menu,
   );
   await look(page, "admin-overview-support");
-  for (const path of ["/admin/review", "/admin/edits", "/admin/matches", "/admin/matches/introduce", "/admin/venues", "/admin/venues/new", "/admin/safety", "/admin/safety/bans", "/admin/staff", "/admin/verification", "/admin/events", "/admin/config"]) {
+  for (const path of ["/admin/review", "/admin/edits", "/admin/matches", "/admin/matches/introduce", "/admin/venues", "/admin/venues/new", "/admin/safety", "/admin/safety/bans", "/admin/staff", "/admin/breach", "/admin/verification", "/admin/events", "/admin/config"]) {
     await page.goto(`${web}${path}`);
     const url = new URL(page.url());
     check(`and are turned away from ${path}`, url.pathname === "/admin" && url.searchParams.has("denied"), url.href);

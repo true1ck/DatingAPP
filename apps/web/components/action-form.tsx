@@ -115,9 +115,11 @@ export function ActionForm({ action, children, className, summary, danger }: Pro
         {children}
         {/* After the form's own button, so that pressing Enter never confirms. */}
         {state.confirm ? (
-          <SubmitButton name={state.confirm.name} value="yes" className={button.danger}>
-            {state.confirm.label}
-          </SubmitButton>
+          <div>
+            <SubmitButton name={state.confirm.name} value="yes" className={button.danger}>
+              {state.confirm.label}
+            </SubmitButton>
+          </div>
         ) : null}
       </fieldset>
     </form>

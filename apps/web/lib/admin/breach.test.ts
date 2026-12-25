@@ -81,7 +81,7 @@ const sent: BreachNotice = {
 
 test("how far it got, and whether anything failed", () => {
   assert.deepEqual(deliveryLines(sent), [
-    "In the app: 3 members, 1 have read it. Notifications delivered: 2.",
+    "In the app: 3 members, 1 read. Notifications delivered: 2.",
     "Texts: 2 sent, 1 failed (the text service refused or did not answer)",
   ]);
   assert.equal(hasFailures(sent), true);

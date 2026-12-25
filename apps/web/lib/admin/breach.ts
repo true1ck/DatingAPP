@@ -122,7 +122,7 @@ export function deliveryLines(notice: BreachNotice): string[] {
     ];
   }
   return [
-    `In the app: ${notice.members} members, ${d.read} have read it. Notifications delivered: ${d.push.sent}${d.push.waiting > 0 ? `, ${d.push.waiting} waiting` : ""}.`,
+    `In the app: ${count(notice.members, "member")}, ${d.read} read. Notifications delivered: ${d.push.sent}${d.push.waiting > 0 ? `, ${d.push.waiting} waiting` : ""}.`,
     way("Texts", d.sms),
     ...(notice.emails > 0 ? [way("Emails", d.email)] : []),
   ];
