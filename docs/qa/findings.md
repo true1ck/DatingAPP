@@ -130,6 +130,17 @@ blocker, 1 high, 2 medium, 12 low.
 
 Eight of the low findings were fixed too. The other four are under "Still open".
 
+## Round 7
+
+Two testers on paths no earlier round had reached (declining and refunds, bans and erasing, event doors,
+the weekly send by the clock): no blocker, 1 high, 2 medium, 9 low. All were fixed.
+
+| What a person saw | Now |
+|---|---|
+| A banned member could appeal but never read the reply, while staff were told it had arrived | The closed-account screen shows it |
+| One person asking for other times twice left the other only able to cancel | Each may ask twice |
+| "It can't be undone", yet a member brought back an account staff had ordered erased | It can't be brought back |
+
 ## Still open
 
 - Legal text: company details are blank, and the terms, refund, privacy and consent wording needs a
@@ -152,3 +163,4 @@ Eight of the low findings were fixed too. The other four are under "Still open".
 - A café cannot mark whether a pair came.
 - The waiting list does not record where a sign-up came from. Named partner codes count their uses.
 - Other dating apps already use the name "Mila", from search results. Settle the name before publishing.
+- Once new times are asked for, the earlier ones cannot be brought back.
