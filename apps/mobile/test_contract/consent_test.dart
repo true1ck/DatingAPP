@@ -43,6 +43,34 @@ void main() {
       expect({for (final record in records) record.noticeVersion}, {version});
     });
 
+    test('a member asked again is told what changed since they agreed', () async {
+      // Nothing for one who never agreed, or agreed to the notice in force.
+      expect(await consent.noticeChanges(), isEmpty);
+      await consent.accept(
+        noticeVersion: version,
+        purposes: {ConsentPurpose.coreService},
+      );
+      expect(await consent.noticeChanges(), isEmpty);
+
+      // An agreement from before the name on the ID was in the notice.
+      await asAdmin(
+        (admin) => admin.from('consents').insert({
+          'user_id': member.id,
+          'purpose': 'core_service',
+          'notice_version': 'v2',
+          'granted': true,
+          'created_at': DateTime.now()
+              .toUtc()
+              .add(const Duration(seconds: 1))
+              .toIso8601String(),
+        }),
+      );
+      expect(
+        await consent.noticeChanges(),
+        contains('We now say that we keep the name on your ID.'),
+      );
+    });
+
     test('an old notice and a missing core purpose are refused', () async {
       await expectLater(
         consent.accept(
