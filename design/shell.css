@@ -1,0 +1,56 @@
+/* the viewer around the product; deliberately quiet */
+html,body{margin:0}
+body{background:#E9EAF0;color:#14161F;font:16px/1.45 "Anek Latin",system-ui,sans-serif;overflow-x:clip}
+body.dark{background:#05061C;color:#ECEDFA}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid #FF8A00;outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between;padding:12px 22px;border-bottom:1px solid rgba(100,105,140,.3)}
+.top h1{margin:0;font-size:22px;font-weight:800;line-height:1.1}
+.top p{margin:0;font-size:14px;opacity:.75}
+.views{display:flex;border:1px solid currentColor;border-radius:8px;overflow:hidden}
+.views button{border:0;background:transparent;height:38px;padding:0 16px;font-weight:700}
+.views button[aria-pressed=true]{background:#17227C;color:#fff}
+.opts{display:flex;flex-wrap:wrap;gap:16px}
+.opts label{display:flex;gap:6px;align-items:center;min-height:38px}
+.wrap{display:grid;grid-template-columns:240px minmax(0,1fr) 280px}
+#nav,#notes{padding:16px 14px;height:calc(100vh - 68px);overflow:auto;box-sizing:border-box;position:sticky;top:0}
+#nav{border-right:1px solid rgba(100,105,140,.3)}
+#notes{border-left:1px solid rgba(100,105,140,.3);padding:20px}
+#nav h2{font-size:15px;margin:14px 8px 4px;font-weight:800}
+#nav button{display:flex;gap:8px;width:100%;text-align:left;border:0;background:transparent;border-radius:6px;padding:6px 8px;min-height:36px;align-items:center}
+#nav button span{width:30px;flex:none;opacity:.6;font-variant-numeric:tabular-nums}
+#nav button[aria-current=true]{background:#17227C;color:#fff;font-weight:700}
+#nav button[aria-current=true] span{opacity:.85}
+#notes h2{margin:0;font-size:28px;line-height:1.05;font-stretch:80%}
+#notes h3{font-size:15px;margin:18px 0 4px}
+#notes p,#notes ul{margin:8px 0 0}
+#notes ul{padding-left:18px}
+#notes code{font-size:13px;word-break:break-all}
+.next{display:flex;flex-wrap:wrap;gap:6px}
+.next button{border:1px solid rgba(100,105,140,.55);background:transparent;border-radius:6px;min-height:34px;padding:0 10px}
+main{display:flex;flex-direction:column;align-items:center;padding:16px 12px 32px;gap:12px;min-width:0}
+.crumbs{display:flex;gap:10px;align-items:center}
+.crumbs button{width:40px;height:40px;border-radius:8px;border:1px solid rgba(100,105,140,.55);background:transparent;font-size:22px}
+#fit{position:relative}
+#device{transform-origin:top left}
+#device.phone{width:414px;height:868px;border-radius:60px;background:#0B0C14;padding:12px;box-sizing:border-box;box-shadow:0 30px 60px -30px rgba(10,14,60,.55)}
+#device.browser{width:1280px;height:820px;border-radius:16px;background:#0B0C14;padding:28px 8px 8px;box-sizing:border-box}
+body.hints #device [data-go],body.hints #device [data-sheet]{outline:3px dashed #FF8A00!important;outline-offset:2px}
+#map{display:none;padding:8px 24px 60px}
+#map h2{font-size:30px;font-stretch:80%;margin:30px 0 4px}
+#map .flow{display:flex;flex-wrap:wrap;gap:28px;padding:12px 4px}
+#map figure{margin:0;flex:none;width:196px;position:relative}
+#map figure.wide{width:420px}
+#map figure:not(.wide):not(:last-child)::after{content:"";position:absolute;right:-22px;top:210px;width:16px;border-top:2px solid currentColor;opacity:.35}
+#map .thumb{width:196px;height:424px;overflow:hidden;border-radius:26px;background:#0B0C14;padding:4px;box-sizing:border-box;cursor:pointer;position:relative}
+#map .wide .thumb{width:420px;height:264px;border-radius:10px}
+#map .mini{width:390px;height:844px;transform:scale(.482);transform-origin:top left;pointer-events:none}
+#map .wide .mini{width:1264px;height:784px;transform:scale(.326)}
+#map figcaption{font-weight:800;margin-top:8px}
+#map .route{display:block;font-weight:400;font-size:13px;opacity:.7;word-break:break-all}
+#map .leads{font-size:13.5px;margin-top:4px}
+#map .leads button{border:0;background:transparent;padding:2px 0;margin-right:8px;text-decoration:underline;min-height:24px}
+body.mapview .wrap{display:none}body.mapview #map{display:block}
+@media(max-width:1100px){.wrap{grid-template-columns:220px minmax(0,1fr)}#notes{grid-column:1/-1;position:static;height:auto;border:0}}
+@media(max-width:700px){.wrap{grid-template-columns:minmax(0,1fr)}#nav{position:static;height:auto;max-height:180px;border:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
