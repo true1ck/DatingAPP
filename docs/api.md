@@ -131,7 +131,9 @@ A deleted account inside its 30 days gets `next_route: "/restore"` and an extra 
 
 The outcome is a `verified` or `verification_failed` notification. When no push can be delivered it goes by text message, so ask for push permission when verification starts and let a waiting member open `/you/updates`.
 
-`verification-webhook` is for providers, never for clients.
+`verification-webhook` is for providers, never for clients. With a photo provider (`PHOTO_MODERATION=rekognition`) every selfie is also compared with banned members' faces; a look-alike, or a comparison that could not be made, waits for staff (`step: "call"`) and never passes by itself.
+
+**A later selfie (`get_standing().new_selfie`)** is asked of an approved member after more than half their photos change, after a "didn't match their profile" answer, every 12 months and when staff ask. The app sends it to `verification-selfie` with `ref` = `new_selfie.id` → `{"step": "call"}`; staff compare it with the photos. Meanwhile chats, booked dates and answers go on; new introductions (weekly, hand-picked and event picks) stop once `held` is true. Errors as above (`already_done` while one is waiting).
 
 ### Interview and preferences
 Reads [EXISTS]: `interview_questions(id text, kind 'single'|'multi'|'scale'|'written', question text, options [{"id","label"}]?, feature text, sort int, is_active bool)`; own `interview_answers(user_id, question_id, choice_ids string[]?, scale_value 1..5?, written string?, updated_at)`; own `preferences(user_id, attribute, importance, value object, updated_at)`; `areas(id uuid, city_code, name, centroid)` (select `id,city_code,name`; `centroid` is binary).
@@ -196,11 +198,21 @@ A locked photo is `{"id": null, "path": null, "locked": true, "width": null, "he
  "reveal": {"run_id": "uuid", "at": "ts", "intro_ids": ["uuid"]},
  "paused_until": "ts?", "pause_question": "open|checking?"}
 ```
-`paused_until` is there only after a missed date: no new introductions until then. `pause_question` says whether the caller can still say they were there (`open`, with `answer_no_show`) or has and nobody has decided (`checking`).
+`paused_until` is there while new introductions are paused, after a missed date or two cancellations in 30 days (`get_standing().pause.reason` says which). `pause_question` says whether the caller can still say they were there (`open`, with `answer_no_show`) or has and nobody has decided (`checking`).
 
 `intros`: everything sent in the last 7 days, newest first. `next_drop_at` null while `matching_open` is false (say that the city is still filling up, never give a date); it follows `drop_weekday` and `drop_time`, and skips a week that has had its round. `last_drop` is the latest weekly drop sent in the caller's city, and null until the caller has been part of one. `reveal` covers every unopened weekly drop that still has something to answer (`run_id` is the newest); null when there is none, or once `mark_drop_seen(run_id)` was called; it drives the reveal screen once on every device. Hand-picked (`manual`) introductions have no drop, so they never appear in `reveal`. `on_hold` true: say that introductions are paused while staff check something, and offer support. `suspended` true (then `on_hold` is too): staff have suspended the account; say so and that writing to support is the way to appeal.
 
 ### `mark_drop_seen(run_id uuid)` → void. Repeatable.
+
+### `get_standing()` signed in
+What holds introductions back; every key is absent when it does not apply.
+```json
+{"pause": {"until": "ts", "reason": "cancellations|missed_date"},
+ "new_selfie": {"id": "uuid", "reason": "yearly|photos|check|staff", "due_by": "ts",
+                "waiting": false, "held": false, "refused": "string?"},
+ "matching_ages": {"min": 24, "max": 35}}
+```
+`new_selfie` `check` covers "didn't match their profile"; nobody is told that someone said so. `waiting`: sent, staff are looking. `refused`: why the last one could not be used. `matching_ages` is there when the caller's age is outside `matching_age_range` in an open city: no weekly or event introductions.
 
 ### `get_profile(user_id uuid)`
 ```json
@@ -274,6 +286,7 @@ Checkin {"due_at": ts, "answered_at": ts?, "answer": "all_good"|"left"|"need_hel
 | `release_slot(date_id uuid)` *consented*; holder lets go, or the other says "that time doesn't work". With nothing held it just returns the card. Money that arrives for a released time is refunded (`late_payment`), never booked. The other is told of a time turned down each time, and of times the holder takes back at most once a day for a date. Ten releases a day for each member | `DateCard` | `not_found, not_open, release_limit` |
 | `request_new_times(date_id uuid)` *consented*; "neither time works", only while nobody holds a slot, twice per date; never offers a time already offered for this date | `{"date": DateCard, "options": [Slot]}` | `not_found, not_open, other_slot_held, no_more_offers, suspended` |
 | `cancel_date(date_id uuid, reason text=null ≤300, expected_refund text)` pass `cancel_policy.refund_if_i_cancel_now` as `expected_refund`. Safe to repeat | `{"date": DateCard, "refund": "full"\|"none"\|"not_applicable"}` | `not_found, not_open` (already over or cancelled by someone else), `too_late` (already started), `refund_changed` (the six-hour line passed while reading: reload and ask again), `too_long` |
+| `cancel_warning(date_id uuid)` what cancelling would cost the caller, shown before they confirm. `counts`: the date has an agreed time; `late`: less than 6 h ahead, takes 0.15 off reliability; `pauses`: it is their second in 30 days, so introductions pause for a week | `{"counts": bool, "late": bool, "pauses": bool}` | `not_found` |
 
 Flow: `choose_slot` → first person books → they see `wait_for_other`, the other sees `confirm_slot` with `held_until` (up to 24 h) → the other calls `book_date` with the same slot → `booked`, or `pay` for the payer and `wait_for_payment` for the other (2 h) → `booked`. A lapse returns both to `choose_slot` with fresh times until `book_by` (72 h after the mutual yes), then `cancelled` with `cancelled_by: "lapsed"`. `no_slots_yet`: say that times are being arranged and a notification will follow. If a café cancels a time, the date goes back to choosing (`date_changed`), with 72 h again and a full refund of anything paid. Times offered are 24 h to 7 days ahead (one weekend daytime and one weekday evening where possible) and stay bookable until 13 h before; an offer reserves nothing, so `slot_taken` can follow. The server's clock runs every minute.
 
@@ -543,6 +556,15 @@ Direct reads [EXISTS]: `match_runs`, `match_run_pool`, `pair_scores` (owner, rev
 | `admin_match_search(q text ≥2, city_code)` / `admin_match_member(user_id)` [owner, reviewer] | members who can be introduced, as the desk shows them | `too_short` |
 | `admin_unmatched(city_code)` [owner, reviewer] no introduction in 7 days | `[{"id","first_name","gender","age","area","last_intro_at"?,"joined_at"}]` | `not_allowed` |
 | `admin_verification_queue()` [owner, safety] | `[{"verification_id","user_id","first_name"?,"phone_e164","provider","step","selfie_path"?,"attempts","failure_reason"?,"waiting_since","missed_calls": int,"last_call_at": ts?,"call_note"?,"call_window": "10:00-20:00"}]`, oldest first, never yourself; reading it is audited. The selfie: Storage `createSignedUrl` on bucket `selfies`; it is deleted 30 days after the check, or 30 days after it started if unfinished; also `call_note_by`?, `claim`? | |
+| `admin_selfie_checks()` [owner, safety] later selfies waiting, longest first, never yourself, and how many are still to be sent | `{"waiting":[{"check_id","user_id","first_name"?,"reason","selfie_at"}],"not_sent": int}` | |
+| `admin_selfie_check(check_id uuid)` [owner, safety]; audited | `{"check_id","user_id","first_name"?,"phone_e164","reason": "yearly"\|"photos"\|"did_not_match"\|"staff","asked_at","selfie_at","note"?,"asked_by"?,"refusals","photos":[{"id","path","position","moderation","new": bool}]}` | `not_pending` |
+| `admin_selfie_check_path(check_id uuid)` [owner, safety] the object in bucket `selfies`; audited | string | `not_found` |
+| `admin_decide_selfie_check(check_id uuid, passed bool, note text=null 5..200)` [owner, safety]. Refused: the member reads `note` and sends another | `{"passed"}` | `not_pending, not_allowed` (yourself), `reason_required` |
+| `admin_ask_new_selfie(user_id uuid, note text 5..500)` [owner, safety] "verify again": introductions stop until the new selfie is accepted | `{"check_id"}` | `reason_required, not_allowed, not_verified` |
+| `admin_member_standing(user_id uuid)` [owner, safety] | `{"cancellations":[{"at","late","paused_until"?}],"selfie_check":{"id","reason","asked_at","due_by","selfie_at"?,"note"?,"held"}?,"last_checked_at"?,"face_kept": bool}` | |
+| `admin_face_check(selfie_id uuid)` [owner, safety] for a verification or selfie check: banned faces the provider matched, and up to 12 kept pictures to compare by eye, likeliest first | `{"matches":[Face],"look_alikes":[Face],"kept": int}`; `Face = {"id","banned_at","gender"?,"birth_year"?,"city_code"?,"has_picture","similarity"?,"member_id"?,"first_name"?}` | `not_found` |
+| `admin_banned_face_path(face_id uuid)` [owner, safety] the object in bucket `banned-faces`; audited | string | `not_found` |
+| `admin_review_stats()` [owner, reviewer] the median wait for a profile decision | `{"days": 30, "decided": int, "median_seconds": int?}` | |
 | `admin_verification_missed(verification_id uuid, note text=null ≤500)` [owner, safety] nobody answered. Uses no try; the member is told that we rang (once a day) | `{"missed_calls","last_call_at"}` | `not_pending, not_allowed` (yourself), `too_long`, `already_claimed, just_recorded` (within 3 minutes) |
 | `admin_verify_member(verification_id uuid, decision 'pass'\|'fail', dob date=null, legal_name text=null, doc_kind 'aadhaar'\|'pan'\|'passport'\|'driving_licence'\|'voter_id'=null, doc_last4 text=null, face_matches bool=null, reason text=null 5..500, doc_gender 'woman'\|'man'=null)` [owner, safety]. The gender on the ID is compared with the profile's when it is sent in (`gender_mismatch` flag). A pass needs `dob, doc_kind, doc_last4, face_matches: true`; a fail needs `reason`. A date of birth under `min_join_age` removes the person, whichever decision was sent | `{"status": "passed"\|"failed","state"}`; `state: "removed"` when under age | `invalid_decision, not_pending, not_allowed` (yourself), `dob_required, doc_required, last4_only, face_required, reason_required`, `already_claimed` |
 | `admin_safety_holders()` [owner, safety] the sign-in address of whoever has each open report and incident | object by id | |
