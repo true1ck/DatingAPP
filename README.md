@@ -28,6 +28,7 @@ npm run e2e:onboarding                             # verification to an approved
 npm run e2e:matching                               # a matching week with the real engine
 npm run e2e:web                                    # needs the web app running too
 cd apps/mobile && tool/gen.sh && flutter analyze && flutter test
+npm audit --audit-level=high && node scripts/deps/audit.mjs   # known vulnerabilities
 ```
 
 The engine has its own checks: [services/engine/README.md](services/engine/README.md).

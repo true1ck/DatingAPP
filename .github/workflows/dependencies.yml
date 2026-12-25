@@ -1,0 +1,55 @@
+# Known vulnerabilities in every locked dependency (plan section 20): on a change
+# to a lock file, and every Monday, since advisories appear without one.
+# A finding is fixed by updating the lock; one looked at and accepted goes in
+# scripts/deps/audit.mjs with its reason.
+name: dependencies
+
+on:
+  push:
+    paths: &paths
+      - "package.json"
+      - "package-lock.json"
+      - "apps/web/package.json"
+      - "apps/mobile/pubspec.lock"
+      - "services/engine/requirements*.lock"
+      - "supabase/functions/deno.lock"
+      - "scripts/deps/**"
+      - ".github/workflows/dependencies.yml"
+  pull_request:
+    paths: *paths
+  schedule:
+    - cron: "41 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependencies-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Website and tools (npm)
+        run: npm audit --audit-level=high
+      # Each runs even when another found something.
+      - name: App (Dart) and server functions (Deno)
+        if: success() || failure()
+        run: |
+          node --test scripts/deps/audit.test.mjs
+          node scripts/deps/audit.mjs
+      - name: Matching engine (Python)
+        if: success() || failure()
+        run: |
+          pip install pip-audit==2.10.1
+          pip-audit --require-hashes --disable-pip -r services/engine/requirements.lock
+          pip-audit --require-hashes --disable-pip -r services/engine/requirements-dev.lock
