@@ -5,6 +5,7 @@ import {
   canStillSend,
   formatParts,
   holdTime,
+  holdPassed,
   isTestRun,
   matchError,
   matchNotice,
@@ -52,6 +53,14 @@ test("finds the middle score and the time unreviewed pairs are held", () => {
   assert.equal(medianScore([]), null);
   assert.equal(holdTime("20:00"), "19:30");
   assert.equal(holdTime("00:15"), "23:45");
+});
+
+test("the cut-off is half an hour before the drop, in India", () => {
+  // 19:30 in India is 14:00 UTC.
+  assert.equal(holdPassed("2026-12-24", "20:00", new Date("2026-12-24T13:59:00Z")), false);
+  assert.equal(holdPassed("2026-12-24", "20:00", new Date("2026-12-24T14:00:00Z")), true);
+  // A drop just after midnight is cut off the evening before.
+  assert.equal(holdPassed("2026-12-24", "00:15", new Date("2026-12-23T18:20:00Z")), true);
 });
 
 test("a run can be sent until two days after its Thursday, by the Indian date", () => {

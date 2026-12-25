@@ -330,6 +330,7 @@ void main() {
     );
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Hello Ravi'), findsOneWidget);
+    expect(find.textContaining('Keep plans here'), findsNothing);
   });
 
   testWidgets('a closed chat with nothing in it asks for no first word', (

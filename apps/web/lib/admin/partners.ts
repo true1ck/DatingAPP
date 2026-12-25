@@ -1,5 +1,6 @@
 /** Partners: words, the details form and the vetting checklist (docs/api.md, section 11). */
 import { errorText, type ErrorTable } from "../errors.ts";
+import { formatDate } from "../format.ts";
 import type { AdminPartner, PartnerKind } from "../rpc/partners.ts";
 
 export const partnerKinds: { kind: PartnerKind; label: string }[] = [
@@ -35,16 +36,22 @@ export function partnerState(
 
 /** What switching a partner off does to the cafés it runs, before it is done. */
 export function switchOffCafeWords(cafes: AdminPartner["cafes"]): string[] {
-  return cafes
-    .filter((c) => c.is_active || c.booked_dates > 0)
-    .map((c) => {
-      const closed = c.is_active
-        ? `${c.name} is closed with them: no new first dates are offered there.`
-        : `${c.name} is already closed.`;
-      if (c.booked_dates === 0) return closed;
-      const booked = c.booked_dates === 1 ? "1 first date booked there stays" : `${c.booked_dates} first dates booked there stay`;
-      return `${closed} ${booked} booked, and they can no longer see it: cancel under Venues any that can't go ahead.`;
-    });
+  return cafes.flatMap((c) => {
+    const events = (c.other_events ?? []).map(
+      (e) =>
+        `“${e.title}” by ${e.host} (${formatDate(e.starts_at)}) is at ${c.name}: it takes no new names, its host is mailed and you get an alert to cancel it or let it go on.`,
+    );
+    if (!c.is_active && c.booked_dates === 0) return events;
+    const closed = c.is_active
+      ? `${c.name} is closed with them: no new first dates are offered there.`
+      : `${c.name} is already closed.`;
+    if (c.booked_dates === 0) return [closed, ...events];
+    const booked = c.booked_dates === 1 ? "1 first date booked there stays" : `${c.booked_dates} first dates booked there stay`;
+    return [
+      `${closed} ${booked} booked, and they can no longer see it: cancel under Venues any that can't go ahead.`,
+      ...events,
+    ];
+  });
 }
 
 /** "25%" from 2500; "12.5%" from 1250. */
@@ -138,7 +145,7 @@ const notices: Record<string, string> = {
   unvetted: "Vetting recorded. They stay hidden until all four checks are done.",
   removed: "Removed. They can no longer open the dashboard.",
   off: "Switched off. Their coming events are cancelled and guests have been told, and their cafés are closed.",
-  on: "Switched on again. Any café of theirs stays closed until you open it under Venues.",
+  on: "Switched on again. Any café of theirs stays closed until you open it under Venues, and another host's event there stays held until you let it take names again.",
 };
 
 export function partnerNotice(code: unknown): string | null {

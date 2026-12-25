@@ -38,6 +38,7 @@ import {
   type CheckinRow,
   type Feedback,
   type ReportDetail,
+  saidWords,
 } from "@/lib/admin/safety";
 import { indianDate } from "@/lib/admin/verification";
 import { requireStaff } from "@/lib/auth";
@@ -174,8 +175,7 @@ function WhoTurnedUp({
             {said ? (
               <>
                 <p>
-                  Said the other person {said.showed_up ? "turned up" : "did not turn up"} (
-                  {formatDateTime(said.created_at)}).
+                  {saidWords(said)} ({formatDateTime(said.created_at)}).
                 </p>
                 {said.comment ? <p className="break-words whitespace-pre-wrap">“{said.comment}”</p> : null}
               </>
@@ -227,7 +227,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
     const [said, seen] = await Promise.all([
       supabase
         .from("feedback")
-        .select("user_id, showed_up, meet_again, matched_profile, felt_safe, comment, created_at")
+        .select("user_id, showed_up, was_there, meet_again, matched_profile, felt_safe, comment, created_at")
         .eq("date_id", date.date_id),
       supabase
         .from("date_checkins")

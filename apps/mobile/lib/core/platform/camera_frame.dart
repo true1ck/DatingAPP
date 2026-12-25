@@ -30,7 +30,22 @@ class CameraFrame extends StatelessWidget {
             child: Text(title, style: Theme.of(context).textTheme.titleMedium),
           ),
           Flexible(
-            child: AspectRatio(aspectRatio: 3 / 4, child: preview),
+            child: AspectRatio(
+              aspectRatio: 3 / 4,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  preview,
+                  // Where the face goes: the instructions picture this oval.
+                  const IgnorePointer(
+                    child: CustomPaint(
+                      key: ValueKey('face-guide'),
+                      painter: _FaceGuide(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -45,4 +60,31 @@ class CameraFrame extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// An oval over the live picture, light on a dark edge so that it shows against
+/// any room.
+class _FaceGuide extends CustomPainter {
+  const new();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final oval = Rect.fromCenter(
+      center: size.center(Offset.zero),
+      width: size.width * 0.68,
+      height: size.height * 0.72,
+    );
+    for (final (color, width) in [(Colors.black45, 5.0), (Colors.white, 2.5)]) {
+      canvas.drawOval(
+        oval,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FaceGuide old) => false;
 }

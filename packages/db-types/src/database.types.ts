@@ -157,6 +157,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"cafe_closed_days": {
+                  Row: {
+                    "day": string,"partner_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "day": string,"partner_id": string
+                  }
+                  Update: {
+                    "day"?: string,"partner_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cafe_closed_days_partner_id_fkey"
+      columns: ["partner_id"]
+isOneToOne: false
+      referencedRelation: "partners"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"chat_rules": {
                   Row: {
                     "first_day_only": boolean,"flag": string,"id": number,"is_active": boolean,"pattern": string,"risk": string
@@ -415,14 +435,14 @@ isOneToOne: false
                   ]
                 },"dates": {
                   Row: {
-                    "a_showed": boolean | null,"account_closed_by": string | null,"b_showed": boolean | null,"book_by": string | null,"cancel_kind": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"confirmed_at": string | null,"created_at": string,"held_by": string | null,"held_until": string | null,"id": string,"intro_id": string,"meet_again_both": boolean | null,"mutual_at": string | null,"no_slots_since": string | null,"offered_slot_ids": (string)[],"offers_round": number,"pay_by": string | null,"payer_id": string | null,"picked_by": string | null,"seen_slot_ids": (string)[],"slot_id": string | null,"status": Database["public"]['Enums']["date_status"],"times_requested": number,"updated_at": string,"withdrawn_slot_id": string | null
+                    "a_showed": boolean | null,"account_closed_by": string | null,"b_showed": boolean | null,"book_by": string | null,"cancel_kind": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"cancelled_by": string | null,"confirmed_at": string | null,"created_at": string,"declined_slot_ids": (string)[],"held_by": string | null,"held_until": string | null,"id": string,"intro_id": string,"meet_again_both": boolean | null,"mutual_at": string | null,"no_slots_since": string | null,"offered_slot_ids": (string)[],"offers_round": number,"pay_by": string | null,"payer_id": string | null,"picked_by": string | null,"released_by": string | null,"released_how": string | null,"released_slot_id": string | null,"seen_slot_ids": (string)[],"slot_id": string | null,"status": Database["public"]['Enums']["date_status"],"times_requested": number,"updated_at": string,"withdrawn_slot_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "a_showed"?: boolean | null,"account_closed_by"?: string | null,"b_showed"?: boolean | null,"book_by"?: string | null,"cancel_kind"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id": string,"meet_again_both"?: boolean | null,"mutual_at"?: string | null,"no_slots_since"?: string | null,"offered_slot_ids": (string)[],"offers_round"?: number,"pay_by"?: string | null,"payer_id"?: string | null,"picked_by"?: string | null,"seen_slot_ids"?: (string)[],"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"times_requested"?: number,"updated_at"?: string,"withdrawn_slot_id"?: string | null
+                    "a_showed"?: boolean | null,"account_closed_by"?: string | null,"b_showed"?: boolean | null,"book_by"?: string | null,"cancel_kind"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"declined_slot_ids"?: (string)[],"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id": string,"meet_again_both"?: boolean | null,"mutual_at"?: string | null,"no_slots_since"?: string | null,"offered_slot_ids": (string)[],"offers_round"?: number,"pay_by"?: string | null,"payer_id"?: string | null,"picked_by"?: string | null,"released_by"?: string | null,"released_how"?: string | null,"released_slot_id"?: string | null,"seen_slot_ids"?: (string)[],"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"times_requested"?: number,"updated_at"?: string,"withdrawn_slot_id"?: string | null
                   }
                   Update: {
-                    "a_showed"?: boolean | null,"account_closed_by"?: string | null,"b_showed"?: boolean | null,"book_by"?: string | null,"cancel_kind"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id"?: string,"meet_again_both"?: boolean | null,"mutual_at"?: string | null,"no_slots_since"?: string | null,"offered_slot_ids"?: (string)[],"offers_round"?: number,"pay_by"?: string | null,"payer_id"?: string | null,"picked_by"?: string | null,"seen_slot_ids"?: (string)[],"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"times_requested"?: number,"updated_at"?: string,"withdrawn_slot_id"?: string | null
+                    "a_showed"?: boolean | null,"account_closed_by"?: string | null,"b_showed"?: boolean | null,"book_by"?: string | null,"cancel_kind"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"cancelled_by"?: string | null,"confirmed_at"?: string | null,"created_at"?: string,"declined_slot_ids"?: (string)[],"held_by"?: string | null,"held_until"?: string | null,"id"?: string,"intro_id"?: string,"meet_again_both"?: boolean | null,"mutual_at"?: string | null,"no_slots_since"?: string | null,"offered_slot_ids"?: (string)[],"offers_round"?: number,"pay_by"?: string | null,"payer_id"?: string | null,"picked_by"?: string | null,"released_by"?: string | null,"released_how"?: string | null,"released_slot_id"?: string | null,"seen_slot_ids"?: (string)[],"slot_id"?: string | null,"status"?: Database["public"]['Enums']["date_status"],"times_requested"?: number,"updated_at"?: string,"withdrawn_slot_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -526,6 +546,30 @@ isOneToOne: false
       columns: ["picked_by"]
 isOneToOne: false
       referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_released_by_fkey"
+      columns: ["released_by"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_released_by_fkey"
+      columns: ["released_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_released_by_fkey"
+      columns: ["released_by"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "dates_released_slot_id_fkey"
+      columns: ["released_slot_id"]
+isOneToOne: false
+      referencedRelation: "venue_slots"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "dates_slot_id_fkey"
@@ -767,14 +811,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "age_max": number | null,"age_min": number | null,"approved_at": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"capacity": number,"city_code": string,"created_at": string,"description": string | null,"ends_at": string,"id": string,"image_path": string | null,"is_test": boolean,"partner_id": string,"pending_change": Json | null,"pending_submitted_at": string | null,"picks_close_at": string,"price_paise": number,"review_note": string | null,"starts_at": string,"submitted_at": string | null,"target_women_share": number | null,"title": string,"venue_id": string | null,"venue_shut_at": string | null
+                    "age_max": number | null,"age_min": number | null,"approved_at": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"capacity": number,"city_code": string,"created_at": string,"description": string | null,"ends_at": string,"id": string,"image_path": string | null,"is_test": boolean,"partner_id": string,"pending_change": Json | null,"pending_submitted_at": string | null,"picks_close_at": string,"price_paise": number,"review_note": string | null,"shut_cleared": (string)[],"starts_at": string,"submitted_at": string | null,"target_women_share": number | null,"title": string,"venue_id": string | null,"venue_shut_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity": number,"city_code": string,"created_at"?: string,"description"?: string | null,"ends_at": string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id": string,"pending_change"?: Json | null,"pending_submitted_at"?: string | null,"picks_close_at": string,"price_paise"?: number,"review_note"?: string | null,"starts_at": string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title": string,"venue_id"?: string | null,"venue_shut_at"?: string | null
+                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity": number,"city_code": string,"created_at"?: string,"description"?: string | null,"ends_at": string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id": string,"pending_change"?: Json | null,"pending_submitted_at"?: string | null,"picks_close_at": string,"price_paise"?: number,"review_note"?: string | null,"shut_cleared"?: (string)[],"starts_at": string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title": string,"venue_id"?: string | null,"venue_shut_at"?: string | null
                   }
                   Update: {
-                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity"?: number,"city_code"?: string,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id"?: string,"pending_change"?: Json | null,"pending_submitted_at"?: string | null,"picks_close_at"?: string,"price_paise"?: number,"review_note"?: string | null,"starts_at"?: string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title"?: string,"venue_id"?: string | null,"venue_shut_at"?: string | null
+                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity"?: number,"city_code"?: string,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id"?: string,"pending_change"?: Json | null,"pending_submitted_at"?: string | null,"picks_close_at"?: string,"price_paise"?: number,"review_note"?: string | null,"shut_cleared"?: (string)[],"starts_at"?: string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title"?: string,"venue_id"?: string | null,"venue_shut_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -819,14 +863,14 @@ isOneToOne: false
                   ]
                 },"feedback": {
                   Row: {
-                    "answer_by": string | null,"comment": string | null,"created_at": string,"date_id": string,"felt_safe": boolean | null,"matched_profile": string | null,"meet_again": string | null,"no_show_outcome": string | null,"showed_up": boolean,"user_id": string
+                    "answer_by": string | null,"comment": string | null,"created_at": string,"date_id": string,"felt_safe": boolean | null,"matched_profile": string | null,"meet_again": string | null,"no_show_outcome": string | null,"showed_up": boolean | null,"user_id": string,"was_there": boolean | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "answer_by"?: string | null,"comment"?: string | null,"created_at"?: string,"date_id": string,"felt_safe"?: boolean | null,"matched_profile"?: string | null,"meet_again"?: string | null,"no_show_outcome"?: string | null,"showed_up": boolean,"user_id": string
+                    "answer_by"?: string | null,"comment"?: string | null,"created_at"?: string,"date_id": string,"felt_safe"?: boolean | null,"matched_profile"?: string | null,"meet_again"?: string | null,"no_show_outcome"?: string | null,"showed_up"?: boolean | null,"user_id": string,"was_there"?: boolean | null
                   }
                   Update: {
-                    "answer_by"?: string | null,"comment"?: string | null,"created_at"?: string,"date_id"?: string,"felt_safe"?: boolean | null,"matched_profile"?: string | null,"meet_again"?: string | null,"no_show_outcome"?: string | null,"showed_up"?: boolean,"user_id"?: string
+                    "answer_by"?: string | null,"comment"?: string | null,"created_at"?: string,"date_id"?: string,"felt_safe"?: boolean | null,"matched_profile"?: string | null,"meet_again"?: string | null,"no_show_outcome"?: string | null,"showed_up"?: boolean | null,"user_id"?: string,"was_there"?: boolean | null
                   }
                   Relationships: [
                     {
@@ -2754,8 +2798,14 @@ isOneToOne: false
 "admit_waitlist":
 { Args: { "p_city": string }; Returns: number
                            },
+"alert_event_held":
+{ Args: { "p_event_id": string,"p_why": string }; Returns: undefined
+                           },
 "alert_roles":
 { Args: { "p_kind": string,"p_severity": string }; Returns: (Database["public"]['Enums']["staff_role"])[]
+                           },
+"answer_no_show":
+{ Args: { "date_id": string,"note"?: string,"was_there": boolean }; Returns: Json
                            },
 "api_error":
 { Args: { "p_code": string,"p_detail": string,"p_status": number }; Returns: Json
@@ -2949,6 +2999,7 @@ isOneToOne: false
 "picks_close_at": string,
 "price_paise": number,
 "review_note": string | null,
+"shut_cleared": (string)[],
 "starts_at": string,
 "submitted_at": string | null,
 "target_women_share": number | null,
@@ -3003,6 +3054,9 @@ isOneToOne: false
                            },
 "data_handling":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"date_can_be_arranged":
+{ Args: { "p_date_id": string }; Returns: boolean
                            },
 "date_card":
 { Args: { "p_date_id": string,"p_viewer": string }; Returns: Json
@@ -3118,6 +3172,9 @@ isOneToOne: false
 "flag_supported":
 { Args: { "p_key": string }; Returns: boolean
                            },
+"format_day_when":
+{ Args: { "p_at": string }; Returns: string
+                           },
 "format_rupees":
 { Args: { "p_paise": number }; Returns: string
                            },
@@ -3213,6 +3270,9 @@ isOneToOne: false
                            },
 "health_watch":
 { Args: { "p_now"?: string }; Returns: Json
+                           },
+"hold_events_at_partner":
+{ Args: { "p_partner_id": string }; Returns: undefined
                            },
 "hold_unreviewed_pairs":
 { Args: { "p_day"?: string,"p_ready_by"?: string }; Returns: number
@@ -3319,6 +3379,7 @@ isOneToOne: false
 "cancelled_by": string | null,
 "confirmed_at": string | null,
 "created_at": string,
+"declined_slot_ids": (string)[],
 "held_by": string | null,
 "held_until": string | null,
 "id": string,
@@ -3331,6 +3392,9 @@ isOneToOne: false
 "pay_by": string | null,
 "payer_id": string | null,
 "picked_by": string | null,
+"released_by": string | null,
+"released_how": string | null,
+"released_slot_id": string | null,
 "seen_slot_ids": (string)[],
 "slot_id": string | null,
 "status": Database["public"]['Enums']["date_status"],
@@ -3595,6 +3659,9 @@ isOneToOne: false
 "picks_open":
 { Args: { "p_event": Omit<Database["public"]['Tables']["events"]['Row'], Database["public"]['Tables']["events"]['ComputedFields']>,"p_now"?: string }; Returns: boolean
                            },
+"place_is_shut":
+{ Args: { "p_cleared": (string)[],"p_from": string,"p_host_id": string,"p_to": string,"p_venue_id": string }; Returns: boolean
+                           },
 "preference_is_valid":
 { Args: { "p_attribute": string,"p_value": Json }; Returns: boolean
                            },
@@ -3745,6 +3812,7 @@ isOneToOne: false
 "picks_close_at": string,
 "price_paise": number,
 "review_note": string | null,
+"shut_cleared": (string)[],
 "starts_at": string,
 "submitted_at": string | null,
 "target_women_share": number | null,
@@ -3878,6 +3946,9 @@ isOneToOne: false
 { Args: { "p_user_id": string }; Returns: {
               "answer": string,"id": string,"position": number,"prompt_id": string
             }[]
+                           },
+"shut_key":
+{ Args: { "p_from": string,"p_to": string,"p_venue_id": string }; Returns: string
                            },
 "sign_in_code_matches":
 { Args: { "p_code": string,"p_phone": string }; Returns: boolean

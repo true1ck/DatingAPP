@@ -198,6 +198,62 @@
   },
   "datesNewTimes": "Here are other times.",
   "datesSlotGone": "No longer free",
+  "datesSlotBusy": "You have another date around then",
+  "datesHeldTitle": "This date is on hold.",
+  "datesHeldMessage": "We can't arrange it right now. If you have questions, write to us under Help.",
+  "datesRowHeld": "On hold",
+  "datesTurnedDown": "{name} can't make {when}.",
+  "@datesTurnedDown": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesTookBack": "{name} took back {when}.",
+  "@datesTookBack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesHoldRanOut": "The hold on {when} ran out.",
+  "@datesHoldRanOut": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowTurnedDown": "{name} can't make {when}. Pick another.",
+  "@datesRowTurnedDown": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "datesRowTookBack": "{name} took back {when}. Pick another.",
+  "@datesRowTookBack": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "when": {
+        "type": "String"
+      }
+    }
+  },
   "datesTravelMine": "{minutes} min for you",
   "@datesTravelMine": {
     "placeholders": {
@@ -386,6 +442,15 @@
   "datesMissedConfirmedThem": "They didn't come. We're sorry.",
   "datesMissedClosed": "We looked into this date. Thank you for telling us.",
   "datesMissedCheckingMine": "We've got your side and we're checking.",
+  "datesMissedCheckingUnanswered": "We're checking what happened on this date.",
+  "datesMissedCheckingPaused": "We've got your side. New introductions stay paused until {date} unless we lift it.",
+  "@datesMissedCheckingPaused": {"placeholders": {"date": {"type": "String"}}},
+  "datesMissedPausedUntil": "New introductions are paused until {date}.",
+  "@datesMissedPausedUntil": {"placeholders": {"date": {"type": "String"}}},
+  "datesMissedAskedThem": "You told us {name} didn't come. We've asked for their side; they have until {when}.",
+  "@datesMissedAskedThem": {"placeholders": {"name": {"type": "String"}, "when": {"type": "String"}}},
+  "datesSideTitle": "Were you there?",
+  "datesSideHint": "Give your side",
   "datesMissedAsked": "{name} told us you didn't make it. Tell us your side by {when}.",
   "@datesMissedAsked": {
     "placeholders": {
@@ -444,7 +509,7 @@
       }
     }
   },
-  "datesFeedbackHint": "A short, private answer",
+  "datesFeedbackHint": "A short answer about how it went",
   "datesMenuLabel": "First-date menu",
   "datesWho": "{name}, {age}",
   "@datesWho": {

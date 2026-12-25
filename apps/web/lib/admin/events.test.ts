@@ -27,3 +27,8 @@ test("first-date times during an event are listed with what is taken", () => {
     "Sat 2 Jan, 11:00 AM (none taken); Sat 2 Jan, 4:00 PM (1 of 2 taken)",
   );
 });
+
+test("says why an event can't be approved for a day the café isn't taking them", () => {
+  assert.match(eventError("venue_shut")!, /Get its yes first/);
+  assert.match(eventNotice("cafe_agreed")!, /can be approved now/);
+});

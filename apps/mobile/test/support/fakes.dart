@@ -487,6 +487,16 @@ final class FakeSafetyRepository extends Faked implements SafetyRepository {
         () => FeedbackResult.fromJson(const {'both_yes': null}),
       );
 
+  /// What `answerNoShow` gives back.
+  DateCard? answered;
+
+  @override
+  Future<DateCard> answerNoShow(
+    String dateId, {
+    required bool wasThere,
+    String? note,
+  }) => answer('answerNoShow $dateId $wasThere ${note ?? ''}', () => answered!);
+
   @override
   Future<ReportReceipt> report({
     required String reportedId,

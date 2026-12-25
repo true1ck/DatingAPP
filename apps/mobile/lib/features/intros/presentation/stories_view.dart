@@ -16,9 +16,17 @@ import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
 
 class StoriesView extends ConsumerStatefulWidget {
-  const new({required this.intros, this.dates = const {}, super.key});
+  const new({
+    required this.intros,
+    this.dates = const {},
+    this.lapsed = const [],
+    super.key,
+  });
 
   final List<Intro> intros;
+
+  /// Ones that ran out unanswered, said so that they don't just vanish.
+  final List<Intro> lapsed;
 
   /// The dates of the mutual ones, by introduction.
   final Map<String, DateCard> dates;
@@ -51,7 +59,11 @@ class _StoriesViewState extends ConsumerState<StoriesView> {
       counter: count > 1 ? l10n.introsCounter(index + 1, count) : null,
       deadline: intro.status == IntroStatus.open
           ? l10n.introsAnswerBy(dayAndTime(intro.expiresAt, l10n))
-          : null,
+          : switch (widget.lapsed) {
+              [] => null,
+              [final one] => l10n.introsLapsedOne(one.other.firstName),
+              final several => l10n.introsLapsedSeveral(several.length),
+            },
       status: switch (intro.status) {
         IntroStatus.waiting => l10n.introsStatusWaiting,
         IntroStatus.mutual => matchLine(date, l10n),

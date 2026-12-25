@@ -224,6 +224,25 @@ void main() {
       );
     });
 
+    testWidgets("a missed date's pause is said beside the switch", (
+      tester,
+    ) async {
+      final app = TestApp.member();
+      app.intros.weekIntros = WeekIntros.fromJson({
+        ...weekJson(),
+        'paused_until': '2027-01-07T09:00:00+00:00',
+      });
+      await _open(tester, app, '/you');
+
+      expect(
+        find.text(
+          'Paused until Thursday 7 January, after a date was marked as missed.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('On. You can get new introductions.'), findsNothing);
+    });
+
     testWidgets('a pause that did not happen says why', (tester) async {
       final app = TestApp.member();
       await _open(tester, app, '/you');
@@ -460,6 +479,30 @@ void main() {
       );
     });
 
+    testWidgets('a copy that becomes ready appears by itself', (tester) async {
+      final app = TestApp.member();
+      app.account.export = ExportStatus.fromJson(const {
+        'request_id': 'export-1',
+        'status': 'processing',
+      });
+      await _open(tester, app, '/you/privacy');
+      expect(find.text('Download'), findsNothing);
+
+      app.account.export = ExportStatus.fromJson(const {
+        'request_id': 'export-1',
+        'status': 'done',
+        'expires_at': '2026-12-30T10:00:00+00:00',
+      });
+      await tester.pump(const Duration(seconds: 11));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Download'), findsOneWidget);
+      // Nothing more to wait for, so it stops asking.
+      final asked = app.account.calls.where((c) => c == 'exportStatus').length;
+      await tester.pump(const Duration(seconds: 30));
+      expect(app.account.calls.where((c) => c == 'exportStatus').length, asked);
+    });
+
     testWidgets('a ready copy is downloaded', (tester) async {
       final app = TestApp.member();
       app.account.export = ExportStatus.fromJson(const {
@@ -647,6 +690,23 @@ void main() {
       expect(find.text('Your reference is S-0001.'), findsOneWidget);
     });
 
+    testWidgets('a message with no topic says what is missing', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you/help/contact');
+      const missing = "Choose what it's about to send this.";
+      expect(find.text(missing), findsNothing);
+
+      await _show(tester, find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), 'Something happened.');
+      await tester.pumpAndSettle();
+      expect(find.text(missing), findsOneWidget);
+      expect(_enabled(tester, 'Send message'), isFalse);
+
+      await _tap(tester, find.text('Safety'));
+      expect(find.text(missing), findsNothing);
+      expect(_enabled(tester, 'Send message'), isTrue);
+    });
+
     testWidgets('a double tap on Send does not press Done', (tester) async {
       final app = TestApp.member();
       await _open(tester, app, '/you/help/contact');
@@ -767,6 +827,21 @@ void main() {
       await _open(tester, app, '/you/updates');
       await _tap(tester, find.text('Mila'));
       expect(app.location, '/you/help/messages');
+    });
+
+    testWidgets('one about a date opens the date', (tester) async {
+      final app = TestApp.member();
+      app.account.items = [
+        _item(kind: 'staff_message', title: 'Mila'),
+        _item(id: 'n2', kind: 'report_update', title: 'Decided'),
+      ];
+      await _open(tester, app, '/you/updates');
+      await _tap(tester, find.text('Mila'));
+      expect(app.location, '/dates/$dateId');
+      app.router.go('/you/updates');
+      await tester.pumpAndSettle();
+      await _tap(tester, find.text('Decided'));
+      expect(app.location, '/dates/$dateId');
     });
   });
 

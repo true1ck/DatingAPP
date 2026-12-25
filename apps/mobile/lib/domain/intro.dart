@@ -149,9 +149,19 @@ enum DropOutcome implements Wire {
   final String wire;
 }
 
+/// Whether a member whose introductions are paused can still say they were
+/// there, or has and nobody has decided.
+enum PauseQuestion implements Wire {
+  open,
+  checking;
+
+  @override
+  String get wire => name;
+}
+
 /// `get_week_intros`.
 final class WeekIntros {
-  new fromJson(Json json)
+  new fromJson(Json json, {this.saved = false})
     : intros = asList(json['intros'], Intro.fromJson),
       nextDropAt = asTimeOrNull(json['next_drop_at']),
       matchingOpen = json['matching_open'] == true,
@@ -161,12 +171,16 @@ final class WeekIntros {
       onHold = json['on_hold'] == true || json['suspended'] == true,
       suspended = json.containsKey('on_hold') && json['suspended'] == true,
       pausedUntil = asTimeOrNull(json['paused_until']),
+      pauseQuestion = wireOrNull(PauseQuestion.values, json['pause_question']),
       lastDrop = json['last_drop'] == null
           ? null
           : LastDrop.fromJson(asJson(json['last_drop'])),
       reveal = json['reveal'] == null
           ? null
           : Reveal.fromJson(asJson(json['reveal']));
+
+  /// Kept from before: the server could not be reached just now.
+  final bool saved;
 
   /// Everything sent in the last seven days, newest first.
   final List<Intro> intros;
@@ -187,6 +201,9 @@ final class WeekIntros {
 
   /// After a missed date: no new introductions until then.
   final DateTime? pausedUntil;
+
+  /// Where the member's own word about that date stands.
+  final PauseQuestion? pauseQuestion;
   final LastDrop? lastDrop;
 
   /// Set until `mark_drop_seen`; drives the reveal once.
@@ -205,10 +222,14 @@ final class LastDrop {
 final class Reveal {
   new fromJson(Json json)
     : runId = json['run_id']! as String,
-      introIds = asStrings(json['intro_ids']);
+      introIds = asStrings(json['intro_ids']),
+      at = asTimeOrNull(json['at']);
 
   final String runId;
   final List<String> introIds;
+
+  /// When these were sent.
+  final DateTime? at;
 }
 
 /// `respond_to_intro`.

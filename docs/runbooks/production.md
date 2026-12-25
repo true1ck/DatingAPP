@@ -229,21 +229,21 @@ app) hear by text only, so register all of them before inviting anyone:
 
 - joining: `waitlist_admitted`, `verified`, `verification_failed`, `profile_approved`;
 - introductions, dates and messages: `intro_waiting`, `pick_time`, `booking_due`, `date_set`,
-  `date_answer`, `message_waiting`, `action_needed`, `call_missed`;
+  `date_answer`, `date_review`, `message_waiting`, `action_needed`, `call_missed`;
 - a change of plan, or a safety check: `date_changed`, `date_cancelled`, `event_cancelled`,
   `checkin_due`, `checkin_followup`;
 - the account: `account_closed_age`, `account_erase_notice`.
 
 Some templates have variables. Register each under this name (MSG91: `##deadline##`,
-`##time##`, `##place##`); a time is such as "today 8:30 PM" or "Saturday 8:30 PM", and each
-value is at most 30 characters:
+`##time##`, `##place##`); a time is such as "today 8:30 PM", "tomorrow 8:30 PM" or, any other
+day, "Saturday 26 Dec 8:30 PM", and each value is at most 30 characters:
 
 | template | variable | what it is |
 | --- | --- | --- |
 | `booking_due` | `deadline` | by when a held date time has to be confirmed or paid for |
-| `date_answer` | `deadline` | by when to say how a date went |
+| `date_answer` | `deadline` | by when to say whether they were at a date they're said to have missed |
 | `date_set` | `time`, `place` | when the confirmed date is, and the café |
-| `date_changed` | `time` | the date time a café can no longer host |
+| `date_changed` | `time` | a date time that is off: a café can't host it, or the other person turned it down |
 | `date_cancelled` | `time` | the date that was cancelled |
 
 Read the wording to register, then enter each id (setup also asks):

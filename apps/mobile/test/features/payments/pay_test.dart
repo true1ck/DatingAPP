@@ -222,6 +222,19 @@ void main() {
     );
   });
 
+  testWidgets('a date confirmed with nothing to pay is said to be booked', (
+    tester,
+  ) async {
+    final t = app(date: bookedJson());
+    await open(tester, t);
+    expect(find.text("You're booked."), findsWidgets);
+    expect(
+      find.text("Your date is confirmed. There's nothing to pay."),
+      findsOneWidget,
+    );
+    expect(find.text("There's nothing to do here."), findsNothing);
+  });
+
   testWidgets('says nothing about money when passes are off', (tester) async {
     final t = app(datePass: false);
     await open(tester, t);

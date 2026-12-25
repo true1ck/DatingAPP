@@ -230,7 +230,8 @@ class MessageList extends StatelessWidget {
             _Start() => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                centred(l10n.chatSafetyTip),
+                // Nothing is planned in a chat that has closed.
+                if (greet) centred(l10n.chatSafetyTip),
                 if (openUntil case final until?)
                   centred(l10n.chatOpenUntil(formatDate(until))),
                 if (greet && messages.isEmpty && pending.isEmpty)

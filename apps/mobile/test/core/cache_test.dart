@@ -31,10 +31,12 @@ void main() {
   test('with no connection the last answer is used', () async {
     final cache = memoryCache();
     await cache.bindUser('a');
+    var saved = 0;
     Future<String> read(Future<Object?> Function() fetch) => cache.readThrough(
       key: 'k',
       fetch: fetch,
       parse: (data) => data! as String,
+      onSaved: () => saved++,
     );
 
     await expectLater(
@@ -42,7 +44,10 @@ void main() {
       throwsA(isA<NetworkError>()),
     );
     expect(await read(() async => 'fresh'), 'fresh');
+    expect(saved, 0);
     expect(await read(() async => throw const NetworkError()), 'fresh');
+    // And it is said that this was kept from before.
+    expect(saved, 1);
     // Anything but a lost connection is not papered over.
     await expectLater(
       read(() async => throw const RuleError('not_found')),

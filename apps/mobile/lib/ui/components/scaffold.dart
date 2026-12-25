@@ -183,7 +183,26 @@ class _MilaScaffoldState extends State<MilaScaffold> {
             head = Stack(
               fit: split ? StackFit.expand : StackFit.loose,
               children: [
-                KeyedSubtree(key: _picture, child: picture),
+                KeyedSubtree(
+                  key: _picture,
+                  // The picture keeps what it writes on itself clear of the
+                  // bar that lies over its top.
+                  child: Builder(
+                    builder: (context) {
+                      final media = MediaQuery.of(context);
+                      return MediaQuery(
+                        data: media.copyWith(
+                          padding: media.padding.copyWith(
+                            top:
+                                (underStatusBar ? safe.top : 0) +
+                                (hasBar ? MilaSizes.touch : 0),
+                          ),
+                        ),
+                        child: picture,
+                      );
+                    },
+                  ),
+                ),
                 if (hasBar)
                   Positioned(
                     left: 0,

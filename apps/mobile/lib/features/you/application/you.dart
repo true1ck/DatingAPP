@@ -15,6 +15,13 @@ final FutureProvider<OwnProfile> meProvider = FutureProvider.autoDispose(
   (ref) => ref.watch(profileRepositoryProvider).me(),
 );
 
+/// Until when a missed date keeps new introductions paused, or null.
+final FutureProvider<DateTime?> missedPauseProvider =
+    FutureProvider.autoDispose(
+      (ref) async =>
+          (await ref.watch(introsRepositoryProvider).week()).pausedUntil,
+    );
+
 final FutureProvider<List<OwnPhoto>> myPhotosProvider =
     FutureProvider.autoDispose(
       (ref) => ref.watch(profileRepositoryProvider).photos(),

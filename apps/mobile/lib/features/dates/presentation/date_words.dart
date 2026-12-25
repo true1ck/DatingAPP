@@ -3,6 +3,7 @@ library;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/painting.dart';
+import 'package:intl/intl.dart';
 import 'package:mila/core/formats.dart';
 import 'package:mila/domain/date.dart';
 import 'package:mila/l10n/app_localizations.dart';
@@ -25,6 +26,32 @@ String byWhen(DateTime instant, DateTime now, AppLocalizations l10n) {
     0 => l10n.datesAtToday(formatTime(instant)),
     1 => l10n.datesAtTomorrow(formatTime(instant)),
     _ => dayTime(instant, l10n),
+  };
+}
+
+/// Why another time has to be picked, or null when nothing fell through.
+String? releasedLine(DateCard date, AppLocalizations l10n) {
+  final released = date.released;
+  if (released == null) return null;
+  final name = date.other.firstName;
+  final at = dayTime(released.startsAt, l10n);
+  return switch (released.how) {
+    ReleasedHow.declined => l10n.datesTurnedDown(name, at),
+    ReleasedHow.tookBack => l10n.datesTookBack(name, at),
+    _ => l10n.datesHoldRanOut(at),
+  };
+}
+
+/// The same in a row of the list, with what to do about it.
+String? _releasedRow(DateCard date, AppLocalizations l10n) {
+  final released = date.released;
+  if (released == null) return null;
+  final name = date.other.firstName;
+  final at = dayTime(released.startsAt, l10n);
+  return switch (released.how) {
+    ReleasedHow.declined => l10n.datesRowTurnedDown(name, at),
+    ReleasedHow.tookBack => l10n.datesRowTookBack(name, at),
+    _ => null,
   };
 }
 
@@ -55,21 +82,45 @@ String refundWords(RefundSummary refund, AppLocalizations l10n) {
   };
 }
 
+/// "Thursday 7 January", for how long introductions are paused.
+String _pausedDay(DateTime until, AppLocalizations l10n) =>
+    DateFormat('EEEE d MMMM', l10n.localeName).format(toIst(until));
+
 /// What happened to a date that did not go ahead as planned.
-String missedStatus(DateCard date, AppLocalizations l10n) {
+String missedStatus(DateCard date, DateTime now, AppLocalizations l10n) {
   final other = date.other;
-  return switch ((date.missed?.by, date.missed?.state)) {
+  final missed = date.missed;
+  final paused = missed?.pausedUntil;
+  return switch ((missed?.by, missed?.state)) {
     (MissedBy.them, MissedState.checking) =>
       other.isBlank
           ? l10n.datesMissedCheckingThem
-          : l10n.datesMissedChecking(other.firstName),
+          : switch (missed?.answerBy) {
+              final by? => l10n.datesMissedAskedThem(
+                other.firstName,
+                byWhen(by, now, l10n),
+              ),
+              null => l10n.datesMissedChecking(other.firstName),
+            },
     (MissedBy.them, MissedState.confirmed) =>
       other.isBlank
           ? l10n.datesMissedConfirmedThem
           : l10n.datesMissedConfirmed(other.firstName),
     (MissedBy.them, MissedState.closed) => l10n.datesMissedClosed,
-    (MissedBy.me, MissedState.checking) => l10n.datesMissedCheckingMine,
-    _ => l10n.datesStatusNoShow,
+    // "We've got your side" only once they have given it.
+    (MissedBy.me, MissedState.checking) when !(missed?.answered ?? false) =>
+      l10n.datesMissedCheckingUnanswered,
+    (MissedBy.me, MissedState.checking) =>
+      paused == null
+          ? l10n.datesMissedCheckingMine
+          : l10n.datesMissedCheckingPaused(_pausedDay(paused, l10n)),
+    _ =>
+      paused == null
+          ? l10n.datesStatusNoShow
+          : [
+              l10n.datesStatusNoShow,
+              l10n.datesMissedPausedUntil(_pausedDay(paused, l10n)),
+            ].join(' '),
   };
 }
 
@@ -112,7 +163,12 @@ String stepLine(DateCard date, DateTime now, AppLocalizations l10n) {
     DateStep.feedbackDue ||
     DateStep.completed when date.meetAgain => l10n.datesRowMeetAgain,
     DateStep.chooseSlot when off != null => l10n.datesRowWithdrawn(off),
-    DateStep.noSlotsYet when off != null => l10n.datesRowWithdrawnWaiting(off),
+    DateStep.chooseSlot when _releasedRow(date, l10n) != null => _releasedRow(
+      date,
+      l10n,
+    )!,
+    DateStep.noSlotsYet when off != null && !date.onHold =>
+      l10n.datesRowWithdrawnWaiting(off),
     DateStep.chooseSlot => switch (date.bookBy) {
       final by? => l10n.datesRowChooseBy(byWhen(by, now, l10n)),
       null => l10n.datesRowChoose,
@@ -121,7 +177,8 @@ String stepLine(DateCard date, DateTime now, AppLocalizations l10n) {
     DateStep.confirmSlot => l10n.datesRowConfirm(name),
     DateStep.pay => l10n.datesRowPay,
     DateStep.waitForPayment => l10n.datesRowWaitForPayment(name),
-    DateStep.noSlotsYet => l10n.datesRowNoSlots,
+    DateStep.noSlotsYet =>
+      date.onHold ? l10n.datesRowHeld : l10n.datesRowNoSlots,
     DateStep.booked =>
       start == null ? l10n.datesRowBooked : dayTime(start, l10n),
     DateStep.today =>

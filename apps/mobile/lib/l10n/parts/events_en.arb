@@ -97,6 +97,8 @@
   "eventsFull": "Full. You can join the waitlist.",
   "eventsHeld": "The places left are being held to keep the room balanced.",
   "eventsWaitlistOnly": "Waitlist only for now",
+  "eventsNotTaking": "Not taking new names",
+  "eventsNotTakingHint": "This event isn't taking new names for now.",
   "eventsGoingCount": "{count, plural, =0{No one has reserved yet} other{{count} going}}",
   "@eventsGoingCount": {
     "placeholders": {

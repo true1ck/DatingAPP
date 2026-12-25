@@ -188,10 +188,21 @@ export type CheckinRow = {
   answer: string | null;
 };
 
+/** What a row of feedback says about who turned up. */
+export function saidWords(said: Pick<Feedback, "showed_up" | "was_there">): string {
+  // An answer to "they didn't come" says only whether the member was there.
+  if (said.was_there !== null) {
+    return said.was_there ? "Answered that they were there" : "Answered that they couldn't make it";
+  }
+  return `Said the other person ${said.showed_up ? "turned up" : "did not turn up"}`;
+}
+
 /** A row of public.feedback: what a member said about a date. */
 export type Feedback = {
   user_id: string;
-  showed_up: boolean;
+  /** Whether the other person turned up; null for an answer to "you didn't come". */
+  showed_up: boolean | null;
+  was_there: boolean | null;
   meet_again: string | null;
   matched_profile: string | null;
   felt_safe: boolean | null;

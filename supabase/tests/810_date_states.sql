@@ -123,8 +123,11 @@ select is((pg_temp.card('mira', 'w') #>> '{withdrawn,starts_at}')::timestamptz,
   (select starts_at from public.venue_slots where id = pg_temp.t('w_slot')),
   'the card says which time is off');
 select is(pg_temp.card('mira', 'w') #>> '{withdrawn,venue}', 'Slot Cafe', 'and where');
-select set_config('t.when', (select public.format_when(starts_at) from public.venue_slots
+select set_config('t.when', (select public.format_day_when(starts_at) from public.venue_slots
   where id = pg_temp.t('w_slot')), true);
+-- The text waits out the night; this run may be at any hour.
+update public.notifications set scheduled_for = now()
+where user_id = pg_temp.t('mira') and kind = 'date_changed';
 -- What push-send is given for the text: mira has no phone that takes pushes.
 -- Run at night, the text is being held until morning: let it go now.
 update public.notifications set scheduled_for = now()
@@ -152,8 +155,9 @@ select is(array[pg_temp.card('omar', 'm') ->> 'step', pg_temp.card('omar', 'm') 
   'he is asked for his side, and nothing is marked yet');
 select public.apply_no_show(pg_temp.t('m'), pg_temp.t('devi'));
 select is(pg_temp.card('devi', 'm') #>> '{missed,state}', 'confirmed', 'then it is confirmed');
-select is((pg_temp.card('omar', 'm') -> 'missed'),
-  '{"by": "me", "state": "confirmed", "can_contest": true}'::jsonb,
+select is((pg_temp.card('omar', 'm') -> 'missed') - 'paused_until',
+  '{"by": "me", "state": "confirmed", "answered": false, "checked_in": false,
+    "can_contest": true}'::jsonb,
   'he is shown it, and can still say otherwise');
 select is(pg_temp.card('omar', 'm') ->> 'step', 'no_show', 'as missed, not met');
 update public.dates set status = 'completed' where id = pg_temp.t('m');

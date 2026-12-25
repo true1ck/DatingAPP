@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/photo_urls.dart';
 import 'package:mila/core/supabase.dart';
+import 'package:mila/domain/date.dart';
 import 'package:mila/domain/safety.dart';
 import 'package:mila/features/report/data/supabase_safety_repository.dart';
 
@@ -147,6 +148,39 @@ void main() {
       await repository(
         ravi,
       ).submitFeedback(date.dateId, const DateFeedback(otherShowedUp: false));
+    });
+
+    test('one said not to have come answers that', () async {
+      final asha = await member('Asha', 'woman');
+      final ravi = await member('Ravi', 'man');
+      final date = await bookedDate(
+        service,
+        venue,
+        asha.id,
+        ravi.id,
+        startsAt: DateTime.now().add(const Duration(minutes: 30)),
+      );
+      await date.startAt(
+        service,
+        DateTime.now().subtract(const Duration(hours: 4)),
+      );
+      await expectLater(
+        repository(ravi).answerNoShow(date.dateId, wasThere: true),
+        _rule('not_asked'),
+      );
+      await repository(
+        asha,
+      ).submitFeedback(date.dateId, const DateFeedback(otherShowedUp: false));
+      final card = await repository(
+        ravi,
+      ).answerNoShow(date.dateId, wasThere: false, note: 'My train stopped.');
+      expect(card.missed!.state, MissedState.confirmed);
+      expect(card.missed!.wasThere, isFalse);
+      expect(card.missed!.pausedUntil, isNotNull);
+      await expectLater(
+        repository(ravi).answerNoShow(date.dateId, wasThere: true),
+        _rule('already_submitted'),
+      );
     });
   });
 }

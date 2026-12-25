@@ -219,11 +219,19 @@ void main() {
   });
 
   testWidgets('a date report can say they did not come', (tester) async {
-    final app = TestApp.member();
+    final app = TestApp.member()..now = DateTime.utc(2026, 12, 27, 14);
     await _open(tester, app, type: ContextType.date, name: null);
 
     expect(find.text('Report this person'), findsOneWidget);
     expect(find.text("Didn't come to the date"), findsOneWidget);
+  });
+
+  testWidgets('not while the date is still to come', (tester) async {
+    final app = TestApp.member();
+    await _open(tester, app, type: ContextType.date);
+
+    expect(find.text('Something else'), findsOneWidget);
+    expect(find.text("Didn't come to the date"), findsNothing);
   });
 
   testWidgets('a broken address still shows 112', (tester) async {

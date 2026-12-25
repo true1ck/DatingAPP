@@ -1,8 +1,29 @@
 {
-  "feedbackAsked": "{name} told us you didn't make this date. If you were there, say so.",
-  "@feedbackAsked": {"placeholders": {"name": {"type": "String"}}},
+  "feedbackSideSaid": "{name} told us you didn't make this date.",
+  "@feedbackSideSaid": {"placeholders": {"name": {"type": "String"}}},
+  "feedbackSideQuestion": "Were you there?",
+  "feedbackSideYes": "Yes, I was there",
+  "feedbackSideNo": "No, I couldn't make it",
+  "feedbackSideIfSilent": "If you couldn't make it, or we don't hear from you by {when}, new introductions pause for two weeks.",
+  "@feedbackSideIfSilent": {"placeholders": {"when": {"type": "String"}}},
+  "feedbackSideCheckedIn": "Your check-in says you were there, so nothing changes unless someone on our team has looked.",
+  "feedbackSideMarked": "This date was marked as missed.",
+  "feedbackSidePaused": "New introductions are paused until {date}.",
+  "@feedbackSidePaused": {"placeholders": {"date": {"type": "String"}}},
+  "feedbackSideContest": "If you were there, say so and someone on our team will check.",
+  "feedbackSideLooking": "We're looking at this date. Tell us what you can.",
+  "feedbackSideThenNo": "{name} will be told you didn't make it, and new introductions pause for two weeks.",
+  "@feedbackSideThenNo": {"placeholders": {"name": {"type": "String"}}},
+  "feedbackSideThenYes": "Someone on our team will check. {name} is only told what we decide.",
+  "@feedbackSideThenYes": {"placeholders": {"name": {"type": "String"}}},
+  "feedbackSideNote": "Anything that helps us check? Optional",
   "feedbackSideTitle": "We've got your side.",
   "feedbackSideMessage": "We're checking what happened. Nothing changes while we do.",
+  "feedbackSideStillPaused": "We're checking what happened. New introductions stay paused until {date} unless we lift it.",
+  "@feedbackSideStillPaused": {"placeholders": {"date": {"type": "String"}}},
+  "feedbackSideThanks": "Thank you for saying so.",
+  "feedbackSideRecorded": "This date is recorded as one you didn't make.",
+  "feedbackSideClosed": "To question it, write to us under Help.",
   "feedbackTitle": "How did it go?",
   "feedbackBack": "Back",
   "feedbackDone": "Done",
@@ -92,6 +113,14 @@
       }
     }
   },
+  "feedbackToldNoShow": "{name} will be told you said they didn't come, and asked for their side. If they say they were there, our team looks into it. If they don't answer within two days, the date is recorded as missed by them.",
+  "@feedbackToldNoShow": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "feedbackPrivate": "Your answers are private. {name} only finds out if you both want to meet again.",
   "@feedbackPrivate": {
     "placeholders": {
@@ -120,7 +149,7 @@
       }
     }
   },
-  "feedbackNoShowMessage": "Before anything changes for {name}, we check their side too.",
+  "feedbackNoShowMessage": "{name} has been told and can give their side. Your date page shows how it stands.",
   "@feedbackNoShowMessage": {
     "placeholders": {
       "name": {

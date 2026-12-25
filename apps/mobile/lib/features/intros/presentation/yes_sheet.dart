@@ -105,10 +105,12 @@ class _YesSheetState extends ConsumerState<YesSheet> {
       case Ok(:final value):
         _drafts.remove(widget.introId);
         setState(() => _sent = true);
-        navigator.pop();
+        // Going on closes the sheet too, in one step of the history.
         if (value.status == IntroStatus.mutual) {
           haptics.warning();
           router.go(Paths.book(intro.introId));
+        } else {
+          navigator.pop();
         }
       case Failed(:final error):
         setState(() {

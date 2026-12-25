@@ -98,7 +98,11 @@ Deno.test("our own codes are put in words, and nothing a member wrote is", async
           { kind: "event_match", channel: "push" },
         ],
         waiting_list: { city: "Bengaluru", source: "organic" },
-        data_requests: [{ kind: "export", status: "processing" }],
+        data_requests: [
+          { kind: "export", status: "processing" },
+          { kind: "export", status: "this_copy" },
+        ],
+        dates: [{ your_feedback: { was_there: false, comment: "My train stopped." } }],
         payments: [{ status: "captured", refunds: [{ reason: "late_payment" }] }],
         messages_you_sent: [{ text: "action_needed" }],
       }),
@@ -120,6 +124,8 @@ Deno.test("our own codes are put in words, and nothing a member wrote is", async
   ) {
     assertStringIncludes(page, `<dd>${words}</dd>`);
   }
+  assertStringIncludes(page, "<dt>Were you there</dt><dd>No</dd>");
+  assertStringIncludes(page, "<dd>This copy</dd>");
   for (const code of ["Action needed", "Intro waiting", "Event match", "Organic", "Processing"]) {
     assert(!page.includes(`<dd>${code}</dd>`), code);
   }

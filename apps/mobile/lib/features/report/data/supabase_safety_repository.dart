@@ -2,6 +2,7 @@ import 'package:mila/core/cache.dart';
 import 'package:mila/core/photo_urls.dart';
 import 'package:mila/core/rpc.dart';
 import 'package:mila/data/contracts/safety_repository.dart';
+import 'package:mila/domain/date.dart';
 import 'package:mila/domain/json.dart';
 
 final class SupabaseSafetyRepository implements SafetyRepository {
@@ -69,6 +70,21 @@ final class SupabaseSafetyRepository implements SafetyRepository {
         },
         parse: (data) => FeedbackResult.fromJson(asJson(data)),
       );
+
+  @override
+  Future<DateCard> answerNoShow(
+    String dateId, {
+    required bool wasThere,
+    String? note,
+  }) async {
+    final card = await _rpc.call(
+      'answer_no_show',
+      params: {'date_id': dateId, 'was_there': wasThere, 'note': note},
+      parse: (data) => DateCard.fromJson(asJson(data)),
+    );
+    await _cache.remove('date:$dateId');
+    return card;
+  }
 
   @override
   Future<ReportReceipt> report({

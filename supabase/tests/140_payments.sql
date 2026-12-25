@@ -690,8 +690,8 @@ select is(pg_temp.call(pg_temp.t('t_w'), format('select public.get_date_options(
   pg_temp.t('t_d'))) #>> '{options,0,their_travel_minutes}', '45', 'his 38 minutes is rounded up to the quarter hour');
 update public.profiles set suspended_at = now() where id = pg_temp.t('t_w');
 select is(pg_temp.call(pg_temp.t('t_m'), format('select public.get_date_options(%L)',
-  pg_temp.t('t_d'))) #> '{options,0,their_travel_minutes}', 'null'::jsonb,
-  'nothing about somebody on hold');
+  pg_temp.t('t_d'))) -> 'options', '[]'::jsonb,
+  'nothing about somebody on hold: not even a time with them');
 
 ---------------------------------------------------------------------------
 -- A property: a thousand payments refunded in random pieces. The ledger holds

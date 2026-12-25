@@ -65,4 +65,10 @@ test("switching a partner off says what becomes of its cafés", () => {
   assert.match(switchOffCafeWords([cafe])[0]!, /Chai is closed with them.*2 first dates booked there stay booked/);
   assert.deepEqual(switchOffCafeWords([{ ...cafe, is_active: false, booked_dates: 0 }]), []);
   assert.match(switchOffCafeWords([{ ...cafe, booked_dates: 1 }])[0]!, /1 first date booked there stays/);
+  // Another host's event there is named, even at a café already closed.
+  const hosted = [{ title: "Hill Walk", host: "Run Club", starts_at: "2027-01-02T05:30:00Z" }];
+  const lines = switchOffCafeWords([{ ...cafe, is_active: false, booked_dates: 0, other_events: hosted }]);
+  assert.equal(lines.length, 1);
+  assert.match(lines[0]!, /“Hill Walk” by Run Club .*Chai: it takes no new names/);
+  assert.equal(switchOffCafeWords([{ ...cafe, other_events: hosted }]).length, 2);
 });

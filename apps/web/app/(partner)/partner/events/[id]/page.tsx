@@ -193,8 +193,10 @@ export default async function EventPage({
         </p>
         {event.venue_shut ? (
           <p className="max-w-prose border-y border-t-danger border-b-hairline py-3 text-sm break-words">
-            <span className="font-medium">The café is closed that day.</span> Your event takes no
-            new names for now. Move it to another café or day, or cancel it, and tell us which.
+            <span className="font-medium">The café isn&apos;t taking events that day.</span>{" "}
+            {event.status === "live"
+              ? "Your event takes no new names for now. Move it to another café or day, or cancel it, and tell us which."
+              : "We can't approve your event there as it is. Choose another café or day, or write to us if the café has agreed."}
           </p>
         ) : null}
         {event.status === "draft" && needsChanges(event) ? (

@@ -124,7 +124,7 @@
   },
   "dateDayReminderAsk": "Turn on notifications so this phone can remind you to check in.",
   "dateDayReminderDenied": "Notifications are off. To be reminded, allow them for Mila in your phone's settings.",
-  "dateDayReminderNone": "You won't be reminded here. Set an alarm for {time}.",
+  "dateDayReminderNone": "We'll text you around {time} to check in. A text can run late, so set an alarm too.",
   "@dateDayReminderNone": {
     "placeholders": {
       "time": {

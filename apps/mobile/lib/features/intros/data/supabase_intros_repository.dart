@@ -11,11 +11,15 @@ final class SupabaseIntrosRepository implements IntrosRepository {
   final OfflineCache _cache;
 
   @override
-  Future<WeekIntros> week() => _cache.readThrough(
-    key: 'week',
-    fetch: () => _rpc.call('get_week_intros', parse: (data) => data),
-    parse: (data) => WeekIntros.fromJson(asJson(data)),
-  );
+  Future<WeekIntros> week() {
+    var saved = false;
+    return _cache.readThrough(
+      key: 'week',
+      fetch: () => _rpc.call('get_week_intros', parse: (data) => data),
+      parse: (data) => WeekIntros.fromJson(asJson(data), saved: saved),
+      onSaved: () => saved = true,
+    );
+  }
 
   @override
   Future<void> markDropSeen(String runId) =>

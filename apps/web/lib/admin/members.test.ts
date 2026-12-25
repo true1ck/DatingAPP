@@ -9,7 +9,9 @@ import {
   canLift,
   datesLostWords,
   entryDate,
+  erasureWaits,
   exportEffect,
+  goneWords,
   noShowWords,
   paiseFrom,
   shownState,
@@ -126,4 +128,40 @@ test("deleting an account says which dates go with it", () => {
     datesLostWords([date, { ...date, status: "pending_slot", starts_at: null }], now),
     /^Their 2 dates \(.*no time yet with Ravi\) are cancelled.*does not bring a date back/,
   );
+});
+
+test("an account closed as under age is not said to be coming back", () => {
+  const now = new Date("2026-12-25T06:00:00Z");
+  const held = { erase_after: "2026-12-25T05:00:00Z", erasing: true, erasure_held: true, closed_underage: true };
+  assert.equal(stateWords("deleted", true), "Closed as under age");
+  assert.equal(shownState({ state: "deleted", closedUnderage: true }), "Closed as under age");
+  assert.equal(erasureWaits(held, now), true);
+  const words = goneWords(held, now);
+  assert.match(words, /closed as under age.*can't sign in or take it back.*erased once no safety case/);
+  assert.doesNotMatch(words, /by signing in|This account was deleted/);
+  assert.match(goneWords({ ...held, erasure_held: false }, now), /It is being erased\./);
+
+  // Their own deletion: theirs to take back until erasure begins.
+  const own = { erase_after: "2027-01-24T05:00:00Z", erasing: false, erasure_held: false, closed_underage: false };
+  assert.match(goneWords(own, now), /Until it is erased on .*, they can take it back by signing in\./);
+  assert.match(goneWords({ ...own, erasing: true }, now), /being erased and can't be taken back/);
+  // Held for a date under way, with the day already past: no date to promise.
+  const due = { ...own, erase_after: "2026-12-24T05:00:00Z", erasure_held: true };
+  assert.match(goneWords(due, now), /Until it is erased they can take it back.*Erasing waits until/);
+  // A date under way long before the day doesn't hold anything yet.
+  assert.equal(erasureWaits({ ...own, erasure_held: true }, now), false);
+});
+
+test("the history doesn't say a person's doing was automatic", () => {
+  const none = new Map<string, string>();
+  for (const action of ["date_with_closed_account", "underage_refused"]) {
+    assert.equal(actorWords({ action, actor_id: null, actor_kind: "system" }, "me", none), "", action);
+  }
+  assert.equal(actorWords({ action: "no_show_penalty", actor_id: null, actor_kind: "system" }, "me", none), "automatically");
+  assert.equal(auditWords("member_verified"), "Identity check passed on a call");
+  assert.equal(auditWords("verification_refused"), "Identity check failed on a call");
+  assert.equal(auditWords("date_time_closed", { by_kind: "partner" }), "The café closed their time");
+  assert.equal(auditWords("date_time_closed", { by_kind: "staff" }), "Their time was taken off sale");
+  assert.equal(actorWords({ action: "date_time_closed", actor_id: null, actor_kind: "partner" }, "me", none), "");
+  assert.equal(actorWords({ action: "date_time_closed", actor_id: "me", actor_kind: "staff" }, "me", none), "by you");
 });

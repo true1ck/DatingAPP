@@ -226,7 +226,9 @@ class _EventViewState extends ConsumerState<EventView> {
               if (ahead)
                 MilaRow(
                   title: l10n.eventsGoingCount(event.going),
-                  subtitle: event.spotsLeft <= 0
+                  subtitle: !event.takingNames
+                      ? l10n.eventsNotTakingHint
+                      : event.spotsLeft <= 0
                       ? l10n.eventsFull
                       : !event.room && !isGoing(event)
                       ? l10n.eventsHeld
@@ -356,7 +358,7 @@ class _EventViewState extends ConsumerState<EventView> {
           loading: rsvp.busy,
           onPressed: ask(going: false, waitlisted: true),
         );
-      } else if (!isGoing(event) && !other) {
+      } else if (!isGoing(event) && !other && event.takingNames) {
         needsNetwork = true;
         action = MilaButton(
           label: event.spotsLeft > 0 && event.room

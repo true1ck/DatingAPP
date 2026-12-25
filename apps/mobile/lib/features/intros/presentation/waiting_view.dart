@@ -141,11 +141,17 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
       );
     }
     if (week.pausedUntil case final until?) {
+      final day = DateFormat(
+        'EEEE d MMMM',
+        l10n.localeName,
+      ).format(toIst(until));
       return MilaHeading(
         title: l10n.introsMissedTitle,
-        subtitle: l10n.introsMissedMessage(
-          DateFormat('EEEE d MMMM', l10n.localeName).format(toIst(until)),
-        ),
+        subtitle: switch (week.pauseQuestion) {
+          PauseQuestion.open => l10n.introsMissedMessage(day),
+          PauseQuestion.checking => l10n.introsMissedChecking(day),
+          null => l10n.introsMissedDecided(day),
+        },
         large: true,
       );
     }
@@ -246,7 +252,27 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
           : expired
           ? l10n.introsStatusExpired
           : l10n.introsStatusClosed,
-      onTap: () => context.go(Paths.intro(intro.introId)),
+      // A profile that ran out of time can no longer be opened.
+      onTap: expired ? null : () => context.go(Paths.intro(intro.introId)),
+    );
+  }
+
+  /// One that is still on, listed while introductions are paused.
+  Widget _current(AppLocalizations l10n, Intro intro) {
+    final name = intro.other.firstName;
+    final date = widget.dates[intro.introId];
+    final mutual = intro.status == IntroStatus.mutual;
+    return MilaRow(
+      key: ValueKey(intro.introId),
+      leading: MilaThumb(
+        image: pictureOf(ref, intro.other.photo),
+        initial: name,
+      ),
+      title: name,
+      subtitle: mutual ? matchLine(date, l10n) : l10n.introsStatusWaiting,
+      onTap: () => context.go(
+        mutual ? matchPath(intro.introId, date) : Paths.intro(intro.introId),
+      ),
     );
   }
 
@@ -258,6 +284,10 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
     final past = [
       for (final intro in widget.week.intros)
         if (!widget.dates.stillOn(intro)) intro,
+    ];
+    final current = [
+      for (final intro in widget.week.intros)
+        if (widget.dates.stillOn(intro)) intro,
     ];
 
     Widget label(String text) => Padding(
@@ -276,6 +306,10 @@ class _WaitingViewState extends ConsumerState<WaitingView> {
         children: [
           const SizedBox(height: 40),
           _head(context, l10n),
+          if (current.isNotEmpty) ...[
+            label(l10n.introsStillOn),
+            for (final intro in current) _current(l10n, intro),
+          ],
           if (past.isNotEmpty) ...[
             label(l10n.introsRecent),
             for (final intro in past) _past(l10n, intro),

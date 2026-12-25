@@ -67,6 +67,24 @@ void main() {
     expect(find.text("See Ravi's profile"), findsOneWidget);
   });
 
+  testWidgets('a later send is revealed with its own time', (tester) async {
+    final app = _app(
+      week: {
+        ...weekJson(),
+        'reveal': {
+          'run_id': 'run-2',
+          'at': '2026-12-24T16:05:00+00:00',
+          'intro_ids': [introId],
+        },
+      },
+    );
+    await app.pump(tester);
+
+    expect(find.textContaining('9:35 PM'), findsOneWidget);
+    expect(find.textContaining('8:00 PM · '), findsNothing);
+    expect(find.textContaining('· 8:00 PM'), findsNothing);
+  });
+
   testWidgets('a reveal the server has not heard of yet stays opened', (
     tester,
   ) async {
@@ -398,18 +416,29 @@ void main() {
     expect(app.location, '/dates/$dateId/feedback');
   });
 
-  testWidgets('after a missed date the pause is said, not the next drop', (
-    tester,
-  ) async {
-    final app = _app(
-      week: {..._week(), 'paused_until': '2027-01-07T09:00:00+00:00'},
-    );
-    await app.pump(tester);
+  for (final (question, words) in [
+    ('open', 'If you were there, tell us from Dates.'),
+    ('checking', "We're checking what you told us about your date."),
+    (null, 'after a date was marked as missed.'),
+  ]) {
+    testWidgets('after a missed date the pause is said, question $question', (
+      tester,
+    ) async {
+      final app = _app(
+        week: {
+          ..._week(),
+          'paused_until': '2027-01-07T09:00:00+00:00',
+          'pause_question': question,
+        },
+      );
+      await app.pump(tester);
 
-    expect(find.text('New introductions are paused'), findsOneWidget);
-    expect(find.textContaining('Until Thursday 7 January'), findsOneWidget);
-    expect(find.text('Next introductions'), findsNothing);
-  });
+      expect(find.text('New introductions are paused'), findsOneWidget);
+      expect(find.textContaining('Until Thursday 7 January'), findsOneWidget);
+      expect(find.textContaining(words), findsOneWidget);
+      expect(find.text('Next introductions'), findsNothing);
+    });
+  }
 
   for (final (step, row) in [
     ('cancelled', 'Ravi · date cancelled'),
@@ -494,6 +523,50 @@ void main() {
     });
   }
 
+  testWidgets('a paused member with a booked date is told of the pause', (
+    tester,
+  ) async {
+    final app = _app(
+      week: _week(intros: [introJson(status: 'mutual')], paused: true),
+    );
+    app.dates.list = dateList(upcoming: [bookedJson()]);
+    await app.pump(tester);
+
+    expect(find.text("You're paused."), findsOneWidget);
+    expect(find.text('Resume introductions'), findsOneWidget);
+    expect(find.text('Still on'), findsOneWidget);
+    expect(find.text("It's mutual. Your date is booked."), findsOneWidget);
+  });
+
+  testWidgets('one that ran out is named beside the date that is on', (
+    tester,
+  ) async {
+    final app = _app(
+      week: _week(
+        intros: [
+          introJson(status: 'mutual'),
+          {...introJson(status: 'expired'), 'intro_id': 'lapsed-1'},
+        ],
+      ),
+    );
+    app.dates.list = dateList(upcoming: [bookedJson()]);
+    await app.pump(tester);
+
+    expect(find.text('Time ran out on Ravi.'), findsOneWidget);
+  });
+
+  testWidgets('a saved week says it could not be refreshed', (tester) async {
+    final app = _app();
+    app.intros.weekIntros = WeekIntros.fromJson(
+      _week(intros: [introJson(status: 'expired')]),
+      saved: true,
+    );
+    await app.pump(tester);
+
+    expect(find.text('Next introductions'), findsOneWidget);
+    expect(find.text("Couldn't refresh"), findsOneWidget);
+  });
+
   testWidgets('between drops it gives the date and last week', (tester) async {
     final app = _app(
       week: _week(intros: [introJson(status: 'expired')]),
@@ -504,6 +577,12 @@ void main() {
     expect(find.text('Thursday, 8 PM.'), findsOneWidget);
     expect(find.text("In 6 days. We'll send a notification."), findsOneWidget);
     expect(find.text('Ravi · time ran out'), findsOneWidget);
+    // There is nothing left to open behind it.
+    await tester.ensureVisible(find.text('Ravi · time ran out'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ravi · time ran out'));
+    await tester.pumpAndSettle();
+    expect(app.location, '/intros');
     // Not "last week": this one may have lapsed minutes ago.
     expect(find.text('Recent introductions'), findsOneWidget);
     expect(find.text('Last week'), findsNothing);

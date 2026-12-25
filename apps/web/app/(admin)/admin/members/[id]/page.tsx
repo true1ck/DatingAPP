@@ -21,6 +21,8 @@ import {
   canLift,
   datesLostWords,
   entryDate,
+  erasureWaits,
+  goneWords,
   exportEffect,
   isBanned,
   isToCome,
@@ -271,7 +273,8 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
   // Under age is found on an account that has been checked. A deleted one can
   // still be closed this way while it waits to be erased.
   const closable =
-    safety && !banned && verification?.status === "passed" && (!gone || account.erase_after !== null);
+    safety && !banned && verification?.status === "passed" &&
+    (!gone || (account.erase_after !== null && !account.erasing));
   let minAge = 21;
   if (closable) {
     const config = await supabase.rpc("get_public_config");
@@ -313,7 +316,12 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
           context={[
             cityName(cities, profile.city_code),
             // A ban is a state of its own; a suspension or refusal has its tag below.
-            shownState({ state: account.state, suspended, refused }),
+            shownState({
+              state: account.state,
+              suspended,
+              refused,
+              closedUnderage: account.closed_underage,
+            }),
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -324,7 +332,9 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
           {suspended ? <Badge tone="warn">Suspended</Badge> : null}
           {refused ? <Badge tone="warn">Profile refused</Badge> : null}
           {account.erase_after ? (
-            <Badge tone="warn">To be erased {formatDate(account.erase_after)}</Badge>
+            <Badge tone="warn">
+              {erasureWaits(account) ? "Erasure waiting" : `To be erased ${formatDate(account.erase_after)}`}
+            </Badge>
           ) : null}
           {account.cooldown_until && account.cooldown_until > now ? (
             <Badge tone="warn">Booking paused until {formatDate(account.cooldown_until)}</Badge>
@@ -353,7 +363,14 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
             ["Joined", formatDateTime(account.created_at)],
             ["Last active", account.last_active_at ? formatDateTime(account.last_active_at) : "Never"],
             // One answer: "Active" beside a Suspended tag reads as two.
-            ["State", suspended ? "Suspended" : refused ? "Profile refused" : stateWords(account.state)],
+            [
+              "State",
+              suspended
+                ? "Suspended"
+                : refused
+                  ? "Profile refused"
+                  : stateWords(account.state, account.closed_underage),
+            ],
             [
               "Reliability",
               <>
@@ -411,12 +428,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
         {gone ? (
           <div className="max-w-xl">
             {/* They can't sign in to ask for it, so this is the only way to a copy. */}
-            <p className="text-sm">
-              This account was deleted. Who deleted it, and why, is under History.
-              {account.erase_after
-                ? ` Until it is erased on ${formatDate(account.erase_after)}, they can take it back by signing in.`
-                : ""}
-            </p>
+            <p className="text-sm">{goneWords(account)}</p>
             {privacy ? exportForm : null}
             {underage}
           </div>
@@ -515,7 +527,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
             ) : null}
           </div>
         )}
-        {hasRole(viewer.roles, ownerOnly) ? (
+        {hasRole(viewer.roles, ownerOnly) && !account.erasing ? (
           <div className="max-w-xl">
             <ReasonForm
               id="erase-note"
@@ -730,10 +742,12 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
           nothing
         ) : (
           <ul>
-            {history.map((entry) => (
-              <li key={`${entry.at}-${entry.action}`} className="border-b border-hairline py-2 text-sm">
-                {auditWords(entry.action, entry.meta)} {actorWords(entry, viewer.userId, emails)} ·{" "}
-                {formatDateTime(entry.at)}
+            {history.map((entry, i) => (
+              <li key={`${entry.at}-${entry.action}-${i}`} className="border-b border-hairline py-2 text-sm">
+                {[auditWords(entry.action, entry.meta), actorWords(entry, viewer.userId, emails)]
+                  .filter(Boolean)
+                  .join(" ")}{" "}
+                · {formatDateTime(entry.at)}
                 {entryDate(entry) ? <span className="block break-words">{entryDate(entry)}</span> : null}
                 {auditNote(entry.meta) ? (
                   <span className="block break-words text-ink2">{auditNote(entry.meta)}</span>

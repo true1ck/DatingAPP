@@ -43,6 +43,33 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
   bool _exportBusy = false;
   AppError? _exportError;
 
+  /// Reads the copy's state again while it is being made, so that "It will
+  /// appear here" comes true.
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(exportProvider, fireImmediately: true, (_, next) {
+      final state = next.value?.status;
+      if (state == ExportState.pending || state == ExportState.processing) {
+        _poll ??= Timer.periodic(
+          const Duration(seconds: 10),
+          (_) => ref.invalidate(exportProvider),
+        );
+      } else if (!next.isLoading) {
+        _poll?.cancel();
+        _poll = null;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
   Future<void> _setPrivate({required bool on, required bool before}) async {
     setState(() {
       _privatePhotos = on;

@@ -579,6 +579,73 @@ void main() {
       expect(find.text("It's mutual."), findsNothing);
     });
 
+    for (final (how, words, row) in [
+      (
+        'declined',
+        "Ravi can't make Sun, 27 Dec, 5:00 PM.",
+        "Ravi can't make Sun, 27 Dec, 5:00 PM. Pick another.",
+      ),
+      (
+        'took_back',
+        'Ravi took back Sun, 27 Dec, 5:00 PM.',
+        'Ravi took back Sun, 27 Dec, 5:00 PM. Pick another.',
+      ),
+    ]) {
+      testWidgets('says which time was $how', (tester) async {
+        final date = cardJson(
+          'choose_slot',
+          more: {
+            'released': {
+              'starts_at': '2026-12-27T11:30:00+00:00',
+              'venue': 'Corner Cafe',
+              'how': how,
+            },
+          },
+        );
+        final t = app(date: date);
+        t.dates.list = dateList(upcoming: [date]);
+        await t.pump(tester);
+        await open(tester, t, '/dates');
+        expect(find.text(row), findsOneWidget);
+        await open(tester, t, '/dates/$dateId');
+        expect(find.text('Pick a new time'), findsOneWidget);
+        expect(find.text(words), findsOneWidget);
+        expect(find.text("It's mutual."), findsNothing);
+      });
+    }
+
+    testWidgets('a date on hold offers nothing to pick', (tester) async {
+      final date = cardJson('no_slots_yet', more: {'on_hold': true});
+      final t = app(date: date);
+      t.dates.list = dateList(upcoming: [date]);
+      await t.pump(tester);
+      await open(tester, t, '/dates');
+      expect(find.text('On hold'), findsOneWidget);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text('This date is on hold.'), findsOneWidget);
+      expect(find.textContaining("We'll tell you when there is"), findsNothing);
+      expect(find.text('Choose this time'), findsNothing);
+    });
+
+    testWidgets('a time lost to another date of yours says so', (tester) async {
+      final date = cardJson('choose_slot');
+      final t = app(date: date);
+      t.dates.dateOptions = DateOptions.fromJson({
+        'date': date,
+        'options': [
+          {...slotJson(), 'available': false, 'busy': true},
+          {...slotJson(), 'slot_id': 'slot-2', 'available': false},
+        ],
+      });
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(
+        find.textContaining('You have another date around then'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('No longer free'), findsOneWidget);
+    });
+
     testWidgets('a no-show they reported is not a date that happened', (
       tester,
     ) async {
@@ -648,28 +715,52 @@ void main() {
       expect(find.text('This date was marked as missed.'), findsNothing);
       // One way to answer, not two.
       expect(find.text('Tell us what happened'), findsNothing);
-      await tap(tester, 'How did it go with Ravi?');
+      await tap(tester, 'Were you there?');
       expect(t.location, '/dates/$dateId/feedback');
     });
 
-    testWidgets('one who answered sees that it is being checked', (
-      tester,
-    ) async {
-      final date = past({
-        'status': 'completed',
-        'step': 'no_show',
-        'feedback_given': true,
-        'missed': {'by': 'me', 'state': 'checking', 'can_contest': false},
+    for (final (missed, words) in <(Map<String, Object?>, String)>[
+      (
+        {'by': 'me', 'state': 'checking', 'answered': true},
+        "We've got your side and we're checking.",
+      ),
+      // A check-in sent it to staff: they have said nothing yet.
+      (
+        {'by': 'me', 'state': 'checking', 'can_contest': true},
+        "We're checking what happened on this date.",
+      ),
+      (
+        {
+          'by': 'me',
+          'state': 'checking',
+          'answered': true,
+          'paused_until': '2027-01-07T09:00:00+00:00',
+        },
+        "We've got your side. New introductions stay paused until Thursday 7 "
+            'January unless we lift it.',
+      ),
+      (
+        {
+          'by': 'them',
+          'state': 'checking',
+          'answer_by': '2026-12-24T09:00:00+00:00',
+        },
+        "You told us Ravi didn't come. We've asked for their side; they have "
+            'until tomorrow, 2:30 PM.',
+      ),
+    ]) {
+      testWidgets('a date being checked says: $words', (tester) async {
+        final date = past({
+          'status': 'completed',
+          'step': 'no_show',
+          'missed': missed,
+        });
+        final t = app(date: date);
+        await t.pump(tester);
+        await open(tester, t, '/dates/$dateId');
+        expect(find.text(words), findsOneWidget);
       });
-      final t = app(date: date);
-      await t.pump(tester);
-      await open(tester, t, '/dates/$dateId');
-      expect(
-        find.text("We've got your side and we're checking."),
-        findsOneWidget,
-      );
-      expect(find.text('This date was marked as missed.'), findsNothing);
-    });
+    }
 
     testWidgets('both wanting to meet again is shown to both', (tester) async {
       final date = past({

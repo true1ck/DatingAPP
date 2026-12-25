@@ -39,7 +39,7 @@
   "coreReminderCheckinTitle": "Safety check-in",
   "coreReminderCheckinBody": "Is everything okay? Tap to tell us.",
   "coreReminderFeedbackTitle": "How did it go?",
-  "coreReminderFeedbackBody": "A short, private answer helps us choose better.",
+  "coreReminderFeedbackBody": "A short answer helps us choose better.",
   "coreVerified": "Verified",
   "coreProfilePhotoOf": "Photo {index} of {count} of {name}",
   "@coreProfilePhotoOf": {

@@ -85,11 +85,13 @@ final class OfflineCache {
     await _records.record(key).delete(await _db);
   }
 
-  /// Fetches and remembers; with no connection, answers from memory.
+  /// Fetches and remembers; with no connection, answers from memory, after
+  /// calling [onSaved].
   Future<T> readThrough<T>({
     required String key,
     required Future<Object?> Function() fetch,
     required T Function(Object? data) parse,
+    void Function()? onSaved,
   }) async {
     try {
       final data = await fetch();
@@ -99,6 +101,7 @@ final class OfflineCache {
     } on NetworkError {
       final saved = await get(key);
       if (saved == null) rethrow;
+      onSaved?.call();
       return parse(saved);
     }
   }

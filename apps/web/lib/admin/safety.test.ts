@@ -6,6 +6,7 @@ import {
   holderWords,
   raisedWords,
   noShowDecision,
+  saidWords,
   categoryWords,
   dateStateWords,
   dueWords,
@@ -115,6 +116,12 @@ test("a no-show dispute is worded from the claimant's side, whoever raised it", 
   });
   assert.match(fresh.upholdEffect, /Rohit gets no new introductions.*Divya's date pass/s);
   assert.doesNotMatch(fresh.liftEffect, /taken back/);
+});
+
+test("an answer to \"you didn't come\" is not read as word about the other", () => {
+  assert.equal(saidWords({ showed_up: null, was_there: true }), "Answered that they were there");
+  assert.equal(saidWords({ showed_up: null, was_there: false }), "Answered that they couldn't make it");
+  assert.equal(saidWords({ showed_up: false, was_there: null }), "Said the other person did not turn up");
 });
 
 test("a report taken by a colleague says which one", () => {

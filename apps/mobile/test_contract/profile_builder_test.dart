@@ -166,7 +166,13 @@ void main() {
         promptId: prompts[0].id,
         answer: 'A new answer that nobody has read yet.',
       );
-      expect((await profile.preview()).prompts, hasLength(2));
+      // Others keep the answer that was approved until the new one is read.
+      final shown = (await profile.preview()).prompts;
+      expect(shown, hasLength(3));
+      expect(
+        shown.map((p) => p.answer),
+        isNot(contains('A new answer that nobody has read yet.')),
+      );
       final mine = await profile.myPrompts();
       expect(mine.first.moderation, ModerationStatus.pending);
     });

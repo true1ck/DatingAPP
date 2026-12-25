@@ -60,12 +60,15 @@ class UpdatesScreen extends ConsumerWidget {
     router.go(location);
   }
 
-  /// An answer from Mila is read, and replied to, in the messages.
-  String _leadsTo(NotificationItem item) => item.kind == 'staff_message'
-      ? backTo == Paths.root
-            ? Paths.earlyMessages
-            : Paths.messages
-      : locationForNotification(item.route);
+  /// An answer from Mila is read, and replied to, in the messages; one about
+  /// a date opens the date.
+  String _leadsTo(NotificationItem item) {
+    final location = locationForNotification(item.route);
+    if (item.kind != 'staff_message' || location != Paths.updates) {
+      return location;
+    }
+    return backTo == Paths.root ? Paths.earlyMessages : Paths.messages;
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

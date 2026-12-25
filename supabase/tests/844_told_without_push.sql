@@ -114,8 +114,11 @@ select public.enqueue_notification(pg_temp.t('mira'), 'intro_mutual',
 select is(pg_temp.texts('mira', 'pick_time'), 2, 'each match that needs a time');
 select pg_temp.sent('mira');
 select public.enqueue_notification(pg_temp.t('mira'), 'slot_released',
-  jsonb_build_object('intro_id', pg_temp.t('i2'), 'name', 'Ravi'));
-select is(pg_temp.texts('mira', 'pick_time'), 3, 'and her time being turned down');
+  jsonb_build_object('intro_id', pg_temp.t('i2'), 'name', 'Ravi',
+    'time', 'Saturday 26 Dec 11 AM'));
+select is(pg_temp.last('mira', 'date_changed'),
+  'Mila: your date on Saturday 26 Dec 11 AM is off. Open Mila to pick a new time.',
+  'and her time being turned down, which time it was');
 
 ---------------------------------------------------------------------------
 -- The reminder says when it is and where
@@ -128,14 +131,12 @@ select is(pg_temp.last('asha', 'date_set'),
   'today, the time and the café, cut to what a template takes');
 
 ---------------------------------------------------------------------------
--- "How did it go?" is texted, with the time there is to answer
+-- "How did it go?" is texted
 ---------------------------------------------------------------------------
 select pg_temp.booked('past', 'mira', 'kiran', now() - interval '20 hours');
 select public.tell_date(pg_temp.t('past'), pg_temp.t('mira'), 'feedback_due', 'past');
-select alike(pg_temp.last('mira', 'date_answer'),
-  'Mila: we need your answer about your date by %. Open Mila.', 'asked by text');
-select isnt((select payload ->> 'deadline' from public.notifications
-  where user_id = pg_temp.t('mira') and kind = 'date_answer'), null, 'by when');
+select is(pg_temp.last('mira', 'date_review'),
+  'Mila: how did your date go? Open Mila and tell us.', 'asked by text');
 
 ---------------------------------------------------------------------------
 -- A cancelled date is named, as it reads that day
@@ -148,7 +149,7 @@ select is(public.text_when(now()), 'today ' || regexp_replace(public.format_when
   '^\S+ ', ''), 'today is said so');
 select is(public.text_when(now() + interval '1 day') like 'tomorrow %', true, 'and tomorrow');
 select is(public.text_when(now() + interval '9 days'),
-  public.format_when(now() + interval '9 days'), 'and a day further off by its name');
+  public.format_day_when(now() + interval '9 days'), 'and a day further off with its date');
 
 ---------------------------------------------------------------------------
 -- A call nobody answered

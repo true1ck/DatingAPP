@@ -59,6 +59,7 @@ final class Event {
       going = asIntOrNull(json['going']) ?? 0,
       spotsLeft = asIntOrNull(json['spots_left']) ?? 0,
       room = json['room'] != false,
+      takingNames = json['taking_names'] != false,
       cancelled = json['cancelled'] == true,
       myRsvp = json['my_rsvp'] == null
           ? null
@@ -89,6 +90,10 @@ final class Event {
   /// False when the places left are being held for the balance of the room, so
   /// this member would be waitlisted.
   final bool room;
+
+  /// False when nobody can reserve or join the waitlist, however many places
+  /// are free: the café closed that day, or the host is not live.
+  final bool takingNames;
 
   /// Still shown to those who had asked for a place, with no ticket.
   final bool cancelled;

@@ -249,6 +249,8 @@ const errors: ErrorTable = {
   reason_required: "Say why, in 5 to 500 characters.",
   too_late: "That time has already started, so it can't be cancelled.",
   invalid_venue: "Check what you entered.",
+  partner_off:
+    "Its partner is switched off, so it can't be opened for dates. Switch the partner on first, or choose another under “Run by”.",
   photo_failed: "The café is saved, but the picture didn't upload. Choose the picture again.",
 };
 
