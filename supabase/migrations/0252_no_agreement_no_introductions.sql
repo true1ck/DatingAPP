@@ -2,25 +2,19 @@
 -- included, is introduced to nobody, and nothing of theirs goes to a model,
 -- until they do. Deleting the account and taking a copy need no agreement.
 
-CREATE OR REPLACE FUNCTION public.in_matching_pool(p_user_id uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.in_matching_pool(p_user_id uuid)
+returns boolean
+language sql stable security definer set search_path = '' as $$
   select public.member_is_safe(p_user_id) and public.has_core_consent(p_user_id) and exists (
     select 1 from public.profiles p
     join public.cities c on c.code = p.city_code
     where p.id = p_user_id and p.onboarding_state = 'active' and c.weekly_matching_open
       and (p.cooldown_until is null or p.cooldown_until < now()));
-$function$;
+$$;
 
-CREATE OR REPLACE FUNCTION public.hand_pick_problem(p_one uuid, p_two uuid)
- RETURNS text
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.hand_pick_problem(p_one uuid, p_two uuid)
+returns text
+language plpgsql stable security definer set search_path = '' as $$
 declare
   v_one public.profiles;
   v_two public.profiles;
@@ -50,14 +44,11 @@ begin
     return 'One of them has a must-have the other doesn''t meet.';
   end if;
   return null;
-end $function$;
+end $$;
 
-CREATE OR REPLACE FUNCTION public.send_drop(p_run_id uuid)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.send_drop(p_run_id uuid)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
 declare
   v_run public.match_runs;
   v_window interval :=
@@ -125,27 +116,21 @@ begin
   perform public.audit('system', 'drop_sent', 'match_run', p_run_id::text,
     jsonb_build_object('members', cardinality(v_sent), 'cancelled', v_cancelled));
   return jsonb_build_object('members', cardinality(v_sent), 'cancelled', v_cancelled);
-end $function$;
+end $$;
 
-CREATE OR REPLACE FUNCTION public.pending_embeddings(p_limit integer DEFAULT 50)
- RETURNS TABLE(user_id uuid, question_id text, written text, updated_at timestamp with time zone)
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.pending_embeddings(p_limit integer default 50)
+returns table(user_id uuid, question_id text, written text, updated_at timestamp with time zone)
+language sql stable security definer set search_path = '' as $$
   select a.user_id, a.question_id, a.written, a.updated_at
   from public.interview_answers a
   where a.written is not null and a.embedded_at is null
     and public.has_core_consent(a.user_id)
   order by a.updated_at limit p_limit;
-$function$;
+$$;
 
-CREATE OR REPLACE FUNCTION public.claim_chat_screen(p_limit integer DEFAULT 20)
- RETURNS jsonb
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.claim_chat_screen(p_limit integer default 20)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
 declare v_claimed jsonb;
 begin
   if not coalesce((public.cfg('chat_ai_screening') #>> '{}')::boolean, false) then
@@ -181,14 +166,11 @@ begin
   into v_claimed
   from claimed join public.messages m on m.id = claimed.message_id;
   return coalesce(v_claimed, '[]'::jsonb);
-end $function$;
+end $$;
 
-CREATE OR REPLACE FUNCTION public.verification_for_selfie(p_user_id uuid, p_ref text)
- RETURNS jsonb
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.verification_for_selfie(p_user_id uuid, p_ref text)
+returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
 declare v_row public.verifications;
 begin
   select * into v_row from public.verifications v
@@ -207,7 +189,7 @@ begin
   return jsonb_build_object('verification_id', v_row.id, 'provider', v_row.provider,
     'first_name', (select nullif(btrim(p.first_name), '') from public.profiles p
                    where p.id = v_row.user_id));
-end $function$;
+end $$;
 
 -- The engine checks it itself where it reads members by id (event pairs, note
 -- rewrites).

@@ -205,9 +205,9 @@ test("every setting the privacy notice speaks of warns before members are asked 
   const newest = readdirSync(folder)
     .sort()
     .map((file) => readFileSync(new URL(file, folder), "utf8"))
-    .filter((sql) => sql.includes("function public.data_handling()"))
+    .filter((sql) => /function public\.data_handling\(\)/i.test(sql))
     .at(-1)!;
-  const body = newest.split("function public.data_handling()")[1]!.split("$$;")[0]!;
+  const body = newest.split(/function public\.data_handling\(\)/i)[1]!.split("$$;")[0]!;
   const read = new Set([...body.matchAll(/public\.cfg\('([a-z_]+)'\)/g)].map((m) => m[1]!));
   read.add("consent_notice_version");
 

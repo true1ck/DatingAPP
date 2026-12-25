@@ -10,12 +10,9 @@ language sql immutable set search_path = '' as $$
   select 'v3'::text;
 $$;
 
-CREATE OR REPLACE FUNCTION public.data_handling()
- RETURNS jsonb
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.data_handling()
+returns jsonb
+language sql stable security definer set search_path = '' as $$
   with server as (
     select coalesce(jsonb_typeof(public.cfg('host_services')) = 'object', false) as known,
            public.cfg('host_services') as s
@@ -73,16 +70,13 @@ AS $function$
         (14, 'In a browser, some fonts load from Google, which sees your internet address.')
       ) l(n, line)
       where l.line is not null));
-$function$;
+$$;
 
 alter table public.notice_told add column changed_at timestamptz not null default now();
 
-CREATE OR REPLACE FUNCTION public.notice_follows_settings()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.notice_follows_settings()
+returns trigger
+language plpgsql security definer set search_path = '' as $$
 declare
   v_now jsonb := public.data_handling();
   v_told jsonb;
@@ -105,14 +99,11 @@ begin
       jsonb_build_object('before', v_version, 'after', v_next));
   end if;
   return null;
-end $function$;
+end $$;
 
-CREATE OR REPLACE FUNCTION public.get_public_config()
- RETURNS jsonb
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.get_public_config()
+returns jsonb
+language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'maintenance', public.cfg('maintenance'),
     'maintenance_message', public.cfg('maintenance_message'),
@@ -143,7 +134,7 @@ AS $function$
     'grievance_officer', public.cfg('grievance_officer'),
     'emergency_number', public.cfg('emergency_number'),
     'safety_phone', public.cfg('safety_phone'));
-$function$;
+$$;
 
 update public.notice_told set facts = public.data_handling(), changed_at = now() where only_row;
 update public.app_config set value = to_jsonb(public.next_notice_version(value #>> '{}'))

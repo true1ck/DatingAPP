@@ -2,12 +2,9 @@
 -- record of what the notice had told had one, so no setting the notice speaks
 -- of could be saved from the staff pages.
 
-CREATE OR REPLACE FUNCTION public.notice_follows_settings()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
+create or replace function public.notice_follows_settings()
+returns trigger
+language plpgsql security definer set search_path = '' as $$
 declare
   v_now jsonb := public.data_handling();
   v_told jsonb;
@@ -30,4 +27,4 @@ begin
       jsonb_build_object('before', v_version, 'after', v_next));
   end if;
   return null;
-end $function$;
+end $$;
