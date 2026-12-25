@@ -284,7 +284,7 @@ void main() {
       final app = _asked()..consent.failWith = const NetworkError();
       await app.pump(tester);
       expect(
-        find.text('It has changed since you last agreed. Read it below.'),
+        find.text('It has changed since you last agreed.'),
         findsOneWidget,
       );
     });

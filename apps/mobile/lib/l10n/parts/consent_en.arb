@@ -4,7 +4,7 @@
   "consentHeading": "Your data, in plain words",
   "consentChangedHeading": "Our privacy notice has changed",
   "consentChangedTitle": "What changed",
-  "consentChangedUnread": "It has changed since you last agreed. Read it below.",
+  "consentChangedUnread": "It has changed since you last agreed.",
   "consentChangedHeld": "Until you agree, you won't get new introductions.",
   "consentNotAgreeing": "Don't want to agree? You can still take a copy of your data, or delete your account.",
   "consentDownload": "Download my data",
