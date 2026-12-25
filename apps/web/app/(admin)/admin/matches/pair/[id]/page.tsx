@@ -169,16 +169,18 @@ export default async function ComparePage({ params }: PageProps<"/admin/matches/
         </h2>
         <Pair>
           {[a, b].map((member) => (
-            <dl key={member.id} className="space-y-2">
-              <p className="text-xs font-medium text-ink2">{member.first_name}</p>
+            <div key={member.id} className="space-y-2">
+              <h3 className="text-xs font-medium text-ink2">{member.first_name}</h3>
               {member.prompts.length === 0 ? <p className="text-sm text-ink2">None.</p> : null}
-              {member.prompts.map((prompt) => (
-                <div key={prompt.question}>
-                  <dt className="text-xs text-ink2">{prompt.question}</dt>
-                  <dd className="break-words">{prompt.answer}</dd>
-                </div>
-              ))}
-            </dl>
+              <dl className="space-y-2">
+                {member.prompts.map((prompt) => (
+                  <div key={prompt.question}>
+                    <dt className="text-xs text-ink2">{prompt.question}</dt>
+                    <dd className="break-words">{prompt.answer}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           ))}
         </Pair>
       </section>
