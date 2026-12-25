@@ -294,6 +294,22 @@ void main() {
       expect(find.textContaining('Nothing changes'), findsNothing);
     });
 
+    testWidgets('with staff past the time to answer, nothing reads as marked', (
+      tester,
+    ) async {
+      final app = _app(
+        card: said({'state': 'checking', 'can_contest': false}),
+      );
+      await _open(tester, app);
+      expect(
+        find.text("We're checking what happened on this date."),
+        findsOneWidget,
+      );
+      expect(find.textContaining('marked as missed'), findsNothing);
+      expect(find.textContaining("We've got your side"), findsNothing);
+      expect(find.text('Send'), findsNothing);
+    });
+
     testWidgets('once answered it says how it stands', (tester) async {
       final app = _app(
         card: said({

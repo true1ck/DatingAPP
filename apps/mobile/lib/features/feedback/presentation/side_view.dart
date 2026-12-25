@@ -151,8 +151,11 @@ class _SideViewState extends ConsumerState<SideView> {
     if (!missed.answered && missed.canContest) {
       return _form(context, l10n, missed);
     }
-    if (missed.answered && missed.state == MissedState.checking) {
-      return _state(l10n.feedbackSideTitle, [_checking(l10n, missed)]);
+    if (missed.state == MissedState.checking) {
+      // Unanswered and past the time to answer: nothing is marked yet.
+      return missed.answered
+          ? _state(l10n.feedbackSideTitle, [_checking(l10n, missed)])
+          : _state(l10n.datesMissedCheckingUnanswered, [?paused]);
     }
     // Decided, or too late to say.
     return _state(l10n.feedbackSideMarked, [?paused, l10n.feedbackSideClosed]);
