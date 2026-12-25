@@ -17,6 +17,7 @@
 //   POST /resend/emails       Resend
 //   POST /webhook             a Slack-compatible incoming webhook
 //   /razorpay/...             Razorpay, see razorpay.mjs
+//   POST /rekognition         AWS Rekognition, see rekognition.mjs
 //   POST /google/token        Google's token endpoint for a service account.
 //                             Signatures are checked once a key is given to
 //                             POST /google/keys {"public_key": "<PEM>"}
@@ -37,6 +38,7 @@
 import { randomUUID, verify } from "node:crypto";
 import { createServer } from "node:http";
 import { razorpay } from "./razorpay.mjs";
+import { rekognition } from "./rekognition.mjs";
 
 const port = Number(process.env.FAKES_PORT ?? 8200);
 const sent = [];
@@ -284,7 +286,10 @@ createServer(async (request, response) => {
   let body = { message: "not found" };
   try {
     if (route) [status, body] = await route(request, url);
-    else [status, body] = await razorpay(request, url, readJson) ?? [status, body];
+    else {
+      [status, body] = await rekognition(request, url) ??
+        await razorpay(request, url, readJson) ?? [status, body];
+    }
   } catch {
     [status, body] = [400, { message: "unreadable request" }];
   }

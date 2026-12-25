@@ -39,6 +39,18 @@ export interface FaceApi {
   facesMatch(selfie: Uint8Array, photo: Uint8Array): Promise<boolean>;
 }
 
+/**
+ * The set of banned members' faces (plan section 16), at the same provider.
+ * With no provider there is none, and staff compare by eye.
+ */
+export interface BannedFaces {
+  /** Banned faces the picture's face looks like; none when it holds no face. */
+  searchBanned(bytes: Uint8Array): Promise<{ faceId: string; similarity: number }[]>;
+  /** Adds the face, under `label`; null when the picture holds none. */
+  addBanned(bytes: Uint8Array, label: string): Promise<string | null>;
+  removeBanned(faceId: string): Promise<void>;
+}
+
 // Matched loosely on purpose: the label names changed between Rekognition's
 // model versions, and anything doubtful goes to a person.
 const forbidden = /(?<!non-)explicit|hate symbol/i;

@@ -485,6 +485,10 @@ import_map = "./functions/deno.json"
 verify_jwt = false
 import_map = "./functions/deno.json"
 
+[functions.banned-faces]
+verify_jwt = false
+import_map = "./functions/deno.json"
+
 [functions.member-access]
 verify_jwt = false
 import_map = "./functions/deno.json"

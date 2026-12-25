@@ -76,3 +76,19 @@ Deno.test("a failure stores nothing", async () => {
   await handleWebhook(await signed({ ...passed, status: "failed" }), d);
   assertEquals(calls, ["apply sandbox_1 false"]);
 });
+
+Deno.test("a pass that looks like a banned member is not applied", async () => {
+  const { d, calls } = deps({ outcome: "passed" });
+  d.screen = (result) => {
+    calls.push(`screen ${result.ref}`);
+    return Promise.resolve(true);
+  };
+  const response = await handleWebhook(await signed(passed), d);
+  assertEquals(await response.json(), { ok: true });
+  assertEquals(calls, ["screen sandbox_1"]);
+
+  d.screen = () => Promise.resolve(false);
+  calls.length = 0;
+  await (await handleWebhook(await signed(passed), d)).body?.cancel();
+  assertEquals(calls[0], "apply sandbox_1 true");
+});
