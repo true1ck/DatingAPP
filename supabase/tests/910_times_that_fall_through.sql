@@ -58,7 +58,8 @@ $$;
 create function pg_temp.update_body(p_who text) returns text language sql as $$
   select title || ': ' || body from public.notifications
   where user_id = pg_temp.t(p_who) and kind = 'slot_released' and channel = 'push'
-  order by split_part(payload ->> 'dedupe', ':', 2)::int desc limit 1;
+  order by split_part(payload ->> 'dedupe', ':', 2) = 'took_back' desc,
+    nullif(split_part(payload ->> 'dedupe', ':', 2), 'took_back')::int desc limit 1;
 $$;
 
 update public.cities set is_open = true where code = 'blr';
@@ -147,6 +148,32 @@ select is(pg_temp.card('meera') #>> '{released,how}', 'took_back', 'his own pick
 select alike(pg_temp.update_body('meera'), '%: Dev took back %', 'is said as that');
 select is((select pg_temp.t('s5') = any (declined_slot_ids) from public.dates
   where id = pg_temp.t('d')), false, 'and is not a refusal');
+
+-- He holds a time and takes it back again and again, with each text gone before
+-- the next: she hears of it once that day.
+create function pg_temp.offs(p_who text) returns int language sql as $$
+  select count(*)::int from public.notifications
+  where user_id = pg_temp.t(p_who) and kind = 'slot_released' and channel = 'push';
+$$;
+create function pg_temp.take_back() returns void language plpgsql as $$
+begin
+  perform pg_temp.sent('meera');
+  perform pg_temp.pick('dev', (pg_temp.offered())[1]);
+  perform pg_temp.release('dev');
+end $$;
+select set_config('t.texts', pg_temp.texts('meera')::text, true);
+select set_config('t.offs', pg_temp.offs('meera')::text, true);
+select pg_temp.take_back() from generate_series(1, 4);
+select is(pg_temp.texts('meera'), current_setting('t.texts')::int, 'no more texts');
+select is(pg_temp.offs('meera'), current_setting('t.offs')::int, 'nor more notices');
+select is(pg_temp.card('meera') #>> '{released,how}', 'took_back', 'the date still says it');
+-- The next day it is news again.
+update public.notifications set dedupe_key = replace(dedupe_key,
+    ':took_back:' || (now() at time zone 'Asia/Kolkata')::date,
+    ':took_back:' || (now() at time zone 'Asia/Kolkata')::date - 1)
+where user_id = pg_temp.t('meera') and kind = 'slot_released';
+select pg_temp.take_back();
+select is(pg_temp.texts('meera'), current_setting('t.texts')::int + 1, 'once the next day');
 
 select pg_temp.keep('s6', (pg_temp.offered())[1]);
 select pg_temp.pick('dev', pg_temp.t('s6'));
