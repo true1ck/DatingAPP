@@ -1227,14 +1227,14 @@ isOneToOne: false
                   ]
                 },"match_runs": {
                   Row: {
-                    "city_code": string,"error": string | null,"finished_at": string | null,"id": string,"kind": string,"pairs_considered": number | null,"pairs_proposed": number | null,"params": NonNullable<Json>,"pool_size": number | null,"sent_at": string | null,"settled_at": string | null,"started_at": string,"status": string,"week_start": string | null
+                    "city_code": string,"drop_done_at": string | null,"error": string | null,"finished_at": string | null,"id": string,"kind": string,"pairs_considered": number | null,"pairs_proposed": number | null,"params": NonNullable<Json>,"pool_size": number | null,"sent_at": string | null,"settled_at": string | null,"started_at": string,"status": string,"week_start": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "city_code": string,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind": string,"pairs_considered"?: number | null,"pairs_proposed"?: number | null,"params": NonNullable<Json>,"pool_size"?: number | null,"sent_at"?: string | null,"settled_at"?: string | null,"started_at"?: string,"status"?: string,"week_start"?: string | null
+                    "city_code": string,"drop_done_at"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind": string,"pairs_considered"?: number | null,"pairs_proposed"?: number | null,"params": NonNullable<Json>,"pool_size"?: number | null,"sent_at"?: string | null,"settled_at"?: string | null,"started_at"?: string,"status"?: string,"week_start"?: string | null
                   }
                   Update: {
-                    "city_code"?: string,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind"?: string,"pairs_considered"?: number | null,"pairs_proposed"?: number | null,"params"?: NonNullable<Json>,"pool_size"?: number | null,"sent_at"?: string | null,"settled_at"?: string | null,"started_at"?: string,"status"?: string,"week_start"?: string | null
+                    "city_code"?: string,"drop_done_at"?: string | null,"error"?: string | null,"finished_at"?: string | null,"id"?: string,"kind"?: string,"pairs_considered"?: number | null,"pairs_proposed"?: number | null,"params"?: NonNullable<Json>,"pool_size"?: number | null,"sent_at"?: string | null,"settled_at"?: string | null,"started_at"?: string,"status"?: string,"week_start"?: string | null
                   }
                   Relationships: [
                     {
@@ -3934,7 +3934,7 @@ isOneToOne: false
             }[]
                            },
 "send_drop":
-{ Args: { "p_run_id": string }; Returns: Json
+{ Args: { "p_final"?: boolean,"p_run_id": string }; Returns: Json
                            },
 "send_due_drops":
 { Args: { "p_day"?: string,"p_ready_by"?: string }; Returns: undefined

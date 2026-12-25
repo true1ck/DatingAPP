@@ -126,7 +126,7 @@ const noShowOutcomes: Record<NoShow["outcome"], string> = {
   disputed: "disputed, waiting for safety to decide",
   penalty: "counted against them",
   upheld: "upheld by staff",
-  lifted: "taken back",
+  lifted: "lifted by staff",
 };
 
 export function noShowWords(outcome: NoShow["outcome"]): string {

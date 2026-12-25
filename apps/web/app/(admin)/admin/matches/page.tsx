@@ -155,7 +155,11 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
   const dropTime = settings?.drop_time ?? "20:00";
   const dropDay = weekdayName(settings?.drop_weekday ?? 4);
   const confirmHref = link({ page: String(shown.page), confirm: "send" });
-  const sendWarning = `${approved} approved ${approved === 1 ? "introduction goes" : "introductions go"} to members at once. This can't be undone.`;
+  const sendWarning = `${approved} approved ${approved === 1 ? "introduction goes" : "introductions go"} to members at once. This can't be undone.${
+    week && !holdPassed(week, dropTime, new Date())
+      ? ` Pairs you approve after this still go out at ${formatClock(dropTime)}.`
+      : ""
+  }`;
   const elsewhere = awaitingReview(runs).filter((r) => r.id !== runId);
   const inPairs = new Map(peopleIn(pairs).map((p) => [p.member.id, p.paired.length]));
   const who = (m: ReviewPair["a"]) => `${m.first_name} (${m.age}, ${m.area ?? "no area"})`;

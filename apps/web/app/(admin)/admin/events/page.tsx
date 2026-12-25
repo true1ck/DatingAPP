@@ -110,7 +110,7 @@ function Waiting({
         <p className="max-w-prose border-y border-t-ink border-b-hairline py-3 text-sm">
           <strong>First-date times at this café while it runs:</strong>{" "}
           {firstDateWords(event.first_dates)}. They stay on offer to members: if the café can&apos;t
-          serve both, take them off under Venues or ask it to.
+          serve both, an owner can take them off under Venues.
         </p>
       ) : null}
       {event.description ? (
