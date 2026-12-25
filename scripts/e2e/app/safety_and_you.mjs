@@ -94,6 +94,7 @@ try {
         where id = '${slot}'`);
   await page.close();
   page = await openApp(browser, app, asha, `/dates/${date}/today`);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await see(page, "Get help now");
   await press(page, "I'm okay");
   await see(page, /You checked in at/);
