@@ -22,8 +22,9 @@ export function timeWords(time: Pick<CafeTime, "starts_at">): string {
 /** What is on a time: who is coming, or that nobody has it yet. */
 export function onIt(time: Pick<CafeTime, "booked" | "being_booked">): string {
   const coming = time.booked.map((names) => names.join(" and ")).join("; ");
-  const asked = time.being_booked > 0 ? "being booked" : null;
-  return [coming || null, asked].filter(Boolean).join(" · ") || "Open";
+  // "Asha and Ravi · being booked" would read as though they weren't confirmed.
+  const others = coming ? `and ${time.being_booked} more being booked` : "being booked";
+  return [coming || null, time.being_booked > 0 ? others : null].filter(Boolean).join(" · ") || "Open";
 }
 
 /** Tables to hold, apart from times that are only on offer. */

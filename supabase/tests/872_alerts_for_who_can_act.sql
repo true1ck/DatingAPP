@@ -14,7 +14,7 @@ values (pg_temp.t('w'), 'manual', 't872', 'pending', 'call', now() - interval '3
   now() - interval '30 hours');
 select public.health_watch();
 select ok(exists (select 1 from public.ops_alerts where kind = 'calls_late'
-  and resolved_at is null and text = 'Waiting over a day: 1 identity calls.'),
+  and resolved_at is null and text = 'Waiting over a day: 1 identity call.'),
   'late calls are their own alert');
 select ok(not exists (select 1 from public.ops_alerts where kind = 'review_late'
   and resolved_at is null), 'with nothing late for reviewers');

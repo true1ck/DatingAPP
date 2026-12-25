@@ -1,6 +1,6 @@
 /** Shapes returned by the member RPCs (supabase/migrations/0022_safety.sql). */
 import { errorText, type ErrorTable } from "../errors.ts";
-import { formatDateTime, words } from "../format.ts";
+import { formatDate, formatDateTime, words } from "../format.ts";
 import type { IncidentRecord, Person, Priority } from "./safety.ts";
 import type { SupportItem } from "./support.ts";
 
@@ -59,6 +59,11 @@ export type MemberDetail = {
     erase_after: string | null;
     /** How long a deleted account waits before it is erased. */
     deletion_days: number;
+    /** Erasure has begun: signing in doesn't bring it back. */
+    erasing?: boolean;
+    /** A safety case or a date under way holds the erasure. */
+    erasure_held?: boolean;
+    closed_underage?: boolean;
   };
   verification: {
     status: string;
@@ -146,7 +151,8 @@ const states: Record<string, string> = {
   deleted: "Account deleted",
 };
 
-export function stateWords(state: string): string {
+export function stateWords(state: string, closedUnderage = false): string {
+  if (closedUnderage) return "Closed as under age";
   return Object.hasOwn(states, state) ? states[state]! : words(state);
 }
 
@@ -154,8 +160,48 @@ export function stateWords(state: string): string {
  * The stage of joining, unless something overrides it: "Active" under a
  * Suspended tag reads as two answers.
  */
-export function shownState(member: { state: string; suspended?: boolean; refused?: boolean }): string | null {
-  return member.suspended || member.refused ? null : stateWords(member.state);
+export function shownState(member: {
+  state: string;
+  suspended?: boolean;
+  refused?: boolean;
+  closedUnderage?: boolean;
+}): string | null {
+  return member.suspended || member.refused ? null : stateWords(member.state, member.closedUnderage);
+}
+
+/** Whether a due erasure is waiting on a safety case or a date under way. */
+export function erasureWaits(
+  account: Pick<MemberDetail["account"], "erase_after" | "erasure_held">,
+  now: Date = new Date(),
+): boolean {
+  return Boolean(account.erasure_held) && account.erase_after !== null && new Date(account.erase_after) <= now;
+}
+
+/** What became of a closed account, said before anyone tells its owner otherwise. */
+export function goneWords(
+  account: Pick<
+    MemberDetail["account"],
+    "erase_after" | "erasing" | "erasure_held" | "closed_underage"
+  >,
+  now: Date = new Date(),
+): string {
+  const waits = erasureWaits(account, now);
+  const held = "no safety case about them or one of their dates is open and no date of theirs is under way";
+  if (account.closed_underage) {
+    return `This account was closed as under age. They can't sign in or take it back, and their number is refused for 90 days. ${
+      waits ? `It is erased once ${held}.` : "It is being erased."
+    } Who closed it is under History.`;
+  }
+  const start = "This account was deleted. Who deleted it, and why, is under History.";
+  if (account.erasing) {
+    return `${start} It is being erased and can't be taken back.${waits ? ` Erasing waits until ${held}.` : ""}`;
+  }
+  if (waits) {
+    return `${start} Until it is erased they can take it back by signing in. Erasing waits until ${held}.`;
+  }
+  return account.erase_after
+    ? `${start} Until it is erased on ${formatDate(account.erase_after)}, they can take it back by signing in.`
+    : start;
 }
 
 export function isBanned(account: Pick<MemberDetail["account"], "state">) {
@@ -213,6 +259,8 @@ const actions: Record<string, string> = {
   export_downloaded: "Copy of their data downloaded",
   closed_as_underage: "Closed as under age",
   underage_refused: "Number refused as under age",
+  member_verified: "Identity check passed on a call",
+  verification_refused: "Identity check failed on a call",
   gender_corrected: "Corrected their gender",
   verification_call_missed: "Didn't answer the identity call",
   identity_viewed: "Identity details opened",
@@ -222,6 +270,10 @@ export function auditWords(action: string, meta?: AuditEntry["meta"]): string {
   // One action covers two things: without a date, only the pause was lifted and
   // the no-show still stands.
   if (action === "penalty_lifted" && meta && !meta.date_id) return "Booking pause lifted";
+  // A café or staff took the time off sale while the date was on it.
+  if (action === "date_time_closed") {
+    return meta?.by_kind === "partner" ? "The café closed their time" : "Their time was taken off sale";
+  }
   // Kept for the one who stays when the other account is erased.
   if (action === "date_with_closed_account") {
     if (meta?.cancel_kind === "account") return "Date cancelled: the other person's account was closed";
@@ -232,12 +284,19 @@ export function auditWords(action: string, meta?: AuditEntry["meta"]): string {
   return Object.hasOwn(actions, action) ? actions[action]! : words(action);
 }
 
-/** Who did an entry of the history. `emails` is what the viewer may know of other staff. */
+/**
+ * Who did an entry of the history, or "" where the words say enough. `emails` is
+ * what the viewer may know of other staff.
+ */
 export function actorWords(
-  entry: Pick<AuditEntry, "actor_id" | "actor_kind" | "by">,
+  entry: Pick<AuditEntry, "actor_id" | "actor_kind" | "by"> & { action?: string },
   viewerId: string,
   emails: ReadonlyMap<string, string>,
 ): string {
+  // The server writes these after what a person did: "automatically" would tell
+  // whoever takes the call that nobody did it.
+  if (entry.action === "date_with_closed_account" || entry.action === "underage_refused") return "";
+  if (entry.actor_kind === "partner") return "";
   if (entry.actor_id === viewerId) return "by you";
   if (entry.actor_kind === "staff") {
     return `by ${entry.by ?? emails.get(entry.actor_id ?? "") ?? "staff"}`;

@@ -418,6 +418,9 @@ export default async function VenuePage({
     history = told.data as unknown as SlotHistory;
   }
   const upcoming = slots.some((s) => canCancel(s));
+  const partnerOff = (partners.data as unknown as AdminPartner[]).some(
+    (p) => p.id === venue.partner_id && !p.is_active,
+  );
   const city = cities.data.find((c) => c.code === venue.city_code);
   const supply = supplyByCity(cities.data, venues).find((c) => c.code === venue.city_code);
   const message = venueError(query.error);
@@ -440,7 +443,9 @@ export default async function VenuePage({
               city?.name,
               venue.is_test ? "test café" : null,
               venue.is_active ? null : "closed",
-              venue.partner_name ? `partner: ${venue.partner_name}` : null,
+              venue.partner_name
+                ? `partner: ${venue.partner_name}${partnerOff ? " (switched off)" : ""}`
+                : null,
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -453,11 +458,15 @@ export default async function VenuePage({
       {supply?.low && !venue.is_test ? (
         <ErrorNotice>
           {supply.name} has {supply.free} free {supply.free === 1 ? "place" : "places"} in the next
-          7 days. It needs at least {LOW_SUPPLY}: add times below.
+          7 days. It needs at least {LOW_SUPPLY}:{" "}
+          {venue.is_active ? "add times below." : "add times at a café that is open."}
         </ErrorNotice>
       ) : null}
       {venue.is_active ? null : (
-        <Notice>This café is closed: none of its times are offered.</Notice>
+        <Notice>
+          This café is closed: none of its times are offered.
+          {partnerOff ? " Its partner is switched off, so it can't be opened until that is undone." : null}
+        </Notice>
       )}
 
       <section aria-labelledby="times" className="space-y-4">

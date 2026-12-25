@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
 import { Badge } from "@/components/badge";
 import { button, input, textLink } from "@/components/button";
@@ -25,6 +25,7 @@ import { rpcCode } from "@/lib/errors";
 import { eventWhen } from "@/lib/events";
 import { formatDateTime } from "@/lib/format";
 import { eventRoles, hasRole, reviewerRoles, safetyRoles } from "@/lib/roles";
+import type { WaitingEvent } from "@/lib/rpc/partners";
 import { createClient } from "@/lib/supabase/server";
 import { editEvent } from "../actions";
 
@@ -46,7 +47,17 @@ export default async function EventPage({ params, searchParams }: PageProps<"/ad
   if (past.error) return <ErrorNotice>{eventError(rpcCode(past.error))}</ErrorNotice>;
   const on = (live.data as unknown as EventSummary[]).find((e) => e.event_id === id);
   const event = on ?? (past.data as unknown as EventSummary[]).find((e) => e.event_id === id);
-  if (!event) notFound();
+  if (!event) {
+    // One still waiting for a decision is on the list, with everything about it.
+    // An alert links here before it is approved.
+    if (hasRole(viewer.roles, reviewerRoles)) {
+      const queue = await supabase.rpc("admin_events_queue");
+      if (queue.error) return <ErrorNotice>{eventError(rpcCode(queue.error))}</ErrorNotice>;
+      const waiting = queue.data as unknown as WaitingEvent[];
+      if (waiting.some((e) => e.event_id === id)) redirect(`/admin/events#event-${id}`);
+    }
+    notFound();
+  }
 
   // Who is in the room is for safety staff; the words are for reviewers.
   let guests: Guest[] | null = null;

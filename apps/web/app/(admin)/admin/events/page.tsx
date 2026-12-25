@@ -100,7 +100,12 @@ function Waiting({
             : "We have no address to tell them: ring them before you approve."}
         </p>
       ) : null}
-      {event.venue_shut ? <VenueShut eventId={event.event_id} /> : null}
+      {event.venue_shut ? (
+        <VenueShut
+          eventId={event.event_id}
+          waiting={event.approve_held ? (event.change_of_live ? "move" : "new") : undefined}
+        />
+      ) : null}
       {firstDateWords(event.first_dates) ? (
         <p className="max-w-prose border-y border-t-ink border-b-hairline py-3 text-sm">
           <strong>First-date times at this café while it runs:</strong>{" "}
@@ -126,13 +131,17 @@ function Waiting({
           </ul>
         </div>
       ) : null}
-      <ActionForm action={approveEvent}>
-        <input type="hidden" name="event_id" value={event.event_id} />
-        <input type="hidden" name="change" value={event.change_of_live ? "yes" : "no"} />
-        <SubmitButton className={button.primary}>
-          {event.change_of_live ? "Approve the change" : "Approve"}
-        </SubmitButton>
-      </ActionForm>
+      {event.approve_held ? (
+        <p className="text-sm font-medium">Approving waits for the café&apos;s yes, above.</p>
+      ) : (
+        <ActionForm action={approveEvent}>
+          <input type="hidden" name="event_id" value={event.event_id} />
+          <input type="hidden" name="change" value={event.change_of_live ? "yes" : "no"} />
+          <SubmitButton className={button.primary}>
+            {event.change_of_live ? "Approve the change" : "Approve"}
+          </SubmitButton>
+        </ActionForm>
+      )}
       <div className="max-w-xl border-t border-hairline">
         <ReasonForm
           id={`note-${event.event_id}`}

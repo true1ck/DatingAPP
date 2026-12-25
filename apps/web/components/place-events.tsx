@@ -12,7 +12,7 @@ type PlaceEvent = {
   starts_at: string;
   ends_at: string;
   capacity: number;
-  /** The café closed the day it is on. */
+  /** The café closed the day it is on, or was switched off since. */
   venue_shut?: boolean;
 };
 
@@ -38,7 +38,8 @@ export async function PlaceEvents() {
             </p>
             {event.venue_shut ? (
               <p className="text-sm font-medium">
-                You have closed that day. It takes no new names, and the host and Mila have been told.
+                It takes no new names: you closed that day, or your account was off. The host and Mila
+                have been told.
               </p>
             ) : null}
           </li>

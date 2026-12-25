@@ -17,6 +17,7 @@ const errors: ErrorTable = {
   too_long: "Keep the description under 2000 characters.",
   contains_contact_details: "Events can't carry contact details or links.",
   not_found: "There is no such event.",
+  venue_shut: "The café isn't taking events then. Get its yes first, or send it back.",
 };
 
 export function eventError(code: unknown): string | null {
@@ -32,6 +33,7 @@ const notices: Record<string, string> = {
   cancelled: "Event cancelled. The guests and the host are told.",
   edited: "Saved. Members see the new words now.",
   names_open: "It takes names again. The host is told.",
+  cafe_agreed: "Noted that the café agrees. It can be approved now.",
 };
 
 export function eventNotice(code: unknown): string | null {

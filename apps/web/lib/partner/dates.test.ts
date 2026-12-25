@@ -25,7 +25,8 @@ const time = (booked: string[][], being_booked = 0): CafeTime => ({
 test("says when in Indian time, and who by first name", () => {
   assert.equal(timeWords(time([])), "Saturday 2 January, 7:00 PM");
   assert.equal(onIt(time([["Asha", "Ravi"]])), "Asha and Ravi");
-  assert.equal(onIt(time([["Asha", "Ravi"]], 1)), "Asha and Ravi · being booked");
+  assert.equal(onIt(time([["Asha", "Ravi"]], 1)), "Asha and Ravi · and 1 more being booked");
+  assert.equal(onIt(time([], 2)), "being booked");
   assert.equal(onIt(time([])), "Open");
 });
 

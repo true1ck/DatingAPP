@@ -153,6 +153,9 @@ select is(pg_temp.call('arun', 'select public.get_week_intros()')
 select pg_temp.run('safety', format(
   'select public.admin_suspend(%L, ''Still under review.'')', pg_temp.t('arun')));
 select is(pg_temp.told('arun', 'account_suspended'), 1, 'once');
+-- It has gone out, as it does within a minute by day.
+update public.notifications set sent_at = now()
+where user_id = pg_temp.t('arun') and sent_at is null;
 select pg_temp.run('safety', format(
   'select public.admin_unsuspend(%L, ''Nothing in it.'')', pg_temp.t('arun')));
 select is(pg_temp.told('arun', 'account_restored'), 1, 'and told when it is lifted');

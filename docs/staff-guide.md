@@ -58,7 +58,7 @@ Every decision closes the report and needs a note for the record.
 | --- | --- |
 | **Dismiss** | Nothing. |
 | **Send a warning** | They get the standard warning, not your note. |
-| **Suspend** | No new introductions, bookings or messages until you lift it. They are told. Dates already booked stay: cancel them yourself if they should not go ahead. A date still being arranged goes on hold: neither of the two is offered a time. |
+| **Suspend** | No new introductions, bookings or messages until you lift it. They are told. At night the news waits for 8:00, and if you lift it before then nothing is sent. Dates already booked stay: cancel them yourself if they should not go ahead. A date still being arranged goes on hold: neither of the two is offered a time. |
 | **Ban** | Their dates are cancelled and the others refunded, they are signed out and their number cannot sign in. |
 | **Close as under age** | For anyone under 21, however you learn it. Dates are cancelled and both refunded, they are texted, their number is refused for 90 days and the account is erased within minutes, or, while a safety case about them or one of their dates is open, once that case is closed. If a date of theirs is under way or starts within the hour, it is erased after that date's check-in hours, 12 hours from its start. It cannot be undone. Ban and Suspend are not answers to this. |
 
@@ -89,7 +89,9 @@ appeals**.
   offer there while the event runs: they stay on offer unless the café or you take them off.
 - A café that closes a day with another host's event on it raises an alert. The event takes no new
   names and nobody moves up its waiting list. Ring the host: cancel the event (guests are told),
-  or once the café agrees, press **Take names again** on the event.
+  or once the café agrees, press **Take names again** on the event. An event sent in or moved onto a
+  closed day later says so on its card and can't be approved: send it back, or once the café agrees,
+  press **The café agrees** and then approve.
 
 ### Members who write or ring
 
@@ -111,7 +113,9 @@ appeals**.
 
 Their coming events are cancelled and guests told, their codes and dashboard stop, and any café
 they run is closed: no new first dates there. Dates already booked stay; the panel says how many,
-so cancel under **Venues** what can't go ahead. Switching them on again leaves cafés closed until
+so cancel under **Venues** what can't go ahead. Another host's event at their café takes no new
+names and raises an alert, as when a café closes a day: cancel it, or let it take names again.
+Their café can't be opened while they are off. Switching them on again leaves cafés closed until
 you open each.
 
 ### Settings (owner)
