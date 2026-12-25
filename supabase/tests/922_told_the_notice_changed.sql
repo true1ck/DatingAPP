@@ -62,8 +62,8 @@ select is(pg_temp.told(), 'asha:v51 bala:v51 esha:v51',
 select is(
   (select title || ' / ' || body || ' / ' || route from public.notifications
    where user_id = pg_temp.t('asha') and kind = 'notice_changed'),
-  'Our privacy notice has changed / Open Mila and agree to it. Until you do, you get no new '
-  || 'introductions. / /consent', 'told to open Mila and agree');
+  'Our privacy notice has changed / Open Mila and agree to it. Until you do, your introductions, '
+  || 'chats and dates wait. / /consent', 'told to open Mila and agree');
 select is(pg_temp.told('sms'), 'bala:v51 esha:v51', 'without push, a text stands in');
 select is(
   (select body from public.notifications

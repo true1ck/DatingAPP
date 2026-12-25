@@ -35,6 +35,8 @@ class WeekNotifier extends AsyncNotifier<WeekIntros> {
   Future<WeekIntros> build() async {
     // Another member on this device starts again.
     ref.watch(sessionProvider.select((session) => session.userId));
+    // Refused while asked to agree again: read again once they have.
+    ref.watch(sessionProvider.select((session) => session.heldForNotice));
     // A block, a report or a pause made on another screen.
     ref.listen(listsStaleProvider, (_, _) => unawaited(refresh()));
     final repository = ref.watch(introsRepositoryProvider);

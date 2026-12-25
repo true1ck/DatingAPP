@@ -228,7 +228,7 @@ test("every setting the privacy notice speaks of warns before members are asked 
     const warning = settingWarning(key, before, after, { host_services: { chat_model: true } });
     assert.match(warning ?? "", /asked to agree( to the notice)? again/, key);
     assert.match(warning ?? "", /told by push, or by text without push/, key);
-    assert.match(warning ?? "", /no new introductions/, key);
+    assert.match(warning ?? "", /no introductions, chats, dates or events/, key);
     assert.match(warning ?? "", /safety screens stay open/, key);
     assert.match(warning ?? "", /back does not undo it/, key);
   }

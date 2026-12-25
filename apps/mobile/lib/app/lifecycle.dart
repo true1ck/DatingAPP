@@ -82,8 +82,13 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
         unawaited(ref.read(deviceRegistrarProvider).register());
         unawaited(_startAnalytics(next.userId));
       }
+      // What counted as unread while asked to agree again is counted again.
+      final agreedAgain =
+          (previous?.heldForNotice ?? false) && !next.heldForNotice;
       if (_isMember(next) &&
-          (!_isMember(previous) || previous?.userId != next.userId)) {
+          (!_isMember(previous) ||
+              previous?.userId != next.userId ||
+              agreedAgain)) {
         unawaited(ref.read(badgesProvider.notifier).refresh());
         unawaited(ref.read(chatOutboxProvider.notifier).resume());
       }

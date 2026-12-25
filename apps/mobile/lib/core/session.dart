@@ -151,6 +151,14 @@ class SignupErrorNotifier extends Notifier<AppError?> {
   void report(AppError? error) => state = error;
 }
 
+extension HeldForNotice on Session {
+  /// Asked to agree to the notice again: the server refuses most reads.
+  bool get heldForNotice => switch (this) {
+    SignedIn(:final onboarding) => onboarding.mustAgreeAgain,
+    _ => false,
+  };
+}
+
 final sessionProvider = NotifierProvider<SessionNotifier, Session>(
   SessionNotifier.new,
 );

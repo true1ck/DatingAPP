@@ -103,6 +103,14 @@ select is(public.hand_pick_problem(pg_temp.t('arjun'), pg_temp.t('asha')),
 select tests.authenticate(tests.create_staff('own921@test.invalid', 'owner'));
 select throws_ok(format($$ select public.admin_create_intro(%L, %L, 'You both.', 'You both.') $$,
   pg_temp.t('asha'), pg_temp.t('arjun')), 'P0001', 'invalid_pair', 'the desk is refused');
+select is(
+  public.admin_match_wants(array[pg_temp.t('asha'), pg_temp.t('arjun')]) -> pg_temp.t('asha')::text
+    ->> 'problem',
+  'Has not agreed to the current privacy notice yet.', 'and is told who has not agreed');
+select is(
+  public.admin_match_wants(array[pg_temp.t('asha'), pg_temp.t('arjun')]) -> pg_temp.t('arjun')::text
+    ->> 'problem',
+  null, 'not said of someone who has');
 select tests.as_postgres();
 
 select is(public.send_drop(pg_temp.t('run')) ->> 'cancelled', '1',

@@ -9,6 +9,7 @@ import 'package:mila/core/errors.dart';
 import 'package:mila/core/rpc.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/features/consent/application/notice.dart';
+import 'package:mila/features/intros/application/week.dart';
 import 'package:mila/ui/mila_ui.dart';
 
 import '../../support/app.dart';
@@ -242,6 +243,28 @@ void main() {
     expect(_at(app), '/you/help');
   });
 
+  testWidgets('introductions refused while asked are read once agreed', (
+    tester,
+  ) async {
+    final app = _asked();
+    await app.pump(tester);
+    app.intros.failWith = const RuleError('consent_required');
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MilaApp)),
+    );
+    final held = container.listen(weekProvider, (_, _) {});
+    addTearDown(held.close);
+    await tester.pumpAndSettle();
+    expect(container.read(weekProvider).hasError, isTrue);
+
+    app.intros.failWith = null;
+    app.onboarding.current = onboardingAt('active', '/intros');
+    await tapOn(tester, find.text('Run my account'));
+    await tapOn(tester, find.text('Agree and continue'));
+    expect(_at(app), '/intros');
+    expect(container.read(weekProvider).hasError, isFalse);
+  });
+
   testWidgets('someone who has not joined has nothing of the kind', (
     tester,
   ) async {
@@ -272,7 +295,9 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text("Until you agree, you won't get new introductions."),
+        find.text(
+          'Until you agree, your introductions, chats and events wait.',
+        ),
         findsOneWidget,
       );
       expect(find.text('Your data, in plain words'), findsNothing);

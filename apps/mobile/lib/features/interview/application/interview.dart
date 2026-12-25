@@ -32,6 +32,8 @@ class InterviewNotifier extends AsyncNotifier<Interview> {
   Future<Interview> build() async {
     // Another member has other answers.
     ref.watch(sessionProvider.select((session) => session.userId));
+    // Refused while asked to agree again: read again once they have.
+    ref.watch(sessionProvider.select((session) => session.heldForNotice));
     final repository = ref.watch(onboardingRepositoryProvider);
     final (questions, answers) = await (
       repository.questions(),
