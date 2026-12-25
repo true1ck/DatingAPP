@@ -216,6 +216,9 @@ select matches((select payload ->> 'text' from public.notifications
 select is((select d -> 'your_feedback' ->> 'was_there'
     from jsonb_array_elements(public.export_data(pg_temp.t('dev')) -> 'dates') d
     where d -> 'your_feedback' <> 'null'), 'false', 'the answer is in their copy');
+-- His texts have gone.
+update public.notifications set sent_at = now()
+where user_id = pg_temp.t('arjun') and channel = 'sms' and sent_at is null;
 select is((select count(*) filter (where n ->> 'channel' = 'sms' and n ->> 'words' like 'Mila: %')
       > 0 and count(*) filter (where n ->> 'channel' <> 'sms' and n ? 'words') = 0
     from jsonb_array_elements(public.export_data(pg_temp.t('arjun')) -> 'notifications') n),
