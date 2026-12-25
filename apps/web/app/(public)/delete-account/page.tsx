@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { textLink } from "@/components/button";
 import { DeleteAccount } from "@/components/delete-account";
+import { erasedAfter } from "@/lib/data-handling";
 import { supabaseEnv } from "@/lib/env";
 import { legalValues } from "@/lib/legal-values";
 import { getPublicConfig } from "@/lib/rpc/public";
@@ -12,7 +13,9 @@ const heading = "font-serif text-[28px] leading-tight";
 
 export default async function DeleteAccountPage() {
   const { publicUrl, key } = supabaseEnv();
-  const email = (await getPublicConfig())?.support_email || legalValues.SUPPORT_EMAIL;
+  const config = await getPublicConfig();
+  const email = config?.support_email || legalValues.SUPPORT_EMAIL;
+  const wait = erasedAfter(config?.data_handling ?? null);
   const write = email ? (
     <a href={`mailto:${email}`} className={`${textLink} break-all`}>
       {email}
@@ -47,7 +50,7 @@ export default async function DeleteAccountPage() {
             event places are cancelled.
           </li>
           <li>
-            After 30 days your account is erased. Until then, signing in to the app lets you get it
+            After {wait} your account is erased. Until then, signing in to the app lets you get it
             back.
           </li>
           <li>

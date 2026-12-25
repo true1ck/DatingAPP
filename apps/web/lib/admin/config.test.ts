@@ -179,6 +179,25 @@ test("a risky value says in plain words what it will do, before it is saved", ()
   assert.equal(settingWarning("support_email", "", "a@b.in"), null);
 });
 
+test("what the privacy notice names is typed by staff only away from a host", () => {
+  for (const key of ["legal_hosting", "legal_identity_provider", "legal_photo_provider"]) {
+    assert.equal(hostManaged(key, { onHost: false }), null, key);
+    assert.match(hostManaged(key, { onHost: true })!, /mila config set LEGAL_/, key);
+    assert.match(settingWarning(key, "", "our own server")!, /asked to agree again/, key);
+    assert.match(settingWarning(key, "our own server", "")!, /not been named/, key);
+  }
+  assert.equal(specFor("host_services").kind, "fixed");
+  assert.equal(
+    shownValue("host_services", { sms: "MSG91", tunnel: true, push: false, written_answers: true }),
+    "MSG91, Cloudflare, OpenAI",
+  );
+  assert.equal(shownValue("host_services", { sms: "" }), "no text message service");
+  assert.equal(shownValue("host_services", null), "Not set");
+  assert.match(settingWarning("hard_delete_after_days", 30, 60)!, /asked to agree again/);
+  assert.match(settingWarning("inactivity_erase_months", 12, 24)!, /asked to agree again/);
+  assert.doesNotMatch(settingWarning("hard_delete_after_days", 30, 14)!, /asked to agree again/);
+});
+
 test("the join age can't be set under the age every page promises", () => {
   assert.equal(typed("min_join_age", { value: ["18"] }).ok, false);
   assert.equal(typed("min_join_age", { value: ["21"] }).ok, true);

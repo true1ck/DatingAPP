@@ -1,7 +1,10 @@
 <!--
 DRAFT for legal review. Not to be shown to anyone until an Indian technology lawyer has
-approved it and the bracketed items are filled in. The version here must match
-app_config.consent_notice_version.
+approved it and the bracketed items are filled in. The app shows these words too
+(consent_en.arb); where the data is and who handles it come from the server for
+both. A change of words is a new version here, in the app and in
+get_public_config().notice_words_version, with a migration that asks everyone to
+agree again.
 -->
 
 # Your data, in plain words
@@ -14,8 +17,9 @@ app_config.consent_notice_version.
 - Your mobile number, to sign you in and contact you about your account.
 - Your first name, gender, date of birth, city and area.
 - A selfie and the result of an ID check, through DigiLocker or with one of our staff on a short
-  video call. We keep your date of birth and the last four characters of the document. We never
-  keep your full Aadhaar or licence number, or a picture of the document.
+  video call. We keep your date of birth, the kind of ID, its last four characters and, after a
+  video call, the gender it shows. We never keep your full Aadhaar, passport or licence number, or
+  a picture of the document.
 - Your photos, prompts, interview answers and preferences. Some can be sensitive, such as
   religion, diet, smoking or drinking.
 - Which introductions you accept, your dates, payments, messages, safety reports and feedback.
@@ -30,20 +34,16 @@ and **research** to improve matching. Saying no changes nothing about your intro
 
 ## Who helps us process it
 
-Hosting: [hosting provider and location]. SMS: MSG91. Identity checks: [identity check provider].
-Photo checks: [photo check provider]. Payments, if you make any: Razorpay. Error reports, if
-switched on: Sentry. In the web app your browser loads some fonts, such as emoji, from Google,
-which sees your internet address.
-
-Some processing can happen **outside India**: when these features are switched on, your written
-answers are sent to OpenAI to compare them, and interview answers and prompts to Anthropic to
-write introduction notes.
+- Hosting: [hosting provider and location]
+- Identity checks: [identity check provider]
+- Photo checks: [photo check provider]
+{{who else}}
 
 ## How long
 
-If you delete your account it is hidden at once and erased after 30 days. After 12 months without
-use we erase it, with 48 hours' notice. Payment records and security logs are kept as long as the
-law requires, without your profile.
+If you delete your account it is hidden at once and erased after {{erased after}}. After
+{{unused for}} without use we erase it, with 48 hours' notice. Payment records and security logs
+are kept as long as the law requires, without your profile.
 
 ## Your choices
 

@@ -1,3 +1,4 @@
+import { withDataHandling, withNames } from "@/lib/data-handling";
 import { datePassOf, withDatePass } from "@/lib/date-pass";
 import { fillBlanks } from "@/lib/legal";
 import { legalValues } from "@/lib/legal-values";
@@ -6,7 +7,10 @@ import { Markdown } from "./markdown";
 
 /** A published text, marked as a draft until the owner says it is approved. */
 export async function LegalPage({ sources }: { sources: string[] }) {
-  const pass = datePassOf(await getPublicConfig());
+  const config = await getPublicConfig();
+  const pass = datePassOf(config);
+  const handling = config?.data_handling ?? null;
+  const values = withNames(legalValues, handling);
   return (
     <article className="max-w-2xl">
       {legalValues.LEGAL_APPROVED === "yes" ? null : (
@@ -17,7 +21,7 @@ export async function LegalPage({ sources }: { sources: string[] }) {
       {sources.map((source) => (
         <Markdown
           key={source.slice(0, 80)}
-          source={withDatePass(fillBlanks(source, legalValues), pass)}
+          source={withDataHandling(withDatePass(fillBlanks(source, values), pass), handling)}
         />
       ))}
     </article>

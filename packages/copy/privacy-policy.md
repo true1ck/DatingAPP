@@ -6,10 +6,10 @@ that every practice described here is one the service really follows.
 
 # Privacy policy
 
-Version 1, draft of 23 December 2026.
+Version 2, draft of 25 December 2026.
 
 Mila is run by [legal entity name], [registered address] ("we"). This policy says what we do with
-your personal data. It goes with the short notice you agree to when you join (version 1), which is
+your personal data. It goes with the short notice you agree to when you join (version 2), which is
 [at the end of this page](#notice).
 
 ## Who can use Mila
@@ -59,24 +59,15 @@ We don't sell your data and there are no advertisements.
 ## Who processes it for us
 
 - Hosting: [hosting provider and location]
-- SMS codes and messages: MSG91
 - Identity checks: [identity check provider]
 - Photo checks: [photo check provider]
-- Payments, if you make any: Razorpay
-- Notifications: Google (Firebase) and Apple
-- Error reports, when switched on: Sentry
-- Fonts in the web app: Google. Your browser loads some fonts, such as emoji, from Google's font
-  service, which sees your internet address
-
-Some processing can happen outside India. When these features are switched on, your written answers
-are sent to OpenAI to compare them, and interview answers and prompts to Anthropic to write the
-note that comes with an introduction. Notifications pass through Google's and Apple's services.
+{{who else}}
 
 ## How long we keep it
 
-- Your account and profile: until you delete it. Deleting hides it at once; it is erased after 30
-  days.
-- An account unused for 12 months is erased, after 48 hours' notice.
+- Your account and profile: until you delete it. Deleting hides it at once; it is erased after
+  {{erased after}}.
+- An account unused for {{unused for}} is erased, after 48 hours' notice.
 - Chat messages: a chat closes after the date. It can then be read for 30 days, and the messages are
   deleted.
 - Payment, refund and invoice records: as long as tax and accounting law requires, usually eight

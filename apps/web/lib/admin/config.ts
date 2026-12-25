@@ -144,6 +144,10 @@ const specs: Record<string, Spec> = {
   intro_window_hours: int(12, 168),
   legal_entity_address: text("text", "empty", "Up to 400 characters, or nothing."),
   legal_entity_name: text("text", "empty", "Up to 160 characters, or nothing."),
+  host_services: { kind: "fixed", why: "The server reports this; it can't be set here." },
+  legal_hosting: text("text", "empty", "Up to 200 characters, or nothing."),
+  legal_identity_provider: text("text", "empty", "Up to 200 characters, or nothing."),
+  legal_photo_provider: text("text", "empty", "Up to 200 characters, or nothing."),
   maintenance: { kind: "bool" },
   maintenance_message: text("textarea", "null", "Up to 300 characters, or nothing."),
   matching_age_range: {
@@ -228,6 +232,9 @@ const groups: { title: string; keys: string[] }[] = [
       "support_email",
       "grievance_officer",
       "privacy_contact",
+      "legal_hosting",
+      "legal_identity_provider",
+      "legal_photo_provider",
       "store_url",
       "safety_phone",
       "emergency_number",
@@ -286,6 +293,7 @@ const groups: { title: string; keys: string[] }[] = [
       "maintenance",
       "maintenance_message",
       "min_app_version",
+      "host_services",
       "staff_mfa_required",
       "sms_daily_cap",
       "sms_ip_hourly_cap",
@@ -318,6 +326,10 @@ export function groupSettings<T extends Pick<Setting, "key" | "description">>(
 /** Names that the key alone doesn't make readable. */
 const labels: Readonly<Record<string, string>> = {
   api_url: "API address",
+  host_services: "Outside services in use",
+  legal_hosting: "Where the data is kept",
+  legal_identity_provider: "Who checks identities",
+  legal_photo_provider: "Who checks photos",
   site_url: "Website address",
   store_url: "App store addresses",
   staff_mfa_required: "Second sign-in step required for staff",
@@ -356,10 +368,29 @@ const genderNames: Record<string, string> = {
 const plain = (value: Json | undefined): string =>
   value === null || value === undefined || value === "" ? "Not set" : String(value);
 
+const serviceNames: Record<string, string> = {
+  tunnel: "Cloudflare",
+  written_answers: "OpenAI",
+  intro_notes: "Anthropic (notes)",
+  chat_model: "Anthropic (chat check, when switched on)",
+  push: "push notifications",
+  email: "Resend",
+  error_reports: "Sentry",
+  offsite_backup: "online backup storage",
+  photo_rekognition: "Amazon Rekognition",
+};
+
+/** What the host reports it is set up to use, as the privacy notice will name it. */
+function serviceList(services: { [key: string]: Json }): string {
+  const used = Object.entries(serviceNames).flatMap(([key, name]) => (services[key] ? [name] : []));
+  return [services.sms ? String(services.sms) : "no text message service", ...used].join(", ");
+}
+
 /** A value as a person reads it. */
 export function shownValue(key: string, value: Json): string {
   const spec = specFor(key);
   if (value === null || value === "") return "Not set";
+  if (key === "host_services") return serviceList(value as { [key: string]: Json });
   switch (spec.kind) {
     case "bool":
       return value === true ? "On" : "Off";
@@ -524,6 +555,8 @@ export function parseSetting(spec: Spec, all: (name: string) => string[]): Parse
 const fewer = (after: Json, before: Json) =>
   typeof after === "number" && typeof before === "number" && after < before;
 
+const ASKED_AGAIN = "Members who have agreed to the notice are asked to agree again before they carry on.";
+
 /**
  * What saving a risky value will do, in plain words, or null for an ordinary
  * one. `all` is what is saved now, for the settings that depend on others.
@@ -599,25 +632,32 @@ export function settingWarning(
         : null;
     case "consent_notice_version":
       return "Every member is asked to agree to the notice again before they can carry on in the app.";
+    case "legal_hosting":
+    case "legal_identity_provider":
+    case "legal_photo_provider":
+      return after === ""
+        ? "The privacy notice then says this has not been named."
+        : `The privacy notice names this. ${ASKED_AGAIN}`;
     case "hard_delete_after_days":
       return fewer(after, before)
         ? `Accounts deleted from now are erased after ${String(after)} days: that is all the time a person has to take it back.`
-        : null;
+        : `The privacy notice says how long deleted accounts are kept. ${ASKED_AGAIN}`;
     case "inactivity_erase_months":
       return fewer(after, before)
         ? `Accounts unused for ${String(after)} months are erased. Those already past that get their 48 hours' notice tonight.`
-        : null;
+        : `The privacy notice says how long unused accounts are kept. ${ASKED_AGAIN}`;
     case "staff_mfa_required":
       return after === true
         ? "Every member of staff has to set up an authenticator before their next page."
         : "Staff without an authenticator get in with their email link alone.";
     case "verification_mode":
+      if (after === "cashfree") return `The privacy notice then names Cashfree. ${ASKED_AGAIN}`;
       return after === "sandbox"
         ? "Identity checks pass without looking at anything. Never with real members."
         : null;
     case "chat_ai_screening":
       return after === true
-        ? "Chat messages are sent, without names, to an outside AI service for a second opinion. The consent notice must say so before you turn this on."
+        ? "Chat messages are sent, without names, to an outside AI service for a second opinion. Where the server has a model set up for it, the privacy notice then names it and members are asked to agree again."
         : null;
     case "min_app_version":
       return "Android and iPhone apps older than this are stopped at an update screen until they update. Check that version is in the stores first. The web app isn't affected.";
@@ -772,6 +812,12 @@ export function hostManaged(key: string, host: HostFacts): string | null {
       return host.legalName ? set("LEGAL_ENTITY_NAME") : null;
     case "legal_entity_address":
       return host.legalAddress ? set("LEGAL_ENTITY_ADDRESS") : null;
+    case "legal_hosting":
+      return set("LEGAL_HOSTING");
+    case "legal_identity_provider":
+      return set("LEGAL_IDENTITY_PROVIDER");
+    case "legal_photo_provider":
+      return set("LEGAL_PHOTO_PROVIDER");
     default:
       return null;
   }
