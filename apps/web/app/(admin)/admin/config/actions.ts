@@ -21,6 +21,7 @@ import {
   type Travel,
 } from "@/lib/admin/config";
 import { hostFacts } from "@/lib/admin/host";
+import { poolWarning, type CityPool } from "@/lib/admin/cities";
 import { requireStaff } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
@@ -112,10 +113,25 @@ export async function setCity(_: FormState, data: FormData): Promise<FormState> 
     return { error: "Give the share of men from 0 to 100.", fields: ["max_male_share"] };
   }
   const supabase = await createClient();
+  const open = data.get("is_open") === "yes";
+  const weekly = data.get("weekly_matching_open") === "yes";
+  // Switching matching on is said with the numbers first. A closed city is
+  // refused by the database below.
+  if (open && weekly && data.get("confirm_pool") !== "yes") {
+    const counted = await supabase.rpc("admin_city_pool", { city_code: field(data, "city_code") });
+    if (counted.error) return { error: refusal(counted.error) };
+    const pool = counted.data as unknown as CityPool;
+    if (!pool.weekly_matching_open) {
+      return {
+        error: poolWarning(pool),
+        confirm: { name: "confirm_pool", label: "Switch weekly introductions on" },
+      };
+    }
+  }
   const { error } = await supabase.rpc("admin_city_set", {
     city_code: field(data, "city_code"),
-    is_open: data.get("is_open") === "yes",
-    weekly_matching_open: data.get("weekly_matching_open") === "yes",
+    is_open: open,
+    weekly_matching_open: weekly,
     require_pair_review: data.get("require_pair_review") === "yes",
     max_male_share: share,
   });
