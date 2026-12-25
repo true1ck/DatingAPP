@@ -23,6 +23,8 @@ values ('00000000-0000-4000-8000-000000000052', '00000000-0000-4000-8000-0000000
   '2027-01-10T11:30:00Z');
 
 update public.app_config set value = '"Test Legal Entity"' where key = 'legal_entity_name';
+-- An installed server has its own address and number already; all is rolled back.
+update public.app_config set value = '""' where key in ('legal_entity_address', 'gstin');
 
 insert into public.payments (id, user_id, slot_id, purpose, amount_paise, status,
   idempotency_key, razorpay_payment_id, invoice_number, raw)
