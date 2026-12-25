@@ -25,11 +25,14 @@ sealed class Session {
 }
 
 final class SignedOut extends Session {
-  const new({this.ended = false});
+  const new({this.ended = false, this.underAge});
 
   /// The session ran out or was ended elsewhere: the member did not choose
   /// this, and is told.
   final bool ended;
+
+  /// The youngest age taken, when the account was refused as under it.
+  final int? underAge;
 }
 
 /// Signed in, but onboarding is not known yet.
@@ -178,6 +181,7 @@ class SessionNotifier extends Notifier<Session> {
 
   int _reads = 0;
   bool _reloading = false;
+  Future<void>? _leaving;
 
   @override
   Session build() {
@@ -210,16 +214,32 @@ class SessionNotifier extends Notifier<Session> {
   }
 
   /// [ended] when the server, not the member, has ended the session.
-  Future<void> signOut({bool ended = false}) async {
+  Future<void> signOut({bool ended = false, int? underAge}) => _leaving ??=
+      _leave(ended: ended, underAge: underAge).whenComplete(() {
+        _leaving = null;
+      });
+
+  Future<void> _leave({required bool ended, int? underAge}) async {
+    // Asked while the sign-in still names the account, even one erased.
+    final age = underAge ?? (ended ? await _underAge() : null);
     // The token must go while the session can still call the server.
     await ref.read(deviceRegistrarProvider).unregister();
     final auth = ref.read(authRepositoryProvider);
-    await _forget(ended: ended);
+    await _forget(ended: ended, underAge: age);
     try {
       await auth.signOut();
     } on AppError catch (error) {
       // The session is removed from this device either way.
       logError('sign out', error);
+    }
+  }
+
+  Future<int?> _underAge() async {
+    try {
+      return await ref.read(onboardingRepositoryProvider).underAgeRefusal();
+    } on AppError catch (error) {
+      logError('refusal', error);
+      return null;
     }
   }
 
@@ -234,7 +254,8 @@ class SessionNotifier extends Notifier<Session> {
   }
 
   void _onError(AppError error) {
-    if (state.userId == null) return;
+    // What a session on its way out can no longer do is no news.
+    if (state.userId == null || _leaving != null) return;
     if (error is SignedOutError) {
       unawaited(signOut(ended: true));
     } else if (error is RuleError &&
@@ -336,6 +357,16 @@ class SessionNotifier extends Notifier<Session> {
       await signOut();
       return;
     }
+    // Nothing of the account is left, or it is closed: it may have been
+    // refused as under age, which is then what there is to say.
+    if (onboarding.state == OnboardingState.deleted ||
+        onboarding.nextRoute == '/auth/phone') {
+      final age = await _underAge();
+      if (age != null) {
+        await signOut(ended: true, underAge: age);
+        return;
+      }
+    }
     var basicsStep = null as int?;
     if (onboarding.state == OnboardingState.idVerified) {
       final me = await ref.read(profileRepositoryProvider).me();
@@ -358,10 +389,12 @@ class SessionNotifier extends Notifier<Session> {
   }
 
   /// Removes everything kept for the member on this device.
-  Future<void> _forget({required bool ended}) async {
+  Future<void> _forget({required bool ended, int? underAge}) async {
     _reads++;
-    // The first word on why stands.
-    if (state is! SignedOut) state = SignedOut(ended: ended);
+    // The first word on why stands, unless there is more to say.
+    if (state is! SignedOut || underAge != null) {
+      state = SignedOut(ended: ended, underAge: underAge);
+    }
     ref.read(pendingSignupProvider.notifier).clear();
     ref.read(analyticsProvider).stop();
     await _clearDevice();

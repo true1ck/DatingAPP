@@ -190,6 +190,12 @@ final class FakeOnboardingRepository extends Faked
   @override
   Future<Onboarding> onboarding() => answer('onboarding', () => current);
 
+  int? refusedAge;
+
+  @override
+  Future<int?> underAgeRefusal() =>
+      answer('underAgeRefusal', () => refusedAge);
+
   @override
   Future<OnboardingState> restoreAccount() =>
       answer('restoreAccount', () => nextState);

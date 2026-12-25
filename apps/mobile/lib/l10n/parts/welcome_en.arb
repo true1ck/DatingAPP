@@ -11,5 +11,7 @@
   "welcomeHaveAccount": "I already have an account",
   "welcomePrivacy": "Privacy notice",
   "welcomeTerms": "Terms",
-  "welcomeSignedOut": "You were signed out. Sign in again."
+  "welcomeSignedOut": "You were signed out. Sign in again.",
+  "welcomeUnderAge": "Mila is only for people {age} and over, so we couldn't let you in. What you gave us is being erased.",
+  "@welcomeUnderAge": {"placeholders": {"age": {"type": "int"}}}
 }

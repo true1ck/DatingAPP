@@ -161,6 +161,51 @@ void main() {
     expect(await app.cache.get('week'), isNull);
   });
 
+  test('an account refused as under age is told why', () async {
+    // Erased: onboarding knows nothing of it, and the server still does.
+    final app = TestApp.member()
+      ..onboarding.current = _onboarding('new', '/auth/phone')
+      ..onboarding.refusedAge = 21;
+    final session = await _start(app.container());
+    expect(
+      session,
+      isA<SignedOut>()
+          .having((s) => s.ended, 'ended', true)
+          .having((s) => s.underAge, 'age', 21),
+    );
+    expect(app.auth.calls, contains('signOut'));
+  });
+
+  test('a sign-in the server ends asks why once', () async {
+    final app = TestApp.member();
+    final container = app.container();
+    await _start(container);
+    app.onboarding.refusedAge = 21;
+    container.read(errorBusProvider)
+      ..add(const SignedOutError())
+      ..add(const SignedOutError());
+    await _settle();
+    expect((container.read(sessionProvider) as SignedOut).underAge, 21);
+    expect(
+      app.onboarding.calls.where((call) => call == 'underAgeRefusal'),
+      hasLength(1),
+    );
+  });
+
+  test('a new account with no profile is not taken for a refused one', () async {
+    final app = TestApp.member()
+      ..onboarding.current = _onboarding('new', '/auth/phone');
+    expect(await _start(app.container()), isA<SignedIn>());
+  });
+
+  test('signing out oneself asks nothing', () async {
+    final app = TestApp.member();
+    final container = app.container();
+    await _start(container);
+    await container.read(sessionProvider.notifier).signOut();
+    expect(app.onboarding.calls, isNot(contains('underAgeRefusal')));
+  });
+
   test('nothing of a closed account stays on the device', () async {
     final app = TestApp.member();
     final container = app.container();

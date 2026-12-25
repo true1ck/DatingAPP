@@ -11,6 +11,10 @@ export 'package:mila/domain/profile.dart' show OwnProfile, ProfileChanges;
 abstract interface class OnboardingRepository {
   Future<Onboarding> onboarding();
 
+  /// The youngest age taken, if this sign-in's own account was refused as
+  /// under it; null otherwise. Answers for an account already erased.
+  Future<int?> underAgeRefusal();
+
   /// Brings back an account deleted less than 30 days ago.
   Future<OnboardingState> restoreAccount();
 

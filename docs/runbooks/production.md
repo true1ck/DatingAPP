@@ -227,7 +227,8 @@ its own template approved on the DLT platform. Until a template's id is set that
 and `mila doctor` names it. Members whose phone takes no push (every iPhone, which uses the web
 app) hear by text only, so register all of them before inviting anyone:
 
-- joining: `waitlist_admitted`, `verified`, `verification_failed`, `profile_approved`;
+- joining: `waitlist_admitted`, `verified`, `verification_failed`, `profile_approved`,
+  `signup_refused_age`;
 - introductions, dates and messages: `intro_waiting`, `pick_time`, `booking_due`, `date_set`,
   `date_answer`, `date_review`, `message_waiting`, `action_needed`, `call_missed`;
 - a change of plan, or a safety check: `date_changed`, `date_cancelled`, `event_cancelled`,
@@ -245,6 +246,7 @@ day, "Saturday 26 Dec 8:30 PM", and each value is at most 30 characters:
 | `date_set` | `time`, `place` | when the confirmed date is, and the café |
 | `date_changed` | `time` | a date time that is off: a café can't host it, or the other person turned it down |
 | `date_cancelled` | `time` | the date that was cancelled |
+| `signup_refused_age` | `age` | the youngest age Mila takes, such as 21 |
 
 Read the wording to register, then enter each id (setup also asks):
 

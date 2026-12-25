@@ -99,6 +99,9 @@ Wrong codes are counted (only `code_invalid`): 30 per address in 15 minutes for 
 At `id_verified` with first name, gender, interested_in, city, area or intent empty, `next_route` is `/onboarding/basics` and `missing` is `["basics"]`.
 A deleted account inside its 30 days gets `next_route: "/restore"` and an extra key `"hard_delete_on": date` (otherwise absent).
 
+### `my_refusal()` signed in
+→ `null`, or `{"reason": "underage", "min_age": int}` when the caller's own account was refused as under age. It answers for an account already erased, because an access token still names it for up to an hour (kept as a hash of the account id for a day); it says nothing about any other account or number. The app asks when the server ends a session, and when `get_onboarding` finds no account (`/auth/phone`) or a deleted one, and says so on `/welcome`. The number also gets one text (`signup_refused_age`, variable `age`), since no sign-in code arrives at a blocked number.
+
 ### Consent and entry [EXISTS]
 | Call | Returns | Errors |
 | --- | --- | --- |
@@ -127,7 +130,7 @@ A deleted account inside its 30 days gets `next_route: "/restore"` and an extra 
  "attempts_today": 1, "attempts_left": 2,
  "failure_reason": null, "call_window": "10:00-20:00", "started_at": "ts?"}
 ```
-`failure_reason`: `liveness | face_mismatch | document | name | underage | provider | other`, only when `failed`. A `failed` or `expired` check answers `step: "start"` (another can be taken while `attempts_left`); `done` is a pass, or a refusal for age. Read `step` before asking for a selfie: on `call` it is already in. Poll every 3 s while in the foreground on `digilocker` or `checking`, up to 60 s, then say you will notify. On `call`, tell the member that staff will phone them for a short video check and to keep their ID at hand. Someone found under age on the call is removed: their session stops working and the number is blocked.
+`failure_reason`: `liveness | face_mismatch | document | name | underage | provider | other`, only when `failed`. A `failed` or `expired` check answers `step: "start"` (another can be taken while `attempts_left`); `done` is a pass, or a refusal for age. Read `step` before asking for a selfie: on `call` it is already in. Poll every 3 s while in the foreground on `digilocker` or `checking`, up to 60 s, then say you will notify. On `call`, tell the member that staff will phone them for a short video check and to keep their ID at hand. Someone found under age, on the call or by a provider, is removed: their session stops working and the number is blocked. They are told why (`my_refusal`, and a text).
 
 The outcome is a `verified` or `verification_failed` notification. When no push can be delivered it goes by text message, so ask for push permission when verification starts and let a waiting member open `/you/updates`.
 
