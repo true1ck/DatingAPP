@@ -167,6 +167,20 @@ async function settings(page) {
   check("and the history says who", /ops@e2e\.test/.test(history), null);
   psql(`update public.app_config set value = '${before}' where key = 'sms_ip_hourly_cap'`);
 
+  // Reviewed and not saved: nobody is to be asked again by this run.
+  const days = () => psql("select value::text from public.app_config where key = 'hard_delete_after_days'");
+  const kept = days();
+  await page.goto(`${web}/admin/config/hard_delete_after_days`);
+  await page.getByLabel("New value").fill(String(Number(kept) + 1));
+  await page.getByRole("button", { name: "Review the change" }).click();
+  await page.getByRole("button", { name: "Save this change" }).waitFor();
+  const said = await page.getByRole("main").innerText();
+  check(
+    "a change that asks everyone to agree again says so before it is saved",
+    /asked to agree again/.test(said) && days() === kept,
+    said,
+  );
+
   // A switch for one city, and back to following the rest.
   await page.goto(`${web}/admin/config`);
   const row = page

@@ -555,7 +555,8 @@ export function parseSetting(spec: Spec, all: (name: string) => string[]): Parse
 const fewer = (after: Json, before: Json) =>
   typeof after === "number" && typeof before === "number" && after < before;
 
-const ASKED_AGAIN = "Members who have agreed to the notice are asked to agree again before they carry on.";
+const ASKED_AGAIN =
+  "Members who have agreed to the notice are asked to agree again before they carry on. Their safety screens stay open meanwhile.";
 
 /**
  * What saving a risky value will do, in plain words, or null for an ordinary
@@ -655,10 +656,13 @@ export function settingWarning(
       return after === "sandbox"
         ? "Identity checks pass without looking at anything. Never with real members."
         : null;
-    case "chat_ai_screening":
-      return after === true
-        ? "Chat messages are sent, without names, to an outside AI service for a second opinion. Where the server has a model set up for it, the privacy notice then names it and members are asked to agree again."
-        : null;
+    case "chat_ai_screening": {
+      if (after !== true) return null;
+      const sent = "Chat messages are sent, without names, to an outside AI service for a second opinion.";
+      // The notice names it only once the server has a model to send them to.
+      const named = (all.host_services as { chat_model?: boolean } | null | undefined)?.chat_model;
+      return named ? `${sent} The privacy notice then names it. ${ASKED_AGAIN}` : sent;
+    }
     case "min_app_version":
       return "Android and iPhone apps older than this are stopped at an update screen until they update. Check that version is in the stores first. The web app isn't affected.";
     case "max_intros_by_gender": {
