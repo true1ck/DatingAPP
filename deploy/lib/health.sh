@@ -631,4 +631,5 @@ cmd_health() {
   if [ "$stuck" != 0 ]; then
     alert_webhook undelivered "$stuck alert(s) could not be delivered: run mila doctor"
   fi
+  service_report
 }

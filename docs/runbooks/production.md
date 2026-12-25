@@ -368,10 +368,25 @@ writes to the webhook itself, so set a webhook even if you use phones. Among wha
 filling disk, a missing backup, a PC that has stopped reporting, scheduled jobs that fail or stop,
 and messages or sign-in codes that don't go out.
 
-**Watch it from outside.** Point the uptime monitor at
-`https://api.mila.example.in/functions/v1/healthz` and `https://mila.example.in/healthz`, and have
-it call or message the person on call. Then `sudo mila doctor --alert` and check that the test
-alert arrives.
+**Watch it from outside.** Point an uptime monitor at each of these, every minute or five, and have
+it call or message the person on call. The server cannot tell you that it is unreachable.
+
+| Address | Expect | What it shows |
+| --- | --- | --- |
+| `https://api.mila.example.in/functions/v1/healthz` | 200 | The API and the database answer |
+| `https://mila.example.in/healthz` | 200 | The website answers and reads the database |
+| `https://mila.example.in/healthz/engine` | 200 | The matching engine is running |
+| `https://mila.example.in/s/uptime-check-000000000000` | 404 | The page a friend opens for a shared date works (a made-up link; if it can't ask the database it answers 200) |
+| `https://api.mila.example.in/functions/v1/razorpay-webhook` | 200 | Razorpay's messages can be received and checked. Add it once `RAZORPAY_WEBHOOK_SECRET` is set; it answers 503 without it |
+
+Then `sudo mila doctor --alert` and check that the test alert arrives.
+
+**Service levels.** The targets are 95 requests in 100 answered within 400 ms and the service up
+99.5 % of the month (about 3 h 40 min down). The server measures both from its own logs and shows
+them on the staff site under **Service levels**. It alerts when, over the last hour, more than 5 in
+100 requests were slower, more than 5 in 1,000 failed, or the database logged a request over 500 ms.
+The statements are in `sudo mila logs db` (search for `duration:`); the values in them are not
+logged.
 
 **Open a city.** A new install has every city closed: people can sign up and wait, and nobody gets
 in. Under `/admin/config`, press **Change Bengaluru**, tick **Open to members** and **Weekly
@@ -536,6 +551,9 @@ A member who was refused as under 21 by mistake doesn't need this: an owner lift
 | One person gets no code and the screen says it was sent | their number may be blocked (`/admin/safety/bans`), or new numbers' part of the day is used; otherwise `mila logs functions`, search for `sms_failed` |
 | Codes refused at an event, after an `sms_ip_near` alert | one Wi-Fi reached its hour's limit: raise `sms_ip_hourly_cap` for the day, or ask people to use mobile data |
 | A `match_run_failed` or `match_run_missing` alert | `mila logs engine`; if the engine ran out of memory, raise `ENGINE_MEM_LIMIT` (section 5). Then start the week's run on `/admin/matches` |
+| A "the app is slow" or "database is slow" alert | **Service levels** on the staff site; `mila logs db`, search for `duration:`; `docker stats` for a service short of memory or processor |
+| A "requests are failing" alert | `mila logs functions`, `mila logs rest`, `mila logs web`; `sudo mila doctor` |
+| A "matching found no pairs" alert | `/admin/matches`: the run says why. A small pool is the usual reason |
 | "Too many tries" on invite codes | the proxy allows 20 code checks and 30 code pages a minute from one address; people behind the same mobile network share it. It clears within a minute |
 | No push notifications | `mila doctor`; `mila logs functions`, search for `fcm` |
 | Alerts don't arrive | `sudo mila doctor --alert`; `mila logs functions`, search for `ops` |

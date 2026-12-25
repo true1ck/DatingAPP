@@ -7,7 +7,7 @@ MILA_REPO=$(dirname "$MILA_DEPLOY")
 MILA_ENV_FILE=${MILA_ENV_FILE:-/etc/mila/.env}
 export MILA_DEPLOY MILA_REPO
 
-for part in common settings setup database stack backup health admin; do
+for part in common settings setup database stack backup health service admin; do
   # shellcheck source=/dev/null
   . "$MILA_DEPLOY/lib/$part.sh"
 done

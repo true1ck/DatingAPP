@@ -34,6 +34,12 @@ services:
       - log_min_messages=warning
       - -c
       - shared_buffers=${DB_SHARED_BUFFERS:-1GB}
+      # Statements over 500 ms are logged and counted (lib/service.sh), without
+      # the values bound to them.
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - log_parameter_max_length=0
     volumes:
       - ${MILA_DATA}/db:/var/lib/postgresql/data
       - ${MILA_DEPLOY}/db/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
@@ -282,6 +288,7 @@ services:
       SITE_URL: ${SITE_URL}
       # Server-side calls stay inside the stack.
       SUPABASE_INTERNAL_URL: http://api-gw:8000
+      ENGINE_HEALTH_URL: http://engine:8100/health
       WEB_APP_URL: ${WEB_APP_URL:-}
       ANDROID_APK_URL: ${ANDROID_APK_URL:-}
       ANDROID_APK_VERSION: ${ANDROID_APK_VERSION:-}
