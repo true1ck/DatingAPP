@@ -1297,6 +1297,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"notice_told": {
+                  Row: {
+                    "facts": NonNullable<Json>,"only_row": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "facts": NonNullable<Json>,"only_row"?: boolean
+                  }
+                  Update: {
+                    "facts"?: NonNullable<Json>,"only_row"?: boolean
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"notification_settings": {
                   Row: {
                     "events": boolean,"reminders": boolean,"user_id": string
@@ -2987,6 +3001,9 @@ isOneToOne: false
 "current_partner_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"data_handling":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "date_card":
 { Args: { "p_date_id": string,"p_viewer": string }; Returns: Json
                            },
@@ -3427,6 +3444,9 @@ isOneToOne: false
 "next_drop_at":
 { Args: { "p_now"?: string }; Returns: string
                            },
+"next_notice_version":
+{ Args: { "p_version": string }; Returns: string
+                           },
 "next_receipt_number":
 { Args: { "p_now"?: string }; Returns: string
                            },
@@ -3441,6 +3461,9 @@ isOneToOne: false
                            },
 "note_sign_in_link":
 { Args: { "p_by": string,"p_user_id": string }; Returns: undefined
+                           },
+"notice_asks_again":
+{ Args: { "p_now": Json,"p_told": Json }; Returns: boolean
                            },
 "notice_is_moot":
 { Args: { "p_id": string }; Returns: boolean
