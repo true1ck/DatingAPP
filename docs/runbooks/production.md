@@ -127,7 +127,7 @@ sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin d
 ### Tunnel (recommended, and the only choice behind CGNAT)
 
 No open ports. Your domain's DNS moves to Cloudflare, and Cloudflare can read the traffic that
-passes through it, so name it as a processor in the privacy notice.
+passes through it: in tunnel mode the privacy notice, in the app and on the website, names it.
 
 1. Add the domain to a Cloudflare account and switch its nameservers as Cloudflare tells you.
 2. In Zero Trust, create a **tunnel** of the cloudflared kind and copy its token.
@@ -320,7 +320,8 @@ stand-in.
 
 **A second opinion on chat messages (off).** The scam rules in the database always run. A model can
 also be asked to queue suspicious messages for a person; the words are sent without names or ids.
-Name that processor in the consent notice first. Then set the key and a model id, and switch it on:
+With the key, a model id and the switch all set, the privacy notice names the processor by itself
+and members are asked to agree to it again. Set the key and the model id, then switch it on:
 
 ```sh
 sudo mila config set ANTHROPIC_API_KEY
@@ -342,6 +343,16 @@ the texts and you set `LEGAL_APPROVED` to `yes`. To offer the Android app from y
 `ANDROID_APK_URL`, `ANDROID_APK_VERSION`, `ANDROID_APK_SIZE` (bytes) and `ANDROID_APK_SHA256`. For
 links that open the app, set `ANDROID_PACKAGE`, `ANDROID_CERT_SHA256` and `APPLE_APP_ID`
 (`TEAMID.bundle.id`). Anything unset is not shown.
+
+**What the privacy notice names.** The notice members agree to in the app, and the privacy page,
+take where the data is kept and who checks identities and photos from `LEGAL_HOSTING`,
+`LEGAL_IDENTITY_PROVIDER` and `LEGAL_PHOTO_PROVIDER`, and name each company this install is set up
+to use: the text message service, Cloudflare (tunnel mode), Firebase, Resend, Sentry, OpenAI,
+Anthropic, Rekognition and an off-site bucket. So keep those answers true. When the notice comes
+to say more than members agreed to (something new is set up, the data moves, or it is kept longer),
+every member is asked to agree to it again before carrying on, and `mila` says so. Change such a
+setting at a quiet hour. To ask everyone again for another reason, raise
+`consent_notice_version` on `/admin/config`.
 
 **Alerts.** Problems are recorded in the database and sent to the webhook, the on-call phones and
 the on-call inbox within a minute. A serious one (`p0`) repeats every five minutes until staff

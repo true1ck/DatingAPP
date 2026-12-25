@@ -15,6 +15,7 @@ import {
   signInByPhone,
   sleep,
   stackEnv,
+  noticeVersion,
 } from "./lib.mjs";
 
 const env = stackEnv();
@@ -44,7 +45,7 @@ function webhook(payload, secret = secrets.SANDBOX_WEBHOOK_SECRET) {
 
 async function admitted() {
   const user = await signInByPhone(call);
-  await rpc(user, "accept_consents", { notice_version: "v1", purposes: ["core_service"] });
+  await rpc(user, "accept_consents", { notice_version: noticeVersion(), purposes: ["core_service"] });
   await rpc(user, "join_waitlist", { city_code: "blr", gender: "woman" });
   return user;
 }

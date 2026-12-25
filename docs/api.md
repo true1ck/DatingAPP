@@ -57,7 +57,9 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
 {"maintenance": false, "maintenance_message": null,
  "min_app_version": {"ios": "0.0.0", "android": "0.0.0"},
  "store_url": {"ios": null, "android": null},
- "min_join_age": 21, "consent_notice_version": "v1",
+ "min_join_age": 21, "consent_notice_version": "v2", "notice_words_version": "v2",
+ "data_handling": {"hosting": "…", "identity": "…", "photo": "…", "others": ["SMS codes and messages: MSG91.", "…"],
+                   "delete_days": 30, "inactive_months": 12},
  "drop_weekday": 4, "drop_time": "20:00", "intro_window_hours": 48, "note_max_chars": 140,
  "date_pass": {"enabled": false, "price_paise": 39900},
  "date_pass_free_genders": ["woman"],
@@ -68,6 +70,8 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
  "emergency_number": "112", "safety_phone": null}
 ```
 `date_pass.enabled` is true only when the owner has switched payments on, the price is above ₹0 (at ₹0 dates book free) **and** the functions have reported that Razorpay keys are set (`payments-reconcile` checks every 5 minutes), so it can follow a change of keys by that long. When any of the three stops being true, dates waiting to be paid for are confirmed, both people get `date_booked`, and a payment that still arrives is returned. `verification_mode`: `manual | cashfree | sandbox`; a production database never reports `sandbox`. The functions' `VERIFICATION_PROVIDER`, when set, overrides it, so take the provider of a check from `verification-start` or `get_verification`, not from here. Until the owner fills them in, `site_url`, `support_email` and the contacts' `name` and `email` are `""`, and `maintenance_message`, `store_url.*` and `safety_phone` are `null`: treat `""` and `null` alike as not set up and hide the control. Call at every cold start; cache the last answer. `min_app_version` above the build → blocking update screen. `maintenance` true → blocking screen.
+
+`data_handling` is everything in the privacy notice that the host and the settings decide; the app and the website show it and state none of it themselves. `hosting`, `identity` and `photo` are the host's `LEGAL_*` answers (`""`: say it has not been named). `others` are whole sentences about each other company the server is set up to use; where the server has not said (no `mila` install), they are worded "when switched on". `notice_words_version` names the words a build must carry (show "update the app" for a later one). `consent_notice_version` is what `accept_consents` records, and moves on (`v3`, `v4`, …) by itself when `data_handling` comes to say more than someone who agreed was told: a new name or sentence, or data kept longer. A sentence that only goes away asks nothing.
 
 ### `cities` table read [EXISTS] anon, authenticated
 `code text, name text, timezone text, is_open bool, weekly_matching_open bool`.
@@ -612,4 +616,4 @@ Service role, cron or internal only, blocked at the proxy as well: `push-send, p
 
 Granted to signed-in users only because row policies call them, not for client use: `can_see_profile(target)`, `can_see_photos(target)`, `is_date_participant(p_date_id)`, `is_staff(roles)`, `current_partner_id()`, `caller_is_test()`, `caller_is_open()`, `partner_is_hidden(p_partner_id)`. The web may call `is_staff`, `staff_session_current` and `current_partner_id` for routing.
 
-`chat-screen` [EXISTS] is an optional second opinion on flagged messages and one in ten others, by a model, off unless `app_config.chat_ai_screening` is true **and** the function has `ANTHROPIC_API_KEY` and `CHAT_SCREEN_MODEL`. It sends the message and up to five before it, marked A and B, without names or ids. Turn it on only once the consent notice names the processor. A bad or refused answer goes to the moderation queue as `ai_screen`; nothing is removed by the model.
+`chat-screen` [EXISTS] is an optional second opinion on flagged messages and one in ten others, by a model, off unless `app_config.chat_ai_screening` is true **and** the function has `ANTHROPIC_API_KEY` and `CHAT_SCREEN_MODEL`. It sends the message and up to five before it, marked A and B, without names or ids. With all of them set, `data_handling.others` names the processor and members are asked to agree again. A bad or refused answer goes to the moderation queue as `ai_screen`; nothing is removed by the model.
