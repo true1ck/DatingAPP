@@ -48,7 +48,7 @@ export async function returnEvent(_: FormState, data: FormData): Promise<FormSta
   return decide(data, "request_changes");
 }
 
-/** The café has closed that day, and it goes ahead after all. */
+/** The café wasn't taking events that day, and this one goes ahead after all. */
 export async function openEventNames(_: FormState, data: FormData): Promise<FormState> {
   await requireStaff(eventRoles);
   const id = String(data.get("event_id") ?? "");
@@ -57,7 +57,7 @@ export async function openEventNames(_: FormState, data: FormData): Promise<Form
   const { error } = await supabase.rpc("admin_event_venue_open", { event_id: id });
   if (error) return { error: eventError(rpcCode(error))! };
   revalidatePath("/admin/events");
-  redirect("/admin/events?done=names_open");
+  redirect(`/admin/events?done=${data.get("waiting") === "yes" ? "cafe_agreed" : "names_open"}`);
 }
 
 /** A correction to the words. The time, place and price stay the host's to change. */

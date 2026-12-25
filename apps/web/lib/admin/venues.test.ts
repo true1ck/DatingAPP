@@ -225,3 +225,7 @@ test("a date that was on a cancelled time is never worded as still having it", (
     "was paying for it, moved off; the date was called off afterwards",
   );
 });
+
+test("says why a switched-off partner's café can't be opened", () => {
+  assert.match(venueError("partner_off")!, /Switch the partner on first/);
+});
