@@ -667,6 +667,23 @@ void main() {
       expect(find.text('Your reference is S-0001.'), findsOneWidget);
     });
 
+    testWidgets('a message with no topic says what is missing', (tester) async {
+      final app = TestApp.member();
+      await _open(tester, app, '/you/help/contact');
+      const missing = "Choose what it's about to send this.";
+      expect(find.text(missing), findsNothing);
+
+      await _show(tester, find.byType(EditableText));
+      await tester.enterText(find.byType(EditableText), 'Something happened.');
+      await tester.pumpAndSettle();
+      expect(find.text(missing), findsOneWidget);
+      expect(_enabled(tester, 'Send message'), isFalse);
+
+      await _tap(tester, find.text('Safety'));
+      expect(find.text(missing), findsNothing);
+      expect(_enabled(tester, 'Send message'), isTrue);
+    });
+
     testWidgets('a double tap on Send does not press Done', (tester) async {
       final app = TestApp.member();
       await _open(tester, app, '/you/help/contact');

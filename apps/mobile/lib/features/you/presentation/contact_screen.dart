@@ -112,6 +112,11 @@ class _ContactScreenState extends ConsumerState<ContactScreen> {
             if (email.isNotEmpty) Note(l10n.youWriteTo(email)),
             const SizedBox(height: 12),
           ],
+          // The topics can be off the screen: say that one is still missing.
+          if (topic == null && length >= _min) ...[
+            Semantics(liveRegion: true, child: Note(l10n.youChooseTopic)),
+            const SizedBox(height: 12),
+          ],
           MilaButton(
             label: l10n.youSendMessage,
             loading: _sending,

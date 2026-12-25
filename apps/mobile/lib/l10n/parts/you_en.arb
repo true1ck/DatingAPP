@@ -391,6 +391,7 @@
     }
   },
   "youSendMessage": "Send message",
+  "youChooseTopic": "Choose what it's about to send this.",
   "youTopicHelp": "Help with the app",
   "youTopicPayment": "Payments and refunds",
   "youTopicSafety": "Safety",
