@@ -192,8 +192,10 @@ export async function picture(page, hue, { width = 1080, height = 1350 } = {}) {
 }
 
 /**
- * No journey presses faster than a person: the app takes a second press on the
+ * No journey moves faster than a person. The app takes a second press on the
  * same spot, just after a screen has changed, for a double tap and drops it.
+ * And closing a sheet steps the browser's history back a moment later, which
+ * would undo a jump to another address made in that same moment.
  */
 function paceClicks(page) {
   const locators = Object.getPrototypeOf(page.locator("body"));
@@ -202,6 +204,12 @@ function paceClicks(page) {
   locators.click = async function pacedClick(options) {
     await this.page().waitForTimeout(750);
     return click.call(this, options);
+  };
+  const pages = Object.getPrototypeOf(page);
+  const goto = pages.goto;
+  pages.goto = async function pacedGoto(url, options) {
+    await this.waitForTimeout(750);
+    return goto.call(this, url, options);
   };
   locators.paced = true;
 }
