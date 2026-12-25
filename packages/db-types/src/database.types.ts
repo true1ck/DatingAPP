@@ -713,6 +713,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"email_checks": {
+                  Row: {
+                    "code_hash": string,"email": string,"expires_at": string,"tries": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code_hash": string,"email": string,"expires_at": string,"tries"?: number,"user_id": string
+                  }
+                  Update: {
+                    "code_hash"?: string,"email"?: string,"expires_at"?: string,"tries"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "email_checks_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "email_checks_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "email_checks_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"erased_blocks": {
                   Row: {
                     "blocker_id": string,"expires_at": string,"phone_key": string
@@ -2321,6 +2353,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"underage_refusals": {
+                  Row: {
+                    "at": string,"user_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"user_hash": string
+                  }
+                  Update: {
+                    "at"?: string,"user_hash"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"venue_contacts": {
                   Row: {
                     "contact_email": string | null,"contact_name": string | null,"contact_phone": string | null,"venue_id": string
@@ -3129,6 +3175,9 @@ isOneToOne: false
 "confirm_booking":
 { Args: { "p_actor"?: string,"p_date_id": string }; Returns: undefined
                            },
+"confirm_email":
+{ Args: { "code": string }; Returns: Json
+                           },
 "consume_rate_limit":
 { Args: { "p_bucket": string,"p_limit": number,"p_user_id": string,"p_window_seconds": number }; Returns: boolean
                            },
@@ -3206,6 +3255,9 @@ isOneToOne: false
                            },
 "drop_week_taken":
 { Args: { "p_city": string,"p_date": string }; Returns: boolean
+                           },
+"email_available":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "email_link_allowed":
 { Args: { "p_token_hash": string }; Returns: boolean
@@ -3451,7 +3503,7 @@ isOneToOne: false
 { Args: { "p_at": string }; Returns: string
                            },
 "join_waitlist":
-{ Args: { "city_code": string,"gender": Database["public"]['Enums']["gender"] }; Returns: Json
+{ Args: { "city_code": string,"code"?: string,"gender": Database["public"]['Enums']["gender"],"source"?: string }; Returns: Json
                            },
 "json_int":
 { Args: { "p": Json,"p_high": number,"p_low": number }; Returns: boolean
@@ -3476,6 +3528,9 @@ isOneToOne: false
                            },
 "list_events":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"listed_word":
+{ Args: { "p_text": string }; Returns: string
                            },
 "lock_my_date":
 { Args: { "p_date_id": string,"p_user_id": string }; Returns: {
@@ -3615,6 +3670,12 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"my_email":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"my_refusal":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "new_ticket_code":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -3871,6 +3932,9 @@ isOneToOne: false
 "release_slot":
 { Args: { "date_id": string }; Returns: Json
                            },
+"remove_email":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "render_text":
 { Args: { "p_data": Json,"p_text": string }; Returns: string
                            },
@@ -4087,6 +4151,9 @@ isOneToOne: false
 "sign_in_code_matches":
 { Args: { "p_code": string,"p_phone": string }; Returns: boolean
                            },
+"sign_up_source":
+{ Args: { "p_code": string,"p_link": string }; Returns: string
+                           },
 "slot_bookable":
 { Args: { "p_intro_id": string,"p_slot_id": string }; Returns: boolean
                            },
@@ -4113,6 +4180,9 @@ isOneToOne: false
                            },
 "start_date_payment":
 { Args: { "p_date_id": string,"p_user_id": string }; Returns: Json
+                           },
+"start_email":
+{ Args: { "email": string }; Returns: Json
                            },
 "start_event_runs":
 { Args: Record<PropertyKey, never>; Returns: undefined
@@ -4197,6 +4267,9 @@ isOneToOne: false
                            },
 "verification_step":
 { Args: { "p_ref": string,"p_selfie"?: boolean,"p_state"?: Json,"p_step"?: string }; Returns: undefined
+                           },
+"verification_without_digilocker":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "vetting_complete":
 { Args: { "p_vetting": Json }; Returns: boolean
