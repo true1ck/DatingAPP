@@ -227,6 +227,10 @@ test("every setting the privacy notice speaks of warns before members are asked 
   for (const [key, [before, after]] of Object.entries(saysMore)) {
     const warning = settingWarning(key, before, after, { host_services: { chat_model: true } });
     assert.match(warning ?? "", /asked to agree( to the notice)? again/, key);
+    assert.match(warning ?? "", /next time they open the app; nothing is sent/, key);
+    assert.match(warning ?? "", /no new introductions/, key);
+    assert.match(warning ?? "", /safety screens stay open/, key);
+    assert.match(warning ?? "", /back does not undo it/, key);
   }
   // With no model on the server the notice names nobody new.
   assert.doesNotMatch(settingWarning("chat_ai_screening", false, true, {})!, /agree again/);

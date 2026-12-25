@@ -350,8 +350,11 @@ take where the data is kept and who checks identities and photos from `LEGAL_HOS
 to use: the text message service, Cloudflare (tunnel mode), Firebase, Resend, Sentry, OpenAI,
 Anthropic, Rekognition and an off-site bucket. So keep those answers true. When the notice comes
 to say more than members agreed to (something new is set up, the data moves, or it is kept longer),
-every member is asked to agree to it again before carrying on. Their safety screens (the date, the
-check-in, help, sharing, reporting and blocking) stay open while they are asked. `mila config set`
+every member is asked to agree to it again the next time they open the app. Nothing is sent to tell
+them. Until they agree they get no new introductions and nothing of theirs goes to OpenAI or
+Anthropic; they can still download their data or delete their account, and their safety screens
+(the date, the check-in, help, sharing, reporting and blocking) stay open. Setting the value back
+does not undo it. `mila config set`
 says so before it saves and asks you to confirm (from a script, add `--yes`), and the settings page
 says so before you save. After an edit of `/etc/mila/.env` by hand, `mila up` only says it once
 done. Change such a setting at a quiet hour. To ask everyone again for another reason, raise

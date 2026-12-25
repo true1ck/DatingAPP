@@ -57,7 +57,8 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
 {"maintenance": false, "maintenance_message": null,
  "min_app_version": {"ios": "0.0.0", "android": "0.0.0"},
  "store_url": {"ios": null, "android": null},
- "min_join_age": 21, "consent_notice_version": "v2", "notice_words_version": "v2",
+ "min_join_age": 21, "consent_notice_version": "v3", "notice_words_version": "v3",
+ "notice_changed_on": "2026-12-25",
  "data_handling": {"hosting": "…", "identity": "…", "photo": "…", "others": ["SMS codes and messages: MSG91.", "…"],
                    "delete_days": 30, "inactive_months": 12},
  "drop_weekday": 4, "drop_time": "20:00", "intro_window_hours": 48, "note_max_chars": 140,
@@ -71,7 +72,7 @@ The database returns **storage paths**, never URLs. The client calls Storage `cr
 ```
 `date_pass.enabled` is true only when the owner has switched payments on, the price is above ₹0 (at ₹0 dates book free) **and** the functions have reported that Razorpay keys are set (`payments-reconcile` checks every 5 minutes), so it can follow a change of keys by that long. When any of the three stops being true, dates waiting to be paid for are confirmed, both people get `date_booked`, and a payment that still arrives is returned. `verification_mode`: `manual | cashfree | sandbox`; a production database never reports `sandbox`. The functions' `VERIFICATION_PROVIDER`, when set, overrides it, so take the provider of a check from `verification-start` or `get_verification`, not from here. Until the owner fills them in, `site_url`, `support_email` and the contacts' `name` and `email` are `""`, and `maintenance_message`, `store_url.*` and `safety_phone` are `null`: treat `""` and `null` alike as not set up and hide the control. Call at every cold start; cache the last answer. `min_app_version` above the build → blocking update screen. `maintenance` true → blocking screen.
 
-`data_handling` is everything in the privacy notice that the host and the settings decide; the app and the website show it and state none of it themselves. `hosting`, `identity` and `photo` are the host's `LEGAL_*` answers (`""`: say it has not been named). `others` are whole sentences about each other company the server is set up to use; where the server has not said (no `mila` install), they are worded "when switched on". `notice_words_version` names the words a build must carry (show "update the app" for a later one). `consent_notice_version` is what `accept_consents` records, and moves on (`v3`, `v4`, …) by itself when `data_handling` comes to say more than someone who agreed was told: a new name or sentence, or data kept longer. A sentence that only goes away asks nothing.
+`data_handling` is everything in the privacy notice that the host and the settings decide; the app and the website show it and state none of it themselves. `hosting`, `identity` and `photo` are the host's `LEGAL_*` answers (`""`: say it has not been named). `others` are whole sentences about each other company the server is set up to use; where the server has not said (no `mila` install), they are worded "when switched on". `notice_words_version` names the words a build must carry (show "update the app" for a later one). `consent_notice_version` is what `accept_consents` records, and moves on (`v3`, `v4`, …) by itself when `data_handling` comes to say more than someone who agreed was told: a new name or sentence, or data kept longer. A sentence that only goes away asks nothing. `notice_changed_on` is the date (India time) the notice's text last changed; the privacy page gives it with the version.
 
 ### `cities` table read [EXISTS] anon, authenticated
 `code text, name text, timezone text, is_open bool, weekly_matching_open bool`.
@@ -365,6 +366,8 @@ Tickets are paid at the door in v1: `price_paise > 0` is shown with a note that 
 - A safety report from an event (context `event`, P0 or P1) hides that host's events from people without a place until staff close it.
 
 **While a new notice waits** (`get_onboarding` answers `/consent` to someone past their identity check) nothing that keeps a member safe asks for it: `get_dates`, `get_date`, `checkin`, `create_share_link`, `revoke_share_link`, `report_user`, `block_user`, `list_blocks`, `contact_support`, `get_support_threads`, `get_notifications`, `register_device` and `safety_people()`. The last lists whom there is to report: `[{"user_id", "first_name", "context_type": "date"|"intro"|"event", "context_id", "at"}]`, newest first, one row each, those the caller blocked left out.
+
+**A member who has not agreed** to the notice in force, asked again or new, is in no weekly pool, event round or hand-picked introduction (`admin_create_intro` answers `invalid_pair`), and nothing of theirs goes to an AI provider: written answers wait to be embedded, no note is written about them and a chat they are in is not sent for the optional check. They can still use `export-my-data`, `export-download`, `delete-my-account` and `get_export`; the app keeps them at `/account/data` and `/account/delete`. `notice_changes()` → `[string]`, plain sentences on what the notice says now that it didn't when they last agreed; `[]` for someone who never agreed or has agreed to this one.
 
 ## 9. You: settings, notifications, privacy
 | Call | Returns | Errors |

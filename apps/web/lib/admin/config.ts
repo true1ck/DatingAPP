@@ -555,8 +555,9 @@ export function parseSetting(spec: Spec, all: (name: string) => string[]): Parse
 const fewer = (after: Json, before: Json) =>
   typeof after === "number" && typeof before === "number" && after < before;
 
-const ASKED_AGAIN =
-  "Members who have agreed to the notice are asked to agree again before they carry on. Their safety screens stay open meanwhile.";
+const ON_BEING_ASKED =
+  "They see this the next time they open the app; nothing is sent to tell them. Until they agree they get no new introductions. Their safety screens stay open.";
+const ASKED_AGAIN = `Members who have agreed to the notice are asked to agree again. ${ON_BEING_ASKED} Changing this back does not undo it.`;
 
 /**
  * What saving a risky value will do, in plain words, or null for an ordinary
@@ -632,7 +633,7 @@ export function settingWarning(
         ? `Anyone under ${String(after)} is refused at their identity check from now. Members already in who are younger stay.`
         : null;
     case "consent_notice_version":
-      return "Every member is asked to agree to the notice again before they can carry on in the app.";
+      return `Every member is asked to agree to the notice again. ${ON_BEING_ASKED} Changing it back does not undo it: whoever has agreed since is asked once more.`;
     case "legal_hosting":
     case "legal_identity_provider":
     case "legal_photo_provider":
