@@ -1,6 +1,8 @@
 /// A closed account, and a deleted one still inside its 30 days.
 library;
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/links.dart';
@@ -25,6 +27,9 @@ class _BlockedScreenState extends ConsumerState<BlockedScreen> {
   static const _maxLength = 2000;
 
   final _message = TextEditingController();
+  final _email = TextEditingController();
+  String? _emailError;
+  String? _answerTo;
   bool _writing = false;
   bool _sending = false;
   String? _error;
@@ -33,31 +38,47 @@ class _BlockedScreenState extends ConsumerState<BlockedScreen> {
   @override
   void dispose() {
     _message.dispose();
+    _email.dispose();
     super.dispose();
+  }
+
+  static final _address = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+  /// Opens the form, with the address already on the account if there is one.
+  Future<void> _write() async {
+    setState(() => _writing = true);
+    final held = await Result.guard(
+      () => ref.read(accountRepositoryProvider).privateDetails(),
+    );
+    if (!mounted || _email.text.isNotEmpty) return;
+    if (held case Ok(:final value)) _email.text = value.email ?? '';
   }
 
   Future<void> _send() async {
     final l10n = AppLocalizations.of(context);
     final text = _message.text.trim();
-    if (text.length < _minLength) {
-      setState(() => _error = l10n.systemMessageTooShort);
-      return;
-    }
+    final email = _email.text.trim();
+    final addressed = _address.hasMatch(email);
+    final long = text.length >= _minLength;
     setState(() {
-      _sending = true;
-      _error = null;
+      _error = long ? null : l10n.systemMessageTooShort;
+      _emailError = addressed ? null : l10n.systemEmailNeeded;
     });
-    final result = await Result.guard(
-      () => ref
-          .read(accountRepositoryProvider)
-          .contactSupport(SupportTopic.appeal, text),
-    );
+    if (!long || !addressed) return;
+    setState(() => _sending = true);
+    final result = await Result.guard(() async {
+      final account = ref.read(accountRepositoryProvider);
+      // First, so that the acknowledgement goes there too.
+      await account.updateEmail(email);
+      return await account.contactSupport(SupportTopic.appeal, text);
+    });
     if (!mounted) return;
     setState(() {
       _sending = false;
       switch (result) {
         case Ok(:final value):
           _reference = value;
+          _answerTo = email;
           ref.invalidate(closedThreadsProvider);
         case Failed(:final error):
           _error = errorText(error, l10n);
@@ -83,7 +104,7 @@ class _BlockedScreenState extends ConsumerState<BlockedScreen> {
           Semantics(
             liveRegion: true,
             child: Text(
-              l10n.systemSent(reference),
+              l10n.systemSentTo(reference, _answerTo ?? ''),
               textAlign: TextAlign.center,
             ),
           )
@@ -100,13 +121,27 @@ class _BlockedScreenState extends ConsumerState<BlockedScreen> {
               border: const OutlineInputBorder(),
             ),
           ),
+          TextField(
+            controller: _email,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: l10n.systemEmailLabel,
+              helperText: l10n.systemEmailWhy,
+              helperMaxLines: 3,
+              errorText: _emailError,
+              errorMaxLines: 3,
+              border: const OutlineInputBorder(),
+            ),
+          ),
           FilledButton(
             onPressed: _sending ? null : _send,
             child: Text(l10n.systemSend),
           ),
         ] else
           FilledButton(
-            onPressed: () => setState(() => _writing = true),
+            onPressed: () => unawaited(_write()),
             child: Text(l10n.systemWriteToUs),
           ),
         for (final thread in answered) ...[
@@ -168,12 +203,15 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
     final l10n = AppLocalizations.of(context);
     final session = ref.watch(sessionProvider);
     final date = session is SignedIn ? session.onboarding.hardDeleteOn : null;
+    final erasing = session is SignedIn && session.onboarding.erasing;
     final error = _error;
     return SystemPage(
       title: l10n.systemRestoreTitle,
       children: [
         Text(
-          date == null
+          erasing
+              ? l10n.systemRestoreErasing
+              : date == null
               ? l10n.systemRestoreBodySoon
               : l10n.systemRestoreBody(formatPlainDate(date)),
           textAlign: TextAlign.center,
@@ -183,10 +221,11 @@ class _RestoreScreenState extends ConsumerState<RestoreScreen> {
             liveRegion: true,
             child: Text(error, textAlign: TextAlign.center),
           ),
-        FilledButton(
-          onPressed: _working ? null : _restore,
-          child: Text(l10n.systemRestoreButton),
-        ),
+        if (!erasing)
+          FilledButton(
+            onPressed: _working ? null : _restore,
+            child: Text(l10n.systemRestoreButton),
+          ),
         TextButton(
           onPressed: () => ref.read(sessionProvider.notifier).signOut(),
           child: Text(l10n.systemRestoreLeave),

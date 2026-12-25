@@ -149,7 +149,11 @@ class BookingView extends ConsumerWidget {
             Semantics(liveRegion: true, child: note(l10n.datesReleased(name))),
           );
         }
-        if (state.newTimes) body.add(note(l10n.datesNewTimes));
+        if (state.newTimes) {
+          body.add(note(l10n.datesNewTimes));
+        } else if (options.value?.changedByOther ?? false) {
+          body.add(note(l10n.datesTheyAsked(name)));
+        }
         // Said before it is used up, not after.
         final left = options.value?.newTimesLeft;
         if (options.value == null) {

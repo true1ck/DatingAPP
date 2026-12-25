@@ -30,6 +30,7 @@ final class Onboarding {
     required this.nextRoute,
     this.missing = const [],
     this.hardDeleteOn,
+    this.erasing = false,
   });
 
   factory fromJson(Json json) => Onboarding(
@@ -37,6 +38,7 @@ final class Onboarding {
     nextRoute: json['next_route']! as String,
     missing: asStrings(json['missing']),
     hardDeleteOn: json['hard_delete_on'] as String?,
+    erasing: json['erasing'] == true,
   );
 
   final OnboardingState state;
@@ -45,6 +47,9 @@ final class Onboarding {
 
   /// `YYYY-MM-DD`, only for a deleted account inside its 30 days.
   final String? hardDeleteOn;
+
+  /// Its erasure has been ordered: it can't be brought back.
+  final bool erasing;
 
   /// Someone past their identity check who is asked to agree to the notice
   /// again. What keeps them safe stays open meanwhile.
@@ -58,5 +63,6 @@ final class Onboarding {
     'next_route': nextRoute,
     'missing': missing,
     'hard_delete_on': ?hardDeleteOn,
+    'erasing': erasing,
   };
 }

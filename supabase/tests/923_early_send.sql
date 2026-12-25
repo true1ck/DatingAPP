@@ -31,6 +31,14 @@ returns uuid language sql as $$
           greatest(pg_temp.t(p_one), pg_temp.t(p_two)), p_status, 'You both.', 'You both.')
   returning id;
 $$;
+create function pg_temp.week(p_who text) returns jsonb language plpgsql as $$
+declare v jsonb;
+begin
+  perform tests.authenticate(pg_temp.t(p_who));
+  v := public.get_week_intros();
+  perform tests.as_postgres();
+  return v;
+end $$;
 create function pg_temp.status_of(p_name text) returns text language sql as $$
   select status::text from public.introductions where id = pg_temp.t(p_name);
 $$;
@@ -66,6 +74,10 @@ select tests.authenticate(pg_temp.t('reviewer'));
 select is(public.admin_send_drop(pg_temp.t('run')) ->> 'members', '2', 'sent early');
 select tests.as_postgres();
 select is(pg_temp.told_nothing(), '', 'nobody is told there is nothing for them yet');
+select is(pg_temp.week('nila') -> 'last_drop', 'null'::jsonb,
+  'nor does the Intros screen say so before the drop');
+select is(pg_temp.week('asha') #>> '{last_drop,outcome}', 'introduced',
+  'someone sent early sees theirs');
 select ok((select drop_done_at is null from public.match_runs where id = pg_temp.t('run')),
   'the week stays open');
 
@@ -85,6 +97,8 @@ where id = pg_temp.t('run');
 select public.send_due_drops((now() at time zone 'Asia/Kolkata')::date - 1);
 select is(pg_temp.status_of('later'), 'sent', 'the pair approved afterwards goes with the drop');
 select is(pg_temp.told_nothing(), 'Nila', 'and only who got nothing is told so');
+select is(pg_temp.week('nila') #>> '{last_drop,outcome}', 'no_strong_match',
+  'now the screen says it too');
 select ok((select drop_done_at is not null from public.match_runs where id = pg_temp.t('run')),
   'the week is done');
 

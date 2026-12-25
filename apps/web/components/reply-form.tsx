@@ -29,7 +29,7 @@ export function ReplyForm({
         They get it in the app, and by email too if they gave one. Don&apos;t ask for passwords,
         codes or ID numbers.
         {closed
-          ? " Their account is closed: they can read it there only while still signed in, so email is the sure way."
+          ? " Their account is closed, so the answer goes by email only. If there is no address, phone them."
           : ""}
       </p>
       <div>

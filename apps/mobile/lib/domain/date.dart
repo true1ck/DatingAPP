@@ -412,13 +412,17 @@ final class DateOptions {
   new fromJson(Json json)
     : date = DateCard.fromJson(asJson(json['date'])),
       options = asList(json['options'], Slot.fromJson),
-      newTimesLeft = asIntOrNull(json['new_times_left']);
+      newTimesLeft = asIntOrNull(json['new_times_left']),
+      changedByOther = json['changed_by_other'] == true;
 
   final DateCard date;
   final List<Slot> options;
 
   /// How often other times may still be asked for.
   final int? newTimesLeft;
+
+  /// The times on offer changed because the other person asked for others.
+  final bool changedByOther;
 }
 
 /// `book_date`.

@@ -302,6 +302,10 @@
     }
   },
   "datesChooseTime": "Choose this time",
+  "datesTheyAsked": "{name} asked for other times. These are the new ones.",
+  "@datesTheyAsked": {
+    "placeholders": {"name": {"type": "String"}}
+  },
   "datesNeither": "Neither time works",
   "datesChangesBoth": "Neither time works? Asking gets new times for both of you. You can ask twice.",
   "datesLastChange": "You can ask for other times once more.",

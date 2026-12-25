@@ -100,6 +100,10 @@ $$;
 
 grant execute on function pg_temp.t(text) to authenticated;
 
+-- This file is about the words, not the hour: a text held until morning names
+-- the day as it will read then, so nothing here waits, whenever it is run.
+update public.notification_templates set category = 'safety';
+
 update public.cities set is_open = true where code = 'blr';
 update public.app_config set value = 'true'
 where key in ('payments_enabled', 'payments_keys_present');

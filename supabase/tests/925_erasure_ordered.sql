@@ -13,6 +13,7 @@ select lives_ok(format($$ select public.admin_erase_member(%L, 'Asked by letter.
 select tests.authenticate(current_setting('t.a')::uuid);
 select throws_ok($$ select public.restore_my_account() $$, 'P0001', 'too_late',
   'she cannot bring it back');
+select is(public.get_onboarding() ->> 'erasing', 'true', 'and the app is told not to offer it');
 select tests.as_postgres();
 select ok(public.claim_erasures(100) ? current_setting('t.a'), 'and tonight''s run takes it');
 

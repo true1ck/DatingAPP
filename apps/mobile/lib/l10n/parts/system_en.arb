@@ -21,18 +21,18 @@
   "@systemWeWrote": {
     "placeholders": {"day": {"type": "String"}, "message": {"type": "String"}}
   },
+  "systemEmailLabel": "Your email",
+  "systemEmailWhy": "Our answer comes by email: this phone is signed out soon.",
+  "systemEmailNeeded": "Enter an email address we can answer.",
+  "systemSentTo": "Sent. Your reference is {reference}. We'll answer at {email}.",
+  "@systemSentTo": {
+    "placeholders": {"reference": {"type": "String"}, "email": {"type": "String"}}
+  },
+  "systemRestoreErasing": "This account is being erased and can't be brought back.",
   "systemWriteToUs": "Write to us",
   "systemMessageLabel": "What should we know?",
   "systemMessageTooShort": "Write at least 10 characters.",
   "systemSend": "Send",
-  "systemSent": "Sent. Your reference is {reference}.",
-  "@systemSent": {
-    "placeholders": {
-      "reference": {
-        "type": "String"
-      }
-    }
-  },
   "systemRestoreTitle": "Your account is set to be erased",
   "systemRestoreBody": "It will be erased on {date}. You can still bring it back. Introductions and chats that closed stay closed.",
   "@systemRestoreBody": {

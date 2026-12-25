@@ -227,11 +227,29 @@ void main() {
 
     expect(app.location, '/blocked');
     expect(find.text('This account is closed'), findsOneWidget);
+    app.account.details = PrivateDetails.fromJson(const {
+      'phone_e164': '+919800000000',
+      'email': null,
+      'marketing_opt_in': false,
+    });
     await tester.tap(find.text('Write to us'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Please look at it again.');
+    await tester.enterText(
+      find.byType(TextField).first,
+      'Please look at it again.',
+    );
+    // Without an address there is nowhere to answer.
+    await tester.enterText(find.byType(TextField).last, '');
+    await tester.ensureVisible(find.text('Send'));
     await tester.tap(find.text('Send'));
     await tester.pumpAndSettle();
+    expect(find.text('Enter an email address we can answer.'), findsOneWidget);
+    expect(app.account.calls, isNot(contains('contactSupport appeal')));
+    await tester.enterText(find.byType(TextField).last, 'me@example.in');
+    await tester.ensureVisible(find.text('Send'));
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(app.account.calls, contains('updateEmail me@example.in'));
     expect(app.account.calls, contains('contactSupport appeal'));
     expect(find.textContaining('S-0001'), findsOneWidget);
   });
@@ -267,6 +285,18 @@ void main() {
 
     expect(find.textContaining('it stays closed'), findsOneWidget);
     expect(find.text('Check for a reply'), findsOneWidget);
+  });
+
+  testWidgets('an account being erased is not offered back', (tester) async {
+    final app = TestApp.member()
+      ..onboarding.current = Onboarding.fromJson({
+        ...onboardingJson('deleted', '/restore'),
+        'hard_delete_on': '2027-01-22',
+        'erasing': true,
+      });
+    await app.pump(tester);
+    expect(find.textContaining('being erased'), findsOneWidget);
+    expect(find.text('Bring it back'), findsNothing);
   });
 
   testWidgets('a deleted account can be brought back', (tester) async {

@@ -523,7 +523,10 @@ class _DateDayScreenState extends ConsumerState<DateDayScreen> {
         subtitle: checkin.retrying ? l10n.dateDayUnsent : null,
       );
     }
-    if (answer != null && at != null) {
+    // Help asked for days ahead and taken back is not the date's check-in.
+    if (answer != null &&
+        at != null &&
+        (answer == CheckinAnswer.needHelp || !at.isBefore(starts))) {
       final time = formatTime(at);
       return MilaRow(
         title: switch (answer) {

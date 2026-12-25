@@ -614,7 +614,7 @@ final class FakeAccountRepository extends Faked implements AccountRepository {
       answer('privateDetails', () => need(details, 'details'));
 
   @override
-  Future<void> updateEmail(String? email) => done('updateEmail');
+  Future<void> updateEmail(String? email) => done('updateEmail $email');
 
   @override
   Future<void> setPrivatePhotos({required bool private}) =>

@@ -185,6 +185,22 @@ void main() {
       expect(t.location, '/dates/$dateId/chat');
     });
 
+    testWidgets('says when the other person changed the times', (tester) async {
+      final t = app(date: choosing);
+      t.dates.dateOptions = DateOptions.fromJson({
+        'date': choosing,
+        'options': [slotJson()],
+        'new_times_left': 2,
+        'changed_by_other': true,
+      });
+      await t.pump(tester);
+      await open(tester, t, '/dates/$dateId');
+      expect(
+        find.text('Ravi asked for other times. These are the new ones.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('asks for other times', (tester) async {
       final t = app(date: choosing);
       t.dates.dateOptions = options(choosing);
