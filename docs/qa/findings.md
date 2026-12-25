@@ -141,6 +141,18 @@ the weekly send by the clock): no blocker, 1 high, 2 medium, 9 low. All were fix
 | One person asking for other times twice left the other only able to cancel | Each may ask twice |
 | "It can't be undone", yet a member brought back an account staff had ordered erased | It can't be brought back |
 
+## Round 8
+
+One tester trying each fix from rounds 6 and 7 as a user: no blocker, 2 high, 2 medium, 5 low. All were
+fixed, except that earlier times still cannot be brought back.
+
+| What a person saw | Now |
+|---|---|
+| "No strong match this week" after an early send, before the drop | Nothing is said until the drop |
+| A banned member, once signed out, could never read the answer to an appeal | They give an email and are answered there |
+| A friend's page said "Reached, and safe" because of help settled days earlier | It goes by that date's check-in |
+| "Bring it back" offered for an account staff had ordered erased | Says it is being erased |
+
 ## Still open
 
 - Legal text: company details are blank, and the terms, refund, privacy and consent wording needs a
