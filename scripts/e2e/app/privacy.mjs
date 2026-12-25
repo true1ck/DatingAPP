@@ -194,12 +194,16 @@ try {
   await nina.arrive("/blocked");
   await nina.tap("Write to us");
   await nina.type("What should we know?", "Please look at this again, I think it is a mistake.");
+  await nina.type("Your email", "nina@example.in");
   await nina.tap(/^Send$/);
   await nina.see(/Your reference is ML-[A-Z0-9]{6}/);
   await nina.shot("10-blocked-appeal");
   check("a closed account's appeal reaches the inbox", one(
     `select count(*) from public.support_requests where user_id = '${banned.id}'`,
   ) === "1");
+  check("with an address to answer at", one(
+    `select email from public.private_details where user_id = '${banned.id}'`,
+  ) === "nina@example.in");
   await nina.tap("Sign out");
   await nina.arrive("/welcome");
   check("and it can sign out", true);
