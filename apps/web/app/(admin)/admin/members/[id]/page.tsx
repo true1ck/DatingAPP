@@ -10,6 +10,7 @@ import { PatternInput } from "@/components/pattern-input";
 import { PrivatePhoto } from "@/components/private-photo";
 import { RefundList } from "@/components/refund-list";
 import { IncidentSummary } from "@/components/incident-summary";
+import { MemberStandingSection } from "@/components/member-standing";
 import { CancelDateForm, CloseUnderageForm, ReasonForm, RefundForm } from "@/components/staff-forms";
 import { SupportThread } from "@/components/support-thread";
 import {
@@ -337,7 +338,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
             </Badge>
           ) : null}
           {account.cooldown_until && account.cooldown_until > now ? (
-            <Badge tone="warn">Booking paused until {formatDate(account.cooldown_until)}</Badge>
+            <Badge tone="warn">Introductions paused until {formatDate(account.cooldown_until)}</Badge>
           ) : null}
           {account.is_test ? <Badge>Test account</Badge> : null}
         </div>
@@ -424,6 +425,13 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
         </Section>
       ) : null}
 
+      {safety ? (
+        <MemberStandingSection
+          userId={profile.id}
+          askable={["approved", "active", "paused"].includes(account.state)}
+        />
+      ) : null}
+
       <Section id="do" title="What you can do">
         {gone ? (
           <div className="max-w-xl">
@@ -484,8 +492,8 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
             {safety && account.cooldown_until && account.cooldown_until > now ? (
               <ReasonForm
                 id="lift-note"
-                summary="Lift the booking pause"
-                effect="They can be introduced and book again at once, and are told. The no-show stays on record: take it back below if it was wrong. Dates already cancelled stay cancelled."
+                summary="Lift the pause on introductions"
+                effect="They can be introduced again at once, and are told. What caused it stays on record: take a no-show back below if it was wrong. Dates already cancelled stay cancelled."
                 confirm="Lift the pause"
                 fields={fields}
                 action={liftPenalty}
