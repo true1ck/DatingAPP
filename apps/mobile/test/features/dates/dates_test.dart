@@ -614,6 +614,19 @@ void main() {
       });
     }
 
+    testWidgets('a date on hold offers nothing to pick', (tester) async {
+      final date = cardJson('no_slots_yet', more: {'on_hold': true});
+      final t = app(date: date);
+      t.dates.list = dateList(upcoming: [date]);
+      await t.pump(tester);
+      await open(tester, t, '/dates');
+      expect(find.text('On hold'), findsOneWidget);
+      await open(tester, t, '/dates/$dateId');
+      expect(find.text('This date is on hold.'), findsOneWidget);
+      expect(find.textContaining("We'll tell you when there is"), findsNothing);
+      expect(find.text('Choose this time'), findsNothing);
+    });
+
     testWidgets('a time lost to another date of yours says so', (tester) async {
       final date = cardJson('choose_slot');
       final t = app(date: date);

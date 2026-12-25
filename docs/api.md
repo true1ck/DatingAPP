@@ -232,7 +232,7 @@ DateCard {"date_id": uuid, "intro_id": uuid, "other": Person, "status": date_sta
   "cancelled_by": "me"|"other"|"venue"|"mila"|"lapsed"|"my_account"|"closed"|"unknown"|null,
   "withdrawn": {"starts_at": ts, "venue": string}?,
   "released": {"starts_at": ts, "venue": string, "how": "declined"|"took_back"|"lapsed"}?,
-  "meet_again": true|null,
+  "meet_again": true|null, "on_hold": true?,
   "missed": {"by": "them"|"me", "state": "asked"|"checking"|"confirmed"|"closed", "answer_by": ts?,
              "can_contest": bool, "answered": bool?, "was_there": bool?, "checked_in": bool?,
              "paused_until": ts?}?,
@@ -244,6 +244,7 @@ Checkin {"due_at": ts, "answered_at": ts?, "answer": "all_good"|"left"|"need_hel
 
 - `cancelled_by`: `my_account`, the caller closed their account; `closed`, a block or report ended things before any time was agreed (call it a closed introduction, not a cancelled date); `unknown`, nobody is named (the other person closed their account, or a block or report ended a booked date).
 - `withdrawn`: the café took back the time the date had; set while another is being chosen, until a time is held.
+- `on_hold`: a report or a suspension holds one of the two back while the date is being arranged: `step` is `no_slots_yet`, `get_date_options` offers nothing, and no notice asks either to pick. Which of them is never said.
 - `released`: the time that was held came free and nobody holds another: `declined` (the other said it didn't work), `took_back` (the other let go of their own pick) or `lapsed` (the hold ran out; both see it). Never shown to the one who let it go. A time that was turned down is not offered for the date again.
 - `missed` comes once the date is 3 h past. `by: "them"`: the caller said the other didn't come (`step: "no_show"`; `checking` until decided, with `answer_by` while the other is asked; `closed` if staff found otherwise). `by: "me"`: said of the caller. `asked`: their answer is awaited until `answer_by` (48 h) and `step` stays `feedback_due`, also when they checked in (`checked_in`); answer with `answer_no_show`. `checking`: staff are looking. `confirmed`: a no-show was applied, `paused_until` while introductions are paused for it. With `can_contest` the caller can still answer (`answered` false). `was_there` is what they said. No penalty is applied before `answer_by` unless they say they couldn't make it; two accounts that disagree go to staff, and so does a check-in at the end of the time to answer.
 - `meet_again` is `true` once both said they would meet again.

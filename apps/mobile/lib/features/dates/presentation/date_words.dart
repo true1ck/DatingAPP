@@ -167,7 +167,8 @@ String stepLine(DateCard date, DateTime now, AppLocalizations l10n) {
       date,
       l10n,
     )!,
-    DateStep.noSlotsYet when off != null => l10n.datesRowWithdrawnWaiting(off),
+    DateStep.noSlotsYet when off != null && !date.onHold =>
+      l10n.datesRowWithdrawnWaiting(off),
     DateStep.chooseSlot => switch (date.bookBy) {
       final by? => l10n.datesRowChooseBy(byWhen(by, now, l10n)),
       null => l10n.datesRowChoose,
@@ -176,7 +177,8 @@ String stepLine(DateCard date, DateTime now, AppLocalizations l10n) {
     DateStep.confirmSlot => l10n.datesRowConfirm(name),
     DateStep.pay => l10n.datesRowPay,
     DateStep.waitForPayment => l10n.datesRowWaitForPayment(name),
-    DateStep.noSlotsYet => l10n.datesRowNoSlots,
+    DateStep.noSlotsYet =>
+      date.onHold ? l10n.datesRowHeld : l10n.datesRowNoSlots,
     DateStep.booked =>
       start == null ? l10n.datesRowBooked : dayTime(start, l10n),
     DateStep.today =>

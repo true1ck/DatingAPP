@@ -335,6 +335,7 @@ final class DateCard {
       released = json['released'] == null
           ? null
           : ReleasedTime.fromJson(asJson(json['released'])),
+      onHold = json['on_hold'] == true,
       missed = json['missed'] == null
           ? null
           : Missed.fromJson(asJson(json['missed'])),
@@ -380,6 +381,9 @@ final class DateCard {
   final CancelledBy? cancelledBy;
   final WithdrawnTime? withdrawn;
   final ReleasedTime? released;
+
+  /// Nothing can be picked, confirmed or paid for now; the server says no why.
+  final bool onHold;
   final Missed? missed;
   final CancelPolicy cancelPolicy;
   final Checkin? checkin;

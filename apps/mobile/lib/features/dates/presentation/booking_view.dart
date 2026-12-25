@@ -302,6 +302,13 @@ class BookingView extends ConsumerWidget {
           ..add(const SizedBox(height: 16))
           ..add(summary());
 
+      case DateStep.noSlotsYet when card.onHold:
+        title = l10n.datesHeldTitle;
+        subtitle = l10n.datesHeldMessage;
+        if (card.payment?.refund case final refund?) {
+          body.add(note(refundWords(refund, l10n)));
+        }
+
       case DateStep.noSlotsYet:
         title = l10n.datesNoSlotsTitle;
         subtitle = switch (card.withdrawn) {

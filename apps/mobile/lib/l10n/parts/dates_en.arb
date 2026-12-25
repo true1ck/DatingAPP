@@ -199,6 +199,9 @@
   "datesNewTimes": "Here are other times.",
   "datesSlotGone": "No longer free",
   "datesSlotBusy": "You have another date around then",
+  "datesHeldTitle": "This date is on hold.",
+  "datesHeldMessage": "We can't arrange it right now. If you have questions, write to us under Help.",
+  "datesRowHeld": "On hold",
   "datesTurnedDown": "{name} can't make {when}.",
   "@datesTurnedDown": {
     "placeholders": {

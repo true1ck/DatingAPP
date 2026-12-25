@@ -3014,6 +3014,9 @@ isOneToOne: false
 "current_partner_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"date_can_be_arranged":
+{ Args: { "p_date_id": string }; Returns: boolean
+                           },
 "date_card":
 { Args: { "p_date_id": string,"p_viewer": string }; Returns: Json
                            },
