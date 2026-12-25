@@ -251,6 +251,13 @@ RESTIC_PASSWORD=$(cat "$work/written-down") docker run --rm -e RESTIC_PASSWORD -
   "$(sed -n 's/^RESTIC_IMAGE=//p' "$deploy/versions.lock")" -r /repo ls --tag dump latest |
   grep -x /mila/db/mila.dump >/dev/null
 echo "ok    the dump is in the snapshot and not on disk"
+# The year's logs, in a snapshot of their own.
+logs_in_backup=$(RESTIC_PASSWORD=$(cat "$work/written-down") docker run --rm -e RESTIC_PASSWORD \
+  -v "$work/backups:/repo" "$(sed -n 's/^RESTIC_IMAGE=//p' "$deploy/versions.lock")" \
+  -r /repo ls --host mila-logs latest)
+grep -q '^/mila-logs/services/functions-' <<<"$logs_in_backup"
+grep -qx /mila-logs/access/access.log <<<"$logs_in_backup"
+echo "ok    the services' and the proxy's logs are backed up"
 mila down -v
 rm -rf "$work/data" "$MILA_ENV_FILE"
 RESTIC_PASSWORD=$(cat "$work/written-down") "$deploy/mila" restore --from "$work/backups" --yes
@@ -259,6 +266,9 @@ trust_ca
 [ "$(node "$test_dir/production.mjs" member)" = "$member" ] ||
   { echo "the test member's data differs after the restore" >&2; exit 1; }
 echo "ok    restored: $rows; the test member's photo is byte for byte the same"
+compgen -G "$work/data/logs/functions-*.log*" >/dev/null
+[ -s "$work/data/caddy/data/log/access.log" ]
+echo "ok    and the logs came with them"
 mila restore drill
 node "$test_dir/check.mjs"
 

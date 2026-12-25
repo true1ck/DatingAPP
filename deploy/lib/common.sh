@@ -122,8 +122,26 @@ compose() {
     for file in $extra; do files+=(-f "$file"); done
   fi
   if [ -n "${MILA_RESTORE:-}" ]; then files+=(-f "$MILA_DEPLOY/compose.restore.yml"); fi
+  # Replacing or removing a container drops its logs: they are copied out first.
+  case $(compose_command "$@") in
+    up | down | rm) archive_logs || warn "the services' logs could not be copied to the archive first" ;;
+  esac
   docker compose --env-file "$MILA_ENV_FILE" --env-file "$MILA_DEPLOY/versions.lock" \
     -p "$(cfg MILA_PROJECT)" "${files[@]}" "$@"
+}
+
+# Which Compose command some arguments are for.
+compose_command() {
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --profile) shift 2 ;;
+      -*) shift ;;
+      *)
+        printf '%s' "$1"
+        return 0
+        ;;
+    esac
+  done
 }
 
 # `up --wait` gives up as soon as one service reports unhealthy, which a service
@@ -131,7 +149,7 @@ compose() {
 # The text messages that each need a DLT template of their own (the 'sms' rows of
 # notification_templates); the id of each is the setting SMS_TEMPLATE_<KIND>.
 # shellcheck disable=SC2034  # read by setup.sh and database.sh
-SMS_KINDS="account_closed_age account_erase_notice action_needed booking_due call_missed
+SMS_KINDS="account_closed_age account_erase_notice action_needed booking_due breach_notice call_missed
   checkin_due checkin_followup date_answer date_cancelled date_changed date_review date_set
   event_cancelled intro_waiting message_waiting pick_time profile_approved verification_failed
   verified waitlist_admitted"

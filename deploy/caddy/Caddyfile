@@ -26,14 +26,17 @@
 	}
 }
 
-# Access log without query strings or headers, share and invite codes masked,
-# nothing older than 14 days.
+# Access log without query strings or headers, share and invite codes masked.
+# Kept for 400 days, as the privacy policy says (at least a year): old files are
+# compressed, and only their age removes them. Without roll_keep, Caddy keeps
+# ten files, however young.
 (private_log) {
 	log {
 		output file /data/log/access.log {
-			roll_size 10MiB
+			roll_size 100MiB
 			roll_interval 24h
-			roll_keep_for 336h
+			roll_keep 100000
+			roll_keep_for 9600h
 		}
 		format filter {
 			wrap json

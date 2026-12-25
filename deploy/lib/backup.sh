@@ -134,27 +134,45 @@ cmd_backup() {
   fi
   write_backup_meta "$stage" "$before"
 
-  RESTIC_MOUNTS=(-v "$MILA_DATA/state/pgbackup:/mila/db:ro" -v "$MILA_DATA/storage:/mila/storage:ro"
-    -v "$stage:/mila/meta:ro")
+  # The logs go once a day too, with the newest lines copied out first.
+  local logs_failed=0
+  [ ${#tags[@]} = 0 ] || archive_logs || warn "the services' logs could not be copied to the archive"
   for key in BACKUP_LOCAL BACKUP_OFFSITE; do
     repo=$(cfg "$key")
     [ -n "$repo" ] || continue
     say "  files and database -> $repo"
+    RESTIC_MOUNTS=(-v "$MILA_DATA/state/pgbackup:/mila/db:ro" -v "$MILA_DATA/storage:/mila/storage:ro"
+      -v "$stage:/mila/meta:ro")
     if ! prepare_repository "$repo" "$key" ||
       ! run_restic "$repo" backup --quiet --host mila --tag mila "${tags[@]}" /mila ||
       # Only some snapshots hold a dump, so those age among themselves.
       ! run_restic "$repo" forget --quiet --host mila --tag dump \
         --keep-within 48h --keep-daily 14 --keep-weekly 4 ||
       ! run_restic "$repo" forget --quiet --host mila --keep-tag dump \
-        --keep-hourly 48 --keep-daily 14 --keep-weekly 4 ||
-      ! { [ ${#tags[@]} = 0 ] || run_restic "$repo" prune --quiet; }; then
+        --keep-hourly 48 --keep-daily 14 --keep-weekly 4; then
       warn "backup to $repo failed"
       failed=1
+    elif [ ${#tags[@]} != 0 ]; then
+      backup_logs "$repo" || {
+        warn "the logs could not be backed up to $repo"
+        logs_failed=1
+      }
+      run_restic "$repo" prune --quiet || {
+        warn "backup to $repo failed"
+        failed=1
+      }
     fi
   done
   RESTIC_MOUNTS=()
   rm -rf "$stage" "$MILA_DATA/state/pgbackup/base" "$MILA_DATA/state/pgbackup/mila.dump"
   [ "$failed" = 0 ] || die "the backup did not reach every destination"
+  if [ ${#tags[@]} != 0 ]; then
+    if [ "$logs_failed" = 0 ]; then
+      clear_alerts log-backup
+    else
+      alert warn log-backup "the logs could not be backed up: run sudo mila backup --dump and read what it says"
+    fi
+  fi
   # A dump that didn't arrive is taken again next time.
   [ ${#tags[@]} = 0 ] || date +%s >"$MILA_DATA/state/last-dump"
   date +%s >"$MILA_DATA/state/last-backup"
@@ -287,6 +305,7 @@ cmd_restore() {
   work="$MILA_DATA/state/restore"
   rm -rf "$work"
   fetch_snapshot "$repo" "$snapshot" "$work"
+  restore_logs "$repo" "$work/logs"
   latest_csv="$work/mila/meta/erasures.csv"
   if [ "$snapshot" != latest ]; then
     fetch_snapshot "$repo" latest "$work/latest" --include=/mila/meta

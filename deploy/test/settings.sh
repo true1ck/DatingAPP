@@ -11,7 +11,7 @@ export MILA_DEPLOY MILA_REPO
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failed=0
-for part in common settings setup database stack backup health admin; do
+for part in common settings setup database stack backup health admin logs; do
   # shellcheck source=/dev/null
   . "$MILA_DEPLOY/lib/$part.sh"
 done
@@ -30,6 +30,8 @@ fresh() {
   ASK_NOTHING=''
   can_ask() { [ -z "$ASK_NOTHING" ]; }
   check_mail_server() { :; }
+  # No containers, unless a case puts some there.
+  log_containers() { :; }
 }
 
 saved() { (CFG=() && read_env_file "$MILA_ENV_FILE" && cfg "$1"); }
@@ -633,6 +635,103 @@ open_alerts_are_sent_to_the_staff_site() {
   holds "$(doctor_database_calls)" "https://mila.example.in/admin"
 }
 
+logs_are_kept_for_a_year() {
+  fresh
+  # shellcheck source=/dev/null
+  . "$MILA_DEPLOY/lib/logs.sh"
+  local dir="$MILA_DATA/logs" today yesterday
+  today=$(date -u +%F)
+  yesterday=$(date -u -d yesterday +%F)
+  docker() {
+    case $1 in
+      ps) printf '%s\n' 'aaa functions' 'bbb caddy' ;;
+      logs)
+        echo "$*" >>"$work/asked"
+        [ "${!#}" != bbb ] || [ ! -e "$work/broken" ] || return 1
+        echo "a line of ${!#}"
+        ;;
+    esac
+  }
+  : >"$work/asked"
+  rm -f "$work/broken"
+  mkdir -p "$dir"
+  echo 'first' | gzip >"$dir/web-$yesterday.log.gz"
+  echo 'second' >"$dir/web-$yesterday.log"
+  echo 'ancient' >"$dir/web-2020-01-01.log"
+  echo 'ancient too' | gzip >"$dir/db-2020-01-01.log.gz"
+  : >"$dir/.read-gone"
+  archive_logs
+  is "$(cat "$dir/functions-$today.log")" 'a line of aaa'
+  is "$(cat "$dir/caddy-$today.log")" 'a line of bbb'
+  # A day that is over is compressed, onto what was there; a year old goes.
+  is "$(zcat "$dir/web-$yesterday.log.gz")" $'first\nsecond'
+  [ ! -e "$dir/web-$yesterday.log" ] || exit 1
+  [ -z "$(find "$dir" -name '*2020*')" ] || exit 1
+  [ ! -e "$dir/.read-gone" ] || exit 1
+  [ -s "$MILA_DATA/state/last-log-archive" ] || exit 1
+  is "$(stat -c %a "$dir")" 700
+  # The next time takes only what is new; one that can't be read is tried
+  # again from the same place, and said.
+  local read_to
+  read_to=$(cat "$dir/.read-bbb")
+  : >"$work/broken"
+  : >"$work/asked"
+  ! archive_logs || exit 1
+  holds "$(cat "$work/asked")" "--since $(cat "$dir/.read-bbb")"
+  is "$(cat "$dir/.read-bbb")" "$read_to"
+  is "$(grep -c . "$dir/functions-$today.log")" 2
+  is "$(grep -c . "$dir/caddy-$today.log")" 1
+}
+
+containers_are_copied_from_before_they_are_replaced() {
+  fresh
+  CFG[MILA_MODE]=internal
+  MILA_VERSION=abc
+  archive_logs() { echo copied >>"$work/order"; }
+  docker() { echo "docker $*" >>"$work/order"; }
+  : >"$work/order"
+  compose ps -q
+  compose exec -T web true
+  compose logs auth
+  is "$(grep -c copied "$work/order")" 0
+  : >"$work/order"
+  compose up -d db
+  is "$(head -n 1 "$work/order")" copied
+  compose --profile studio down
+  compose rm -sf studio
+  is "$(grep -c copied "$work/order")" 3
+}
+
+the_logs_are_backed_up_once_a_day() {
+  fresh
+  CFG[BACKUP_PASSWORD]=secret
+  CFG[BACKUP_LOCAL]="$work/repo"
+  MILA_VERSION=abc
+  container_of() { echo db; }
+  docker() { :; }
+  row_counts() { echo '1 1 1'; }
+  write_backup_meta() { :; }
+  prepare_repository() { :; }
+  run_restic() { echo "$*" >>"$work/restic"; }
+  alert() { echo "$2" >>"$work/raised"; }
+  clear_alerts() { :; }
+  : >"$work/restic"
+  : >"$work/raised"
+  (cmd_backup)
+  holds "$(cat "$work/restic")" '--host mila-logs --tag logs'
+  # Done for the day: the next hour's backup leaves them.
+  : >"$work/restic"
+  (cmd_backup)
+  [[ $(cat "$work/restic") != *mila-logs* ]] || exit 1
+  # Logs that can't be copied don't fail the database's backup, and are said.
+  rm "$MILA_DATA/state/last-dump"
+  run_restic() {
+    case "$*" in *'--host mila-logs'*) return 3 ;; esac
+  }
+  (cmd_backup)
+  is "$(cat "$work/raised")" log-backup
+}
+
 # A clone of a release branch, as /opt/mila is.
 an_update_says_when_it_changes_nothing() {
   fresh
@@ -699,5 +798,8 @@ run "health raises a sign-in mail that did not go" health_raises_mail_that_did_n
 run "a stopped install is said to be stopped" a_stopped_install_is_said_to_be_stopped
 run "open alerts are read on the staff site" open_alerts_are_sent_to_the_staff_site
 run "an update says when it changes nothing" an_update_says_when_it_changes_nothing
+run "the services' logs are kept for a year" logs_are_kept_for_a_year
+run "logs are copied out before containers are replaced" containers_are_copied_from_before_they_are_replaced
+run "the logs are backed up once a day" the_logs_are_backed_up_once_a_day
 
 exit $failed

@@ -338,10 +338,11 @@ size_for_host() {
 
 make_directories() {
   local dir
-  for dir in db db-config storage caddy/data caddy/config backups state state/pgbackup state/snippets; do
+  for dir in db db-config storage caddy/data caddy/data/log caddy/config logs backups state \
+    state/pgbackup state/snippets; do
     mkdir -p "$MILA_DATA/$dir"
   done
-  chmod 700 "$MILA_DATA/state"
+  chmod 700 "$MILA_DATA/state" "$MILA_DATA/logs"
 }
 
 # The official scripts, run in a throwaway folder so the vendored files stay as
