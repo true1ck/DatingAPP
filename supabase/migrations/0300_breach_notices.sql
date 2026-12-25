@@ -48,11 +48,12 @@ $$;
 create function public.breach_audience(p_people text[])
 returns table (user_id uuid, email text, has_device boolean, given text[])
 language sql stable security definer set search_path = '' as $$
-  with listed as (
+  -- Matched by equality alone, so that a long list stays quick.
+  with listed as materialized (
     select public.breach_contact(x) as value, x as given
     from unnest(p_people) as x
     where btrim(x, E' \t\r\n,;') <> ''
-  ), members as (
+  ), members as materialized (
     select d.user_id, d.phone_e164,
            nullif(lower(coalesce(d.email::text, u.email::text)), '') as email
     from public.private_details d
@@ -60,10 +61,14 @@ language sql stable security definer set search_path = '' as $$
     join auth.users u on u.id = d.user_id
     where d.phone_e164 is not null and not (p.is_test and public.is_production())
   ), matched as (
-    select m.user_id, array_agg(l.given) as given
-    from members m
-    join listed l on l.value = m.user_id::text or l.value = m.phone_e164 or l.value = m.email
-    group by m.user_id
+    select k.user_id, array_agg(distinct l.given) as given
+    from (
+      select m.user_id, m.user_id::text as value from members m
+      union all select m.user_id, m.phone_e164 from members m
+      union all select m.user_id, m.email from members m
+    ) k
+    join listed l on l.value = k.value
+    group by k.user_id
   )
   select m.user_id, m.email,
          exists (select 1 from public.devices v where v.user_id = m.user_id),
@@ -100,11 +105,13 @@ begin
       'emails', count(a.email), 'devices', count(*) filter (where a.has_device))
   into v_out from audience a;
 
-  select coalesce(array_agg(distinct l.given), '{}') into v_unmatched
-  from unnest(v_people) as l(given)
-  where btrim(l.given, E' \t\r\n,;') <> ''
-    and not exists (select 1 from public.breach_audience(v_people) a
-                    where l.given = any (a.given));
+  select coalesce(array_agg(x.given), '{}') into v_unmatched
+  from (
+    select l.given from unnest(v_people) as l(given)
+    where btrim(l.given, E' \t\r\n,;') <> ''
+    except
+    select unnest(a.given) from public.breach_audience(v_people) a
+  ) x;
 
   return v_out || jsonb_build_object(
     'unmatched', to_jsonb(v_unmatched[1:20]),
