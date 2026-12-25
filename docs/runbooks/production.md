@@ -35,6 +35,8 @@ cloud server (backup, then restore there) when members depend on it.
 | AWS Rekognition | `PHOTO_MODERATION`, `AWS_*` | staff check every photo, and compare selfies with banned accounts' faces by eye |
 | Razorpay | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | no date pass: the apps never mention money |
 | Cashfree | `CASHFREE_*` | identity checks stay manual |
+| A Google Maps Platform key with the Routes API, or an Ola Maps key | `GOOGLE_ROUTES_API_KEY` or `OLA_MAPS_API_KEY` | travel times are straight-line guesses |
+| Sentry | `SENTRY_DSN` (website, server, engine), `APP_SENTRY_DSN` (the web app) | errors are only in the logs |
 
 ## The first day, in order
 
@@ -384,10 +386,46 @@ writes to the webhook itself, so set a webhook even if you use phones. Among wha
 filling disk, a missing backup, a PC that has stopped reporting, scheduled jobs that fail or stop,
 and messages or sign-in codes that don't go out.
 
-**Watch it from outside.** Point the uptime monitor at
-`https://api.mila.example.in/functions/v1/healthz` and `https://mila.example.in/healthz`, and have
-it call or message the person on call. Then `sudo mila doctor --alert` and check that the test
-alert arrives.
+**Watch it from outside.** Point an uptime monitor at each of these, every minute or five, and have
+it call or message the person on call. The server cannot tell you that it is unreachable.
+
+| Address | Expect | What it shows |
+| --- | --- | --- |
+| `https://api.mila.example.in/functions/v1/healthz` | 200 | The API and the database answer |
+| `https://mila.example.in/healthz` | 200 | The website answers and reads the database |
+| `https://mila.example.in/healthz/engine` | 200 | The matching engine is running |
+| `https://mila.example.in/s/uptime-check-000000000000` | 404 | The page a friend opens for a shared date works (a made-up link; if it can't ask the database it answers 200) |
+| `https://api.mila.example.in/functions/v1/razorpay-webhook` | 200 | Razorpay's messages can be received and checked. Add it once `RAZORPAY_WEBHOOK_SECRET` is set; it answers 503 without it |
+
+Then `sudo mila doctor --alert` and check that the test alert arrives.
+
+**Service levels.** The targets are 95 requests in 100 answered within 400 ms and the service up
+99.5 % of the month (about 3 h 40 min down). The server measures both from its own logs and shows
+them on the staff site under **Service levels**. It alerts when, over the last hour, more than 5 in
+100 requests were slower, more than 5 in 1,000 failed, or the database logged a request over 500 ms.
+The statements are in `sudo mila logs db` (search for `duration:`); the values in them are not
+logged.
+
+**Travel times.** Who can meet depends on the minutes between the areas members live in. A new
+install guesses them from the straight line. Before the first matching, give it a map key and
+import real ones:
+
+```sh
+sudo mila config set GOOGLE_ROUTES_API_KEY   # or OLA_MAPS_API_KEY
+sudo mila travel-times
+```
+
+It asks for every pair of areas of each city (about 4,500 pairs for the two cities: check the
+provider's price for that many), as typical drives on a Saturday at noon, and again once a month.
+A failed monthly import alerts and is retried the next day. The figures are estimates, not live
+traffic; a time you type under `/admin/config` is kept, and no import changes it. Neither
+provider is sent anything about a member: only the middle of each area. Neither integration has
+been tried against the real service, so compare a few pairs with a map after the first run.
+
+**Error reports.** With `SENTRY_DSN` set, an error nobody expected on the website, in the server
+functions or in the matching engine is sent to Sentry: its kind, its message with numbers,
+addresses, keys and quoted words taken out, and where in the code it happened; never a request or
+who it was. Both DSNs add Sentry to the privacy notice (see "What the privacy notice names").
 
 **Open a city.** A new install has every city closed: people can sign up and wait, and nobody gets
 in. Under `/admin/config`, press **Change Bengaluru**, tick **Open to members**, and press **Save
@@ -580,6 +618,9 @@ A member who was refused as under 21 by mistake doesn't need this: an owner lift
 | One person gets no code and the screen says it was sent | their number may be blocked (`/admin/safety/bans`), or new numbers' part of the day is used; otherwise `mila logs functions`, search for `sms_failed` |
 | Codes refused at an event, after an `sms_ip_near` alert | one Wi-Fi reached its hour's limit: raise `sms_ip_hourly_cap` for the day, or ask people to use mobile data |
 | A `match_run_failed` or `match_run_missing` alert | `mila logs engine`; if the engine ran out of memory, raise `ENGINE_MEM_LIMIT` (section 5). Then start the week's run on `/admin/matches` |
+| A "the app is slow" or "database is slow" alert | **Service levels** on the staff site; `mila logs db`, search for `duration:`; `docker stats` for a service short of memory or processor |
+| A "requests are failing" alert | `mila logs functions`, `mila logs rest`, `mila logs web`; `sudo mila doctor` |
+| A "matching found no pairs" alert | `/admin/matches`: the run says why. A small pool is the usual reason |
 | "Too many tries" on invite codes | the proxy allows 20 code checks and 30 code pages a minute from one address; people behind the same mobile network share it. It clears within a minute |
 | No push notifications | `mila doctor`; `mila logs functions`, search for `fcm` |
 | Alerts don't arrive | `sudo mila doctor --alert`; `mila logs functions`, search for `ops` |

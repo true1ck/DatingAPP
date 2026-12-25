@@ -34,6 +34,12 @@ services:
       - log_min_messages=warning
       - -c
       - shared_buffers=${DB_SHARED_BUFFERS:-1GB}
+      # Statements over 500 ms are logged and counted (lib/service.sh), without
+      # the values bound to them.
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - log_parameter_max_length=0
     volumes:
       - ${MILA_DATA}/db:/var/lib/postgresql/data
       - ${MILA_DEPLOY}/db/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
@@ -229,6 +235,9 @@ services:
       ONCALL_PHONES: ${ONCALL_PHONES:-}
       ONCALL_EMAILS: ${ONCALL_EMAILS:-}
       SENTRY_DSN: ${SENTRY_DSN:-}
+      # Real travel times between areas, imported monthly; either one is enough.
+      GOOGLE_ROUTES_API_KEY: ${GOOGLE_ROUTES_API_KEY:-}
+      OLA_MAPS_API_KEY: ${OLA_MAPS_API_KEY:-}
 
   engine:
     <<: *mila
@@ -245,6 +254,7 @@ services:
       ENGINE_SECRET: ${ENGINE_SECRET}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       NOTE_MODEL: ${NOTE_MODEL:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=3)"]
       interval: 10s
@@ -282,6 +292,8 @@ services:
       SITE_URL: ${SITE_URL}
       # Server-side calls stay inside the stack.
       SUPABASE_INTERNAL_URL: http://api-gw:8000
+      ENGINE_HEALTH_URL: http://engine:8100/health
+      SENTRY_DSN: ${SENTRY_DSN:-}
       WEB_APP_URL: ${WEB_APP_URL:-}
       ANDROID_APK_URL: ${ANDROID_APK_URL:-}
       ANDROID_APK_VERSION: ${ANDROID_APK_VERSION:-}

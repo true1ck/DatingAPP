@@ -205,6 +205,8 @@ try {
   await app.tap("Next");
   await app.arrive("/onboarding/basics/3");
   await app.tap("Choose");
+  // Far enough down the list not to be drawn until it is searched for.
+  await app.type("Search", "Indiranagar");
   await app.choose("Indiranagar");
   await app.tap("Next");
   await app.arrive("/onboarding/basics/4");

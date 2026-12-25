@@ -33,6 +33,14 @@ function withoutPersonalData(event: Record<string, unknown>): Record<string, unk
   };
 }
 
+/**
+ * For an outside uptime monitor (GET): the function answers and can check a
+ * signature. It says nothing else.
+ */
+export function webhookReady(secret: string | undefined): Response {
+  return json({ ok: Boolean(secret) }, secret ? 200 : 503);
+}
+
 export async function handleRazorpayWebhook(req: Request, deps: WebhookDeps): Promise<Response> {
   if (!deps.secret) {
     throw new AppError("payments_unavailable", "Payments are not set up.", 503, true);

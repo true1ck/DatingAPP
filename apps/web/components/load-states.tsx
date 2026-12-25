@@ -1,10 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
+import { sendClientError } from "@/lib/client-report";
 import { button } from "./button";
 
 /** Nothing about what went wrong is shown; the server log has it. */
-export function Failed({ reset }: { reset: () => void }) {
+export function Failed({ error, reset }: { error?: Error & { digest?: string }; reset: () => void }) {
+  // One thrown on the server has a digest and was reported there.
+  useEffect(() => {
+    if (error && !error.digest) sendClientError(error);
+  }, [error]);
   return (
     <div role="alert" className="mx-auto max-w-md space-y-4 p-6">
       <h1 className="font-serif text-[36px] leading-none">That didn&apos;t load</h1>

@@ -6,6 +6,7 @@
 import { Webhook } from "standardwebhooks";
 import { INDIAN_MOBILE } from "../_shared/code_requests.ts";
 import { json } from "../_shared/http.ts";
+import { reportError } from "../_shared/report.ts";
 
 export interface SendSmsDeps {
   /** As configured in Auth: "v1,whsec_<base64>". */
@@ -95,6 +96,7 @@ export async function handleSendSms(req: Request, deps: SendSmsDeps): Promise<Re
     });
   } catch (error) {
     console.error("sms_failed", error instanceof Error ? error.message : "unknown");
+    reportError(error, "auth-send-sms");
     return hookError(500, "sms_failed");
   }
   if (slot.refused || !slot.id) return hookError(...REFUSALS[slot.refused ?? "daily_cap"]);
@@ -110,6 +112,7 @@ async function deliver(deps: SendSmsDeps, id: string, phone: string, otp: string
     await deps.sendOtp(phone, otp);
   } catch (error) {
     console.error("sms_failed", error instanceof Error ? error.message : "unknown");
+    reportError(error, "auth-send-sms");
     ok = false;
   }
   // The text has already gone or failed; failing to count it must not change that.

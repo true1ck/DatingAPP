@@ -29,7 +29,12 @@
 //   POST /anthropic/v1/messages
 //                             the Messages API, as the chat check uses it:
 //                             answers by looking for a few words
-//   GET  /sent?channel=sms|email|webhook|push|ai   what was received, oldest first
+//   POST /google-routes/distanceMatrix/v2:computeRouteMatrix
+//   GET  /ola/routing/v1/distanceMatrix
+//                             travel times: 12 minutes and 3.4 a kilometre in a
+//                             straight line, doubled, so that they show
+//   POST /api/{project}/envelope/   Sentry: what errors were reported
+//   GET  /sent?channel=sms|email|webhook|push|ai|errors|maps   what was received, oldest first
 //   GET  /pushes              {"total", "distinct", "repeated": [ids]}, counted
 //                             by notification id however many there were
 //   DELETE /sent              forget it
@@ -91,6 +96,15 @@ function assertionClaims(assertion) {
   return good ? body : null;
 }
 
+// A made-up drive: far enough from the straight-line estimate to be told apart.
+function driveSeconds(from, to) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const a = Math.sin(rad(to.lat - from.lat) / 2) ** 2 +
+    Math.cos(rad(from.lat)) * Math.cos(rad(to.lat)) * Math.sin(rad(to.lng - from.lng) / 2) ** 2;
+  const km = 12742 * Math.asin(Math.sqrt(a));
+  return Math.round((12 + km * 3.4) * 2 * 60);
+}
+
 const fcmError = (status, name, errorCode) => [
   status,
   { error: { code: status, status: name, details: errorCode ? [{ errorCode }] : [] } },
@@ -113,6 +127,16 @@ async function fcmSend(request) {
   pushes.set(id, (pushes.get(id) ?? 0) + 1);
   record({ channel: "push", to: message.token, message });
   return [200, { name: `projects/fake/messages/${randomUUID()}` }];
+}
+
+// Sentry's ingest: the header, the item header and the event, a line each.
+async function sentryEnvelope(request) {
+  if (!/sentry_key=\w+/.test(request.headers["x-sentry-auth"] ?? "")) return [401, {}];
+  const [, item, event] = (await readText(request)).trim().split("\n").map((l) => JSON.parse(l));
+  if (item.type !== "event") return [400, {}];
+  record({ channel: "errors", event });
+  console.log(`[fake sentry] ${event.tags?.service} ${event.exception?.values?.[0]?.type}`);
+  return [200, { id: event.event_id }];
 }
 
 async function twilioSend(request) {
@@ -230,6 +254,47 @@ const routes = {
     console.log(`[fake email] ${subject}`);
     return [200, { id: crypto.randomUUID() }];
   },
+  "POST /google-routes/distanceMatrix/v2:computeRouteMatrix": async (request) => {
+    if (!request.headers["x-goog-api-key"] || !request.headers["x-goog-fieldmask"]) {
+      return [403, { error: { code: 403, status: "PERMISSION_DENIED" } }];
+    }
+    const { origins, destinations, departureTime } = await readJson(request);
+    if (!(Date.parse(departureTime) > Date.now())) {
+      return [400, { error: { code: 400, status: "INVALID_ARGUMENT" } }];
+    }
+    if (origins.length * destinations.length > 625) {
+      return [400, { error: { code: 400, status: "INVALID_ARGUMENT" } }];
+    }
+    const point = (w) => {
+      const { latitude: lat, longitude: lng } = w.waypoint.location.latLng;
+      return { lat, lng };
+    };
+    record({ channel: "maps", provider: "google", elements: origins.length * destinations.length });
+    return [200, origins.flatMap((o, originIndex) =>
+      destinations.map((d, destinationIndex) => ({
+        originIndex,
+        destinationIndex,
+        duration: `${driveSeconds(point(o), point(d))}s`,
+        condition: "ROUTE_EXISTS",
+      })))];
+  },
+  "GET /ola/routing/v1/distanceMatrix": (_request, url) => {
+    if (!url.searchParams.get("api_key")) return [401, { status: "UNAUTHORIZED" }];
+    const points = (name) =>
+      url.searchParams.get(name).split("|").map((p) => {
+        const [lat, lng] = p.split(",").map(Number);
+        return { lat, lng };
+      });
+    const origins = points("origins");
+    const destinations = points("destinations");
+    record({ channel: "maps", provider: "ola", elements: origins.length * destinations.length });
+    return [200, {
+      status: "SUCCESS",
+      rows: origins.map((o) => ({
+        elements: destinations.map((d) => ({ status: "OK", duration: driveSeconds(o, d) })),
+      })),
+    }];
+  },
   "POST /webhook": async (request) => {
     const body = await readJson(request);
     record({ channel: "webhook", body });
@@ -299,6 +364,8 @@ createServer(async (request, response) => {
       ? fcmSend
       : /^\/twilio\/2010-04-01\/Accounts\/[^/]+\/Messages\.json$/.test(posted)
       ? twilioSend
+      : /^\/api\/\d+\/envelope\/$/.test(posted)
+      ? sentryEnvelope
       : undefined);
   let status = 404;
   let body = { message: "not found" };

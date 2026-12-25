@@ -165,6 +165,8 @@ async function withInvite(context, seen) {
   await app.arrive("/onboarding/basics/3");
   check("closing during the basics resumes at the first empty one", true);
   await app.tap("Choose");
+  // Far enough down the list not to be drawn until it is searched for.
+  await app.type("Search", "Indiranagar");
   await app.choose("Indiranagar");
   await app.shot("10-basics-area");
   await app.tap("Next");

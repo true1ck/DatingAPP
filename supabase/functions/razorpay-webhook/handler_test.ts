@@ -1,7 +1,7 @@
 import { assertEquals, assertRejects } from "@std/assert";
 import { hmacHex } from "../_shared/crypto.ts";
 import { AppError } from "../_shared/http.ts";
-import { handleRazorpayWebhook, type WebhookDeps } from "./handler.ts";
+import { handleRazorpayWebhook, type WebhookDeps, webhookReady } from "./handler.ts";
 
 const secret = "a-webhook-secret";
 
@@ -119,4 +119,10 @@ Deno.test("a signed body that isn't an object is refused, and no secret means 50
     503,
   );
   assertEquals(stored, []);
+});
+
+Deno.test("an uptime monitor learns only whether payments can be heard", async () => {
+  assertEquals(webhookReady("whsec").status, 200);
+  assertEquals(await webhookReady("whsec").json(), { ok: true });
+  assertEquals(webhookReady(undefined).status, 503);
 });

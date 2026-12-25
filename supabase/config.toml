@@ -556,3 +556,8 @@ import_map = "./functions/deno.json"
 [functions.admin-unblock-phone]
 verify_jwt = false
 import_map = "./functions/deno.json"
+
+# Monthly travel times from Google Routes or Ola Maps; the schedule calls it.
+[functions.travel-times]
+verify_jwt = false
+import_map = "./functions/deno.json"

@@ -18,6 +18,7 @@
 // an account takes Auth longer than texting one that exists.
 import { INDIAN_MOBILE } from "../_shared/code_requests.ts";
 import { corsHeaders } from "../_shared/http.ts";
+import { reportError } from "../_shared/report.ts";
 
 export interface OtpDeps {
   /** Auth's endpoint, reached directly and not through the proxy. */
@@ -223,6 +224,7 @@ async function requestCode(req: Request, deps: OtpDeps): Promise<Response> {
     return new Response(response.body, { status: response.status, headers: reply });
   } catch (error) {
     console.error("otp_unavailable", error instanceof Error ? error.message : "unknown");
+    reportError(error, "auth-otp");
     return authError(503, "unexpected_failure", "Sign-in is unavailable. Try again shortly.");
   }
 }

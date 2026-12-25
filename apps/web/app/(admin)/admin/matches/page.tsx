@@ -479,6 +479,12 @@ export default async function MatchesPage({ searchParams }: PageProps<"/admin/ma
                       <Fit name={p.b.first_name} score={p.score_ba} parts={p.parts?.ba} />
                     </div>
                   </div>
+                  <Link
+                    href={`/admin/matches/pair/${p.intro_id}`}
+                    className={`${textLink} inline-flex min-h-11 items-center text-sm side:min-h-9`}
+                  >
+                    Full profiles side by side
+                  </Link>
                 </details>
               </article>
             ))}

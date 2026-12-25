@@ -152,6 +152,7 @@ POST /functions/v1/ops-alert
 POST /functions/v1/email-send
 POST /functions/v1/chat-screen
 POST /functions/v1/member-access
+POST /functions/v1/travel-times
 GET /
 PATHS
 }
@@ -288,6 +289,11 @@ doctor_vendors() {
   vendor "answer embeddings" "written answers don't count in matching" OPENAI_API_KEY
   vendor "introduction notes" "notes come from the template" ANTHROPIC_API_KEY NOTE_MODEL
   vendor "payments" "the date pass can't be sold" RAZORPAY_KEY_ID RAZORPAY_KEY_SECRET RAZORPAY_WEBHOOK_SECRET
+  if [ -n "$(cfg GOOGLE_ROUTES_API_KEY)$(cfg OLA_MAPS_API_KEY)" ]; then
+    pass "travel times are configured"
+  else
+    note "travel times: set GOOGLE_ROUTES_API_KEY or OLA_MAPS_API_KEY (matching uses straight-line guesses)"
+  fi
   vendor "push notifications" "members get no push" FCM_SERVICE_ACCOUNT
   vendor "alerts" "nobody is told when something breaks" ALERT_WEBHOOK_URL
   vendor "off-site backup" "losing this PC loses everything" BACKUP_OFFSITE
@@ -655,4 +661,5 @@ cmd_health() {
   if [ "$stuck" != 0 ]; then
     alert_webhook undelivered "$stuck alert(s) could not be delivered: run mila doctor"
   fi
+  service_report
 }

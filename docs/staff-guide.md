@@ -113,6 +113,21 @@ the safety team.
   closed day later says so on its card and can't be approved: send it back, or once the café agrees,
   press **The café agrees** and then approve.
 
+To weigh a pair, open **Compare profiles**, then **Full profiles side by side**: every photo and
+prompt, their basics, what each asks of the other and their interview answers.
+
+### Each week and month
+
+- **Date feedback** (owner, safety). **For matching** holds what members who agreed to research said
+  after their dates; read it each week and, if it shows something, change the weights under
+  **Settings**. **Concerns** holds every "did not feel safe" and "not as their profile", whether or
+  not they agreed to research: use it to keep people safe, not to tune matching.
+- **Fairness**. Who has waited 4 weeks or more for any introduction, by gender, age and area. A
+  group marked **Over 1.5 times** also raises an alert once a month: look for why (too few on one
+  side, a must that rules everyone out, a far-off area) before changing anything.
+- **Service levels**. Whether the service was up and quick. An alert about slowness or errors goes
+  to whoever runs the server.
+
 ### Members who write or ring
 
 - Their member page shows dates, payments, reports and a history: who cancelled a date and why, who
