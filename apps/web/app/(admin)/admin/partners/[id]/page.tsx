@@ -45,7 +45,7 @@ function Vetting({ partner }: { partner: AdminPartner }) {
       </h2>
       <p className="max-w-prose text-sm">
         All four have to be done before their events can be approved and shown to members.
-        {record ? ` Last recorded ${formatDate(record.at)}.` : " Nothing has been recorded yet."}
+        {record?.at ? ` Last recorded ${formatDate(record.at)}.` : " Nothing has been recorded yet."}
       </p>
       <ActionForm key={record?.at ?? "none"} action={vetPartner} className="max-w-xl">
         <input type="hidden" name="partner_id" value={partner.id} />
