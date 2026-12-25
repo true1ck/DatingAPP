@@ -183,6 +183,32 @@ begin
   return coalesce(v_claimed, '[]'::jsonb);
 end $function$;
 
+CREATE OR REPLACE FUNCTION public.verification_for_selfie(p_user_id uuid, p_ref text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare v_row public.verifications;
+begin
+  select * into v_row from public.verifications v
+  where v.provider_ref = p_ref and v.user_id = p_user_id;
+  if v_row.id is null or v_row.provider = 'sandbox' then
+    raise exception using errcode = 'P0001', message = 'not_found',
+      detail = 'Start the check again.';
+  elsif v_row.status <> 'pending' or v_row.step <> 'selfie' then
+    raise exception using errcode = 'P0001', message = 'already_done',
+      detail = 'We already have your picture.';
+  elsif not public.has_core_consent(p_user_id) then
+    -- A check started before the notice changed sends no picture to be read.
+    raise exception using errcode = 'P0001', message = 'consent_required',
+      detail = 'Please read and accept the privacy notice first.';
+  end if;
+  return jsonb_build_object('verification_id', v_row.id, 'provider', v_row.provider,
+    'first_name', (select nullif(btrim(p.first_name), '') from public.profiles p
+                   where p.id = v_row.user_id));
+end $function$;
+
 -- The engine checks it itself where it reads members by id (event pairs, note
 -- rewrites).
 grant execute on function public.has_core_consent(uuid) to mila_engine;

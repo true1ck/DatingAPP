@@ -120,6 +120,12 @@ select is(public.claim_chat_screen(), '[]'::jsonb, 'until both have');
 select pg_temp.agree('dev');
 select is(jsonb_array_length(public.claim_chat_screen()), 1, 'then it does');
 
+-- A check she started before the notice moved takes no picture.
+insert into public.verifications (user_id, provider, provider_ref, status, step)
+values (pg_temp.t('asha'), 'manual', 'ref-921', 'pending', 'selfie');
+select throws_ok(format($$ select public.verification_for_selfie(%L, 'ref-921') $$,
+  pg_temp.t('asha')), 'P0001', 'consent_required', 'no selfie is read for her');
+
 -- What she keeps without agreeing.
 select lives_ok(format($$ select public.request_export(%L, 'https://api.example.test') $$,
   pg_temp.t('asha')), 'she can ask for a copy of her data');
