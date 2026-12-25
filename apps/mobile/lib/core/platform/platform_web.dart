@@ -23,8 +23,8 @@ import 'package:web/web.dart' as web;
 
 export 'package:mila/core/platform/presses_web.dart';
 
-void Function()? get browserBack =>
-    () => web.window.history.back();
+void Function(int steps)? get browserBack =>
+    (steps) => web.window.history.go(-steps);
 
 void configurePlatform() {
   installTextFocusGuard();

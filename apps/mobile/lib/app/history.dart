@@ -9,7 +9,7 @@ import 'package:mila/app/links.dart';
 /// platform's history.
 RouterConfig<RouteMatchList> historyRouterConfig(
   GoRouter router, {
-  VoidCallback? goBack,
+  void Function(int steps)? goBack,
 }) => RouterConfig(
   routeInformationProvider: BackHistory(
     router.routeInformationProvider,
@@ -19,6 +19,9 @@ RouterConfig<RouteMatchList> historyRouterConfig(
   routerDelegate: router.routerDelegate,
   backButtonDispatcher: router.backButtonDispatcher,
 );
+
+/// A history entry: its address, and the router's own record of what is shown.
+typedef _Entry = ({String path, Object? state});
 
 /// Replaces the current history entry, rather than adding one, wherever an
 /// added one would trap the browser's Back:
@@ -30,21 +33,15 @@ RouterConfig<RouteMatchList> historyRouterConfig(
 /// * on leaving the payment sheet, or the booking screen for the sheet or the
 ///   date: Back would otherwise ask for payment again, then for a time.
 ///
-/// Closing any other sheet that has an address steps back in the history
-/// instead, to the entry of the page it lies on: Back from that page would
-/// otherwise open the sheet again.
+/// Closing a sheet steps back in the history instead of adding the page under
+/// it again, where that page has an entry: Back from there would otherwise
+/// open the sheet once more. Where it has none, the page takes the sheet's.
 final class BackHistory extends RouteInformationProvider
     with WidgetsBindingObserver {
   new(this._inner, {this.goBack});
 
   /// The browser's Back, where there is a browser.
-  final VoidCallback? goBack;
-
-  /// A sheet with an address, and the page it lies on.
-  static final _sheet = RegExp(r'^(.+)/(yes|pass|cancel)$');
-
-  /// The page whose entry is right before the current sheet's.
-  String? _under;
+  final void Function(int steps)? goBack;
 
   static const Set<String> _passing = {
     Paths.root,
@@ -57,11 +54,15 @@ final class BackHistory extends RouteInformationProvider
   /// A date's own page, and the payment sheet over it.
   static final _datePage = RegExp(r'^/dates/[^/]+(/pay)?$');
 
+  /// The addresses that are sheets over another page.
+  static final _sheet = RegExp(r'(/yes|/pass|/cancel|/pay)$|^/report$');
+
   final RouteInformationProvider _inner;
   bool _watching = false;
 
-  /// The path the current history entry shows.
-  String? _entry;
+  /// The current history entry, and those known to be behind it.
+  _Entry? _current;
+  final _behind = <_Entry>[];
 
   /// Where the platform has just taken the app, until the router has answered.
   String? _arrived;
@@ -87,8 +88,19 @@ final class BackHistory extends RouteInformationProvider
   Future<bool> didPushRouteInformation(
     RouteInformation routeInformation,
   ) async {
-    _entry = _arrived = routeInformation.uri.path;
-    _under = null;
+    final to = (path: routeInformation.uri.path, state: routeInformation.state);
+    _arrived = to.path;
+    final current = _current;
+    if (current == null || !_same(current, to)) {
+      final at = _behind.lastIndexWhere((entry) => _same(entry, to));
+      if (at >= 0) {
+        _behind.removeRange(at, _behind.length);
+      } else if (current != null) {
+        // Forward again, as far as can be told.
+        _behind.add(current);
+      }
+      _current = to;
+    }
     // Not handled here: the inner one takes it from there.
     return false;
   }
@@ -98,34 +110,69 @@ final class BackHistory extends RouteInformationProvider
     RouteInformation routeInformation, {
     RouteInformationReportingType type = RouteInformationReportingType.none,
   }) {
-    final to = routeInformation.uri.path;
+    final to = (path: routeInformation.uri.path, state: routeInformation.state);
     final refused =
-        _arrived != null && _inner.value.uri.path == _arrived && to != _arrived;
-    final from = _entry;
-    // Not when the platform brought the app here: that entry already is this.
-    final left = from != null && from != to ? _sheet.firstMatch(from) : null;
-    if (left != null && left[1] == to && _under == to && goBack != null) {
-      _arrived = _under = null;
-      _entry = to;
-      goBack!();
-      return;
+        _arrived != null &&
+        _inner.value.uri.path == _arrived &&
+        to.path != _arrived;
+    final current = _current;
+    final leftSheet =
+        current != null &&
+        _sheet.hasMatch(_top(current)) &&
+        _top(to) != _top(current);
+    if (leftSheet && goBack != null) {
+      final at = _behind.lastIndexWhere((entry) => _same(entry, to));
+      if (at >= 0) {
+        final steps = _behind.length - at;
+        _behind.removeRange(at, _behind.length);
+        _current = to;
+        _arrived = null;
+        goBack!(steps);
+        return;
+      }
     }
+    final from = current?.path;
     final done =
         from != null &&
-        from != to &&
-        (left != null ||
-            from.endsWith('/pay') ||
-            (from.startsWith('/dates/book/') && _datePage.hasMatch(to)));
+        from != to.path &&
+        (from.endsWith('/pay') ||
+            (from.startsWith('/dates/book/') && _datePage.hasMatch(to.path)));
     final replace =
-        refused || done || _passing.contains(to) || _passing.contains(from);
-    if (from != to) {
-      _under = !replace && _sheet.firstMatch(to)?[1] == from ? from : null;
+        refused ||
+        leftSheet ||
+        done ||
+        _passing.contains(to.path) ||
+        _passing.contains(from);
+    // Not when the platform brought the app here: that entry already is this.
+    if (!replace && current != null && !_same(current, to)) {
+      _behind.add(current);
     }
     _arrived = null;
-    _entry = to;
+    _current = to;
     _inner.routerReportsNewRouteInformation(
       routeInformation,
       type: replace ? RouteInformationReportingType.neglect : type,
     );
   }
+
+  /// The address of what is on top: a pushed sheet keeps the address of the
+  /// page under it, and only the router's record names it.
+  static String _top(_Entry entry) => switch (entry.state) {
+    {'imperativeMatches': [..., {'location': final String location}]} =>
+      Uri.parse(location).path,
+    _ => entry.path,
+  };
+
+  static bool _same(_Entry one, _Entry other) =>
+      one.path == other.path && _equal(one.state, other.state);
+
+  static bool _equal(Object? one, Object? other) => switch ((one, other)) {
+    (final Map<Object?, Object?> a, final Map<Object?, Object?> b) =>
+      a.length == b.length &&
+          a.keys.every((key) => b.containsKey(key) && _equal(a[key], b[key])),
+    (final List<Object?> a, final List<Object?> b) =>
+      a.length == b.length &&
+          Iterable<int>.generate(a.length).every((i) => _equal(a[i], b[i])),
+    _ => one == other,
+  };
 }

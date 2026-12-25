@@ -23,8 +23,8 @@ export 'package:mila/core/platform/platform_io.dart'
 /// Whether this is a page in a browser, which needs a connection to open again.
 final inBrowserProvider = Provider<bool>((ref) => kIsWeb);
 
-/// One step back in the browser's history, or null outside a browser.
-final browserBackProvider = Provider<void Function()?>(
+/// Steps back in the browser's history, or null outside a browser.
+final browserBackProvider = Provider<void Function(int steps)?>(
   (ref) => impl.browserBack,
 );
 

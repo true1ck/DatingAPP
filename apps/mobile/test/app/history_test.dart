@@ -1,4 +1,6 @@
 // What the browser's history is told, which is what its Back walks through.
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mila/core/platform/platform.dart';
@@ -114,33 +116,79 @@ void main() {
     ]);
   });
 
+  /// The browser's Back as the app asks for it, counted instead of done.
+  (TestApp, List<int>) stepping() {
+    final steps = <int>[];
+    final app = TestApp.member();
+    app.extra.add(browserBackProvider.overrideWithValue(steps.add));
+    return (app, steps);
+  }
+
+  // The profile pushes its sheets, so their entries carry the profile's own
+  // address: a new entry on closing would have the sheet right behind it.
   testWidgets('a closed sheet leaves the history, not a way back into it', (
     tester,
   ) async {
     final reports = _history(tester);
-    var stepsBack = 0;
-    final app = TestApp.member()
-      ..extra.add(browserBackProvider.overrideWithValue(() => stepsBack++));
+    final (app, steps) = stepping();
     await app.pump(tester);
     app.router.go('/intros/$introId');
     await tester.pumpAndSettle();
     reports.clear();
 
-    app.router.go('/intros/$introId/yes');
+    unawaited(app.router.push<void>('/intros/$introId/yes'));
     await tester.pumpAndSettle();
-    expect(reports.map((r) => (r.path, r.replace)), [
-      ('/intros/$introId/yes', false),
-    ]);
+    expect(reports.map((r) => r.replace), [false]);
     reports.clear();
 
     await tester.tap(find.text('Not yet'));
     await tester.pumpAndSettle();
 
-    // The browser is asked to step back to the profile's own entry; nothing
-    // is added that would have the sheet behind it.
-    expect(stepsBack, 1);
+    expect(steps, [1]);
     expect(reports, isEmpty);
     expect(app.location, '/intros/$introId');
+  });
+
+  testWidgets('leaving a sheet for an earlier page goes back to it', (
+    tester,
+  ) async {
+    final reports = _history(tester);
+    final (app, steps) = stepping();
+    await app.pump(tester);
+    app.router.go('/intros/$introId');
+    await tester.pumpAndSettle();
+    unawaited(app.router.push<void>('/intros/$introId/pass'));
+    await tester.pumpAndSettle();
+    reports.clear();
+
+    // As passing does.
+    app.router.go('/intros');
+    await tester.pumpAndSettle();
+
+    expect(steps, [2]);
+    expect(reports, isEmpty);
+  });
+
+  testWidgets('leaving a sheet for somewhere new takes its entry', (
+    tester,
+  ) async {
+    final reports = _history(tester);
+    final (app, steps) = stepping();
+    await app.pump(tester);
+    app.router.go('/intros/$introId');
+    await tester.pumpAndSettle();
+    unawaited(app.router.push<void>('/intros/$introId/yes'));
+    await tester.pumpAndSettle();
+    reports.clear();
+
+    // As a mutual yes does.
+    app.router.go('/dates/book/$introId');
+    await tester.pumpAndSettle();
+
+    expect(steps, isEmpty);
+    expect(reports.map((r) => (r.path, r.replace)), [
+      ('/dates/book/$introId', true),
+    ]);
   });
 
   testWidgets('Back to a page since closed to them does not add one', (

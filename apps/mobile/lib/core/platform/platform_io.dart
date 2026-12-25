@@ -387,7 +387,7 @@ Future<Uint8List> takeBytes(XFile file) async {
   }
 }
 
-void Function()? get browserBack => null;
+void Function(int steps)? get browserBack => null;
 
 SelfieCamera createSelfieCamera() => const SystemSelfieCamera();
 
