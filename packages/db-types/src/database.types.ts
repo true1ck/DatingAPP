@@ -157,6 +157,64 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"breach_notices": {
+                  Row: {
+                    "audience_key": string,"created_at": string,"created_by": string | null,"emails": number,"everyone": boolean,"id": string,"members": number,"message": string,"subject": string,"texts": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audience_key": string,"created_at"?: string,"created_by"?: string | null,"emails": number,"everyone": boolean,"id"?: string,"members": number,"message": string,"subject": string,"texts": number
+                  }
+                  Update: {
+                    "audience_key"?: string,"created_at"?: string,"created_by"?: string | null,"emails"?: number,"everyone"?: boolean,"id"?: string,"members"?: number,"message"?: string,"subject"?: string,"texts"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"cafe_attendance": {
+                  Row: {
+                    "came": boolean,"date_id": string,"marked_at": string,"marked_by": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "came": boolean,"date_id": string,"marked_at"?: string,"marked_by"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "came"?: boolean,"date_id"?: string,"marked_at"?: string,"marked_by"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "cafe_attendance_date_id_fkey"
+      columns: ["date_id"]
+isOneToOne: false
+      referencedRelation: "dates"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cafe_attendance_date_id_fkey"
+      columns: ["date_id"]
+isOneToOne: false
+      referencedRelation: "kpi_intros"
+      referencedColumns: ["date_id"]
+    },{
+      foreignKeyName: "cafe_attendance_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "kpi_members"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cafe_attendance_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "cafe_attendance_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "public_profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"cafe_closed_days": {
                   Row: {
                     "day": string,"partner_id": string
@@ -2498,6 +2556,24 @@ isOneToOne: false
 "admin_ban":
 { Args: { "reason": string,"user_id": string }; Returns: Json
                            },
+"admin_breach_notices":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_breach_preview":
+{ Args: { "people"?: (string)[] }; Returns: Json
+                           },
+"admin_breach_retry":
+{ Args: { "notice_id": string }; Returns: number
+                           },
+"admin_breach_send":
+{ Args: { "message": string,"people"?: (string)[],"subject": string }; Returns: Json
+                           },
+"admin_cafe_attendance":
+{ Args: { "date_ids": (string)[] }; Returns: Json
+                           },
+"admin_cafe_no_shows":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "admin_cancel_date":
 { Args: { "date_id": string,"note": string }; Returns: Json
                            },
@@ -2509,6 +2585,9 @@ isOneToOne: false
                            },
 "admin_city_json":
 { Args: { "p_city": Omit<Database["public"]['Tables']["cities"]['Row'], Database["public"]['Tables']["cities"]['ComputedFields']> }; Returns: Json
+                           },
+"admin_city_pool":
+{ Args: { "city_code": string }; Returns: Json
                            },
 "admin_city_set":
 { Args: { "city_code": string,"is_open"?: boolean,"max_male_share"?: number,"require_pair_review"?: boolean,"weekly_matching_open"?: boolean }; Returns: Json
@@ -2831,6 +2910,11 @@ isOneToOne: false
 "attempts_in_window":
 { Args: { "p_bucket": string,"p_key": string,"p_window_seconds": number }; Returns: number
                            },
+"attendance_dates":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "date_id": string,"intro_id": string,"partner_id": string,"starts_at": string,"venue": string
+            }[]
+                           },
 "audit":
 { Args: { "p_action": string,"p_actor_kind": string,"p_meta"?: Json,"p_target_id"?: string,"p_target_type"?: string }; Returns: undefined
                            },
@@ -2851,6 +2935,17 @@ isOneToOne: false
                            },
 "book_paid_date":
 { Args: { "p_payment_id": string }; Returns: string
+                           },
+"breach_audience":
+{ Args: { "p_people": (string)[] }; Returns: {
+              "email": string,"given": (string)[],"has_device": boolean,"user_id": string
+            }[]
+                           },
+"breach_contact":
+{ Args: { "p_given": string }; Returns: string
+                           },
+"breach_contact_line":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "cafe_addresses":
 { Args: { "p_venue_id": string }; Returns: string[]
@@ -3143,6 +3238,9 @@ isOneToOne: false
 { Args: { "p_user_id": string }; Returns: Json
                            },
 "export_data":
+{ Args: { "p_user_id": string }; Returns: Json
+                           },
+"export_data_before_cafes":
 { Args: { "p_user_id": string }; Returns: Json
                            },
 "export_expires_at":
@@ -3578,6 +3676,12 @@ isOneToOne: false
                            },
 "pair_is_excluded":
 { Args: { "p_one": string,"p_two": string }; Returns: boolean
+                           },
+"partner_attendance":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"partner_attendance_set":
+{ Args: { "date_id": string,"first_came"?: boolean,"second_came"?: boolean }; Returns: undefined
                            },
 "partner_check_in":
 { Args: { "event_id": string,"ticket_code": string }; Returns: Json
