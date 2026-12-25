@@ -169,9 +169,11 @@ where id = pg_temp.t('d1');
 select public.date_clock(current_setting('t.start')::timestamptz + interval '44 minutes');
 select is(pg_temp.told(pg_temp.t('asha'), 'checkin_due'), 0, 'nothing before it is due');
 select public.date_clock(current_setting('t.start')::timestamptz + interval '45 minutes');
-select is(pg_temp.told(pg_temp.t('asha'), 'checkin_due'), 1, 'due: a push');
+-- She has no phone that takes pushes, so a text goes with it.
+select is((select string_agg(channel::text, ',' order by channel::text) from public.notifications
+  where user_id = pg_temp.t('asha') and kind = 'checkin_due'), 'push,sms', 'due: a push, and a text');
 select public.date_clock(current_setting('t.start')::timestamptz + interval '45 minutes');
-select is(pg_temp.told(pg_temp.t('asha'), 'checkin_due'), 1, 'running again adds nothing');
+select is(pg_temp.told(pg_temp.t('asha'), 'checkin_due'), 2, 'running again adds nothing');
 -- Ravi answers in time.
 update public.date_checkins set answer = 'all_good', answered_at = now()
 where date_id = pg_temp.t('d1') and user_id = pg_temp.t('ravi');

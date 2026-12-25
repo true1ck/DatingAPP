@@ -93,9 +93,19 @@ select ok((pg_temp.chat('b')).closed_at is not null, 'a blocked chat stays close
 select pg_temp.member('real', '+919800091307', 'woman');
 select pg_temp.member('fake', '+919800091308', 'man');
 update public.profiles set is_test = true where id = pg_temp.t('fake');
-select is(public.hand_pick_problem(pg_temp.t('real'), pg_temp.t('fake')),
+update public.profiles
+set interested_in = array[case when gender = 'woman' then 'man' else 'woman' end]::public.gender[];
+select pg_temp.keep('reviewer', tests.create_staff('rev913@test.invalid', 'reviewer'));
+select is(pg_temp.call('reviewer', format(
+    'select public.admin_match_wants(array[%L]::uuid[], %L)', pg_temp.t('fake'), pg_temp.t('real')))
+  #>> array[pg_temp.t('fake')::text, 'problem'],
   'Test members and real members can''t be introduced to each other.',
   'said before the notes are written');
+select ok(not (pg_temp.call('reviewer', format('select public.admin_hand_candidates(%L)',
+    pg_temp.t('real'))) @> jsonb_build_array(jsonb_build_object('id', pg_temp.t('fake')))),
+  'and the test member is not suggested');
+select ok(pg_temp.call('reviewer', format('select public.admin_hand_candidates(%L)',
+    pg_temp.t('real'))) <> '[]'::jsonb, 'while real members are');
 
 ---------------------------------------------------------------------------
 -- The reveal

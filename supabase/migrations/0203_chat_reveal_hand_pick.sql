@@ -135,40 +135,67 @@ begin
          else '{}'::jsonb end;
 end $$;
 
--- As before (0017), keeping test members and real ones apart.
-CREATE OR REPLACE FUNCTION public.hand_pick_problem(p_one uuid, p_two uuid)
- RETURNS text
+-- As before (0107), not suggesting a test member for a real one, or the other
+-- way round: sending it would be refused after the notes were written.
+CREATE OR REPLACE FUNCTION public.admin_hand_candidates(user_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $$
+#variable_conflict use_column
+declare
+  v_me public.profiles;
+  v_out jsonb;
+begin
+  perform public.require_staff(array['owner', 'reviewer']::public.staff_role[]);
+  select * into v_me from public.profiles p
+  where p.id = admin_hand_candidates.user_id and public.member_is_safe(p.id);
+  if v_me.id is null then
+    return '[]'::jsonb;
+  end if;
+  select coalesce(jsonb_agg(public.review_mini_profile(x.id)
+           order by x.last_intro_at nulls first, x.created_at, x.id), '[]'::jsonb)
+  into v_out
+  from (
+    select p.id, p.last_intro_at, p.created_at from public.profiles p
+    where p.city_code = v_me.city_code and p.id <> v_me.id
+      and p.onboarding_state in ('approved', 'active')
+      -- Test members meet only test members.
+      and p.is_test = v_me.is_test
+      -- The cheap half first; the whole rule decides.
+      and p.gender = any (v_me.interested_in) and v_me.gender = any (p.interested_in)
+      and public.hand_pick_problem(v_me.id, p.id) is null
+    order by p.last_intro_at nulls first, p.created_at, p.id
+    limit 25
+  ) x;
+  perform public.audit('staff', 'match_suggestions_viewed', 'profile', v_me.id::text);
+  return v_out;
+end $$;
+
+-- As before (0107), saying so before the notes.
+CREATE OR REPLACE FUNCTION public.admin_match_wants(user_ids uuid[], with_id uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $$
-declare
-  v_one public.profiles;
-  v_two public.profiles;
+#variable_conflict use_column
 begin
-  select * into v_one from public.profiles where id = p_one;
-  select * into v_two from public.profiles where id = p_two;
-  if v_one.id is null or v_two.id is null or p_one = p_two then
-    return 'Choose two different members.';
-  elsif v_one.is_test is distinct from v_two.is_test then
-    return 'Test members and real members can''t be introduced to each other.';
-  elsif not public.member_is_safe(p_one) or not public.member_is_safe(p_two) then
-    return 'Both need an approved profile that isn''t paused or on hold.';
-  elsif v_one.city_code is distinct from v_two.city_code then
-    return 'They are in different cities.';
-  elsif public.pair_is_excluded(p_one, p_two) then
-    return 'They have already been introduced, or one has blocked or reported the other.';
-  elsif not coalesce(v_one.gender = any (v_two.interested_in)
-                     and v_two.gender = any (v_one.interested_in), false) then
-    return 'They aren''t looking to meet each other.';
-  elsif exists (
-      select 1
-      from (values (v_one, v_two), (v_two, v_one)) as pair(me, them)
-      join public.preferences pr on pr.user_id = (pair.me).id and pr.importance = 'must'
-      where not public.meets_preference(pr.attribute, pr.value, pair.them,
-        (select t.minutes from public.area_travel_minutes t
-         where t.from_area = (pair.me).area_id and t.to_area = (pair.them).area_id))) then
-    return 'One of them has a must-have the other doesn''t meet.';
-  end if;
-  return null;
+  perform public.require_staff(array['owner', 'reviewer']::public.staff_role[]);
+  return coalesce((
+    select jsonb_object_agg(p.id, jsonb_build_object(
+      'interested_in', to_jsonb(p.interested_in),
+      'age_min', a.value -> 'min', 'age_max', a.value -> 'max',
+      'age_must', coalesce(a.importance = 'must', false),
+      'problem', case when admin_match_wants.with_id is not null
+        and admin_match_wants.with_id <> p.id then coalesce(
+          (select 'Test members and real members can''t be introduced to each other.'
+           from public.profiles w
+           where w.id = admin_match_wants.with_id and w.is_test <> p.is_test),
+          public.hand_pick_problem(admin_match_wants.with_id, p.id)) end))
+    from public.profiles p
+    left join public.preferences a on a.user_id = p.id and a.attribute = 'age'
+    where p.id = any (admin_match_wants.user_ids[1:200])
+      and p.onboarding_state in ('approved', 'active')), '{}'::jsonb);
 end $$;
