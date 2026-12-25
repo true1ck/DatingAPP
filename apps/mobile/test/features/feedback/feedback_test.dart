@@ -297,9 +297,7 @@ void main() {
     testWidgets('with staff past the time to answer, nothing reads as marked', (
       tester,
     ) async {
-      final app = _app(
-        card: said({'state': 'checking', 'can_contest': false}),
-      );
+      final app = _app(card: said({'state': 'checking', 'can_contest': false}));
       await _open(tester, app);
       expect(
         find.text("We're checking what happened on this date."),
