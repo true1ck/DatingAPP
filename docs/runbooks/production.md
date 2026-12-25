@@ -403,7 +403,10 @@ sudo mila purge-test                       # delete the test members and everyth
 ```
 
 Test members only ever meet test members. Once the city is open (section 5), press **Test run** on
-`/admin/matches` to match them with each other, then review and send the run there.
+`/admin/matches` to match them with each other, then review and send the run there. A run finds
+nobody while **Weekly introductions** is off, so tick it for the test and untick it afterwards
+(until the city passes the gate in section 12). Don't leave it on over a Wednesday night, when real
+members would be matched too.
 
 `seed-test` refuses on a real install if a release can't keep the two apart. The fixed codes are the only way to sign in before SMS works, and can be given to an app
 store's reviewer ([publishing.md](publishing.md), step 5).

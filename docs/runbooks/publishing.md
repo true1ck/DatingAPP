@@ -88,7 +88,9 @@ names are on the staff site under `/admin/members`, marked Test.
 Then on the staff site and in the web app (`https://<your domain>/app/`, one private window for each
 account; sign in with "I already have an account" and type the ten digits, which start `00`):
 
-1. `/admin/config`: open Bengaluru (**Open to members** and **Weekly introductions**).
+1. `/admin/config`: open Bengaluru (**Open to members**). **Weekly introductions** can stay off:
+   the introductions below are made by hand, and real members wait for the launch gate
+   ([production.md](production.md), section 12).
 2. `/admin/venues`: **Add a café**, tick **Test café**, then **Add weekly times**.
 3. `/admin/config`: set **Intro window hours** to 168, so an introduction waits a week for the
    reviewer.
