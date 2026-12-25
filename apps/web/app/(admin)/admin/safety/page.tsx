@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { Badge } from "@/components/badge";
-import { button } from "@/components/button";
+import { button, textLink } from "@/components/button";
 import { Empty, ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
+import { cafeClaimWords, type CafeNoShow } from "@/lib/admin/cafe";
 import {
   categoryWords,
   dueWords,
@@ -26,6 +27,7 @@ import { rpcCode } from "@/lib/errors";
 import { formatDateTime, waitingFor } from "@/lib/format";
 import { safetyRoles } from "@/lib/roles";
 import { getSafetyHolders, getSafetyQueue } from "@/lib/rpc/safety";
+import { createClient } from "@/lib/supabase/server";
 
 // The open count is in the title, so a tab in the background still shows it.
 export async function generateMetadata(): Promise<Metadata> {
@@ -118,6 +120,43 @@ function Item({
   );
 }
 
+/** What cafés have said, so that a no-show neither member claimed is seen too. */
+async function CafeNoShows() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_cafe_no_shows");
+  if (error) return <ErrorNotice>{safetyError(rpcCode(error))}</ErrorNotice>;
+  const dates = data as unknown as CafeNoShow[];
+  if (dates.length === 0) return null;
+  return (
+    <section aria-labelledby="cafe-no-shows" className="space-y-2">
+      <h2 id="cafe-no-shows" className="border-b border-ink pb-1 font-serif text-[28px] leading-tight">
+        Cafés say someone didn&apos;t come
+      </h2>
+      <ul>
+        {dates.map((date) => (
+          <li key={date.date_id} className="space-y-1 border-b border-hairline py-3 text-sm">
+            <p>
+              {formatDateTime(date.starts_at)} · {date.venue}
+            </p>
+            <p className="break-words">
+              {date.people.map((person, i) => (
+                <span key={person.id}>
+                  {i > 0 ? " · " : ""}
+                  <Link href={`/admin/members/${person.id}`} className={textLink}>
+                    {name(person)}
+                  </Link>{" "}
+                  {person.came === null ? "not said" : person.came ? "came" : "did not come"}
+                </span>
+              ))}
+            </p>
+            <p className="text-ink2">{cafeClaimWords(date)}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export default async function SafetyPage({ searchParams }: PageProps<"/admin/safety">) {
   const viewer = await requireStaff(safetyRoles);
   const params = await searchParams;
@@ -181,6 +220,7 @@ export default async function SafetyPage({ searchParams }: PageProps<"/admin/saf
           ))}
         </div>
       )}
+      <CafeNoShows />
     </div>
   );
 }

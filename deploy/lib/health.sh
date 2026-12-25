@@ -489,6 +489,7 @@ cmd_doctor() {
   else
     pass "a backup was restore-tested within two weeks"
   fi
+  doctor_logs
   free=$(disk_used_percent)
   check "disk has room" "$free% used" test "$free" -lt 85
   if command -v timedatectl >/dev/null &&
@@ -506,6 +507,22 @@ cmd_doctor() {
     fi
   fi
   [ "$DOCTOR_FAILED" = 0 ]
+}
+
+# Kept for a year (deploy/lib/logs.sh): how much that takes, and whether the
+# copies are being made.
+doctor_logs() {
+  local dirs=() dir size
+  for dir in "$(logs_dir)" "$(access_logs_dir)"; do
+    [ ! -d "$dir" ] || dirs+=("$dir")
+  done
+  size=0
+  [ ${#dirs[@]} = 0 ] || size=$(du -shc "${dirs[@]}" 2>/dev/null | tail -n 1 | cut -f1) || size='?'
+  if [ "$(age_of "$MILA_DATA/state/last-log-archive")" -gt 900 ]; then
+    note "the services' logs have not been copied for 15 minutes: check the timers, or run sudo mila logs archive"
+  else
+    pass "logs are kept for $LOG_KEEP_DAYS days (they take $size so far)"
+  fi
 }
 
 # Stopped with `mila down` and not started since.
@@ -560,7 +577,9 @@ SQL
 }
 
 cmd_health() {
-  local service id state used available days stuck fine=()
+  local service id state used available days stuck fine=() archived=1
+  # The year's logs, first and whatever else is going on.
+  archive_logs || archived=''
   # Nothing is restarted after `mila down`, during a restore, or during an
   # update (a flag older than an hour is a leftover).
   if [ -e "$MILA_DATA/state/stopped" ] || [ -e "$MILA_DATA/state/restoring" ]; then return 0; fi
@@ -584,6 +603,11 @@ cmd_health() {
     return 0
   fi
   fine+=(database)
+  if [ -n "$archived" ]; then
+    fine+=(logs)
+  else
+    alert warn logs "the services' logs could not be copied to the year's archive: run sudo mila logs archive"
+  fi
   used=$(disk_used_percent)
   # Where the database watches the host it raises the disk alert itself, and
   # notices if these reports stop. Until the first backup it has no report to go

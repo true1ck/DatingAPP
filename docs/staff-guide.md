@@ -1,7 +1,9 @@
 # Working at Mila: a guide for staff and cafés
 
 For the people who do the work. Installing and running the server is in
-[runbooks/production.md](runbooks/production.md). Times are India time. Figures such as the call
+[runbooks/production.md](runbooks/production.md). When something goes wrong:
+[incident](runbooks/incident.md), [breach of members' data](runbooks/breach.md),
+[drop night](runbooks/drop-night.md), [data requests](runbooks/data-request.md). Times are India time. Figures such as the call
 hours are settings, and the screen in front of you is right where this page differs.
 
 ## Staff
@@ -71,6 +73,11 @@ says what happens to money before you press, and what did happen afterwards. The
 is asked whether they were there, and if they say they couldn't make it the claim is settled
 without you. Both are told what you decide, on the date's own page.
 
+A café can say whether each person came. What it said is on the disputed claim, beside each no-show
+on a member's page, and, where it says someone did not come, under **Cafés say someone didn't
+come** at the foot of **Safety**. It penalises nobody by itself. If neither of the two has said
+anything, ring them before you act; refund from the payment if the other lost their money.
+
 ### Identity checks
 
 Follow the steps on the call's page. Never photograph, record or ask for the ID, and never write
@@ -121,7 +128,29 @@ you open each.
 ### Settings (owner)
 
 **Review the change** shows the old and new value, and a warning in plain words for a risky one.
-Read it before saving: most settings take effect at once.
+Read it before saving: most settings take effect at once. Ticking **Weekly introductions** on a city
+first says how many women and men are ready; wait for about 150 of each.
+
+### Telling members of a breach (owner)
+
+**Breach notice** tells every member, or a list of them, in the app and by text and email at once.
+Read [the breach runbook](runbooks/breach.md) first.
+
+### Every quarter: who can get in (owner)
+
+The **Staff** page asks for this every 90 days (an alert when due). Go through all of it, remove what
+is no longer needed, then press **Record a review** and say what you changed.
+
+- [ ] Staff: everyone on `/admin/staff` still works here and needs each role; all have an
+      authenticator; nobody shares an address.
+- [ ] Partners: every partner and its users on `/admin/partners` are current; switched-off ones stay
+      off.
+- [ ] The server: who has its login, SSH keys and disk passphrase; `sudo ufw status`.
+- [ ] GitHub: collaborators, deploy keys and the secrets of the release workflow.
+- [ ] Vendor dashboards: SMS, email, payments, identity and photo checks, Firebase, Cloudflare,
+      the backup bucket, the domain registrar and both app stores. Remove people who left; turn on
+      two-step sign-in everywhere.
+- [ ] The backup password: who knows it.
 
 ## Cafés
 
@@ -129,6 +158,9 @@ Sign in at `/login` with the address Mila invited.
 
 **First dates.** We email you when one is booked and when one is cancelled, with two first names,
 the time and the order. Hold a table for two. **Dates** and your overview list who is coming.
+
+**Who came.** Once a date has started, **Dates** asks under **Did they come?** whether each of them
+turned up. Answer the same day if you can; you have two weeks. Only Mila's safety staff read it.
 
 **When you can't host.** Do it as soon as you know, on the **Dates** page:
 

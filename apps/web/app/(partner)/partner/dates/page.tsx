@@ -17,11 +17,12 @@ import {
   splitTimes,
   takeOffWords,
   timeWords,
+  type AttendanceDate,
   type CafeDates,
   type CafeTime,
 } from "@/lib/partner/dates";
 import { createClient } from "@/lib/supabase/server";
-import { cannotHost, closeDays } from "./actions";
+import { cannotHost, closeDays, recordAttendance } from "./actions";
 
 export const metadata: Metadata = { title: "Dates" };
 
@@ -64,6 +65,68 @@ function Times({ times, many }: { times: CafeTime[]; many: boolean }) {
   );
 }
 
+const answers = [
+  ["yes", "Came", true],
+  ["no", "Didn't come", false],
+  ["unknown", "Don't know", null],
+] as const;
+
+/** Did each of them come? Only for dates that have started. */
+function Attendance({ dates, many }: { dates: AttendanceDate[]; many: boolean }) {
+  return (
+    <ul>
+      {dates.map((date) => {
+        const names = date.people.map((p) => p.first_name || "Unnamed");
+        const saved = date.people.filter((p) => p.came !== null);
+        return (
+          <li key={date.date_id} className="border-b border-hairline py-2">
+            <p className="font-medium">
+              {timeWords(date)}
+              {many ? <span className="font-normal text-ink2"> · {date.venue}</span> : null}
+            </p>
+            <p className="text-sm break-words">
+              {saved.length === 0
+                ? names.join(" and ")
+                : date.people
+                    .map((p, i) =>
+                      p.came === null ? names[i] : `${names[i]} ${p.came ? "came" : "didn't come"}`,
+                    )
+                    .join(" · ")}
+            </p>
+            <ActionForm
+              key={date.people.map((p) => String(p.came)).join()}
+              action={recordAttendance}
+              summary={saved.length === 0 ? "Say who came" : "Change what you said"}
+            >
+              <input type="hidden" name="date_id" value={date.date_id} />
+              {date.people.map((person, i) => (
+                <fieldset key={i}>
+                  <legend className="text-sm font-medium">{names[i]}</legend>
+                  <div className="flex flex-wrap gap-x-4">
+                    {answers.map(([value, text, came]) => (
+                      <label key={value} className="flex min-h-11 items-center gap-2 text-sm side:min-h-9">
+                        <input
+                          type="radio"
+                          name={i === 0 ? "first_came" : "second_came"}
+                          value={value}
+                          defaultChecked={person.came === came}
+                          className="size-5 shrink-0 accent-ink"
+                        />
+                        {text}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+              ))}
+              <SubmitButton className={button.primary}>Save</SubmitButton>
+            </ActionForm>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export default async function DatesPage({ searchParams }: PageProps<"/partner/dates">) {
   await requirePartner();
   const { done, closed, moved, events } = await searchParams;
@@ -71,6 +134,9 @@ export default async function DatesPage({ searchParams }: PageProps<"/partner/da
   const { data, error } = await supabase.rpc("partner_dates");
   if (error) return <ErrorNotice>{`That didn't load (${rpcCode(error)}).`}</ErrorNotice>;
   const { venues, times } = data as unknown as CafeDates;
+  const past = await supabase.rpc("partner_attendance");
+  if (past.error) return <ErrorNotice>{`That didn't load (${rpcCode(past.error)}).`}</ErrorNotice>;
+  const started = past.data as unknown as AttendanceDate[];
   const { booked, open } = splitTimes(times);
   const count = (value: unknown) => (typeof value === "string" && /^\d{1,4}$/.test(value) ? Number(value) : 0);
   const notice =
@@ -98,6 +164,18 @@ export default async function DatesPage({ searchParams }: PageProps<"/partner/da
           {/* For a holiday or a broken machine: one form for every time on those days. */}
           <CloseDaysForm today={indianDate(new Date())} action={closeDays} />
           <PlaceEvents />
+          {started.length > 0 ? (
+            <section aria-labelledby="came" className="space-y-2">
+              <h2 id="came" className={heading}>
+                Did they come?
+              </h2>
+              <p className="text-sm">
+                Tell us who turned up. Mila&apos;s safety team reads it if one of them says the other
+                didn&apos;t.
+              </p>
+              <Attendance dates={started} many={many} />
+            </section>
+          ) : null}
           <section aria-labelledby="booked" className="space-y-2">
             <h2 id="booked" className={heading}>
               Tables to hold

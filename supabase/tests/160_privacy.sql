@@ -163,6 +163,8 @@ begin
     now() - interval '3 days', 'need_help', 'p0', now() - interval '2 days', 'safe');
   insert into public.share_links (date_id, user_id, expires_at)
   values (v_date, a, now() + interval '1 day');
+  insert into public.cafe_attendance (date_id, user_id, came) values (v_date, a, true),
+    (v_date, b, false);
   insert into public.feedback (date_id, user_id, showed_up, meet_again, comment) values
     (v_date, a, true, 'yes', 'zel-feedback-comment'),
     (v_date, b, true, 'no', 'barty-feedback-comment');
@@ -290,7 +292,10 @@ insert into coverage values
   ('staff_claims', 'staff_id', 'staff', null),
   ('support_requests', 'closed_by', 'staff', null),
   ('moderation_escalations', 'staff_id', 'staff', null),
-  ('data_requests', 'requested_by', 'staff', null);
+  ('data_requests', 'requested_by', 'staff', null),
+  ('breach_notices', 'created_by', 'staff', null),
+  ('cafe_attendance', 'user_id', 'member', 'cafe_record'),
+  ('cafe_attendance', 'marked_by', 'staff', null);
 
 -- Columns that name a person without a foreign key.
 create temp table loose (tbl text, col text);

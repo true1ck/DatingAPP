@@ -8,14 +8,21 @@ import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
 import { SubmitButton } from "@/components/submit-button";
 import { hostManaged, type AdminConfig } from "@/lib/admin/config";
-import { roleLabel, staffError, staffNotice, staffRoles, type StaffMember } from "@/lib/admin/staff";
+import {
+  roleLabel,
+  staffError,
+  staffNotice,
+  staffRoles,
+  type AccessReview,
+  type StaffMember,
+} from "@/lib/admin/staff";
 import { hostFacts } from "@/lib/admin/host";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { ownerOnly } from "@/lib/roles";
 import { createClient } from "@/lib/supabase/server";
-import { inviteStaff, resetAuthenticator, revokeRole } from "./actions";
+import { inviteStaff, recordReview, resetAuthenticator, revokeRole } from "./actions";
 
 export const metadata: Metadata = { title: "Staff" };
 
@@ -25,10 +32,13 @@ export default async function StaffPage({ searchParams }: PageProps<"/admin/staf
   const viewer = await requireStaff(ownerOnly);
   const { done } = await searchParams;
   const supabase = await createClient();
-  const [listed, settings] = await Promise.all([
+  const [listed, settings, reviewed] = await Promise.all([
     supabase.rpc("admin_staff"),
     supabase.rpc("admin_config"),
+    supabase.rpc("admin_access_review"),
   ]);
+  if (reviewed.error) return <ErrorNotice>{staffError(rpcCode(reviewed.error))}</ErrorNotice>;
+  const review = reviewed.data as unknown as AccessReview;
   if (listed.error) return <ErrorNotice>{staffError(rpcCode(listed.error))}</ErrorNotice>;
   if (settings.error) return <ErrorNotice>{staffError(rpcCode(settings.error))}</ErrorNotice>;
   const staff = listed.data as unknown as StaffMember[];
@@ -136,6 +146,37 @@ export default async function StaffPage({ searchParams }: PageProps<"/admin/staf
             ))}
           </tbody>
         </table>
+      </section>
+
+      <section aria-labelledby="review" className="space-y-2">
+        <h2 id="review" className={heading}>
+          Access review
+        </h2>
+        <p className="max-w-prose text-sm">
+          Every quarter, check that everyone above still needs their role and has an authenticator,
+          and go through the rest of the list in the staff guide: the server, vendor accounts and
+          partners.
+        </p>
+        <p className="text-sm">
+          {review.last
+            ? `Last recorded on ${formatDate(review.last.at)} by ${review.last.by ?? "a former owner"}.`
+            : "None recorded yet."}
+          {review.due_at ? ` The next is due by ${formatDate(review.due_at)}.` : ""}
+        </p>
+        {review.last?.note ? (
+          <p className="max-w-prose text-sm break-words text-ink2">“{review.last.note}”</p>
+        ) : null}
+        <div className="max-w-xl">
+          <ActionForm key={review.last?.at ?? "none"} action={recordReview} summary="Record a review">
+            <div>
+              <label htmlFor="review-note" className="mb-1 block text-xs font-medium text-ink2">
+                What you changed (optional)
+              </label>
+              <textarea id="review-note" name="note" maxLength={500} rows={2} className={input} />
+            </div>
+            <SubmitButton className={button.primary}>I have checked who can get in</SubmitButton>
+          </ActionForm>
+        </div>
       </section>
 
       <section aria-labelledby="invite" className="space-y-3">

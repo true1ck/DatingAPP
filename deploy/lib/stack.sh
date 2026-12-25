@@ -48,7 +48,14 @@ cmd_status() {
   fi
 }
 
-cmd_logs() { compose logs --tail 200 "$@"; }
+cmd_logs() {
+  if [ "${1:-}" = archive ]; then
+    archive_logs || die "some logs could not be copied to $(logs_dir)"
+    say "The services' logs are in $(logs_dir)."
+    return 0
+  fi
+  compose logs --tail 200 "$@"
+}
 
 # Studio has full access to the database and no sign-in of its own, so it runs
 # only when asked for and listens on this machine alone.

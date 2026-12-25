@@ -21,6 +21,7 @@ const SECTIONS: Record<string, string> = {
   notifications: "Messages we sent you",
   introductions: "Introductions",
   dates: "Dates",
+  cafe_record: "What cafés told us about your dates",
   messages_you_sent: "Chat messages you sent",
   people_you_blocked: "People you blocked",
   reports_you_made: "Reports you made",
@@ -45,6 +46,7 @@ const LABELS: Record<string, string> = {
   answer: "Answer",
   words: "What it said",
   was_there: "Were you there",
+  you_came: "The café says you came",
 };
 
 // Fields whose value is one of a fixed list of codes. Everything else is shown

@@ -14,6 +14,15 @@ export type CafeTime = {
 
 export type CafeDates = { venues: { name: string; menu: string | null }[]; times: CafeTime[] };
 
+/** A date the café can still speak about (`partner_attendance`). */
+export type AttendanceDate = {
+  date_id: string;
+  venue: string;
+  starts_at: string;
+  /** In the order `partner_attendance_set` takes them. */
+  people: { first_name: string | null; came: boolean | null }[];
+};
+
 /** "Saturday 2 January, 7:00 PM" */
 export function timeWords(time: Pick<CafeTime, "starts_at">): string {
   return `${formatDate(time.starts_at)}, ${formatTime(time.starts_at)}`;
@@ -138,6 +147,7 @@ const errors: ErrorTable = {
   not_found: "That time isn't there any more.",
   reason_required: "Say why, in 5 to 500 characters.",
   too_late: "That time has already started. Ring us instead.",
+  attendance_closed: "That date can't be recorded any more. Ring us instead.",
   not_allowed: "Your partner account can't do this. Sign in again.",
 };
 
@@ -146,6 +156,7 @@ export function datesError(code: unknown): string | null {
 }
 
 const notices: Readonly<Record<string, string>> = {
+  attendance: "Saved. Thank you.",
   removed: "That time is off the list. Nobody was booked on it.",
   moved: "That time is off the list. The people on it have been told and offered other times.",
 };

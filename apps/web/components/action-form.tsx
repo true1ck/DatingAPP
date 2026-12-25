@@ -9,6 +9,8 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { button } from "./button";
+import { SubmitButton } from "./submit-button";
 import { Summary } from "./summary";
 
 /** What a form's action answers when it couldn't do what was asked. */
@@ -22,6 +24,8 @@ export type FormState = {
   link?: { href: string; label: string };
   /** It worked: said above the form, which is then emptied. */
   done?: string;
+  /** With [error] as the warning: a button that sends the form again, having read it. */
+  confirm?: { name: string; label: string };
 };
 
 type Props = {
@@ -109,6 +113,14 @@ export function ActionForm({ action, children, className, summary, danger }: Pro
       ) : null}
       <fieldset disabled={pending} className="min-w-0 space-y-4">
         {children}
+        {/* After the form's own button, so that pressing Enter never confirms. */}
+        {state.confirm ? (
+          <div>
+            <SubmitButton name={state.confirm.name} value="yes" className={button.danger}>
+              {state.confirm.label}
+            </SubmitButton>
+          </div>
+        ) : null}
       </fieldset>
     </form>
   );

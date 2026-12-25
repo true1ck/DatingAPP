@@ -13,6 +13,7 @@ import { RefundList } from "@/components/refund-list";
 import { CancelDateForm, CloseUnderageForm, labelText, ReasonForm, RefundForm } from "@/components/staff-forms";
 import { SubmitButton } from "@/components/submit-button";
 import { paymentStateWords, type Payment } from "@/lib/admin/payments";
+import { cafeWords, type CafeRecord } from "@/lib/admin/cafe";
 import { cityName } from "@/lib/admin/cities";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import {
@@ -151,12 +152,14 @@ function WhoTurnedUp({
   checkins,
   payments,
   mayRefund,
+  cafe,
 }: {
   report: ReportDetail;
   feedback: Feedback[];
   checkins: CheckinRow[];
   payments: Payment[];
   mayRefund: boolean;
+  cafe: CafeRecord[];
 }) {
   const people = [report.reporter, report.reported].filter((p) => p !== null);
   return (
@@ -172,6 +175,7 @@ function WhoTurnedUp({
                 ? `Checked in "${words(checkin.answer)}" on ${formatDateTime(checkin.answered_at!)}.`
                 : "Did not check in."}
             </p>
+            {report.date ? <p>{cafeWords(cafe, report.date.date_id, person.id, name(person))}</p> : null}
             {said ? (
               <>
                 <p>
@@ -223,8 +227,9 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
 
   let feedback: Feedback[] = [];
   let checkins: CheckinRow[] = [];
+  let cafe: CafeRecord[] = [];
   if (dispute && date) {
-    const [said, seen] = await Promise.all([
+    const [said, seen, venue] = await Promise.all([
       supabase
         .from("feedback")
         .select("user_id, showed_up, was_there, meet_again, matched_profile, felt_safe, comment, created_at")
@@ -235,11 +240,14 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
         .eq("date_id", date.date_id)
         // A call for help at another time is its own incident.
         .eq("outside_window", false),
+      supabase.rpc("admin_cafe_attendance", { date_ids: [date.date_id] }),
     ]);
     if (said.error) throw new Error(`feedback failed: ${said.error.code}`);
     if (seen.error) throw new Error(`date_checkins failed: ${seen.error.code}`);
+    if (venue.error) throw new Error(`admin_cafe_attendance failed: ${venue.error.code}`);
     feedback = said.data;
     checkins = seen.data;
+    cafe = venue.data as unknown as CafeRecord[];
   }
 
   // What each of the two actually paid for this date, with its refunds.
@@ -519,6 +527,7 @@ export default async function ReportPage({ params, searchParams }: PageProps<"/a
             checkins={checkins}
             payments={datePayments}
             mayRefund={mayRefund}
+            cafe={cafe}
           />
           {deciding ? (
             <div className="max-w-xl">

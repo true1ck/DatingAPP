@@ -31,6 +31,7 @@ export const adminSections = [
   { href: "/admin/partners", label: "Partners", roles: ["owner"] },
   { href: "/admin/numbers", label: "Numbers", roles: anyRole },
   { href: "/admin/data-requests", label: "Data requests", roles: privacy },
+  { href: "/admin/breach", label: "Breach notice", roles: ["owner"] },
   { href: "/admin/config", label: "Settings", roles: ["owner"] },
   { href: "/admin/staff", label: "Staff", roles: ["owner"] },
   // Each of them for their own account.

@@ -26,6 +26,10 @@ These are your steps, in order. Nothing here has been submitted anywhere.
 - **Countries.** India only, unless you have a reason and have read
   [the declarations](../../apps/mobile/store/declarations/ratings-and-declarations.md).
 - **Payments stay off** for the first review.
+- **Ask about the date pass before you sell it.** Once the app is approved, and before switching
+  **Payments enabled** on for members, send each store a build that shows the pass to review and ask
+  outright whether a table at a café with a fixed first-date order may be paid outside the store's
+  own billing. Billing through the stores is not built: if one refuses, payments stay off.
 
 ## 2. Have the service live
 
@@ -84,7 +88,9 @@ names are on the staff site under `/admin/members`, marked Test.
 Then on the staff site and in the web app (`https://<your domain>/app/`, one private window for each
 account; sign in with "I already have an account" and type the ten digits, which start `00`):
 
-1. `/admin/config`: open Bengaluru (**Open to members** and **Weekly introductions**).
+1. `/admin/config`: open Bengaluru (**Open to members**). **Weekly introductions** can stay off:
+   the introductions below are made by hand, and real members wait for the launch gate
+   ([production.md](production.md), section 12).
 2. `/admin/venues`: **Add a café**, tick **Test café**, then **Add weekly times**.
 3. `/admin/config`: set **Intro window hours** to 168, so an introduction waits a week for the
    reviewer.

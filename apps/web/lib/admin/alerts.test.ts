@@ -18,6 +18,7 @@ test("an alert links to its page for those who may open it", () => {
 
 test("a locked staff account and a refund inside the notice period lead somewhere", () => {
   assert.equal(link("mfa_locked", { user_id: "u" }, "owner"), "/admin/staff");
+  assert.equal(link("access_review_due", {}, "owner"), "/admin/staff");
   assert.equal(link("mfa_locked", { user_id: "u" }, "safety"), null);
   assert.equal(link("late_refund", { report_id: "r" }, "safety"), "/admin/safety/r");
   assert.equal(link("late_refund", { report_id: "r" }, "owner"), "/admin/safety/r");

@@ -64,8 +64,9 @@ Do these from top to bottom. `mila.example.in` stands for your domain.
 10. Enter the text message template ids you did not give to setup (section 5).
 11. Add cafés under `/admin/venues`: **Add a café**, then on its page **Add weekly times**. Without
     them two people who both say yes have nothing to book.
-12. Open the city, under `/admin/config`: **Change Bengaluru**, tick **Open to members** and
-    **Weekly introductions**, then **Save Bengaluru**.
+12. Open the city, under `/admin/config`: **Change Bengaluru**, tick **Open to members**, then
+    **Save Bengaluru**. Leave **Weekly introductions** off until the city has enough members
+    (section 12); until then introduce people by hand or through events.
 13. Get the first members. They open `https://mila.example.in/app/` (or the Android app) and sign up
     with their phone number; invites need a member, so the first ones come this way or with a
     partner's code. In an open city women and non-binary people are let in at once, and men as long
@@ -75,8 +76,9 @@ Do these from top to bottom. `mila.example.in` stands for your domain.
     `/admin/verification`. When they have filled in their profile, approve it under
     `/admin/review`.
 15. Members can now invite friends (**You**, **Invites**), who skip the waiting list.
-16. Introductions go out on the day and at the time set on `/admin/config`, Thursday at 20:00 India
-    time as they come. They are made by themselves from 21 hours before (Wednesday 23:00), or when
+16. Once the city has about 150 women and 150 men ready, tick **Weekly introductions** (the page
+    first says how many there are). From then on introductions go out on the day and at the time
+    set on `/admin/config`, Thursday at 20:00 India time as they come. They are made by themselves from 21 hours before (Wednesday 23:00), or when
     you press **Run this week's matching** on `/admin/matches`. Review them there until 30 minutes
     before they go out (19:30); the approved ones go out at the set time.
 17. Before you invite people you don't know, go through section 12.
@@ -232,7 +234,9 @@ app) hear by text only, so register all of them before inviting anyone:
   `date_answer`, `date_review`, `message_waiting`, `action_needed`, `call_missed`;
 - a change of plan, or a safety check: `date_changed`, `date_cancelled`, `event_cancelled`,
   `checkin_due`, `checkin_followup`;
-- the account: `account_closed_age`, `account_erase_notice`.
+- the account: `account_closed_age`, `account_erase_notice`;
+- a breach of members' data: `breach_notice`. Register it now, not on the day
+  ([breach.md](breach.md)).
 
 Some templates have variables. Register each under this name (MSG91: `##deadline##`,
 `##time##`, `##place##`); a time is such as "today 8:30 PM", "tomorrow 8:30 PM" or, any other
@@ -374,9 +378,10 @@ it call or message the person on call. Then `sudo mila doctor --alert` and check
 alert arrives.
 
 **Open a city.** A new install has every city closed: people can sign up and wait, and nobody gets
-in. Under `/admin/config`, press **Change Bengaluru**, tick **Open to members** and **Weekly
-introductions**, and press **Save Bengaluru**. Use the screen, not the database: it keeps the two
-in step, and `mila doctor` fails if introductions are on for a closed city.
+in. Under `/admin/config`, press **Change Bengaluru**, tick **Open to members**, and press **Save
+Bengaluru**. **Weekly introductions** waits for the pool (section 12); ticking it shows how many
+women and men are ready before it is saved. Use the screen, not the database: it keeps the two in
+step, and `mila doctor` fails if introductions are on for a closed city.
 
 **Introductions.** Each week's pairs are reviewed under `/admin/matches`. Without
 `ANTHROPIC_API_KEY` each note is a plain line about what the two share ("You both ..."), the same
@@ -398,7 +403,10 @@ sudo mila purge-test                       # delete the test members and everyth
 ```
 
 Test members only ever meet test members. Once the city is open (section 5), press **Test run** on
-`/admin/matches` to match them with each other, then review and send the run there.
+`/admin/matches` to match them with each other, then review and send the run there. A run finds
+nobody while **Weekly introductions** is off, so tick it for the test and untick it afterwards
+(until the city passes the gate in section 12). Don't leave it on over a Wednesday night, when real
+members would be matched too.
 
 `seed-test` refuses on a real install if a release can't keep the two apart. The fixed codes are the only way to sign in before SMS works, and can be given to an app
 store's reviewer ([publishing.md](publishing.md), step 5).
@@ -486,7 +494,31 @@ release.
 | `sudo mila doctor` | check the whole install |
 
 A service that becomes unhealthy is restarted automatically, three times an hour at most; then
-you get an alert. The proxy keeps an access log for 14 days, without query strings or headers.
+you get an alert.
+
+### Logs, kept for a year
+
+The privacy policy says security and activity logs are kept at least a year. Mila keeps them for
+400 days:
+
+- the proxy's access log, without query strings or headers, in `/srv/mila/caddy/data/log/`. Old
+  files are compressed and only their age removes them;
+- what each service writes, copied every minute (and before an update or a changed setting
+  replaces its container) into a file per service and day in `/srv/mila/logs/`, compressed once
+  the day is over;
+- staff actions, in the database's audit log, which is never trimmed.
+
+Both folders go into the backups once a day, in snapshots of their own, and a restore onto a new PC
+brings them back. Read an old day with `sudo zcat /srv/mila/logs/functions-2027-01-05.log.gz`.
+`mila logs <service>` shows only what is recent.
+
+**What it takes.** A request is about 30 bytes of compressed access log. A thousand members making
+200 requests a day each come to about 6 MB a day, or 2.5 GB a year; ten thousand to about 25 GB.
+The services write much less. Keep twice that free on the PC and on the backup's disk or bucket.
+`sudo mila doctor` says what the logs take, and the disk alert at 85% full covers them. Don't
+delete logs younger than a year to make room: add a disk.
+
+The timers make the copies. A test install has none, so run `sudo mila logs archive` there.
 
 ### A member has a new phone number
 
@@ -574,3 +606,37 @@ Nothing below can be tested without your own accounts and hardware.
 - [ ] After pulling the power plug, Mila comes back by itself (or you know it waits for the disk passphrase)
 - [ ] A lawyer has approved the consent notice, privacy, terms and safety texts; `LEGAL_APPROVED` is `yes`
 - [ ] The grievance officer's details are real and the inbox is read
+- [ ] The breach text (`breach_notice`) is registered and its id set, and you have read
+      [breach.md](breach.md), [incident.md](incident.md), [drop-night.md](drop-night.md) and
+      [data-request.md](data-request.md)
+
+### Launch gates
+
+These are decisions, not tests. Don't pass one by default.
+
+- [ ] **Before weekly introductions:** about 150 verified women and 150 verified men, approved, in
+      the city. With fewer, matches are weak and weeks come up empty. Until then, run events and
+      introduce people by hand under `/admin/matches`. The settings page shows the numbers when
+      you switch **Weekly introductions** on.
+- [ ] **Before selling the date pass:** ask both stores. Send each a build with the pass switched
+      on for review, say what it is (a table at a café with a fixed first-date order) and ask
+      whether it may be paid outside the store. Selling it through the stores' own billing is not
+      built: if either refuses, leave **Payments enabled** off.
+- [ ] **Before opening to the public:** an external penetration test, short, of the live install.
+      Ask them to try to read another member's data or photos (row rules, signed links, guessed
+      ids), to take over an account or a staff login, and to abuse the sign-in texts. Fix what they
+      find.
+- [ ] **Before anyone posts about Mila for you:** the advertising checklist below.
+
+### Creator and partner posts (ASCI)
+
+The Advertising Standards Council of India requires anything given for a post to be disclosed. For
+every creator, host or ambassador who gets payment, a free pass, free entry, goods or barter:
+
+- [ ] The post carries a clear **"Ad"** label (or the platform's paid-partnership label), seen
+      without opening "more": at the start of a caption, on the picture of a story, and said and
+      shown in a video for long enough to read.
+- [ ] The label is in the language of the post, and not buried among hashtags.
+- [ ] Claims about Mila are true: no invented member numbers, success stories or safety promises.
+- [ ] No member appears without their written permission.
+- [ ] The creator has this list in writing, and someone checks each post when it goes up.

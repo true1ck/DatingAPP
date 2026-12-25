@@ -27,7 +27,8 @@ Only people aged 21 or over. We check this with your ID and remove accounts that
   the kind of ID and its last four characters, and, when our staff check you on a video call, the
   gender shown on the ID. We never keep your full Aadhaar, licence or passport number, or a picture of the document.
 - **Using the service:** introductions and your answers, dates, messages, events, payments (amount
-  and status, never your card or UPI details), check-ins, feedback and reports.
+  and status, never your card or UPI details), check-ins, feedback and reports, and what a café
+  says about who came to a date.
 - **Technical:** the app version, a token to send you notifications, your internet address and
   service logs.
 
@@ -46,7 +47,7 @@ matching. Saying no changes nothing about your introductions.
 - **Members** see your profile only if we introduce you, or you meet through an event: first name,
   age, area, photos, prompts and the basics you added. Never your number, surname or date of birth.
 - **The café where your date is booked** is told both first names and the time, so that it can hold
-  a table. Nothing else about you.
+  a table, and can tell us afterwards whether each of you came. It is told nothing else about you.
 - **Event hosts** see the first name and initial of their guests, whether they are verified and
   whether they have checked in. Never a phone number.
 - **Our staff** see what their job needs. Their actions are recorded.
