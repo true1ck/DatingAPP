@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/app.dart';
+import 'package:mila/core/errors.dart';
+import 'package:mila/core/rpc.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/domain/config.dart';
 import 'package:mila/domain/consent.dart';
@@ -31,6 +33,19 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Verified people in Bengaluru and Pune.'), findsOneWidget);
+  });
+
+  testWidgets('someone refused as under age reads why', (tester) async {
+    final app = TestApp.member()..onboarding.refusedAge = 21;
+    await app.pump(tester);
+    _providers(tester).read(errorBusProvider).add(const SignedOutError());
+    await tester.pumpAndSettle();
+    expect(app.location, '/welcome');
+    expect(
+      find.textContaining('Mila is only for people 21 and over'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('You were signed out'), findsNothing);
   });
 
   testWidgets('says "opening soon" while no city is open', (tester) async {

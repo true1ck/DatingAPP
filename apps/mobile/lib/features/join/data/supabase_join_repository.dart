@@ -26,9 +26,16 @@ final class SupabaseJoinRepository implements JoinRepository {
   Future<WaitlistJoin> joinWaitlist({
     required String cityCode,
     required Gender gender,
+    String? source,
+    String? code,
   }) => _rpc.call(
     'join_waitlist',
-    params: {'city_code': cityCode, 'gender': gender.wire},
+    params: {
+      'city_code': cityCode,
+      'gender': gender.wire,
+      'source': ?source,
+      'code': ?code,
+    },
     parse: (data) => WaitlistJoin.fromJson(asJson(data)),
   );
 

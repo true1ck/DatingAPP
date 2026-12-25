@@ -12,12 +12,19 @@ final class SupabaseVerificationRepository implements VerificationRepository {
   final Rpc _rpc;
 
   @override
-  Future<VerificationSession> start({required String idempotencyKey}) =>
-      _rpc.invoke(
-        'verification-start',
-        idempotencyKey: idempotencyKey,
-        parse: (data) => VerificationSession.fromJson(asJson(data)),
-      );
+  Future<VerificationSession> start({
+    required String idempotencyKey,
+    IdDocument? document,
+  }) => _rpc.invoke(
+    'verification-start',
+    idempotencyKey: idempotencyKey,
+    body: {'document': ?document?.wire},
+    parse: (data) => VerificationSession.fromJson(asJson(data)),
+  );
+
+  @override
+  Future<void> withoutDigilocker() =>
+      _rpc.command('verification_without_digilocker');
 
   @override
   Future<VerificationStep> submitSelfie({

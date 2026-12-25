@@ -43,6 +43,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   /// Set once the account is closed.
   String? _erasedOn;
 
+  /// Why, if they said.
+  String? _reason;
+
   @override
   void dispose() {
     _typed.dispose();
@@ -59,7 +62,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final result = await Result.guard(
       () => repository.deleteAccount(evenWithDate: _dateSoon),
     );
-    if (result case Ok()) analytics.track(AnalyticsEvent.accountDeleted);
+    if (result case Ok()) {
+      analytics.track(AnalyticsEvent.accountDeleted, {'reason': _reason});
+    }
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -158,6 +163,24 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         if (ref.watch(configProvider).value?.datePassEnabled ?? false)
           Note(l10n.youDeleteRefund),
         Note(l10n.youDeleteKept),
+        // Asked only where the answer is counted, and never insisted on.
+        if (ref.watch(analyticsProvider).enabled) ...[
+          Section(l10n.youDeleteWhy),
+          for (final MapEntry(:key, :value) in {
+            'met_someone': l10n.youDeleteMet,
+            'introductions': l10n.youDeleteIntros,
+            'safety': l10n.youDeleteSafety,
+            'not_for_me': l10n.youDeleteNotForMe,
+            'other': l10n.youDeleteOther,
+          }.entries)
+            RadioRow(
+              title: value,
+              selected: key == _reason,
+              onTap: _busy
+                  ? null
+                  : () => setState(() => _reason = key == _reason ? null : key),
+            ),
+        ],
         if (_dateSoon) ...[
           const SizedBox(height: 16),
           Semantics(

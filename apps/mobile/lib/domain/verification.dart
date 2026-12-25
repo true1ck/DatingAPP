@@ -43,6 +43,17 @@ enum VerificationFailure implements Wire {
   final String wire;
 }
 
+/// What the member shares through DigiLocker.
+enum IdDocument implements Wire {
+  aadhaar('aadhaar'),
+  drivingLicence('driving_licence');
+
+  new(this.wire);
+
+  @override
+  final String wire;
+}
+
 /// `verification-start`.
 final class VerificationSession {
   new fromJson(Json json)
@@ -60,6 +71,7 @@ final class VerificationSession {
       callWindow = config['call_window'] as String?,
       digilockerUrl = config['digilocker_url'] as String?,
       returnUrl = config['return_url'] as String?,
+      document = wireOrNull(IdDocument.values, config['document']),
       sandbox = config['sandbox'] == true;
 
   final VerificationProvider provider;
@@ -69,6 +81,9 @@ final class VerificationSession {
   final String? callWindow;
   final String? digilockerUrl;
   final String? returnUrl;
+
+  /// The record the DigiLocker link asks for.
+  final IdDocument? document;
   final bool sandbox;
 }
 

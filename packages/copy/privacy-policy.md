@@ -18,7 +18,9 @@ Only people aged 21 or over. We check this with your ID and remove accounts that
 
 ## What we collect
 
-- **Account:** your mobile number, and an email address if you give one.
+- **Account:** your mobile number, and an email address if you give one. We write to it only once
+  you have confirmed it: receipts, our answers to you, word that your data copy is ready and a
+  warning before an unused account is erased.
 - **Profile:** first name, gender, who you want to meet, date of birth, city and area, and what you
   choose to add, such as work, education, height, languages, religion, diet, smoking, drinking and
   whether you have or want children.
@@ -29,6 +31,8 @@ Only people aged 21 or over. We check this with your ID and remove accounts that
 - **Using the service:** introductions and your answers, dates, messages, events, payments (amount
   and status, never your card or UPI details), check-ins, feedback and reports, and what a café
   says about who came to a date.
+- **How you found us:** if you join the waiting list, the tag on the link you followed or the code
+  you came with.
 - **Technical:** the app version, a token to send you notifications, your internet address and
   service logs.
 
@@ -41,6 +45,10 @@ one, keep members safe and meet our legal duties. You agree to this to use Mila.
 
 We ask separately before using your data for analytics, marketing messages or research to improve
 matching. Saying no changes nothing about your introductions.
+
+If you agree to analytics, we record which steps you take, such as signing up (with your city and
+gender when you join the waiting list), and why you paused or deleted if you choose to say, under an
+internal number and never your name or phone number.
 
 ## Who can see it
 

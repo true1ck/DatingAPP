@@ -139,6 +139,9 @@ final class TestApp {
 
   late ProviderContainer _container;
 
+  /// The running app's providers, after [pump].
+  ProviderContainer get running => _container;
+
   GoRouter get router => _container.read(routerProvider);
 
   String get location => router.routerDelegate.currentConfiguration.uri.path;

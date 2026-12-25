@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/funnel.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/features/join/application/join_providers.dart';
@@ -55,6 +56,7 @@ class _CodeCheckViewState extends ConsumerState<CodeCheckView> {
       _busy = code.isNotEmpty;
     });
     if (code.isEmpty) return;
+    unawaited(ref.read(funnelProvider).cameFrom(code: code));
     try {
       final info = await ref.read(joinRepositoryProvider).checkCode(code);
       // The member typed something else while this was on its way.

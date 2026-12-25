@@ -1,7 +1,7 @@
 // Moves Cashfree checks on. Run once a minute while any is waiting, and when
 // Cashfree calls. Cashfree's message is only a nudge: what happened is always
 // read back from its API, so nothing in the message is believed.
-import type { Aadhaar, CashfreeClient } from "../_shared/cashfree.ts";
+import type { CashfreeClient, IdDocument, IdRecord } from "../_shared/cashfree.ts";
 import type { VerificationResult } from "../_shared/verification.ts";
 
 export interface Waiting {
@@ -10,6 +10,8 @@ export interface Waiting {
   ref: string;
   first_name: string | null;
   link_id: string | null;
+  /** What the link asked for; Aadhaar when it doesn't say. */
+  document?: IdDocument | null;
 }
 
 export interface SweepDeps {
@@ -39,7 +41,7 @@ const failed = (ref: string, reason: string, score: number | null): Verification
   selfie: null,
 });
 
-const passed = (check: Waiting, doc: Aadhaar, score: number): VerificationResult => ({
+const passed = (check: Waiting, doc: IdRecord, score: number): VerificationResult => ({
   ref: check.ref,
   passed: true,
   liveness: true,
@@ -65,7 +67,7 @@ async function settle(check: Waiting, client: CashfreeClient, deps: SweepDeps): 
   if (status !== "authenticated") return false;
 
   await deps.step(check.ref, "checking");
-  const doc = await client.aadhaar(check.link_id!);
+  const doc = await client.record(check.link_id!, check.document ?? "aadhaar");
   const selfie = await deps.loadSelfie(check.user_id, check.verification_id);
   if (!doc?.dob || !doc.photo || !selfie) {
     await deps.step(check.ref, "call");

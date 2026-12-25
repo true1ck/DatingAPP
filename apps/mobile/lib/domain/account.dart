@@ -22,6 +22,19 @@ final class NotificationItem {
   final bool read;
 }
 
+/// `my_email`: the address in use, one waiting for its code, and whether this
+/// server sends email at all.
+final class MemberEmail {
+  new fromJson(Json json)
+    : email = json['email'] as String?,
+      pending = json['pending'] as String?,
+      available = json['available'] != false;
+
+  final String? email;
+  final String? pending;
+  final bool available;
+}
+
 /// Own `notification_settings` row. Both default to on.
 final class NotificationSettings {
   const new({this.reminders = true, this.events = true});

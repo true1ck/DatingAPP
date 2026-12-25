@@ -26,7 +26,7 @@ cloud server (backup, then restore there) when members depend on it.
 | Any SMTP sender | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_ADMIN_EMAIL` | no sign-in mail for staff and partners (only `mila staff link`) |
 | Alert webhook (Slack or similar) | `ALERT_WEBHOOK_URL` | nobody hears when something breaks |
 | On-call phone and inbox | `ONCALL_PHONES`, `MSG91_ALERT_TEMPLATE_ID`, `ONCALL_EMAILS` | alerts reach only the webhook |
-| Resend, with a verified sender domain | `RESEND_API_KEY`, `EMAIL_FROM` | no receipts and no alert email |
+| Resend, with a verified sender domain | `RESEND_API_KEY`, `EMAIL_FROM` | no receipts or other member email, and no alert email |
 | Firebase project (free) | `FCM_SERVICE_ACCOUNT` | members get no push notifications |
 | Off-site storage | `BACKUP_OFFSITE`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | theft or fire loses everything |
 | Uptime monitor (free tiers exist) | none | members notice an outage first |
@@ -229,7 +229,8 @@ its own template approved on the DLT platform. Until a template's id is set that
 and `mila doctor` names it. Members whose phone takes no push (every iPhone, which uses the web
 app) hear by text only, so register all of them before inviting anyone:
 
-- joining: `waitlist_admitted`, `verified`, `verification_failed`, `profile_approved`;
+- joining: `waitlist_admitted`, `verified`, `verification_failed`, `profile_approved`,
+  `signup_refused_age`;
 - introductions, dates and messages: `intro_waiting`, `pick_time`, `booking_due`, `date_set`,
   `date_answer`, `date_review`, `message_waiting`, `action_needed`, `call_missed`;
 - a change of plan, or a safety check: `date_changed`, `date_cancelled`, `event_cancelled`,
@@ -249,6 +250,7 @@ day, "Saturday 26 Dec 8:30 PM", and each value is at most 30 characters:
 | `date_set` | `time`, `place` | when the confirmed date is, and the café |
 | `date_changed` | `time` | a date time that is off: a café can't host it, or the other person turned it down |
 | `date_cancelled` | `time` | the date that was cancelled |
+| `signup_refused_age` | `age` | the youngest age Mila takes, such as 21 |
 
 Read the wording to register, then enter each id (setup also asks):
 
@@ -264,8 +266,10 @@ The alert template (`MSG91_ALERT_TEMPLATE_ID`) has one variable, `kind`.
 from your staff, who record the result on the staff site under `/admin/verification`; someone has
 to make those calls every day. `VERIFICATION_PROVIDER` set to `cashfree` (with
 `CASHFREE_CLIENT_ID` and `CASHFREE_CLIENT_SECRET`) checks by itself through DigiLocker, but has
-never been tried against Cashfree: try it with `CASHFREE_ENV` set to `sandbox` first. Set these
-with `sudo mila config set <KEY>`; to go back to calls, set it to `manual`.
+never been tried against Cashfree: try it with `CASHFREE_ENV` set to `sandbox` first, once with
+Aadhaar and once with a driving licence (the licence answer's field names are a guess; a licence it
+can't read goes to a call). Members who can't use DigiLocker choose a call, so someone still has to
+make calls. Set these with `sudo mila config set <KEY>`; to go back to calls, set it to `manual`.
 
 **Cafés.** Dates are booked at cafés and times that an owner adds on the staff site, under
 `/admin/venues`. Until a city has a café with free times, a mutual yes there has nothing to book.

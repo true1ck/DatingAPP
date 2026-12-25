@@ -6,12 +6,15 @@ import { downloads } from "@/lib/downloads";
 import { fileSize } from "@/lib/format";
 import { legalValues } from "@/lib/legal-values";
 import { getPublicConfig } from "@/lib/rpc/public";
+import { linkSource, withSource } from "@/lib/source";
 
 export const metadata: Metadata = { title: "Get the app" };
 
 export default async function DownloadPage({ searchParams }: PageProps<"/download">) {
   // Carried from an invite page, so that it is to hand when they sign up.
-  const given = (await searchParams).code;
+  const query = await searchParams;
+  const given = query.code;
+  const source = linkSource(query);
   const code = typeof given === "string" ? normalizeCode(given) : null;
   const config = await getPublicConfig();
   const { play, apk, appStore, web } = downloads(config?.store_url, process.env);
@@ -111,7 +114,7 @@ export default async function DownloadPage({ searchParams }: PageProps<"/downloa
           ) : web ? (
             <>
               <p className="mt-3">
-                <a href={web} className={button.primary}>
+                <a href={withSource(web, source)} className={button.primary}>
                   Open Mila in the browser
                 </a>
               </p>

@@ -33,6 +33,10 @@ final FutureProvider<List<InviteRecord>> invitesProvider =
       (ref) => ref.watch(accountRepositoryProvider).invites(),
     );
 
+final FutureProvider<MemberEmail> myEmailProvider = FutureProvider.autoDispose(
+  (ref) => ref.watch(accountRepositoryProvider).myEmail(),
+);
+
 final FutureProvider<NotificationSettings> notificationSettingsProvider =
     FutureProvider.autoDispose(
       (ref) => ref.watch(accountRepositoryProvider).notificationSettings(),

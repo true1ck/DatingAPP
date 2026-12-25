@@ -141,6 +141,7 @@ const WORDS: Record<string, Record<string, string>> = {
     date_review: "How did your date go?",
     date_reminder: "A reminder of your date",
     date_set: "Your date's time and place",
+    email_code: "A code to confirm your email address",
     event_approved: "Your event approved",
     event_cancelled: "An event cancelled",
     event_cancelled_by_staff: "We cancelled your event",

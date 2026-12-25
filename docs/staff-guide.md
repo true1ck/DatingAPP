@@ -152,6 +152,14 @@ is no longer needed, then press **Record a review** and say what you changed.
       two-step sign-in everywhere.
 - [ ] The backup password: who knows it.
 
+## Where sign-ups come from
+
+Add `?src=` and a short tag to a link you give a creator or print on a poster, such as
+`https://your-domain/download?src=insta-asha` (also on `/`, `/i/…`, `/p/…`, `/e/…`; lower case
+letters, digits, dots and dashes, up to 32). The waiting list at `/admin/waitlist` then shows who
+came that way, else the partner or invite code they arrived with. The tag is lost if someone
+installs from an app store first, so hand partners a code too.
+
 ## Cafés
 
 Sign in at `/login` with the address Mila invited.

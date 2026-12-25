@@ -30,7 +30,19 @@ abstract interface class AccountRepository {
 
   Future<PrivateDetails> privateDetails();
 
+  /// Written as it is. Only a closed account may, to say where its appeal is
+  /// answered; anyone else confirms an address with [startEmail].
   Future<void> updateEmail(String? email);
+
+  Future<MemberEmail> myEmail();
+
+  /// Sends a code to [address]. True when it is the member's already.
+  Future<bool> startEmail(String address);
+
+  /// Throws `code_invalid`, `code_expired` or `too_many_tries`.
+  Future<void> confirmEmail(String code);
+
+  Future<void> removeEmail();
 
   Future<void> setPrivatePhotos({required bool private});
 

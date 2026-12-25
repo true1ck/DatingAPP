@@ -22,6 +22,14 @@ final class SupabaseOnboardingRepository implements OnboardingRepository {
   );
 
   @override
+  Future<int?> underAgeRefusal() => _rpc.call(
+    'my_refusal',
+    // Only a session that is ending asks: an old server just says nothing.
+    optional: true,
+    parse: (data) => data == null ? null : asIntOrNull(asJson(data)['min_age']),
+  );
+
+  @override
   Future<OnboardingState> restoreAccount() =>
       _rpc.call('restore_my_account', parse: _state, optional: true);
 

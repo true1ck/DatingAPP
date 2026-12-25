@@ -6,10 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/funnel.dart';
 import 'package:mila/core/notifications.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/session.dart';
-import 'package:mila/domain/verification.dart';
+import 'package:mila/data/providers.dart';
 import 'package:mila/features/verification/application/verification.dart';
 import 'package:mila/features/verification/presentation/verification_text.dart';
 import 'package:mila/l10n/app_localizations.dart';
@@ -39,6 +40,7 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
   int _polls = 0;
   bool _foreground = true;
   bool _busy = false;
+  IdDocument _document = IdDocument.aadhaar;
   Object? _error;
   PushPermission? _push;
 
@@ -63,11 +65,14 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
       },
     );
     unawaited(_readPermission());
-    ref.listenManual(
-      verificationProvider,
-      (_, next) => _follow(next.value?.step),
-      fireImmediately: true,
-    );
+    ref.listenManual(verificationProvider, (_, next) {
+      final state = next.value;
+      _follow(state?.step);
+      final userId = ref.read(sessionProvider).userId;
+      if (state != null && userId != null) {
+        unawaited(ref.read(funnelProvider).checkRead(userId, state));
+      }
+    }, fireImmediately: true);
   }
 
   @override
@@ -188,9 +193,16 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
       _error = null;
     });
     try {
-      final session = await ref
-          .read(verificationAttemptProvider.notifier)
-          .ensure();
+      final attempt = ref.read(verificationAttemptProvider.notifier);
+      // A DigiLocker link stops working after a few minutes: the server is
+      // asked each time, and hands the same one back while it is good.
+      final digilocker =
+          ref.read(verificationProvider).value?.step ==
+          VerificationStep.digilocker;
+      if (digilocker) attempt.discard();
+      final session = await attempt.ensure(
+        document: digilocker ? _document : null,
+      );
       final url = Uri.tryParse(session.digilockerUrl ?? '');
       if (url != null && url.hasScheme) {
         await ref.read(hostedPageProvider).open(url);
@@ -202,6 +214,42 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
       // The server may know better than this screen where things stand.
       await _reload();
     } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// The way out for someone who can't use DigiLocker: a person looks at the
+  /// ID on the staff video call instead.
+  Future<void> _withoutDigilocker() async {
+    final l10n = AppLocalizations.of(context);
+    final yes = await showMilaSheet<bool>(
+      context,
+      closeLabel: l10n.coreClose,
+      builder: (context) => MilaSheet(
+        title: l10n.verificationNoDigilockerTitle,
+        closeLabel: l10n.coreClose,
+        primaryAction: MilaButton(
+          label: l10n.verificationNoDigilockerConfirm,
+          onPressed: () => Navigator.of(context).pop(true),
+        ),
+        child: Text(
+          l10n.verificationNoDigilockerBody,
+          style: context.type.body.copyWith(color: context.colors.ink2),
+        ),
+      ),
+    );
+    if (yes != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(verificationRepositoryProvider).withoutDigilocker();
+      ref.read(verificationAttemptProvider.notifier).discard();
+    } on AppError catch (error) {
+      if (mounted) setState(() => _error = error);
+    } finally {
+      await _reload();
       if (mounted) setState(() => _busy = false);
     }
   }
@@ -376,13 +424,41 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
         ),
         StatusRow(
           number: 3,
-          label: provider == VerificationProvider.cashfree
+          label:
+              provider == VerificationProvider.cashfree &&
+                  step != VerificationStep.call
               ? l10n.verificationRowDigilocker
               : l10n.verificationRowCall,
           status: checkStatus.$1,
           tone: checkStatus.$2,
         ),
       ],
+      if (step == VerificationStep.digilocker) ...[
+        const SizedBox(height: 8),
+        for (final document in IdDocument.values)
+          RadioRow(
+            title: switch (document) {
+              IdDocument.aadhaar => l10n.verificationDocAadhaar,
+              IdDocument.drivingLicence => l10n.verificationDocLicence,
+            },
+            selected: document == _document,
+            onTap: _busy ? null : () => setState(() => _document = document),
+          ),
+      ],
+      // Also when the answer from DigiLocker is not coming.
+      if (step == VerificationStep.digilocker ||
+          (step == VerificationStep.checking &&
+              provider == VerificationProvider.cashfree &&
+              _gaveUp))
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: MilaButton(
+            label: l10n.verificationNoDigilocker,
+            variant: MilaButtonVariant.text,
+            expand: false,
+            onPressed: _busy ? null : () => unawaited(_withoutDigilocker()),
+          ),
+        ),
       ..._notifications(context, step),
       // A missed call is written there, with what to do about it.
       if (step == VerificationStep.call || step == VerificationStep.checking)

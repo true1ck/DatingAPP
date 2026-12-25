@@ -74,7 +74,7 @@ class _PrivacyScreenState extends ConsumerState<PrivacyScreen> {
     final analytics = ref.read(analyticsProvider);
     final userId = ref.read(sessionProvider).userId;
     // Withdrawing takes effect at once, whether or not the server has heard.
-    if (purpose == ConsentPurpose.analytics && !granted) analytics.stop();
+    if (purpose == ConsentPurpose.analytics && !granted) analytics.refuse();
     final result = await Result.guard(
       () => repository.setConsent(purpose, granted: granted),
     );

@@ -7,6 +7,7 @@ import 'package:mila/app/links.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/error_text.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/funnel.dart';
 import 'package:mila/core/labels.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/session.dart';
@@ -90,9 +91,16 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
       _joinError = null;
     });
     try {
-      final joined = await ref
-          .read(joinRepositoryProvider)
-          .joinWaitlist(cityCode: city, gender: gender);
+      final funnel = ref.read(funnelProvider);
+      final repository = ref.read(joinRepositoryProvider);
+      final from = await funnel.origin();
+      final joined = await repository.joinWaitlist(
+        cityCode: city,
+        gender: gender,
+        source: from.source,
+        code: from.code,
+      );
+      funnel.waitlistJoined(city, gender);
       if (!mounted) return;
       if (joined.admitted) {
         setState(() => _letIn = true);
@@ -123,8 +131,10 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
     });
     try {
       final join = ref.read(joinRepositoryProvider);
+      final funnel = ref.read(funnelProvider);
+      unawaited(funnel.cameFrom(code: code));
       try {
-        await join.redeemCode(code);
+        funnel.codeRedeemed(await join.redeemCode(code));
       } on RuleError catch (error) {
         // A code for another city, while theirs is not open: it is used only
         // if they say they live there.
@@ -133,7 +143,7 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
         setState(() => _redeeming = false);
         if (!await _confirmCity(error) || !mounted) return;
         setState(() => _redeeming = true);
-        await join.redeemCode(code, moveCity: true);
+        funnel.codeRedeemed(await join.redeemCode(code, moveCity: true));
       }
       ref.read(signupErrorProvider.notifier).report(null);
       if (mounted) await goToNextStep(context, ref);

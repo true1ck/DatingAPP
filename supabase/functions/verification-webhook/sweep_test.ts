@@ -1,8 +1,8 @@
 import { assertEquals } from "@std/assert";
 import {
-  type Aadhaar,
   type CashfreeClient,
   cashfreeFromEnv,
+  type IdRecord,
   isoDate,
 } from "../_shared/cashfree.ts";
 import type { VerificationResult } from "../_shared/verification.ts";
@@ -15,7 +15,7 @@ const check: Waiting = {
   first_name: "Asha",
   link_id: "l1",
 };
-const doc: Aadhaar = {
+const doc: IdRecord = {
   name: "Asha Rao",
   dob: "1996-02-03",
   gender: "woman",
@@ -30,7 +30,7 @@ function fake(over: Partial<CashfreeClient> = {}) {
     claim: () => Promise.resolve([check]),
     cashfree: {
       linkStatus: () => Promise.resolve("authenticated"),
-      aadhaar: () => Promise.resolve(doc),
+      record: () => Promise.resolve(doc),
       faceMatch: () => Promise.resolve(0.93),
       ...over,
     } as CashfreeClient,
@@ -66,9 +66,9 @@ Deno.test("different faces fail; doubt and gaps go to a person", async () => {
     const over of [
       { faceMatch: () => Promise.resolve(0.6) },
       { faceMatch: () => Promise.resolve(null) },
-      { aadhaar: () => Promise.resolve(null) },
-      { aadhaar: () => Promise.resolve({ ...doc, photo: null }) },
-      { aadhaar: () => Promise.resolve({ ...doc, dob: null }) },
+      { record: () => Promise.resolve(null) },
+      { record: () => Promise.resolve({ ...doc, photo: null }) },
+      { record: () => Promise.resolve({ ...doc, dob: null }) },
     ]
   ) {
     const t = fake(over);
@@ -117,6 +117,13 @@ Deno.test("cashfree answers are read into one shape", async () => {
       uid: "xxxxxxxx4321",
       photo_link: btoa("jpg"),
     },
+    "/verification/digilocker/document/DRIVING_LICENSE?verification_id=l1": {
+      status: "SUCCESS",
+      name: "Asha Rao",
+      date_of_birth: "1996-02-03",
+      dl_number: "KA0120150007788",
+      photo: btoa("jpg"),
+    },
     "/verification/face-match": { status: "SUCCESS", face_match_score: 93 },
   };
   const client = cashfreeFromEnv(
@@ -128,11 +135,29 @@ Deno.test("cashfree answers are read into one shape", async () => {
       return Promise.resolve(new Response(JSON.stringify(answers[path])));
     }) as typeof fetch,
   )!;
-  const aadhaar = await client.aadhaar("l1");
+  const aadhaar = await client.record("l1", "aadhaar");
   assertEquals(
     [aadhaar!.dob, aadhaar!.gender, aadhaar!.last4, aadhaar!.photo!.length],
     ["1996-02-03", "woman", "4321", 3],
   );
+  const licence = await client.record("l1", "driving_licence");
+  assertEquals(
+    [licence!.name, licence!.dob, licence!.last4, licence!.photo!.length],
+    ["Asha Rao", "1996-02-03", "7788", 3],
+  );
   assertEquals(await client.faceMatch(new Uint8Array([1]), new Uint8Array([2])), 0.93);
   assertEquals(seen.every((url) => url.startsWith("https://sandbox.cashfree.com/")), true);
+});
+
+Deno.test("the record asked for is the one read back", async () => {
+  const asked: string[] = [];
+  const t = fake({
+    record: (_link, document) => {
+      asked.push(document);
+      return Promise.resolve(doc);
+    },
+  });
+  t.deps.claim = () => Promise.resolve([{ ...check, document: "driving_licence" }, check]);
+  await sweep(t.deps);
+  assertEquals(asked, ["driving_licence", "aadhaar"]);
 });

@@ -448,6 +448,30 @@ void main() {
       expect(find.text('ID with DigiLocker'), findsOneWidget);
       await tapOn(tester, find.text('Open DigiLocker'));
       expect(app.hosted.opened.single.toString(), 'https://digilocker.test/go');
+      expect(app.verification.document, IdDocument.aadhaar);
+      // Or the licence, on a link of its own.
+      await tapOn(tester, find.text('Driving licence'));
+      await tapOn(tester, find.text('Open DigiLocker'));
+      expect(app.verification.document, IdDocument.drivingLicence);
+    });
+
+    testWidgets('someone who cannot use DigiLocker gets the video call', (
+      tester,
+    ) async {
+      final app = _app(const {
+        'status': 'pending',
+        'provider': 'cashfree',
+        'step': 'digilocker',
+      })..verification.session = _session(provider: 'cashfree');
+      await app.pump(tester);
+      await tapOn(tester, find.text("I can't use DigiLocker"));
+      expect(app.verification.calls, isNot(contains('withoutDigilocker')));
+      await tapOn(tester, find.text('Ring me instead'));
+      expect(app.verification.calls, contains('withoutDigilocker'));
+      expect(find.text("We'll ring you"), findsWidgets);
+      expect(find.text('Short video call'), findsOneWidget);
+      expect(find.text('Open DigiLocker'), findsNothing);
+      expect(app.hosted.opened, isEmpty);
     });
 
     testWidgets('the test provider starts without a photo', (tester) async {

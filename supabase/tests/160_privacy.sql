@@ -206,6 +206,8 @@ begin
   insert into public.waitlist (phone_e164, city_code, gender, source)
   values ('+919100060001', 'blr', 'woman', 'app');
   insert into public.invited_emails (email) values ('zelphine@example.test');
+  insert into public.email_checks (user_id, email, code_hash, expires_at)
+  values (a, 'zel-new@example.test', 'x', now() + interval '30 minutes');
   insert into public.idempotency_keys (key, user_id, endpoint, response)
   values (gen_random_uuid(), a, 'book', '{}');
   perform public.consume_rate_limit(a, 'x', 5, 60);
@@ -243,6 +245,7 @@ insert into coverage values
   ('dates', 'released_by', 'member', 'excluded: kept only until another time is held'),
   ('devices', 'user_id', 'member', 'devices'),
   ('drop_views', 'user_id', 'member', 'excluded: which announcement was opened'),
+  ('email_checks', 'user_id', 'member', 'excluded: an address waiting for its code'),
   ('erased_blocks', 'blocker_id', 'member', 'excluded: names an erased account by a hash'),
   ('event_picks', 'picker_id', 'member', 'events'),
   ('event_picks', 'picked_id', 'member', 'excluded: would tell them who picked them'),
@@ -300,7 +303,7 @@ insert into coverage values
 -- Columns that name a person without a foreign key.
 create temp table loose (tbl text, col text);
 insert into loose values ('idempotency_keys', 'user_id'), ('rate_limits', 'user_id'),
-  ('waitlist', 'phone_e164'), ('invited_emails', 'email');
+  ('waitlist', 'phone_e164'), ('invited_emails', 'email'), ('email_checks', 'email');
 
 select is(
   (select coalesce(string_agg(x.tbl || '.' || x.col, ', ' order by 1), '') from (
@@ -408,9 +411,9 @@ select throws_ok(
   format($$ select public.export_file(%L, %L) $$, pg_temp.v('c'), pg_temp.v('export')),
   'P0001', 'not_found', 'someone else does not, even with the request id');
 select is(
-  (select count(*) from public.notifications
-   where user_id = pg_temp.v('b') and kind = 'export_ready'), 1::bigint,
-  'and the owner is told');
+  (select string_agg(channel::text, ',' order by channel::text) from public.notifications
+   where user_id = pg_temp.v('b') and kind = 'export_ready'), 'email,push',
+  'and the owner is told, by email too as they gave an address');
 select ok(
   (pg_temp.call(pg_temp.v('b'), 'select public.get_export()') ->> 'expires_at')::timestamptz
     between now() + interval '6 days 23 hours' and now() + interval '7 days 1 hour',
@@ -796,7 +799,7 @@ select is(public.inactivity_clock() ->> 'first_notice', '1', 'told a week ahead'
 select is(
   (select string_agg(channel::text, ',' order by channel::text) from public.notifications
    where user_id = pg_temp.v('e') and kind = 'account_erase_notice'),
-  'push,sms', 'by push and text');
+  'email,push,sms', 'by push, text and email');
 select is(public.inactivity_clock() ->> 'first_notice', '0', 'once');
 select is(
   public.inactivity_clock(now() + interval '2 days') ->> 'second_notice', '0',

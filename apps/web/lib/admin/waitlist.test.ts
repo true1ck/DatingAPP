@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { admittedWords, balanceWords, genderWords, waitlistError } from "./waitlist.ts";
+import {
+  admittedWords,
+  balanceWords,
+  genderWords,
+  sourceWords,
+  waitlistError,
+} from "./waitlist.ts";
 
 test("says why people are waiting", () => {
   const city = { code: "blr", name: "Bengaluru", is_open: true, max_male_share: 0.55 };
@@ -31,4 +37,13 @@ test("at night in India, says the message waits for the morning", () => {
     assert.match(admittedWords("sms", new Date(day)).words, /on its way/, day);
     assert.match(admittedWords("push", new Date(day)).words, /on its way/, day);
   }
+});
+
+test("says where a place came from", () => {
+  assert.equal(sourceWords("organic", null), null);
+  assert.equal(sourceWords(null, null), null);
+  assert.equal(sourceWords("invite", null), "an invite code");
+  assert.equal(sourceWords("partner:KETTLE", "Blue Kettle"), "Blue Kettle (code KETTLE)");
+  assert.equal(sourceWords("partner:GONE", null), "partner code GONE");
+  assert.equal(sourceWords("insta-asha", null), "the link tagged “insta-asha”");
 });

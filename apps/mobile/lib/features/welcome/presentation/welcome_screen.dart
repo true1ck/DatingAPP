@@ -74,11 +74,16 @@ class _Ways extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (ref.watch(sessionProvider) case SignedOut(ended: true)) ...[
+        if (ref.watch(sessionProvider) case SignedOut(
+          ended: true,
+          :final underAge,
+        )) ...[
           Semantics(
             liveRegion: true,
             child: Text(
-              l10n.welcomeSignedOut,
+              underAge == null
+                  ? l10n.welcomeSignedOut
+                  : l10n.welcomeUnderAge(underAge),
               style: type.bodyStrong.copyWith(color: colors.ink),
             ),
           ),

@@ -81,16 +81,53 @@ final class Analytics {
   final DateTime Function() _now;
   String? _userId;
 
+  /// Whether the member has said no; null until their answer is known.
+  bool? _agreed;
+
+  /// Steps of signing up, taken before the answer had been read.
+  final _held = <(AnalyticsEvent, Map<String, Object?>)>[];
+
   bool get configured => _send != null;
   bool get enabled => _userId != null;
 
   /// Only after the member has agreed.
   void start(String userId) {
-    if (configured) _userId = userId;
+    if (!configured) return;
+    _userId = userId;
+    _agreed = true;
+    final held = [..._held];
+    _held.clear();
+    for (final (event, properties) in held) {
+      track(event, properties);
+    }
   }
 
-  /// On withdrawal of consent and on sign-out.
-  void stop() => _userId = null;
+  /// The member has not agreed, or has withdrawn: nothing held is ever sent.
+  void refuse() {
+    _userId = null;
+    _agreed = false;
+    _held.clear();
+  }
+
+  /// On sign-out: nothing is known of who comes next.
+  void stop() {
+    _userId = null;
+    _agreed = null;
+    _held.clear();
+  }
+
+  /// For a step of signing up, which can come before the member's answer has
+  /// been read: kept until it is, then sent or dropped.
+  void hold(
+    AnalyticsEvent event, [
+    Map<String, Object?> properties = const {},
+  ]) {
+    if (_agreed != null) {
+      track(event, properties);
+    } else if (configured && _held.length < 20) {
+      _held.add((event, properties));
+    }
+  }
 
   void track(
     AnalyticsEvent event, [

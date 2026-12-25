@@ -111,6 +111,27 @@ final class SupabaseAccountRepository implements AccountRepository {
   );
 
   @override
+  Future<MemberEmail> myEmail() => _rpc.call(
+    'my_email',
+    parse: (data) => MemberEmail.fromJson(asJson(data)),
+    optional: true,
+  );
+
+  @override
+  Future<bool> startEmail(String address) => _rpc.call(
+    'start_email',
+    params: {'email': address},
+    parse: (data) => asJson(data)['confirmed'] == true,
+  );
+
+  @override
+  Future<void> confirmEmail(String code) =>
+      _rpc.command('confirm_email', {'code': code});
+
+  @override
+  Future<void> removeEmail() => _rpc.command('remove_email');
+
+  @override
   Future<void> setPrivatePhotos({required bool private}) async {
     await _rpc.run(
       'private_photos',

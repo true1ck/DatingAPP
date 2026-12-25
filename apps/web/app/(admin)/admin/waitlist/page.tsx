@@ -11,6 +11,7 @@ import {
   admittedWords,
   balanceWords,
   genderWords,
+  sourceWords,
   waitlistError,
   type Waitlist,
 } from "@/lib/admin/waitlist";
@@ -96,6 +97,22 @@ export default async function WaitlistPage({ searchParams }: PageProps<"/admin/w
         />
       ) : null}
 
+      {list.sources.length > 0 ? (
+        <section aria-labelledby="sources" className="max-w-prose text-sm">
+          <h2 id="sources" className="font-medium">
+            Where people came from
+          </h2>
+          <ul className="mt-1">
+            {list.sources.map((row) => (
+              <li key={row.source}>
+                {sourceWords(row.source, row.partner) ?? "Nowhere in particular"}: {row.joined}{" "}
+                joined, {row.admitted} let in
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {list.waiting.length === 0 ? (
         <Empty>Nobody is waiting.</Empty>
       ) : (
@@ -107,7 +124,9 @@ export default async function WaitlistPage({ searchParams }: PageProps<"/admin/w
                   {person.phone_e164}
                 </a>{" "}
                 · {person.gender} · joined {formatDate(person.joined_at)}
-                {person.source ? ` · from ${person.source}` : ""}
+                {sourceWords(person.source, person.partner)
+                  ? ` · from ${sourceWords(person.source, person.partner)}`
+                  : ""}
                 {person.user_id ? (
                   <>
                     {" · "}

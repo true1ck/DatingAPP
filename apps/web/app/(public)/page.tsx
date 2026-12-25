@@ -5,9 +5,11 @@ import { downloads } from "@/lib/downloads";
 import { formatClock, weekdayName } from "@/lib/format";
 import { legalValues } from "@/lib/legal-values";
 import { getOpenCities, getPublicConfig } from "@/lib/rpc/public";
+import { linkSource, withSource } from "@/lib/source";
 
-export default async function Home() {
+export default async function Home({ searchParams }: PageProps<"/">) {
   const [config, cities] = await Promise.all([getPublicConfig(), getOpenCities()]);
+  const source = linkSource(await searchParams);
   const day = weekdayName(config?.drop_weekday ?? 4);
   const time = formatClock(config?.drop_time ?? "20:00");
   const hours = config?.intro_window_hours ?? 48;
@@ -52,7 +54,7 @@ export default async function Home() {
           swiping: a few introductions each week, and a real first date at a café.
         </p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/download" className={button.primary}>
+          <Link href={withSource("/download", source)} className={button.primary}>
             Get the app
           </Link>
           <Link href="/safety" className={button.quiet}>

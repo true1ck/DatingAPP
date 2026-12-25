@@ -1,5 +1,5 @@
-// Cashfree Secure ID: liveness of a selfie, the Aadhaar record through
-// DigiLocker, and a face comparison.
+// Cashfree Secure ID: liveness of a selfie, the Aadhaar or driving licence
+// record through DigiLocker, and a face comparison.
 //
 // NOT VERIFIED AGAINST THE VENDOR. Written from the outline of its public
 // pages; the field names have never met the real service. It stays off unless
@@ -8,7 +8,16 @@
 // before using it for real. Anything unclear goes to a person.
 import { type Env, processEnv, vendorUrl } from "./stage.ts";
 
-export interface Aadhaar {
+/** What the member shares through DigiLocker. */
+export type IdDocument = "aadhaar" | "driving_licence";
+
+/** Cashfree's names for them. */
+const CASHFREE_DOCUMENT: Record<IdDocument, string> = {
+  aadhaar: "AADHAAR",
+  driving_licence: "DRIVING_LICENSE",
+};
+
+export interface IdRecord {
   name: string | null;
   /** YYYY-MM-DD. */
   dob: string | null;
@@ -21,18 +30,23 @@ export interface CashfreeClient {
   liveness(selfie: Uint8Array): Promise<"live" | "not_live" | "unclear">;
   /** 0 to 1, or null when the service gave no score. */
   faceMatch(selfie: Uint8Array, document: Uint8Array): Promise<number | null>;
-  createLink(linkId: string, redirectUrl: string): Promise<string>;
+  createLink(linkId: string, redirectUrl: string, document: IdDocument): Promise<string>;
   linkStatus(linkId: string): Promise<"pending" | "authenticated" | "expired" | "denied">;
-  aadhaar(linkId: string): Promise<Aadhaar | null>;
+  record(linkId: string, document: IdDocument): Promise<IdRecord | null>;
 }
 
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
 
-/** Cashfree writes dates as DD-MM-YYYY. */
+/** Cashfree writes dates as DD-MM-YYYY; the other way round is read too. */
 export function isoDate(value: unknown): string | null {
-  const match = typeof value === "string" ? /^(\d{2})[-/](\d{2})[-/](\d{4})$/.exec(value) : null;
-  if (!match) return null;
-  const iso = `${match[3]}-${match[2]}-${match[1]}`;
+  const given = typeof value === "string" ? value : "";
+  const match = /^(\d{2})[-/](\d{2})[-/](\d{4})$/.exec(given);
+  const iso = match
+    ? `${match[3]}-${match[2]}-${match[1]}`
+    : /^\d{4}-\d{2}-\d{2}$/.test(given)
+    ? given
+    : null;
+  if (!iso) return null;
   const date = new Date(`${iso}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(iso) ? iso : null;
 }
@@ -101,10 +115,10 @@ export function cashfreeFromEnv(
       if (!Number.isFinite(score) || score < 0 || score > 100) return null;
       return score > 1 ? score / 100 : score;
     },
-    async createLink(linkId, redirectUrl) {
+    async createLink(linkId, redirectUrl, document) {
       const answer = await request("/digilocker", {
         verification_id: linkId,
-        document_requested: ["AADHAAR"],
+        document_requested: [CASHFREE_DOCUMENT[document]],
         redirect_url: redirectUrl,
         user_flow: "signup",
       });
@@ -127,18 +141,22 @@ export function cashfreeFromEnv(
           return "pending";
       }
     },
-    async aadhaar(linkId) {
+    async record(linkId, document) {
       const answer = await request(
-        `/digilocker/document/AADHAAR?verification_id=${encodeURIComponent(linkId)}`,
+        `/digilocker/document/${CASHFREE_DOCUMENT[document]}?verification_id=${
+          encodeURIComponent(linkId)
+        }`,
       );
       if (answer.status !== "SUCCESS") return null;
-      const uid = text(answer.uid);
+      // Only the Aadhaar field names have a vendor example behind them. What a
+      // licence answer lacks sends the member to a person.
+      const number = text(answer.uid) ?? text(answer.dl_number) ?? text(answer.license_number);
       return {
         name: text(answer.name),
-        dob: isoDate(answer.dob),
+        dob: isoDate(answer.dob ?? answer.date_of_birth),
         gender: answer.gender === "M" ? "man" : answer.gender === "F" ? "woman" : null,
-        last4: uid && /\d{4}$/.test(uid) ? uid.slice(-4) : null,
-        photo: decode(answer.photo_link),
+        last4: number && /[A-Za-z0-9]{4}$/.test(number) ? number.slice(-4) : null,
+        photo: decode(answer.photo_link ?? answer.photo),
       };
     },
   };

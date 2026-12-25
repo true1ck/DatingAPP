@@ -8,6 +8,8 @@ import 'package:mila/core/clock.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/error_text.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/funnel.dart';
+import 'package:mila/core/session.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/features/preferences/application/preferences.dart';
 import 'package:mila/features/preferences/presentation/preference_editors.dart';
@@ -102,7 +104,10 @@ class _PreferencesScreenState extends ConsumerState<PreferencesScreen> {
     });
     try {
       if (!await ref.read(preferencesProvider.notifier).save()) return;
+      final userId = ref.read(sessionProvider).userId;
+      final funnel = ref.read(funnelProvider);
       await ref.read(onboardingRepositoryProvider).submitInterview();
+      if (userId != null) unawaited(funnel.interviewCompleted(userId));
       if (mounted) await goToNextStep(context, ref);
     } on RuleError catch (error) {
       if (error.code != 'incomplete' ||
