@@ -262,8 +262,10 @@ The alert template (`MSG91_ALERT_TEMPLATE_ID`) has one variable, `kind`.
 from your staff, who record the result on the staff site under `/admin/verification`; someone has
 to make those calls every day. `VERIFICATION_PROVIDER` set to `cashfree` (with
 `CASHFREE_CLIENT_ID` and `CASHFREE_CLIENT_SECRET`) checks by itself through DigiLocker, but has
-never been tried against Cashfree: try it with `CASHFREE_ENV` set to `sandbox` first. Set these
-with `sudo mila config set <KEY>`; to go back to calls, set it to `manual`.
+never been tried against Cashfree: try it with `CASHFREE_ENV` set to `sandbox` first, once with
+Aadhaar and once with a driving licence (the licence answer's field names are a guess; a licence it
+can't read goes to a call). Members who can't use DigiLocker choose a call, so someone still has to
+make calls. Set these with `sudo mila config set <KEY>`; to go back to calls, set it to `manual`.
 
 **Cafés.** Dates are booked at cafés and times that an owner adds on the staff site, under
 `/admin/venues`. Until a city has a café with free times, a mutual yes there has nothing to book.
