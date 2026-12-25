@@ -118,8 +118,10 @@ compose() {
   if [ -n "$extra" ]; then
     # Extra files can switch stand-ins on, so they are for test installs only.
     internal_mode || die "MILA_EXTRA_COMPOSE is only allowed with --internal-tls"
-    local IFS=,
-    for file in $extra; do files+=(-f "$file"); done
+    # The commas split this list only: a changed IFS would reach archive_logs.
+    local extras=()
+    IFS=, read -r -a extras <<<"$extra"
+    for file in "${extras[@]}"; do files+=(-f "$file"); done
   fi
   if [ -n "${MILA_RESTORE:-}" ]; then files+=(-f "$MILA_DEPLOY/compose.restore.yml"); fi
   # Replacing or removing a container drops its logs: they are copied out first.

@@ -701,6 +701,18 @@ containers_are_copied_from_before_they_are_replaced() {
   compose --profile studio down
   compose rm -sf studio
   is "$(grep -c copied "$work/order")" 3
+  # A test install's extra files are a comma list. The copy still reads the
+  # containers one word at a time.
+  CFG[MILA_EXTRA_COMPOSE]=$work/one.yml,$work/two.yml
+  archive_logs() {
+    local first second
+    read -r first second <<<'aaa functions'
+    printf '%s|%s\n' "$first" "$second" >>"$work/words"
+  }
+  : >"$work/order" >"$work/words"
+  compose up -d db
+  is "$(cat "$work/words")" 'aaa|functions'
+  holds "$(cat "$work/order")" "-f $work/one.yml -f $work/two.yml"
 }
 
 the_logs_are_backed_up_once_a_day() {

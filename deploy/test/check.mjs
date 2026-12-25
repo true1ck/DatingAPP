@@ -303,7 +303,7 @@ check("and so are the pages that look a code up", views === 429, views);
 
 // ---- Nothing secret in the proxy's log -----------------------------------------
 const logFile = execFileSync("docker", ["exec", container("caddy"), "cat", "/data/log/access.log"], {
-  encoding: "utf8",
+  encoding: "utf8", maxBuffer: 256 * 1024 * 1024,
 });
 const shared = await fetch(`${web}/s/secretsharetoken123`);
 check("a shared date's page is kept nowhere and sends its address nowhere",
@@ -314,7 +314,7 @@ await status(web, "GET", "//s/secretsharetoken123");
 await status(web, "GET", "/S/secretsharetoken123");
 await sleep(500);
 const after = execFileSync("docker", ["exec", container("caddy"), "cat", "/data/log/access.log"], {
-  encoding: "utf8",
+  encoding: "utf8", maxBuffer: 256 * 1024 * 1024,
 });
 check("the access log has entries", logFile.includes('"uri"'), logFile.slice(0, 200));
 check(
