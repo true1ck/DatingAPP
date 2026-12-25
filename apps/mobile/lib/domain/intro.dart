@@ -161,7 +161,7 @@ enum PauseQuestion implements Wire {
 
 /// `get_week_intros`.
 final class WeekIntros {
-  new fromJson(Json json)
+  new fromJson(Json json, {this.saved = false})
     : intros = asList(json['intros'], Intro.fromJson),
       nextDropAt = asTimeOrNull(json['next_drop_at']),
       matchingOpen = json['matching_open'] == true,
@@ -178,6 +178,9 @@ final class WeekIntros {
       reveal = json['reveal'] == null
           ? null
           : Reveal.fromJson(asJson(json['reveal']));
+
+  /// Kept from before: the server could not be reached just now.
+  final bool saved;
 
   /// Everything sent in the last seven days, newest first.
   final List<Intro> intros;

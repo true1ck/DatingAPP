@@ -538,6 +538,35 @@ void main() {
     expect(find.text("It's mutual. Your date is booked."), findsOneWidget);
   });
 
+  testWidgets('one that ran out is named beside the date that is on', (
+    tester,
+  ) async {
+    final app = _app(
+      week: _week(
+        intros: [
+          introJson(status: 'mutual'),
+          {...introJson(status: 'expired'), 'intro_id': 'lapsed-1'},
+        ],
+      ),
+    );
+    app.dates.list = dateList(upcoming: [bookedJson()]);
+    await app.pump(tester);
+
+    expect(find.text('Time ran out on Ravi.'), findsOneWidget);
+  });
+
+  testWidgets('a saved week says it could not be refreshed', (tester) async {
+    final app = _app();
+    app.intros.weekIntros = WeekIntros.fromJson(
+      _week(intros: [introJson(status: 'expired')]),
+      saved: true,
+    );
+    await app.pump(tester);
+
+    expect(find.text('Next introductions'), findsOneWidget);
+    expect(find.text("Couldn't refresh"), findsOneWidget);
+  });
+
   testWidgets('between drops it gives the date and last week', (tester) async {
     final app = _app(
       week: _week(intros: [introJson(status: 'expired')]),

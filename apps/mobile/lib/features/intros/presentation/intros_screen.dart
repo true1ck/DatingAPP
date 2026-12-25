@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mila/core/connectivity.dart';
 import 'package:mila/core/error_text.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/features/intros/application/week.dart';
@@ -37,7 +38,11 @@ class IntrosScreen extends ConsumerWidget {
       );
     }
 
-    final stale = week.hasError ? l10n.introsCouldNotRefresh : null;
+    // With no connection at all the app says that itself.
+    final stale =
+        week.hasError || (data.saved && ref.watch(connectivityProvider))
+        ? l10n.introsCouldNotRefresh
+        : null;
     if (data.onHold) {
       return OnHoldView(suspended: data.suspended, stale: stale);
     }
@@ -66,7 +71,12 @@ class IntrosScreen extends ConsumerWidget {
     final paused = data.paused || data.pausedUntil != null;
     final toAnswer = live.any((intro) => intro.status == IntroStatus.open);
     if (live.isNotEmpty && (toAnswer || !paused)) {
-      return StoriesView(intros: live, dates: dates);
+      final lapsed = [
+        for (final intro in data.intros)
+          if (intro.status == IntroStatus.expired && intro.myResponse == null)
+            intro,
+      ];
+      return StoriesView(intros: live, dates: dates, lapsed: lapsed);
     }
     return WaitingView(week: data, dates: dates, stale: stale);
   }
