@@ -173,6 +173,26 @@ final class MyReport {
   final DateTime createdAt;
 }
 
+/// `safety_people`: someone the member can report or block, and where they met.
+final class SafetyPerson {
+  new fromJson(Json json)
+    : id = json['user_id']! as String,
+      firstName = json['first_name'] as String? ?? '',
+      context = wire(
+        ContextType.values,
+        json['context_type'],
+        ContextType.profile,
+      ),
+      contextId = json['context_id']! as String,
+      at = asTime(json['at']);
+
+  final String id;
+  final String firstName;
+  final ContextType context;
+  final String contextId;
+  final DateTime at;
+}
+
 /// `list_blocks`.
 final class BlockedMember {
   new fromJson(Json json)

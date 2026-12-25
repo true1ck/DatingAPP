@@ -431,6 +431,108 @@ receipts_name_the_business_setup_asked_for() {
   is "$(doctor_receipts)" ''
 }
 
+the_notice_is_told_what_the_server_uses() {
+  fresh
+  db_psql() {
+    printf '%s\n' "$@" >>"$work/sql"
+    cat >>"$work/sql"
+  }
+  has_relation() { return 1; }
+  # The version before, then after: the database found something new to say.
+  : >"$work/asked"
+  sql_value() {
+    echo x >>"$work/asked"
+    echo "v$(($(grep -c x "$work/asked") + 1))"
+  }
+  CFG[MILA_MODE]=tunnel CFG[LEGAL_HOSTING]='our own server in Bengaluru, India'
+  CFG[LEGAL_IDENTITY_PROVIDER]='our own staff' CFG[LEGAL_PHOTO_PROVIDER]='our own staff'
+  CFG[MSG91_AUTH_KEY]=abcdefgh12345678 CFG[OPENAI_API_KEY]=sk-abcdefgh12345
+  # A key alone, with no model named, sends nothing to it.
+  CFG[ANTHROPIC_API_KEY]=sk-ant-abcdefgh12345
+  : >"$work/sql"
+  local said sql
+  said=$(apply_app_config)
+  holds "$said" "every member is asked to agree to it again"
+  sql=$(cat "$work/sql")
+  holds "$sql" 'hosting=our own server in Bengaluru, India'
+  holds "$sql" 'identity=our own staff'
+  holds "$sql" "('legal_hosting'"
+  holds "$sql" 'services={"sms": "MSG91", "tunnel": true, "written_answers": true, "intro_notes": false, "chat_model": false, "push": false, "email": false, "error_reports": false, "offsite_backup": false, "photo_rekognition": false}'
+
+  # Twilio, a public address, and everything else set up.
+  CFG[MILA_MODE]=public CFG[SMS_PROVIDER]=twilio CFG[TWILIO_ACCOUNT_SID]=AC123
+  CFG[NOTE_MODEL]=model CFG[CHAT_SCREEN_MODEL]=model CFG[FCM_SERVICE_ACCOUNT]=abc
+  CFG[RESEND_API_KEY]=re_abc CFG[APP_SENTRY_DSN]=https://a@b.example/1
+  CFG[BACKUP_OFFSITE]=s3:https://s3.example/bucket CFG[PHOTO_MODERATION]=rekognition
+  is "$(host_services)" '{"sms": "Twilio", "tunnel": false, "written_answers": true, "intro_notes": true, "chat_model": true, "push": true, "email": true, "error_reports": true, "offsite_backup": true, "photo_rekognition": true}'
+}
+
+config_set_says_first_that_members_are_asked_again() {
+  fresh
+  CFG[MILA_MODE]=internal CFG[LEGAL_HOSTING]='a rented server'
+  env_set LEGAL_HOSTING 'a rented server'
+  run_config_apply() { echo applied >>"$work/applied"; }
+  container_of() { echo running; }
+  # The version now, and what the database answers when the change is tried.
+  sql_value() { echo v2; }
+  db_psql() {
+    cat >>"$work/tried"
+    echo "$tried_version"
+  }
+  confirm() {
+    echo "$1" >>"$work/asked"
+    [ "$agrees" = yes ]
+  }
+  local said tried_version=v3 agrees=no
+  : >"$work/applied"
+  : >"$work/asked"
+  : >"$work/tried"
+  said=$( (cmd_config set LEGAL_HOSTING <<<'our own server') 2>&1) && exit 1
+  holds "$said" "asked to agree again"
+  holds "$said" "LEGAL_HOSTING was not changed"
+  is "$(saved LEGAL_HOSTING)" 'a rented server'
+  is "$(cat "$work/applied")" ''
+  # Tried, and taken back.
+  holds "$(cat "$work/tried")" 'begin;'
+  holds "$(cat "$work/tried")" 'rollback;'
+  agrees=yes
+  said=$( (cmd_config set LEGAL_HOSTING <<<'our own server') 2>&1)
+  holds "$said" "asked to agree again"
+  is "$(saved LEGAL_HOSTING)" 'our own server'
+  # Nothing is said, or asked, of a change members need not agree to.
+  tried_version=v2
+  : >"$work/asked"
+  said=$( (cmd_config set LEGAL_HOSTING <<<'the same server') 2>&1)
+  [[ $said != *"agree again"* ]] || { echo "warned for nothing: $said"; exit 1; }
+  is "$(cat "$work/asked")" ''
+  is "$(saved LEGAL_HOSTING)" 'the same server'
+  # With the database away it can't be known, and that is said.
+  container_of() { :; }
+  said=$( (cmd_config set LEGAL_HOSTING <<<'another server') 2>&1)
+  holds "$said" "the database could not be asked"
+  is "$(saved LEGAL_HOSTING)" 'another server'
+}
+
+# With nobody at the keyboard it takes --yes.
+a_change_that_asks_again_needs_a_yes() {
+  fresh
+  CFG[MILA_MODE]=internal
+  run_config_apply() { :; }
+  container_of() { echo running; }
+  sql_value() { echo v2; }
+  db_psql() {
+    cat >/dev/null
+    echo v3
+  }
+  local said
+  said=$( (cmd_config set LEGAL_HOSTING <<<'our own server') 2>&1) && exit 1
+  holds "$said" "pass --yes"
+  is "$(saved LEGAL_HOSTING)" ''
+  said=$( (cmd_config set LEGAL_HOSTING --yes <<<'our own server') 2>&1)
+  holds "$said" "asked to agree again"
+  is "$(saved LEGAL_HOSTING)" 'our own server'
+}
+
 # Auth's own words for a mail it could not send, and for a text.
 auth_log() {
   cat <<'LOG'
@@ -471,16 +573,35 @@ health_raises_mail_that_did_not_go() {
   disk_used_percent() { echo 10; }
   alert() { echo "$2" >>"$work/raised"; }
   clear_alerts() { echo "$*" >>"$work/cleared"; }
+  alert() { echo "$2 $3" >>"$work/raised"; }
   : >"$work/raised"
   : >"$work/cleared"
   cmd_health
-  holds "$(cat "$work/raised")" mail
+  holds "$(cat "$work/raised")" "mail a sign-in email could not be sent in the last hour"
   # A text that did not go is not mail.
   compose() { case $1 in logs) auth_log | grep 919812345678 ;; esac; }
   : >"$work/raised"
   cmd_health
   [[ $(cat "$work/raised") != *mail* ]] || exit 1
   holds "$(cat "$work/cleared")" mail
+  # It says when, and is over once a later mail went: doctor's own is one.
+  local lost went
+  lost='auth-1  | {"auth_event":{"actor_username":"owner@example.in"},"level":"error","path":"/otp","status":500,"time":"2026-12-25T00:48:00Z"}'
+  went='auth-1  | {"auth_event":{"actor_username":"owner@example.in"},"level":"info","msg":"request completed","path":"/otp","status":200,"time":"2026-12-25T00:55:00Z"}'
+  compose() { case $1 in logs) printf '%s\n' "$lost" ;; esac; }
+  : >"$work/raised"
+  cmd_health
+  holds "$(cat "$work/raised")" "could not be sent at 06:18 India time"
+  compose() { case $1 in logs) printf '%s\n%s\n' "$lost" "$went" ;; esac; }
+  : >"$work/raised"
+  : >"$work/cleared"
+  cmd_health
+  [[ $(cat "$work/raised") != *mail* ]] || exit 1
+  holds "$(cat "$work/cleared")" mail
+  # And one that fails after it is news again.
+  compose() { case $1 in logs) printf '%s\n%s\n' "$went" "$lost" ;; esac; }
+  cmd_health
+  holds "$(cat "$work/raised")" mail
 }
 
 a_stopped_install_is_said_to_be_stopped() {
@@ -567,6 +688,9 @@ run "only questions that follow are introduced" only_questions_that_follow_are_i
 run "the next steps are those still to do" the_next_steps_are_those_left
 run "the runbook asks for every text before inviting" the_runbook_asks_for_every_text_before_inviting
 run "receipts name the business setup asked for" receipts_name_the_business_setup_asked_for
+run "the notice is told what the server uses" the_notice_is_told_what_the_server_uses
+run "config set says first that members are asked again" config_set_says_first_that_members_are_asked_again
+run "a change that asks again needs a yes" a_change_that_asks_again_needs_a_yes
 run "doctor tries the sign-in mail" doctor_tries_the_sign_in_mail
 run "health raises a sign-in mail that did not go" health_raises_mail_that_did_not_go
 run "a stopped install is said to be stopped" a_stopped_install_is_said_to_be_stopped

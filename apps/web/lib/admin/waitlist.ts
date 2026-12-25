@@ -29,12 +29,34 @@ export function genderWords(gender: string): string {
   return Object.hasOwn(known, gender) ? known[gender]! : words(gender);
 }
 
+/** Whether a notification or text queued now waits for 8 AM (`enqueue_notification`). */
+function quietInIndia(now: Date): boolean {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: "Asia/Kolkata" })
+      .format(now),
+  );
+  return hour >= 22 || hour < 8;
+}
+
 /** How someone just let in hears of it, from what `admin_admit_one` answered. */
-export function admittedWords(told: unknown): { unheard: boolean; words: string } {
+export function admittedWords(told: unknown, now = new Date()): { unheard: boolean; words: string } {
+  const held = quietInIndia(now);
   if (told === "push") {
-    return { unheard: false, words: "Let in. A notification is on its way to their phone." };
+    return {
+      unheard: false,
+      words: held
+        ? "Let in. It's night in India, so the notification reaches their phone at 8 AM."
+        : "Let in. A notification is on its way to their phone.",
+    };
   }
-  if (told === "sms") return { unheard: false, words: "Let in. A text is on its way to them." };
+  if (told === "sms") {
+    return {
+      unheard: false,
+      words: held
+        ? "Let in. A text goes to them at 8 AM India time: none are sent at night."
+        : "Let in. A text is on its way to them.",
+    };
+  }
   if (told === "nothing") {
     return {
       unheard: true,

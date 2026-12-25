@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readdirSync, readFileSync } from "node:fs";
 import {
   changeWords,
   flagName,
@@ -177,6 +178,58 @@ test("a risky value says in plain words what it will do, before it is saved", ()
   assert.match(settingWarning("drop_time", "20:00", "18:00")!, /all follow this/);
   assert.match(settingWarning("max_intros_by_gender", {}, { woman: 2, man: 0, nonbinary: 2 })!, /^Men get no/);
   assert.equal(settingWarning("support_email", "", "a@b.in"), null);
+});
+
+test("what the privacy notice names is typed by staff only away from a host", () => {
+  for (const key of ["legal_hosting", "legal_identity_provider", "legal_photo_provider"]) {
+    assert.equal(hostManaged(key, { onHost: false }), null, key);
+    assert.match(hostManaged(key, { onHost: true })!, /mila config set LEGAL_/, key);
+    assert.match(settingWarning(key, "", "our own server")!, /asked to agree again/, key);
+    assert.match(settingWarning(key, "our own server", "")!, /not been named/, key);
+  }
+  assert.equal(specFor("host_services").kind, "fixed");
+  assert.equal(
+    shownValue("host_services", { sms: "MSG91", tunnel: true, push: false, written_answers: true }),
+    "MSG91, Cloudflare, OpenAI",
+  );
+  assert.equal(shownValue("host_services", { sms: "" }), "no text message service");
+  assert.equal(shownValue("host_services", null), "Not set");
+  assert.match(settingWarning("hard_delete_after_days", 30, 60)!, /asked to agree again/);
+  assert.match(settingWarning("inactivity_erase_months", 12, 24)!, /asked to agree again/);
+  assert.doesNotMatch(settingWarning("hard_delete_after_days", 30, 14)!, /asked to agree again/);
+});
+
+test("every setting the privacy notice speaks of warns before members are asked again", () => {
+  // The settings data_handling() reads, from the migration that defines it.
+  const folder = new URL("../../../../supabase/migrations/", import.meta.url);
+  const newest = readdirSync(folder)
+    .sort()
+    .map((file) => readFileSync(new URL(file, folder), "utf8"))
+    .filter((sql) => sql.includes("function public.data_handling()"))
+    .at(-1)!;
+  const body = newest.split("function public.data_handling()")[1]!.split("$$;")[0]!;
+  const read = new Set([...body.matchAll(/public\.cfg\('([a-z_]+)'\)/g)].map((m) => m[1]!));
+  read.add("consent_notice_version");
+
+  // A change of each that says more than before.
+  const saysMore: Record<string, [Json, Json]> = {
+    chat_ai_screening: [false, true],
+    consent_notice_version: ["v2", "v3"],
+    hard_delete_after_days: [30, 60],
+    inactivity_erase_months: [12, 24],
+    legal_hosting: ["here", "there"],
+    legal_identity_provider: ["", "someone"],
+    legal_photo_provider: ["", "someone"],
+    verification_mode: ["manual", "cashfree"],
+  };
+  read.delete("host_services"); // The server's own report: nobody types it.
+  assert.deepEqual([...read].sort(), Object.keys(saysMore).sort());
+  for (const [key, [before, after]] of Object.entries(saysMore)) {
+    const warning = settingWarning(key, before, after, { host_services: { chat_model: true } });
+    assert.match(warning ?? "", /asked to agree( to the notice)? again/, key);
+  }
+  // With no model on the server the notice names nobody new.
+  assert.doesNotMatch(settingWarning("chat_ai_screening", false, true, {})!, /agree again/);
 });
 
 test("the join age can't be set under the age every page promises", () => {

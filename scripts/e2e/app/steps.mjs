@@ -6,6 +6,10 @@ import { psql } from "./support.mjs";
 export async function consent(app) {
   await app.arrive("/consent");
   await app.see("Your data, in plain words");
+  // Where the data is comes from the settings; the build names no host.
+  const hosting = psql(`select value #>> '{}' from public.app_config where key = 'legal_hosting'`);
+  await app.see(hosting ? `Hosting: ${hosting}.` : "Hosting: where your data is kept has not been named yet.");
+  check("the notice names no host of its own", (await app.find(/Mumbai|Supabase/).count()) === 0);
   await app.shot("03-consent");
   await app.tap("Run my account", "switch");
   await app.tap("Agree and continue");

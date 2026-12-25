@@ -148,9 +148,9 @@ async function withInvite(context, seen) {
   const { staff, result } = await ringAndPass(idOf(digits));
   made.staff.push(staff.id);
   check("the identity check passes", result.body?.state === "id_verified", result.body);
-  await app.tap("Check again");
-
+  // The screen is left open, and nothing is pressed.
   await app.arrive("/onboarding/basics/1");
+  check("the waiting screen moves on by itself", true);
   await app.type("First name", "Asha");
   await app.choose("Woman");
   await app.shot("10-basics-name");

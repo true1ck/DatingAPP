@@ -127,6 +127,10 @@ export const photo = Buffer.from(
 
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** The version of the notice the server asks for now. */
+export const noticeVersion = () =>
+  psql("select value #>> '{}' from public.app_config where key = 'consent_notice_version'");
+
 /** The first truthy value `read` returns within `seconds`, or null. */
 export async function until(read, seconds, every = 500) {
   const stop = Date.now() + seconds * 1000;

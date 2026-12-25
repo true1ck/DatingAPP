@@ -120,6 +120,22 @@ async function publicPages() {
   check("the privacy notice's subheadings look like headings",
     weights.length > 0 && weights.every((w) => w >= 600), weights);
 
+  // The policy and its notice say what the settings say, not a host of their own.
+  const hosting = psql(`select value from public.app_config where key = 'legal_hosting'`);
+  psql(`update public.app_config set value = '"a host named by this check"'
+        where key = 'legal_hosting'`);
+  try {
+    await page.goto(`${web}/privacy`);
+    const policy = await page.getByRole("main").innerText();
+    check("the policy and the notice both name the host the settings do",
+      policy.split("Hosting: a host named by this check").length === 3, policy);
+    check("and nobody the server was not set up to use",
+      !/Mumbai|Supabase|MSG91/.test(policy) && !/\{\{/.test(policy), policy);
+  } finally {
+    psql(`update public.app_config set value = '${hosting.replaceAll("'", "''")}'
+          where key = 'legal_hosting'`);
+  }
+
   await page.goto(`${web}/`);
   const home = await page.getByRole("main").innerText();
   check("the home page names the open cities", /Open now in Bengaluru/.test(home), home);

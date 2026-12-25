@@ -150,7 +150,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         ],
       ),
       children: [
-        Note(l10n.youDeleteHidden),
+        Note(switch (ref.watch(configProvider).value?.dataHandling) {
+          final data? => l10n.youDeleteHidden(data.deleteDays),
+          null => l10n.youDeleteHiddenLater,
+        }),
         Note(l10n.youDeleteDates),
         if (ref.watch(configProvider).value?.datePassEnabled ?? false)
           Note(l10n.youDeleteRefund),

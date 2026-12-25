@@ -123,6 +123,12 @@ final class SupabaseSafetyRepository implements SafetyRepository {
   }
 
   @override
+  Future<List<SafetyPerson>> reportable() => _rpc.call(
+    'safety_people',
+    parse: (data) => asList(data, SafetyPerson.fromJson),
+  );
+
+  @override
   Future<List<BlockedMember>> blocks() => _rpc.call(
     'list_blocks',
     parse: (data) => asList(data, BlockedMember.fromJson),

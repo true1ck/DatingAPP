@@ -57,8 +57,8 @@ update public.app_config set value = 'false' where key = 'staff_mfa_required';
 select is(
   (select array_agg(c.key order by c.key) from public.app_config c
    where public.config_problem(c.key, c.value) is not null),
-  array['payments_keys_present'],
-  'every setting as it stands passes its own rule; only the reported one is refused');
+  array['host_services', 'payments_keys_present'],
+  'every setting as it stands passes its own rule; only the reported ones are refused');
 select is(
   (select array_agg(c.key order by c.key) from public.app_config c
    where public.config_problem(c.key, '["!"]'::jsonb) is null),

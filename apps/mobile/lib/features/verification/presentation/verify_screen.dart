@@ -20,6 +20,10 @@ import 'package:mila/ui/mila_ui.dart';
 const pollEvery = Duration(seconds: 3);
 const pollFor = Duration(seconds: 60);
 
+/// How often the outcome of the video call is looked for. It can take a day, so
+/// for as long as the screen is in view there is no giving up.
+const callPollEvery = Duration(seconds: 20);
+
 /// Where the identity check stands and what to do next.
 class VerifyScreen extends ConsumerStatefulWidget {
   const new({super.key});
@@ -31,6 +35,7 @@ class VerifyScreen extends ConsumerStatefulWidget {
 class _VerifyScreenState extends ConsumerState<VerifyScreen> {
   late final AppLifecycleListener _lifecycle;
   Timer? _poll;
+  Duration? _every;
   int _polls = 0;
   bool _foreground = true;
   bool _busy = false;
@@ -47,16 +52,22 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
         unawaited(_readPermission());
         unawaited(_reload());
       },
-      onPause: () {
+      // Hidden rather than paused: a browser tab left behind is never paused.
+      onHide: () {
         _foreground = false;
         _stopPolling();
       },
+      onShow: () {
+        _foreground = true;
+        _follow(ref.read(verificationProvider).value?.step);
+      },
     );
     unawaited(_readPermission());
-    ref.listenManual(verificationProvider, (_, next) {
-      final waiting = next.value?.step == VerificationStep.checking;
-      waiting ? _startPolling() : _stopPolling();
-    }, fireImmediately: true);
+    ref.listenManual(
+      verificationProvider,
+      (_, next) => _follow(next.value?.step),
+      fireImmediately: true,
+    );
   }
 
   @override
@@ -108,11 +119,25 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
 
   bool get _gaveUp => _polls >= pollFor.inSeconds ~/ pollEvery.inSeconds;
 
-  void _startPolling() {
-    if (_poll != null || !_foreground || _gaveUp) return;
-    _poll = Timer.periodic(pollEvery, (_) {
-      _polls++;
-      if (_gaveUp) _stopPolling();
+  /// Asks again by itself while the answer is someone else's to give.
+  void _follow(VerificationStep? step) {
+    final every = switch (step) {
+      VerificationStep.checking when !_gaveUp => pollEvery,
+      VerificationStep.call => callPollEvery,
+      _ => null,
+    };
+    if (every == null || !_foreground) {
+      _stopPolling();
+      return;
+    }
+    if (every == _every) return;
+    _stopPolling();
+    _every = every;
+    _poll = Timer.periodic(every, (_) {
+      if (every == pollEvery) {
+        _polls++;
+        if (_gaveUp) _stopPolling();
+      }
       unawaited(_reload());
       if (mounted) setState(() {});
     });
@@ -121,6 +146,7 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
   void _stopPolling() {
     _poll?.cancel();
     _poll = null;
+    _every = null;
   }
 
   /// Reads the status, and onboarding, which is what moves on once passed.

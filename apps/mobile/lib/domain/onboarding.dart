@@ -46,6 +46,13 @@ final class Onboarding {
   /// `YYYY-MM-DD`, only for a deleted account inside its 30 days.
   final String? hardDeleteOn;
 
+  /// Someone past their identity check who is asked to agree to the notice
+  /// again. What keeps them safe stays open meanwhile.
+  bool get mustAgreeAgain =>
+      nextRoute == '/consent' &&
+      state != OnboardingState.newAccount &&
+      state != OnboardingState.phoneVerified;
+
   Json toJson() => {
     'state': state.wire,
     'next_route': nextRoute,

@@ -1341,6 +1341,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"notice_told": {
+                  Row: {
+                    "facts": NonNullable<Json>,"only_row": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "facts": NonNullable<Json>,"only_row"?: boolean
+                  }
+                  Update: {
+                    "facts"?: NonNullable<Json>,"only_row"?: boolean
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"notification_settings": {
                   Row: {
                     "events": boolean,"reminders": boolean,"user_id": string
@@ -3038,6 +3052,9 @@ isOneToOne: false
 "current_partner_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"data_handling":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "date_can_be_arranged":
 { Args: { "p_date_id": string }; Returns: boolean
                            },
@@ -3491,6 +3508,9 @@ isOneToOne: false
 "next_drop_at":
 { Args: { "p_now"?: string }; Returns: string
                            },
+"next_notice_version":
+{ Args: { "p_version": string }; Returns: string
+                           },
 "next_receipt_number":
 { Args: { "p_now"?: string }; Returns: string
                            },
@@ -3505,6 +3525,9 @@ isOneToOne: false
                            },
 "note_sign_in_link":
 { Args: { "p_by": string,"p_user_id": string }; Returns: undefined
+                           },
+"notice_asks_again":
+{ Args: { "p_now": Json,"p_told": Json }; Returns: boolean
                            },
 "notice_awaits_answer":
 { Args: { "p_kind": string,"p_payload": Json }; Returns: boolean
@@ -3865,6 +3888,9 @@ isOneToOne: false
                            },
 "safety_checkin_item":
 { Args: { "p_row": Omit<Database["public"]['Tables']["date_checkins"]['Row'], Database["public"]['Tables']["date_checkins"]['ComputedFields']> }; Returns: Json
+                           },
+"safety_people":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "safety_report_item":
 { Args: { "p_report": Omit<Database["public"]['Tables']["reports"]['Row'], Database["public"]['Tables']["reports"]['ComputedFields']> }; Returns: Json

@@ -42,6 +42,14 @@ Redirect redirect({
     return (to: path == Paths.loading ? null : Paths.loading, remember: wanted);
   }
 
+  // Someone asked to agree again reaches their safety at addresses of its own;
+  // a tapped reminder or an old link is taken to them.
+  final askedAgain = session is SignedIn && session.onboarding.mustAgreeAgain;
+  final moved = askedAgain ? _whileAskedAgain(uri) : _afterAgreeing(uri);
+  if (moved != null && (askedAgain || _isMember(session))) {
+    return (to: moved, remember: remembered);
+  }
+
   // An event's link is for members; anyone else gets its code, to join with.
   // The list of updates is under You for a member and on its own before that.
   final member = _isMember(session);
@@ -70,6 +78,9 @@ Redirect redirect({
     );
   }
   var kept = remembered;
+  if (kept != null && askedAgain) {
+    kept = _whileAskedAgain(Uri.parse(kept)) ?? kept;
+  }
   if (kept != null && !member) {
     if (_codeOfEventLink(Uri.parse(kept)) case final code?) {
       kept = Paths.joinWith(code);
@@ -107,7 +118,33 @@ bool _isContent(String path) =>
       Paths.dates,
       Paths.events,
       Paths.you,
+      Paths.safety,
     ].any((root) => path == root || path.startsWith('$root/'));
+
+/// Where a safety screen lives for someone asked to agree again, or null.
+String? _whileAskedAgain(Uri uri) => switch (uri.pathSegments) {
+  ['dates', final id, 'today'] => Paths.safetyDate(id),
+  ['you', 'help'] => Paths.safety,
+  // Writing to Mila and reading the answers, as before joining.
+  ['you', 'help', ...final rest] => Uri(
+    path: ['/account', ...rest].join('/'),
+    query: uri.hasQuery ? uri.query : null,
+  ).toString(),
+  _ => null,
+};
+
+/// The way back to a member's own screens once they have agreed.
+String? _afterAgreeing(Uri uri) => switch (uri.pathSegments) {
+  ['safety'] => Paths.help,
+  ['safety', 'date', final id] => Paths.today(id),
+  _ => null,
+};
+
+/// The safety screens, and the report sheet they open.
+bool _isSafety(String path) =>
+    path == Paths.safety ||
+    path.startsWith('${Paths.safety}/') ||
+    path == '/report';
 
 /// Writing to Mila before membership.
 bool _isEarlySupport(String path) =>
@@ -199,6 +236,7 @@ bool _allowed(Session session, Uri uri) {
           path == Paths.phone ||
           path == Paths.otp;
     case SignedIn(:final onboarding):
+      if (onboarding.mustAgreeAgain && _isSafety(path)) return true;
       final target = _target(session);
       if (target == Paths.intros) {
         return path == '/report' ||

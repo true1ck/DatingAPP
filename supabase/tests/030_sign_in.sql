@@ -181,6 +181,10 @@ select is((select channel::text || ':' || critical::text from public.notificatio
 ---------------------------------------------------------------------------
 -- Consent and onboarding routes
 ---------------------------------------------------------------------------
+-- The version the server asks for.
+create function pg_temp.v() returns text language sql security invoker as
+$$ select public.get_public_config() ->> 'consent_notice_version' $$;
+grant execute on function pg_temp.v() to authenticated;
 select set_config('t.m', tests.create_member('+919300000001', p_consented => false)::text, true);
 select tests.authenticate(current_setting('t.m')::uuid);
 select is(public.get_onboarding() ->> 'next_route', '/consent', 'consent comes first');
@@ -190,13 +194,13 @@ select throws_ok($$ select public.redeem_code('ANYCODE1') $$, 'P0001',
   'consent_required', 'nor can a code be used');
 select throws_ok($$ select public.accept_consents('v0', '{core_service}') $$, 'P0001',
   'notice_outdated', 'an old notice version is refused');
-select throws_ok($$ select public.accept_consents('v1', '{analytics}') $$, 'P0001',
+select throws_ok($$ select public.accept_consents(pg_temp.v(), '{analytics}') $$, 'P0001',
   'core_service_required', 'core consent is required');
-select throws_ok($$ select public.accept_consents('v1', '{core_service,ads}') $$, 'P0001',
+select throws_ok($$ select public.accept_consents(pg_temp.v(), '{core_service,ads}') $$, 'P0001',
   'invalid_purpose', 'unknown purposes are refused');
-select lives_ok($$ select public.accept_consents('v1', '{core_service,marketing}') $$,
+select lives_ok($$ select public.accept_consents(pg_temp.v(), '{core_service,marketing}') $$,
   'consent is recorded');
-select lives_ok($$ select public.accept_consents('v1', '{core_service,marketing}') $$,
+select lives_ok($$ select public.accept_consents(pg_temp.v(), '{core_service,marketing}') $$,
   'and recording it again is harmless');
 select is((select count(*)::int from public.consents), 4, 'one row per purpose, not per call');
 select is((select marketing_opt_in from public.private_details), true,

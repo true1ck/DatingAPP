@@ -5,12 +5,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/config.dart';
+import 'package:mila/core/env.dart';
 import 'package:mila/core/error_text.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/data/providers.dart';
 import 'package:mila/features/consent/application/notice.dart';
+import 'package:mila/features/consent/presentation/safety_card.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
 
@@ -109,12 +111,17 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
     final signedOut = ref.watch(
       sessionProvider.select((session) => session is SignedOut),
     );
+    final askedAgain = ref.watch(
+      sessionProvider.select(
+        (session) => session is SignedIn && session.onboarding.mustAgreeAgain,
+      ),
+    );
     final signupError = ref.watch(signupErrorProvider);
     final hasCode = ref.watch(
       pendingSignupProvider.select((pending) => pending.code != null),
     );
     final version = config?.consentNoticeVersion ?? '';
-    final outdated = noticeIsNewer(version);
+    final outdated = noticeIsNewer(config?.noticeWordsVersion ?? '');
     final back = signedOut ? (hasCode ? Paths.join : Paths.welcome) : null;
     final error = _error ?? signupError;
 
@@ -142,6 +149,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
               title: l10n.consentOutdatedTitle,
               subtitle: l10n.consentOutdatedBody,
             ),
+            if (askedAgain) const SafetyCard(),
             if (_storeUrl(config) case final url?)
               Padding(
                 padding: const EdgeInsets.only(top: 20),
@@ -210,6 +218,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             MilaHeading(title: l10n.consentHeading),
+            if (askedAgain) const SafetyCard(),
             const SizedBox(height: 8),
             ..._notice(context, config),
             Align(
@@ -273,6 +282,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
       padding: const EdgeInsets.only(bottom: 6),
       child: Text(text, style: type.body.copyWith(color: colors.ink2)),
     );
+    final data = config?.dataHandling;
     final contact = config?.privacyContact;
     final email = (contact?.email.isEmpty ?? true)
         ? config?.supportEmail ?? ''
@@ -287,13 +297,39 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
       title(l10n.consentWhyTitle),
       body(l10n.consentWhyBody),
       title(l10n.consentWhoTitle),
-      body(l10n.consentWhoBody),
-      body(l10n.consentAbroadBody),
+      if (data == null)
+        body(l10n.consentWhoUnknown)
+      else
+        ..._who(l10n, data, ref.watch(envProvider)).map(body),
       title(l10n.consentKeepTitle),
-      body(l10n.consentKeepBody),
+      body(
+        data == null
+            ? l10n.consentKeepUnknown
+            : l10n.consentKeepBody(data.deleteDays, data.inactiveMonths),
+      ),
       title(l10n.consentRightsTitle),
       body(l10n.consentRightsBody),
       if (email.isNotEmpty) body(l10n.consentContact(email)),
+    ];
+  }
+
+  /// Who handles the data: the three the host names, everyone else the server
+  /// is set up to use, then what only this build of the app sends elsewhere.
+  List<String> _who(AppLocalizations l10n, DataHandling data, Env env) {
+    String named(String name, String Function(String) line, String unnamed) {
+      final words = name.trim().replaceFirst(RegExp(r'\.+$'), '');
+      return words.isEmpty ? unnamed : line(words);
+    }
+
+    bool unsaid(String who) => !data.others.any((line) => line.contains(who));
+    return [
+      named(data.hosting, l10n.consentHosting, l10n.consentHostingUnnamed),
+      named(data.identity, l10n.consentIdentity, l10n.consentIdentityUnnamed),
+      named(data.photo, l10n.consentPhoto, l10n.consentPhotoUnnamed),
+      ...data.others,
+      if (env.hasFirebase && unsaid('Firebase')) l10n.consentPush,
+      if (env.hasSentry && unsaid('Sentry')) l10n.consentErrorReports,
+      if (env.hasPosthog) l10n.consentUsageData,
     ];
   }
 

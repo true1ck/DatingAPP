@@ -1,5 +1,6 @@
 // What anyone may ask without signing in (docs/api.md, sections 2 and 12).
 import { cache } from "react";
+import type { DataHandling } from "@/lib/data-handling";
 import { createAnonymousClient } from "@/lib/supabase/anonymous";
 
 type Contact = { name: string; email: string };
@@ -8,6 +9,8 @@ export type PublicConfig = {
   store_url: { ios: string | null; android: string | null };
   min_join_age: number;
   consent_notice_version: string;
+  notice_words_version: string;
+  data_handling: DataHandling;
   drop_weekday: number;
   drop_time: string;
   intro_window_hours: number;

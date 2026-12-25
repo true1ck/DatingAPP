@@ -20,6 +20,8 @@ Json configJson({
   'store_url': {'ios': null, 'android': null},
   'min_join_age': 21,
   'consent_notice_version': 'v2',
+  'notice_words_version': 'v2',
+  'data_handling': handlingJson(),
   'drop_weekday': 4,
   'drop_time': '20:00',
   'intro_window_hours': 48,
@@ -31,6 +33,20 @@ Json configJson({
   'privacy_contact': {'name': 'Privacy', 'email': 'privacy@site.test'},
   'grievance_officer': {'name': 'Officer', 'email': 'officer@site.test'},
   'emergency_number': '112',
+};
+
+/// A host that keeps the data itself and uses one company for texts.
+Json handlingJson() => {
+  'hosting': 'our own server in Bengaluru, India',
+  'identity': 'our own staff',
+  'photo': 'our own staff',
+  'others': [
+    'SMS codes and messages: MSG91.',
+    'Payments, if you make any: Razorpay.',
+    'In a browser, some fonts load from Google.',
+  ],
+  'delete_days': 30,
+  'inactive_months': 12,
 };
 
 Json onboardingJson(String state, String nextRoute) => {

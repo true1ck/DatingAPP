@@ -107,6 +107,13 @@ abstract final class Paths {
 
   static const gallery = '/gallery';
 
+  /// Help, dates and reporting for someone asked to agree to the notice again,
+  /// outside the tabs.
+  static const safety = '/safety';
+
+  /// The day of one date, for the same person.
+  static String safetyDate(String dateId) => '$safety/date/$dateId';
+
   /// The report sheet about [userId], met in [context] with id [contextId].
   /// [more] adds to the report that feedback about a date has already made.
   static String report({

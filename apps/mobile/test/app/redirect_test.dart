@@ -56,6 +56,58 @@ void main() {
     expect(_go(_at('banned', '/blocked'), '/legal/terms'), '/legal/terms');
   });
 
+  group('asked to agree again, safety keeps its own addresses', () {
+    final asked = _at('active', '/consent');
+    for (final (from, to) in [
+      ('/consent', '/consent'),
+      ('/safety', '/safety'),
+      ('/safety/date/d1', '/safety/date/d1'),
+      ('/report?type=date&id=d1&user=u2', '/report?type=date&id=d1&user=u2'),
+      ('/dates/d1/today', '/safety/date/d1'),
+      ('/you/help', '/safety'),
+      ('/you/help/contact?topic=safety', '/account/contact?topic=safety'),
+      ('/you/help/messages/ML-1', '/account/messages/ML-1'),
+      ('/account/contact', '/account/contact'),
+      ('/account/delete', '/account/delete'),
+      ('/legal/privacy', '/legal/privacy'),
+      ('/intros', '/consent'),
+      ('/dates', '/consent'),
+      ('/dates/d1', '/consent'),
+      ('/dates/d1/chat', '/consent'),
+      ('/dates/d1/feedback', '/consent'),
+      ('/events', '/consent'),
+      ('/you', '/consent'),
+      ('/you/privacy', '/consent'),
+    ]) {
+      test('$from goes to $to', () => expect(_go(asked, from), to));
+    }
+
+    test('a paused or approved member is one too', () {
+      for (final state in ['approved', 'paused', 'id_verified']) {
+        expect(_go(_at(state, '/consent'), '/safety'), '/safety');
+      }
+    });
+
+    test('someone who has not been checked is not', () {
+      for (final state in ['new', 'phone_verified']) {
+        expect(_go(_at(state, '/consent'), '/safety'), '/consent');
+        expect(_go(_at(state, '/consent'), '/dates/d1/today'), '/consent');
+      }
+    });
+
+    test('a reminder tapped while the app starts is still opened', () {
+      expect(
+        _go(asked, '/loading', remembered: '/dates/d1/today'),
+        '/safety/date/d1',
+      );
+    });
+
+    test('once agreed, the safety addresses lead to the usual screens', () {
+      expect(_go(member, '/safety'), '/you/help');
+      expect(_go(member, '/safety/date/d1'), '/dates/d1/today');
+    });
+  });
+
   group('signed out', () {
     for (final (from, to) in [
       ('/', '/welcome'),

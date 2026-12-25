@@ -1,7 +1,7 @@
 // Phone sign-in through the real auth server, the SMS hook and the first
 // onboarding calls. Run with the local stack up: npm run e2e:phone
 import { randomInt } from "node:crypto";
-import { check, finish, psql, sleep, smsCode, stackEnv, startFakes } from "./lib.mjs";
+import { check, finish, noticeVersion, psql, sleep, smsCode, stackEnv, startFakes } from "./lib.mjs";
 
 const env = stackEnv();
 await startFakes();
@@ -42,7 +42,7 @@ try {
   const early = await rpc("join_waitlist", { city_code: "blr", gender: "woman" });
   check("nothing is collected before consent", early.body?.message === "consent_required", early.body);
   const consent = await rpc("accept_consents", {
-    notice_version: "v1",
+    notice_version: noticeVersion(),
     purposes: ["core_service"],
   });
   check("consent is recorded", consent.status === 204, consent.body);

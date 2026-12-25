@@ -1,12 +1,13 @@
-/// The notice this build shows (`packages/copy/consent-notice-v1.md`, in
-/// `consent_en.arb`). Changing the words means a new version here and in
-/// `app_config.consent_notice_version`.
+/// The notice this build shows (`packages/copy/consent-notice-v2.md`, in
+/// `consent_en.arb`); where the data is and who handles it come from the
+/// server. Changing the words means a new version here, on the website and in
+/// `get_public_config().notice_words_version`, with a migration that asks
+/// everyone to agree again.
 library;
 
-const shownNoticeVersion = 'v1';
+const shownNoticeVersion = 'v2';
 
-/// Whether the server asks for agreement to a later notice than this build
-/// has the words for.
+/// Whether the server's notice has later words than this build does.
 bool noticeIsNewer(String server, {String shown = shownNoticeVersion}) {
   int number(String version) =>
       int.tryParse(version.replaceFirst('v', '')) ?? 0;

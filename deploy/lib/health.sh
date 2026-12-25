@@ -511,9 +511,17 @@ cmd_doctor() {
 # Stopped with `mila down` and not started since.
 stopped_on_purpose() { [ -e "$MILA_DATA/state/stopped" ] && [ -z "$(container_of db)" ]; }
 
-# A sign-in mail Auth could not send in the last hour: whoever asked was told it
-# was on its way.
-mail_failing() { [ -n "$(cfg SMTP_HOST)" ] && [ -n "$(mail_errors 60m)" ]; }
+# When the last sign-in mail of the past hour did not go: whoever asked was told
+# it was on its way. A later one that went ends it, doctor's own included.
+mail_failed_at() {
+  local last
+  [ -n "$(cfg SMTP_HOST)" ] || return 1
+  last=$(mail_log 60m |
+    grep -E '"level":"error".*"status":500|"path":"/(otp|magiclink|recover)".*"status":200' |
+    tail -n 1) || true
+  [[ $last == *'"level":"error"'* ]] || return 1
+  sed -n 's/.*"time":"\([^"]*\)".*/\1/p' <<<"$last"
+}
 
 # Restarts an unhealthy service, at most three times an hour.
 restart_unhealthy() {
@@ -601,8 +609,11 @@ cmd_health() {
   else
     fine+=(backup)
   fi
-  if mail_failing; then
-    alert warn mail "a sign-in email could not be sent in the last hour: run sudo mila doctor"
+  local mail_at when
+  if mail_at=$(mail_failed_at); then
+    when='in the last hour'
+    [ -z "$mail_at" ] || when="at $(TZ=Asia/Kolkata date -d "$mail_at" '+%H:%M India time')"
+    alert warn mail "a sign-in email could not be sent $when: run sudo mila doctor"
   else
     fine+=(mail)
   fi

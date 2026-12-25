@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { datePassOf, homePriceLine, legalDatePass, withDatePass } from "./date-pass.ts";
+import { withDataHandling } from "./data-handling.ts";
 import { PUBLISHED_DOCUMENTS } from "./legal.ts";
 
 const read = (file: string) =>
@@ -37,6 +38,7 @@ test("the terms and the refund rules take their price from the settings", () => 
     assert.doesNotMatch(published, /free at present/, file);
   }
   for (const file of PUBLISHED_DOCUMENTS) {
-    assert.doesNotMatch(withDatePass(read(file), off), /\{\{/, file);
+    // Every mark a page fills, as components/legal-page.tsx does.
+    assert.doesNotMatch(withDataHandling(withDatePass(read(file), off), null), /\{\{/, file);
   }
 });

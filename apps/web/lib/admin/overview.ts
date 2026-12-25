@@ -61,6 +61,9 @@ const launchSettings: { key: string; label: string; set: (value: Json) => boolea
   { key: "support_email", label: "the support address", set: text },
   { key: "grievance_officer", label: "the grievance officer", set: email },
   { key: "privacy_contact", label: "the privacy contact", set: email },
+  { key: "legal_hosting", label: "where the data is kept", set: text },
+  { key: "legal_identity_provider", label: "who checks identities", set: text },
+  { key: "legal_photo_provider", label: "who checks photos", set: text },
 ];
 
 export function missingSettings(config: Pick<Setting, "key" | "value">[]) {

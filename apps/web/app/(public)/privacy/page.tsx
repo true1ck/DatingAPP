@@ -10,10 +10,10 @@ const notice = `<span id="notice"></span>\n\n${documents.consentNotice}`;
 
 export default async function PrivacyPage() {
   const config = await getPublicConfig();
-  // The app records consent to the version the database names.
-  if (config && config.consent_notice_version !== CONSENT_NOTICE_VERSION) {
-    console.error("consent notice version differs from the database", {
-      database: config.consent_notice_version,
+  // Apps are told which words to show: the site has to publish the same.
+  if (config && config.notice_words_version !== CONSENT_NOTICE_VERSION) {
+    console.error("consent notice words differ from the database", {
+      database: config.notice_words_version,
       published: CONSENT_NOTICE_VERSION,
     });
   }

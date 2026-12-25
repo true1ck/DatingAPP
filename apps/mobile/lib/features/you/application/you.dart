@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/misc.dart';
 import 'package:mila/core/errors.dart';
 import 'package:mila/core/logger.dart';
 import 'package:mila/core/notifications.dart';
+import 'package:mila/data/dates_revision.dart';
 import 'package:mila/data/providers.dart';
 
 final FutureProvider<OwnProfile> meProvider = FutureProvider.autoDispose(
@@ -146,3 +147,18 @@ class UpdatesNotifier extends AsyncNotifier<Updates> {
     });
   }
 }
+
+/// The dates and people of the safety screen, which works while a new notice
+/// waits.
+final FutureProvider<DateList> safetyDatesProvider = FutureProvider.autoDispose(
+  (ref) {
+    ref.watch(datesRevisionProvider);
+    return ref.watch(datesRepositoryProvider).dates();
+  },
+);
+
+final FutureProvider<List<SafetyPerson>> reportableProvider =
+    FutureProvider.autoDispose((ref) {
+      ref.watch(datesRevisionProvider);
+      return ref.watch(safetyRepositoryProvider).reportable();
+    });

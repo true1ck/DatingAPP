@@ -115,19 +115,59 @@ select vault.update_secret(id, :'secret') from vault.secrets where name = 'cron_
 SQL
 }
 
-apply_app_config() {
+# true when every one of the settings named is filled in.
+all_filled() {
+  local key
+  for key; do
+    [ -n "$(cfg "$key")" ] || { printf false; return 0; }
+  done
+  printf true
+}
+
+# The outside services this install is set up to use, as JSON. The notice members
+# agree to names them, so a new one asks every member to agree again.
+host_services() {
+  local sms='' tunnel=false reports=false offsite=false rekognition=false
+  case $(cfg SMS_PROVIDER) in
+    twilio) [ -z "$(cfg TWILIO_ACCOUNT_SID)" ] || sms=Twilio ;;
+    *) [ -z "$(cfg MSG91_AUTH_KEY)" ] || sms=MSG91 ;;
+  esac
+  if [ "$(cfg MILA_MODE)" = tunnel ]; then tunnel=true; fi
+  if [ -n "$(cfg SENTRY_DSN)$(cfg APP_SENTRY_DSN)" ]; then reports=true; fi
+  if [[ $(cfg BACKUP_OFFSITE) == s3:* ]]; then offsite=true; fi
+  if [ "$(cfg PHOTO_MODERATION)" = rekognition ]; then rekognition=true; fi
+  printf '{"sms": "%s", "tunnel": %s, "written_answers": %s, "intro_notes": %s, "chat_model": %s' \
+    "$sms" "$tunnel" "$(all_filled OPENAI_API_KEY)" \
+    "$(all_filled ANTHROPIC_API_KEY NOTE_MODEL)" "$(all_filled ANTHROPIC_API_KEY CHAT_SCREEN_MODEL)"
+  printf ', "push": %s, "email": %s, "error_reports": %s, "offsite_backup": %s, "photo_rekognition": %s}' \
+    "$(all_filled FCM_SERVICE_ACCOUNT)" "$(all_filled RESEND_API_KEY)" "$reports" "$offsite" \
+    "$rekognition"
+}
+
+notice_version() {
+  sql_value "select value #>> '{}' from public.app_config where key = 'consent_notice_version'" \
+    </dev/null 2>/dev/null || true
+}
+
+# psql's arguments for app_config_sql, from the settings as they are now.
+app_config_args() {
   local mfa=true check
   if internal_mode; then mfa=false; fi
   # The apps read the database's answer, and the functions the settings file's
   # if it names a provider, else the database's. Writing a named one into the
   # database keeps the two from disagreeing; empty leaves the database's choice.
   check=$(cfg VERIFICATION_PROVIDER)
-  db_psql -q -v "site=$(cfg SITE_URL)" -v "api=$(cfg SUPABASE_PUBLIC_URL)" \
-    -v "check=$check" -v "mfa=$mfa" -v "support=$(cfg SUPPORT_EMAIL)" \
-    -v "privacy_name=$(cfg PRIVACY_NAME)" -v "privacy_email=$(cfg PRIVACY_EMAIL)" \
-    -v "grievance_name=$(cfg GRIEVANCE_NAME)" -v "grievance_email=$(cfg GRIEVANCE_EMAIL)" \
-    -v "seller=$(cfg LEGAL_ENTITY_NAME)" -v "seller_address=$(cfg LEGAL_ENTITY_ADDRESS)" \
-    -f - >/dev/null <<'SQL'
+  APP_CONFIG_ARGS=(-v "site=$(cfg SITE_URL)" -v "api=$(cfg SUPABASE_PUBLIC_URL)"
+    -v "check=$check" -v "mfa=$mfa" -v "support=$(cfg SUPPORT_EMAIL)"
+    -v "privacy_name=$(cfg PRIVACY_NAME)" -v "privacy_email=$(cfg PRIVACY_EMAIL)"
+    -v "grievance_name=$(cfg GRIEVANCE_NAME)" -v "grievance_email=$(cfg GRIEVANCE_EMAIL)"
+    -v "seller=$(cfg LEGAL_ENTITY_NAME)" -v "seller_address=$(cfg LEGAL_ENTITY_ADDRESS)"
+    -v "hosting=$(cfg LEGAL_HOSTING)" -v "identity=$(cfg LEGAL_IDENTITY_PROVIDER)"
+    -v "photo=$(cfg LEGAL_PHOTO_PROVIDER)" -v "services=$(host_services)")
+}
+
+app_config_sql() {
+  cat <<'SQL'
 -- What the host decides. Everything the owner changes later is only inserted.
 insert into public.app_config (key, value, is_public)
 select v.key, v.value, v.is_public
@@ -145,7 +185,12 @@ from (values
   -- Who a receipt says was paid: the business the legal pages name.
   ('legal_entity_name', case when :'seller' <> '' then to_jsonb(:'seller'::text) end, false),
   ('legal_entity_address',
-     case when :'seller_address' <> '' then to_jsonb(:'seller_address'::text) end, false)
+     case when :'seller_address' <> '' then to_jsonb(:'seller_address'::text) end, false),
+  -- What the notice names, empty included: the settings file is what is true.
+  ('legal_hosting', to_jsonb(:'hosting'::text), false),
+  ('legal_identity_provider', to_jsonb(:'identity'::text), false),
+  ('legal_photo_provider', to_jsonb(:'photo'::text), false),
+  ('host_services', :'services'::jsonb, false)
 ) v(key, value, is_public)
 where v.value is not null
 on conflict (key) do update set value = excluded.value, is_public = excluded.is_public;
@@ -156,7 +201,31 @@ insert into public.app_config (key, value, is_public) values
   ('maintenance', 'false', true)
 on conflict (key) do nothing;
 SQL
+}
+
+# The notice version members would be asked for, were the settings as they are
+# now put into the database: they are written and then taken back, so that the
+# database's own rule answers. Fails when it can't be asked.
+notice_version_with_these_settings() {
+  [ -n "$(container_of db </dev/null 2>/dev/null)" ] || return 1
+  app_config_args
+  {
+    echo 'begin;'
+    app_config_sql
+    echo "select value #>> '{}' from public.app_config where key = 'consent_notice_version';"
+    echo 'rollback;'
+  } | db_psql -qAt "${APP_CONFIG_ARGS[@]}" -f - 2>/dev/null
+}
+
+apply_app_config() {
+  local notice
+  notice=$(notice_version)
+  app_config_args
+  app_config_sql | db_psql -q "${APP_CONFIG_ARGS[@]}" -f - >/dev/null
   apply_sms_templates
+  if [ "$(notice_version)" != "$notice" ]; then
+    say "The privacy notice now says more than it did: every member is asked to agree to it again."
+  fi
 }
 
 # Template ids from the settings, where the database's sender looks for them. An
