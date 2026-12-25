@@ -37,6 +37,17 @@ class _YouScreenState extends ConsumerState<YouScreen> {
   AppError? _error;
 
   Future<void> _setMatching({required bool on}) async {
+    String? reason;
+    // Why is asked only where the answer is counted, and never insisted on.
+    if (!on && ref.read(analyticsProvider).enabled) {
+      final said = await showMilaSheet<({String? reason})>(
+        context,
+        closeLabel: AppLocalizations.of(context).coreClose,
+        builder: (context) => const _PauseSheet(),
+      );
+      if (said == null || !mounted) return;
+      reason = said.reason;
+    }
     setState(() {
       _changing = true;
       _error = null;
@@ -48,9 +59,10 @@ class _YouScreenState extends ConsumerState<YouScreen> {
     });
     if (!mounted) return;
     if (result case Ok()) {
-      ref
-          .read(analyticsProvider)
-          .track(on ? AnalyticsEvent.unpaused : AnalyticsEvent.paused);
+      ref.read(analyticsProvider).track(
+        on ? AnalyticsEvent.unpaused : AnalyticsEvent.paused,
+        {'reason': reason},
+      );
       ref.read(listsStaleProvider.notifier).mark();
       ref.invalidate(meProvider);
     }
@@ -284,6 +296,55 @@ class _YouScreenState extends ConsumerState<YouScreen> {
             onTap: () => _go(Paths.edit),
           ),
       ],
+    );
+  }
+}
+
+/// Pops with the reason chosen, if any; null when matching is left on.
+class _PauseSheet extends StatefulWidget {
+  const new();
+
+  @override
+  State<_PauseSheet> createState() => _PauseSheetState();
+}
+
+class _PauseSheetState extends State<_PauseSheet> {
+  String? _reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final reasons = {
+      'busy': l10n.youPauseBusy,
+      'seeing_someone': l10n.youPauseSeeing,
+      'break': l10n.youPauseBreak,
+      'introductions': l10n.youPauseIntros,
+      'other': l10n.youPauseOther,
+    };
+    return MilaSheet(
+      title: l10n.youPauseTitle,
+      primaryAction: MilaButton(
+        label: l10n.youPauseConfirm,
+        onPressed: () => Navigator.of(context).pop((reason: _reason)),
+      ),
+      secondaryAction: MilaButton(
+        label: l10n.youPauseKeep,
+        variant: MilaButtonVariant.text,
+        onPressed: () => Navigator.of(context).pop(),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Note(l10n.youPauseWhy),
+          for (final MapEntry(:key, :value) in reasons.entries)
+            RadioRow(
+              title: value,
+              selected: key == _reason,
+              onTap: () =>
+                  setState(() => _reason = key == _reason ? null : key),
+            ),
+        ],
+      ),
     );
   }
 }

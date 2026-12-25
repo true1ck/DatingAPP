@@ -41,11 +41,15 @@ final class RedeemResult {
   new fromJson(Json json)
     : alreadyMember = json['already_member'] == true,
       kind = wireOrNull(CodeKind.values, json['kind']),
-      cityCode = json['city_code'] as String?;
+      cityCode = json['city_code'] as String?,
+      partnerId = json['partner_id'] as String?;
 
   final bool alreadyMember;
   final CodeKind? kind;
   final String? cityCode;
+
+  /// Who brought them, for a partner's or an event's code.
+  final String? partnerId;
 }
 
 /// `join_waitlist`.

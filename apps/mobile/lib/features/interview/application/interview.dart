@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mila/core/funnel.dart';
 import 'package:mila/core/session.dart';
 import 'package:mila/data/providers.dart';
 
@@ -58,6 +61,12 @@ class InterviewNotifier extends AsyncNotifier<Interview> {
           scaleValue: scaleValue,
           written: written,
         );
+    // Times the interview, not a later change of an answer.
+    if (ref.read(sessionProvider)
+        case SignedIn(:final userId, :final onboarding)
+        when onboarding.state == OnboardingState.idVerified) {
+      unawaited(ref.read(funnelProvider).interviewAnswered(userId));
+    }
     if (state.value case final now?) {
       state = AsyncData(
         Interview(now.questions, {

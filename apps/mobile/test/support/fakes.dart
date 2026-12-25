@@ -103,14 +103,19 @@ final class FakeJoinRepository extends Faked implements JoinRepository {
         return redeemed;
       });
 
+  /// What the last join said of where they came from.
+  ({String? source, String? code})? from;
+
   @override
   Future<WaitlistJoin> joinWaitlist({
     required String cityCode,
     required Gender gender,
-  }) => answer(
-    'joinWaitlist $cityCode ${gender.wire}',
-    () => need(joined, 'joined'),
-  );
+    String? source,
+    String? code,
+  }) => answer('joinWaitlist $cityCode ${gender.wire}', () {
+    from = (source: source, code: code);
+    return need(joined, 'joined');
+  });
 
   @override
   Future<WaitlistEntry?> waitlist() => answer('waitlist', () => entry);

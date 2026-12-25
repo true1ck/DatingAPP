@@ -21,6 +21,14 @@ enum OnboardingState implements Wire {
 
   /// Approved members, whether or not matching is running for them.
   bool get isMember => this == approved || this == active || this == paused;
+
+  /// The identity check has been passed.
+  bool get isPastCheck =>
+      isMember ||
+      this == idVerified ||
+      this == interviewDone ||
+      this == profileSubmitted ||
+      this == rejected;
 }
 
 /// `get_onboarding()`, the router's only source.

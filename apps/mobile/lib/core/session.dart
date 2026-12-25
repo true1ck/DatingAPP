@@ -9,6 +9,7 @@ import 'package:mila/core/analytics.dart';
 import 'package:mila/core/cache.dart';
 import 'package:mila/core/clock.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/funnel.dart';
 import 'package:mila/core/kept.dart';
 import 'package:mila/core/logger.dart';
 import 'package:mila/core/notifications.dart';
@@ -248,6 +249,8 @@ class SessionNotifier extends Notifier<Session> {
       // A sign-out from here has set the state already.
       if (state is! SignedOut) unawaited(_forget(ended: true));
     } else if (userId != state.userId) {
+      // Signed in now, with a code; a session from before is read in build().
+      if (state is SignedOut) ref.read(funnelProvider).signedIn();
       state = SessionLoading(userId);
       unawaited(_load(userId));
     }
@@ -334,8 +337,11 @@ class SessionNotifier extends Notifier<Session> {
   Future<void> redeemPendingCode() async {
     final code = ref.read(pendingSignupProvider).code;
     if (code == null) return;
+    final funnel = ref.read(funnelProvider);
+    unawaited(funnel.cameFrom(code: code));
     try {
-      await ref.read(joinRepositoryProvider).redeemCode(code);
+      final redeemed = await ref.read(joinRepositoryProvider).redeemCode(code);
+      funnel.codeRedeemed(redeemed);
       ref.read(signupErrorProvider.notifier).report(null);
       ref.read(pendingSignupProvider.notifier).clear();
     } on AppError catch (error) {
@@ -375,6 +381,9 @@ class SessionNotifier extends Notifier<Session> {
     // A newer read, a sign-out or another member has overtaken this one.
     if (read != _reads || state.userId != userId) return;
     state = SignedIn(userId, onboarding, basicsStep: basicsStep);
+    if (onboarding.state.isPastCheck) {
+      unawaited(ref.read(funnelProvider).pastCheck(userId));
+    }
     final cache = ref.read(offlineCacheProvider);
     // Nothing of a closed account stays on the device.
     if (onboarding.state
@@ -405,6 +414,7 @@ class SessionNotifier extends Notifier<Session> {
     for (final step in [
       ref.read(offlineCacheProvider).wipe,
       ref.read(photoUrlsProvider).clear,
+      ref.read(funnelProvider).forget,
       () => ref.read(remindersProvider).replaceAll(const []),
     ]) {
       try {

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mila/app/links.dart';
 import 'package:mila/core/config.dart';
 import 'package:mila/core/errors.dart';
+import 'package:mila/core/funnel.dart';
 import 'package:mila/core/notifications.dart';
 import 'package:mila/core/platform/platform.dart';
 import 'package:mila/core/session.dart';
@@ -64,11 +65,14 @@ class _VerifyScreenState extends ConsumerState<VerifyScreen> {
       },
     );
     unawaited(_readPermission());
-    ref.listenManual(
-      verificationProvider,
-      (_, next) => _follow(next.value?.step),
-      fireImmediately: true,
-    );
+    ref.listenManual(verificationProvider, (_, next) {
+      final state = next.value;
+      _follow(state?.step);
+      final userId = ref.read(sessionProvider).userId;
+      if (state != null && userId != null) {
+        unawaited(ref.read(funnelProvider).checkRead(userId, state));
+      }
+    }, fireImmediately: true);
   }
 
   @override
