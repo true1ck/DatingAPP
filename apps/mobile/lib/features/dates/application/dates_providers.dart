@@ -44,7 +44,6 @@ final FutureProviderFamily<DateCard, String> dateProvider = FutureProvider
           .then((card) => catchUpOnPayments(ref, card));
     });
 
-
 /// The times on offer. Read only while a date is choosing one.
 final FutureProviderFamily<DateOptions, String> dateOptionsProvider =
     FutureProvider.autoDispose.family<DateOptions, String>((ref, dateId) {
