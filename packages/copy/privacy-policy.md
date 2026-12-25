@@ -18,7 +18,9 @@ Only people aged 21 or over. We check this with your ID and remove accounts that
 
 ## What we collect
 
-- **Account:** your mobile number, and an email address if you give one.
+- **Account:** your mobile number, and an email address if you give one. We write to it only once
+  you have confirmed it: receipts, our answers to you, word that your data copy is ready and a
+  warning before an unused account is erased.
 - **Profile:** first name, gender, who you want to meet, date of birth, city and area, and what you
   choose to add, such as work, education, height, languages, religion, diet, smoking, drinking and
   whether you have or want children.

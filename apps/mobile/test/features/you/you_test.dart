@@ -101,6 +101,49 @@ PaymentRecord _payment() => PaymentRecord.fromJson(
 );
 
 void main() {
+  testWidgets('an email is added by typing back the code sent to it', (
+    tester,
+  ) async {
+    final app = TestApp.member();
+    await _open(tester, app, '/you');
+    expect(find.text('Add one for receipts and notices'), findsOneWidget);
+    await _tap(tester, find.text('Your email'));
+    expect(_enabled(tester, 'Send a code'), isFalse);
+    await tester.enterText(find.byType(EditableText), 'asha@example.test');
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Send a code'));
+    expect(app.account.calls, contains('startEmail asha@example.test'));
+    expect(
+      find.textContaining('We sent a code to asha@example.test'),
+      findsOneWidget,
+    );
+
+    app.account.codeError = const RuleError(
+      'code_invalid',
+      message: "That isn't the code.",
+    );
+    await tester.enterText(find.byType(EditableText).first, '000000');
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Confirm'));
+    expect(find.text("That isn't the code."), findsOneWidget);
+
+    await _tap(tester, find.text('Confirm'));
+    expect(app.account.calls, contains('confirmEmail 000000'));
+    expect(find.text('We write to asha@example.test.'), findsOneWidget);
+
+    await _tap(tester, find.text('Remove my email'));
+    expect(app.account.calls, contains('removeEmail'));
+    expect(find.textContaining('We write to'), findsNothing);
+  });
+
+  testWidgets('where no email is sent, none is asked for', (tester) async {
+    final app = TestApp.member()
+      ..account.email = {'email': null, 'pending': null, 'available': false};
+    await _open(tester, app, '/you/email');
+    expect(find.text("Email isn't switched on here yet."), findsOneWidget);
+    expect(find.byType(EditableText), findsNothing);
+  });
+
   group('the You tab', () {
     testWidgets('shows who you are and the way to everything', (tester) async {
       final app = TestApp.member();

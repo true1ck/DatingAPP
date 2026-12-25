@@ -14,6 +14,7 @@ Enter exactly the types below. The app's `ios/Runner/PrivacyInfo.xcprivacy` says
 | Category | Data type | Manifest key | Linked to the user | Purposes |
 | --- | --- | --- | --- | --- |
 | Contact Info | Name | `Name` | Yes | App Functionality |
+| Contact Info | Email Address | `EmailAddress` | Yes | App Functionality |
 | Contact Info | Phone Number | `PhoneNumber` | Yes | App Functionality |
 | Location | Coarse Location | `CoarseLocation` | Yes | App Functionality, Product Personalization |
 | Sensitive Info | Sensitive Info | `SensitiveInfo` | Yes | App Functionality, Product Personalization |
@@ -32,6 +33,8 @@ Enter exactly the types below. The app's `ios/Runner/PrivacyInfo.xcprivacy` says
 ## What is behind each
 
 - **Name**: first name, and the name on the ID the member is checked with.
+- **Email Address**: optional, only if the member adds one under You, for receipts and notices about
+  their account.
 - **Coarse Location**: the city and neighbourhood the member picks. The phone's location is never read.
 - **Sensitive Info**: gender together with who they want to meet, religion (optional), and the match
   between the selfie and the ID (by staff, or by Cashfree if you switch it on).
@@ -50,8 +53,7 @@ Enter exactly the types below. The app's `ios/Runner/PrivacyInfo.xcprivacy` says
 
 ## Not collected
 
-Email address (the database has a field, but no screen asks for one: **CONFIRM** you don't add them by
-hand), precise location, contacts, health, fitness, financial details, browsing or search history,
+Precise location, contacts, health, fitness, financial details, browsing or search history,
 audio, video, advertising data. The server also keeps internet addresses in security logs; Apple has
 no data type for that unless it is used to identify or locate someone, which it isn't.
 

@@ -214,8 +214,8 @@ class SessionNotifier extends Notifier<Session> {
   }
 
   /// [ended] when the server, not the member, has ended the session.
-  Future<void> signOut({bool ended = false, int? underAge}) => _leaving ??=
-      _leave(ended: ended, underAge: underAge).whenComplete(() {
+  Future<void> signOut({bool ended = false, int? underAge}) =>
+      _leaving ??= _leave(ended: ended, underAge: underAge).whenComplete(() {
         _leaving = null;
       });
 

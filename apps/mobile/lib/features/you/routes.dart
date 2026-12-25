@@ -9,6 +9,7 @@ import 'package:mila/features/you/presentation/blocked_screen.dart';
 import 'package:mila/features/you/presentation/contact_screen.dart';
 import 'package:mila/features/you/presentation/data_screen.dart';
 import 'package:mila/features/you/presentation/delete_screen.dart';
+import 'package:mila/features/you/presentation/email_screen.dart';
 import 'package:mila/features/you/presentation/help_screen.dart';
 import 'package:mila/features/you/presentation/invites_screen.dart';
 import 'package:mila/features/you/presentation/messages_screen.dart';
@@ -39,6 +40,11 @@ List<RouteBase> youRoutes({required List<RouteBase> children}) => [
         path: 'notifications',
         parentNavigatorKey: rootNavigatorKey,
         builder: (context, state) => const NotificationSettingsScreen(),
+      ),
+      GoRoute(
+        path: 'email',
+        parentNavigatorKey: rootNavigatorKey,
+        builder: (context, state) => const EmailScreen(),
       ),
       GoRoute(
         path: 'receipts',

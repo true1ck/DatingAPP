@@ -63,6 +63,7 @@ class _YouScreenState extends ConsumerState<YouScreen> {
   Future<void> _refresh() async {
     ref
       ..invalidate(meProvider)
+      ..invalidate(myEmailProvider)
       ..invalidate(missedPauseProvider)
       ..invalidate(myPhotosProvider)
       ..invalidate(receiptsProvider);
@@ -177,6 +178,15 @@ class _YouScreenState extends ConsumerState<YouScreen> {
           MilaRow(
             title: l10n.youNotificationsTitle,
             onTap: () => _go(Paths.notificationSettings),
+          ),
+          MilaRow(
+            title: l10n.youEmailTitle,
+            subtitle: switch (ref.watch(myEmailProvider).value) {
+              MemberEmail(:final email?) => email,
+              MemberEmail(available: true) => l10n.youEmailNone,
+              _ => null,
+            },
+            onTap: () => _go(Paths.email),
           ),
           if (receipts)
             MilaRow(

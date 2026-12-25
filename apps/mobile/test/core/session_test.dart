@@ -192,11 +192,14 @@ void main() {
     );
   });
 
-  test('a new account with no profile is not taken for a refused one', () async {
-    final app = TestApp.member()
-      ..onboarding.current = _onboarding('new', '/auth/phone');
-    expect(await _start(app.container()), isA<SignedIn>());
-  });
+  test(
+    'a new account with no profile is not taken for a refused one',
+    () async {
+      final app = TestApp.member()
+        ..onboarding.current = _onboarding('new', '/auth/phone');
+      expect(await _start(app.container()), isA<SignedIn>());
+    },
+  );
 
   test('signing out oneself asks nothing', () async {
     final app = TestApp.member();

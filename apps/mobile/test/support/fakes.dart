@@ -193,8 +193,7 @@ final class FakeOnboardingRepository extends Faked
   int? refusedAge;
 
   @override
-  Future<int?> underAgeRefusal() =>
-      answer('underAgeRefusal', () => refusedAge);
+  Future<int?> underAgeRefusal() => answer('underAgeRefusal', () => refusedAge);
 
   @override
   Future<OnboardingState> restoreAccount() =>
@@ -621,6 +620,39 @@ final class FakeAccountRepository extends Faked implements AccountRepository {
 
   @override
   Future<void> updateEmail(String? email) => done('updateEmail $email');
+
+  /// What `my_email` answers.
+  Map<String, Object?> email = {
+    'email': null,
+    'pending': null,
+    'available': true,
+  };
+
+  /// Thrown by the next code typed, once.
+  RuleError? codeError;
+
+  @override
+  Future<MemberEmail> myEmail() =>
+      answer('myEmail', () => MemberEmail.fromJson(email));
+
+  @override
+  Future<bool> startEmail(String address) => answer('startEmail $address', () {
+    email = {...email, 'pending': address};
+    return false;
+  });
+
+  @override
+  Future<void> confirmEmail(String code) => answer('confirmEmail $code', () {
+    final error = codeError;
+    codeError = null;
+    if (error != null) throw error;
+    email = {...email, 'email': email['pending'], 'pending': null};
+  });
+
+  @override
+  Future<void> removeEmail() => answer('removeEmail', () {
+    email = {...email, 'email': null, 'pending': null};
+  });
 
   @override
   Future<void> setPrivatePhotos({required bool private}) =>

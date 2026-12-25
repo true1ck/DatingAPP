@@ -32,7 +32,7 @@ data to the authorities only where the law requires.
 | Approximate location (city and neighbourhood the member picks) | Yes | Required | App functionality, Personalization |
 | Precise location | No | | |
 | Name | Yes | Required | App functionality, Account management |
-| Email address | No (no screen asks for one. **CONFIRM**) | | |
+| Email address (only if the member adds one under You) | Yes | Optional | App functionality, Account management |
 | User IDs | Yes | Required | App functionality, Account management, Analytics |
 | Phone number | Yes | Required | App functionality, Account management, Developer communications, Fraud prevention |
 | Address | No | | |
