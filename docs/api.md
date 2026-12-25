@@ -364,6 +364,8 @@ Tickets are paid at the door in v1: `price_paise > 0` is shown with a note that 
 - **A changed event**: when an approved change moves the time, place or price, guests going or waiting get `event_changed` (by the next morning if it lands in quiet hours, at once when the event is under 12 hours away).
 - A safety report from an event (context `event`, P0 or P1) hides that host's events from people without a place until staff close it.
 
+**While a new notice waits** (`get_onboarding` answers `/consent` to someone past their identity check) nothing that keeps a member safe asks for it: `get_dates`, `get_date`, `checkin`, `create_share_link`, `revoke_share_link`, `report_user`, `block_user`, `list_blocks`, `contact_support`, `get_support_threads`, `get_notifications`, `register_device` and `safety_people()`. The last lists whom there is to report: `[{"user_id", "first_name", "context_type": "date"|"intro"|"event", "context_id", "at"}]`, newest first, one row each, those the caller blocked left out.
+
 ## 9. You: settings, notifications, privacy
 | Call | Returns | Errors |
 | --- | --- | --- |

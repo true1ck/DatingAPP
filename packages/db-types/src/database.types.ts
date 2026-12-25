@@ -3883,6 +3883,9 @@ isOneToOne: false
 "safety_checkin_item":
 { Args: { "p_row": Omit<Database["public"]['Tables']["date_checkins"]['Row'], Database["public"]['Tables']["date_checkins"]['ComputedFields']> }; Returns: Json
                            },
+"safety_people":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "safety_report_item":
 { Args: { "p_report": Omit<Database["public"]['Tables']["reports"]['Row'], Database["public"]['Tables']["reports"]['ComputedFields']> }; Returns: Json
                            },
