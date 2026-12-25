@@ -61,6 +61,20 @@ Deno.test("writes one page in the member's folder that a person can read", async
   assert(!page.includes("storage_path"));
 });
 
+Deno.test("what a café said of them is in the copy", async () => {
+  const { deps, uploads } = fake([claim], {
+    data: () =>
+      Promise.resolve({
+        cafe_record: [{ at: "2026-12-01T13:30:00+00:00", venue: "Corner", you_came: false }],
+      }),
+  });
+  await buildExports(deps);
+  const page = uploads[0][1];
+  assertStringIncludes(page, "<h2>What cafés told us about your dates</h2>");
+  assertStringIncludes(page, "<dt>The café says you came</dt><dd>No</dd>");
+  assertStringIncludes(page, "1 Dec 2026, 7:00 pm");
+});
+
 Deno.test("what a member wrote is shown as written and can't become markup", async () => {
   const { deps, uploads } = fake([claim]);
   await buildExports(deps);
