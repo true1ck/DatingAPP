@@ -79,6 +79,15 @@ void main() {
       expect(until, isNotNull);
       expect(until!.isAtSameMomentAs(link.expiresAt), isTrue);
 
+      // Check-in opens when the date does.
+      await expectLater(
+        safety.checkin(date.dateId, CheckinAnswer.allGood),
+        _rule('not_today'),
+      );
+      await date.startAt(
+        service,
+        DateTime.now().subtract(const Duration(minutes: 1)),
+      );
       final okay = await safety.checkin(date.dateId, CheckinAnswer.allGood);
       expect(okay.checkin.answer, CheckinAnswer.allGood);
       expect(okay.checkin.answeredAt, isNotNull);
