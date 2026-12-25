@@ -1,4 +1,4 @@
-/// What the app as a whole counts, for someone who agreed to analytics.
+/// What the app as a whole counts and reads again while it is open.
 library;
 
 import 'package:flutter/widgets.dart';
@@ -135,6 +135,30 @@ void main() {
     await tester.pumpAndSettle();
     await tapOn(tester, find.text('Delete my account').last);
     expect(sent, ['account_deleted {reason: met_someone}']);
+  });
+
+  testWidgets('settings are read again every half hour in view', (
+    tester,
+  ) async {
+    final (app, _) = _counting();
+    await app.pump(tester);
+    int read() =>
+        app.config.calls.where((call) => call == 'publicConfig').length;
+    final start = read();
+    await tester.pump(const Duration(minutes: 29));
+    expect(read(), start);
+    await tester.pump(const Duration(minutes: 1));
+    expect(read(), start + 1);
+    await tester.pump(const Duration(minutes: 30));
+    expect(read(), start + 2);
+
+    await _leave(tester);
+    await tester.pump(const Duration(hours: 2));
+    expect(read(), start + 2);
+    await _comeBack(tester);
+    expect(read(), start + 3);
+    await tester.pump(const Duration(minutes: 30));
+    expect(read(), start + 4);
   });
 
   testWidgets('signing up with a code counts its steps', (tester) async {

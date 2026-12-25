@@ -27,6 +27,9 @@ import 'package:mila/l10n/app_localizations.dart';
 /// Coming back after this long counts as opening the app again.
 const openedAfter = Duration(minutes: 30);
 
+/// How often settings and flags are read again while the app stays open.
+const settingsEvery = Duration(minutes: 30);
+
 class AppLifecycle extends ConsumerStatefulWidget {
   const new({required this.messengerKey, required this.child, super.key});
 
@@ -46,11 +49,13 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
   String? _openedBy;
   DateTime? _hiddenAt;
   bool _counted = false;
+  Timer? _settings;
 
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _resumed, onHide: _hidden);
+    _watchSettings();
     // A browser hands the app its first address, not a stream of links.
     if (kIsWeb) _keepOrigin(Uri.base);
     final push = ref.read(pushProvider);
@@ -79,6 +84,7 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _settings?.cancel();
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());
     }
@@ -149,7 +155,17 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
     _openedBy = null;
   }
 
+  void _watchSettings() {
+    _settings ??= Timer.periodic(
+      settingsEvery,
+      (_) => unawaited(ref.read(configProvider.notifier).refresh()),
+    );
+  }
+
   void _hidden() {
+    // Nothing is read for an app nobody is looking at; coming back reads.
+    _settings?.cancel();
+    _settings = null;
     _hiddenAt = ref.read(clockProvider)();
     // What opened it before says nothing about the next time.
     if (_counted) _openedBy = null;
@@ -175,6 +191,7 @@ class _AppLifecycleState extends ConsumerState<AppLifecycle> {
   }
 
   Future<void> _resumed() async {
+    _watchSettings();
     final hidden = _hiddenAt;
     _hiddenAt = null;
     await ref.read(configProvider.notifier).refresh();
