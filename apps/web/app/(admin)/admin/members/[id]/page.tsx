@@ -6,6 +6,7 @@ import { Badge } from "@/components/badge";
 import { input, textLink } from "@/components/button";
 import { ErrorNotice, Notice } from "@/components/notice";
 import { PageHead } from "@/components/page-head";
+import { PatternInput } from "@/components/pattern-input";
 import { PrivatePhoto } from "@/components/private-photo";
 import { RefundList } from "@/components/refund-list";
 import { IncidentSummary } from "@/components/incident-summary";
@@ -18,8 +19,11 @@ import {
   auditWords,
   cancelledWords,
   canLift,
+  datesLostWords,
   entryDate,
+  exportEffect,
   isBanned,
+  isToCome,
   memberError,
   memberNotice,
   noShowWords,
@@ -30,6 +34,7 @@ import {
   type MemberReport,
 } from "@/lib/admin/members";
 import { paymentStateWords, type Payment } from "@/lib/admin/payments";
+import { cityName } from "@/lib/admin/cities";
 import { signedPhotoUrls } from "@/lib/admin/photos";
 import { intentWords } from "@/lib/admin/review";
 import {
@@ -54,6 +59,7 @@ import {
   privacyRoles,
   safetyRoles,
 } from "@/lib/roles";
+import { getCities } from "@/lib/rpc/cities";
 import { createClient } from "@/lib/supabase/server";
 import { eraseMember } from "../../data-requests/actions";
 import {
@@ -103,15 +109,20 @@ function Reports({
   title,
   reports,
   linked,
+  withheld,
 }: {
   title: string;
   reports: MemberReport[];
   linked: boolean;
+  /** What to say instead, to a role that isn't told. */
+  withheld?: string;
 }) {
   return (
     <div className="space-y-1">
       <h3 className="text-xs font-medium text-ink2">{title}</h3>
-      {reports.length === 0 ? (
+      {withheld ? (
+        <p className="text-sm text-ink2">{withheld}</p>
+      ) : reports.length === 0 ? (
         nothing
       ) : (
         <ul>
@@ -179,13 +190,13 @@ async function Identity({ userId }: { userId: string }) {
           <label htmlFor="identity-name" className={fieldLabel}>
             Name on the ID (leave empty if none was recorded)
           </label>
-          <input
+          <PatternInput
             id="identity-name"
             name="legal_name"
             minLength={2}
             maxLength={100}
             pattern="[^0-9]*"
-            title="A name, without numbers"
+            message="A name has no digits. Never write an ID number here."
             defaultValue={record.legal_name ?? ""}
             className={input}
           />
@@ -233,6 +244,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
   const paid = await supabase.rpc("admin_member_payments", { user_id: id });
   if (paid.error) throw new Error(`admin_member_payments failed: ${paid.error.code}`);
   const payments = paid.data as unknown as Payment[];
+  const cities = await getCities();
 
   const safety = hasRole(viewer.roles, safetyRoles);
   const money = hasRole(viewer.roles, moneyRoles);
@@ -272,9 +284,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
   const history = member.audit.filter((entry) => entry.action !== "member_viewed");
 
   const now = new Date().toISOString();
-  const cancellable = (date: MemberDetail["dates"][number]) =>
-    ["pending_slot", "pending_payment", "booked"].includes(date.status) &&
-    (date.starts_at === null || new Date(date.starts_at) > new Date(now));
+  const lost = datesLostWords(member.dates, new Date(now));
 
   const title = [profile.first_name || "No name yet", profile.age].filter(Boolean).join(", ");
   const notice = memberNotice(done);
@@ -286,7 +296,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
     <ReasonForm
       id="export-note"
       summary="Make a copy of their data"
-      effect="For a request that reaches you outside the app. If they can sign in, the app tells them and they download it there. If they are banned or deleted, an owner downloads it under data requests and sends it to them."
+      effect={exportEffect(account.state)}
       confirm="Make the copy"
       fields={fields}
       action={requestExport}
@@ -301,7 +311,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
         </Link>
         <PageHead
           context={[
-            profile.city_code?.toUpperCase(),
+            cityName(cities, profile.city_code),
             // A ban is a state of its own; a suspension or refusal has its tag below.
             shownState({ state: account.state, suspended, refused }),
           ]
@@ -357,8 +367,13 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
             ...(refused && account.review_note
               ? ([["Why refused", account.review_note]] as [string, ReactNode][])
               : []),
-            ...(account.suspend_reason
-              ? ([[banned ? "Why banned" : "Why suspended", account.suspend_reason]] as [string, ReactNode][])
+            ...(account.suspend_reason || (!safety && (suspended || banned))
+              ? ([
+                  [
+                    banned ? "Why banned" : "Why suspended",
+                    account.suspend_reason ?? "The safety team has this. Ask them.",
+                  ],
+                ] as [string, ReactNode][])
               : []),
             [
               "Identity check",
@@ -469,7 +484,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
               <ReasonForm
                 id="delete-note"
                 summary="Delete their account"
-                effect={`The same as if they had asked in the app: they are signed out now and erased after ${account.deletion_days} days. Until then they can take it back by signing in again. Use it when they ask and can't do it themselves.`}
+                effect={`The same as if they had asked in the app: they are signed out now and erased after ${account.deletion_days} days. Until then they can take it back by signing in again. Use it when they ask and can't do it themselves. ${lost}`.trim()}
                 confirm="Delete the account"
                 danger
                 fields={fields}
@@ -505,7 +520,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
             <ReasonForm
               id="erase-note"
               summary="Erase their data"
-              effect="The account is erased tonight: profile, photos, messages and answers. Payment and safety records stay without them. It can't be undone."
+              effect={`The account is erased tonight: profile, photos, messages and answers. Payment and safety records stay without them. It can't be undone. ${lost}`.trim()}
               confirm="Erase their data"
               danger
               fields={fields}
@@ -586,7 +601,7 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
                 {cancelledWords(date) ? (
                   <p className="break-words text-ink2">{cancelledWords(date)}</p>
                 ) : null}
-                {safety && cancellable(date) ? (
+                {safety && isToCome(date, new Date(now)) ? (
                   <CancelDateForm dateId={date.date_id} fields={fields} />
                 ) : null}
               </li>
@@ -625,7 +640,13 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
 
       <Section id="incidents" title="Calls for help and missed check-ins">
         {member.incidents.length === 0 ? (
-          nothing
+          safety ? (
+            nothing
+          ) : (
+            <p className="text-sm text-ink2">
+              None of their own. What others asked about a date is for the safety team.
+            </p>
+          )
         ) : (
           <ul>
             {member.incidents.map((incident) => (
@@ -696,7 +717,12 @@ export default async function MemberPage({ params, searchParams }: PageProps<"/a
 
       <Section id="reports" title="Reports">
         <Reports title="About them" reports={member.reports_about} linked={safety} />
-        <Reports title="Raised by them" reports={member.reports_by} linked={safety} />
+        <Reports
+          title="Raised by them"
+          reports={member.reports_by}
+          linked={safety}
+          withheld={safety ? undefined : "Only the safety team sees what a member has reported."}
+        />
       </Section>
 
       <Section id="history" title="History">

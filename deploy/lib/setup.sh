@@ -72,6 +72,27 @@ skip() {
 
 stopped() { die "stopped: run 'sudo mila setup' again, it keeps your answers"; }
 
+# Whether ask would put the question, so that what introduces it is only said
+# then. A usable answer is not asked about again, nor a skipped optional one.
+will_ask() {
+  local key=$1 required=${2-} saved
+  can_ask || return 1
+  saved=$(cfg "$key")
+  if [ -n "$saved" ]; then
+    ! clean_setting "$key" "$saved"
+    return
+  fi
+  [ -n "$required" ] || ! skipped "$key"
+}
+
+# The command every message names. Linked before anything can go wrong, so that
+# "run 'sudo mila setup' again" works as it is typed. Test installs share their
+# machine, and leave it alone.
+install_command() {
+  ln -sf "$MILA_DEPLOY/mila" /usr/local/bin/mila ||
+    warn "could not link /usr/local/bin/mila: type $MILA_DEPLOY/mila where this says mila"
+}
+
 # ask KEY "question" [default] [required]: only when there is no usable answer
 # yet. Each answer is checked as it is typed, and asked again until it can be
 # used. A key or password is not echoed.
@@ -120,11 +141,13 @@ ask_service_account() {
   while :; do
     read -r -p "Firebase service account file, for push notifications (full path): " reply || stopped
     [ -n "$reply" ] || break
-    if reply=$(service_account_value "$reply"); then
-      env_set FCM_SERVICE_ACCOUNT "$reply"
+    local value
+    if value=$(service_account_value "$reply"); then
+      env_set FCM_SERVICE_ACCOUNT "$value"
       return 0
     fi
-    say "  That is not a Firebase service account file: give the full path of the .json file you downloaded."
+    value=$(service_account_refusal "$reply")
+    say "  ${value^}"
   done
   skip FCM_SERVICE_ACCOUNT
 }
@@ -180,9 +203,12 @@ ask_questions() {
   ask MSG91_OTP_TEMPLATE_ID "MSG91 template id for sign-in codes"
   ask MSG91_ALERT_TEMPLATE_ID "MSG91 template id for on-call alerts"
   if [ -n "$(cfg MSG91_AUTH_KEY)" ]; then
-    local kind
-    say "Each kind of text message needs its own DLT template (the runbook has the wording):"
+    local kind said=''
     for kind in $SMS_KINDS; do
+      if [ -z "$said" ] && will_ask "SMS_TEMPLATE_${kind^^}"; then
+        say "Each kind of text message needs its own DLT template (the runbook has the wording):"
+        said=1
+      fi
       ask "SMS_TEMPLATE_${kind^^}" "MSG91 template id for $kind"
     done
   fi
@@ -206,7 +232,14 @@ ask_legal() {
   local need=required
   publishes_legal_texts || return 0
   if [ -n "${1:-}" ] || [ "$(cfg LEGAL_BLANKS)" = allow ]; then need=''; fi
-  say "These appear on the website's privacy and terms pages:"
+  local key
+  for key in LEGAL_ENTITY_NAME LEGAL_ENTITY_ADDRESS LEGAL_COURT_CITY LEGAL_HOSTING \
+    LEGAL_IDENTITY_PROVIDER LEGAL_PHOTO_PROVIDER; do
+    if will_ask "$key" "$need"; then
+      say "These appear on the website's privacy and terms pages:"
+      break
+    fi
+  done
   ask LEGAL_ENTITY_NAME "Legal name of the business that runs Mila" '' "$need"
   ask LEGAL_ENTITY_ADDRESS "Its registered address, on one line" '' "$need"
   ask LEGAL_COURT_CITY "City whose courts have jurisdiction" '' "$need"
@@ -378,30 +411,52 @@ confirm_backup_password() {
   env_set BACKUP_CONFIRMED yes
 }
 
+# Whether the database already has what a step would add. When it can't be
+# asked, the step is listed.
+done_already() {
+  [ "$(db_psql -At -v "email=$(cfg OWNER_EMAIL)" -f - 2>/dev/null <<<"select exists ($1);")" = t ]
+}
+
 # What is left for the owner to do, at the end of setup.
 next_steps() {
-  local site owner
+  local site owner signed_in='' missing
   site=$(cfg SITE_URL)
   owner=$(cfg OWNER_EMAIL)
+  if done_already "select 1 from auth.users
+      where lower(email) = lower(:'email') and last_sign_in_at is not null"; then signed_in=1; fi
   say ""
   say "Next, in order (docs/runbooks/production.md, \"The first day\", has each step):"
-  case $(cfg MILA_MODE) in
-    tunnel) say "  - In Cloudflare, point $(cfg MILA_DOMAIN) and $(cfg MILA_API_DOMAIN) to http://caddy:8080." ;;
-    public) say "  - DNS needs A records for $(cfg MILA_DOMAIN) and $(cfg MILA_API_DOMAIN); ports 80 and 443 must reach this PC." ;;
-  esac
-  if [ -n "$(cfg SMTP_HOST)" ] && [ -n "$(cfg SMTP_ADMIN_EMAIL)" ]; then
-    say "  - Sign in: open $site/login, type $owner, and open the link that arrives by mail."
-  else
-    say "  - No mail server is set, so $site/login can't send you a link. Get a one-time link here:"
-    say "        sudo mila staff link $owner"
-    say "    or set mail up: sudo mila config set SMTP_HOST, then SMTP_PORT, SMTP_USER, SMTP_PASS and SMTP_ADMIN_EMAIL."
+  # Someone who has signed in has reached the site, so it is pointed at this PC.
+  if [ -z "$signed_in" ]; then
+    case $(cfg MILA_MODE) in
+      tunnel) say "  - In Cloudflare, point $(cfg MILA_DOMAIN) and $(cfg MILA_API_DOMAIN) to http://caddy:8080." ;;
+      public) say "  - DNS needs A records for $(cfg MILA_DOMAIN) and $(cfg MILA_API_DOMAIN); ports 80 and 443 must reach this PC." ;;
+    esac
+    if [ -n "$(cfg SMTP_HOST)" ] && [ -n "$(cfg SMTP_ADMIN_EMAIL)" ]; then
+      say "  - Sign in: open $site/login, type $owner, and open the link that arrives by mail."
+    else
+      say "  - No mail server is set, so $site/login can't send you a link. Get a one-time link here:"
+      say "        sudo mila staff link $owner"
+      say "    or set mail up: sudo mila config set SMTP_HOST, then SMTP_PORT, SMTP_USER, SMTP_PASS and SMTP_ADMIN_EMAIL."
+    fi
   fi
-  internal_mode ||
+  if ! internal_mode && ! done_already "select 1 from auth.mfa_factors f join auth.users u on u.id = f.user_id
+      where lower(u.email) = lower(:'email') and f.status = 'verified'"; then
     say "  - Add an authenticator app at $site/admin/mfa: the staff site does nothing without it."
+  fi
   [ -n "$(cfg MSG91_AUTH_KEY)" ] ||
     say "  - Nobody can get a sign-in code until MSG91 is set: sudo mila config set MSG91_AUTH_KEY"
-  say "  - Add a café and its times at $site/admin/venues"
-  say "  - Open your city at $site/admin/config"
+  missing=$(sms_templates_missing)
+  if [ -n "$missing" ]; then
+    say "  - Give the ids of your text message templates; these have none, so they are not sent:"
+    say "        $missing"
+    say "    Each with: sudo mila config set SMS_TEMPLATE_<KIND> (the runbook, \"Text messages\", has the wording)."
+  fi
+  done_already "select 1 from public.venue_slots where starts_at > now()" ||
+    say "  - Add a café and its times at $site/admin/venues"
+  done_already "select 1 from public.cities where is_open" ||
+    say "  - Open your city at $site/admin/config"
+  say "  - Check everything: sudo mila doctor"
 }
 
 install_timers() {
@@ -416,7 +471,6 @@ install_timers() {
   done
   systemctl daemon-reload
   systemctl enable --now mila-backup.timer mila-health.timer mila-drill.timer
-  ln -sf "$MILA_DEPLOY/mila" /usr/local/bin/mila
 }
 
 setup_stopped() {
@@ -444,6 +498,7 @@ cmd_setup() {
     esac
   done
   [ "$(id -u)" = 0 ] || die "run setup with sudo"
+  [ -n "$internal" ] || install_command
   # Whatever stops it, say how to carry on.
   trap setup_stopped EXIT
 

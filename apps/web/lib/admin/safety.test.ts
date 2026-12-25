@@ -13,6 +13,7 @@ import {
   helpWords,
   outcomeWords,
   resolutionWords,
+  goneWords,
   startsWords,
   inView,
   queueView,
@@ -77,6 +78,8 @@ test("a cancelled date is never shown as still on", () => {
 test("a closed report says what was decided in words", () => {
   assert.equal(resolutionWords("dismiss: Nothing to act on."), "Dismissed: Nothing to act on.");
   assert.equal(resolutionWords("no_show lift: Both came."), "No-show claim lifted: Both came.");
+  // Support is given the decision without the note.
+  assert.equal(resolutionWords("suspend"), "Suspended");
   assert.equal(resolutionWords("Closed by the ban: see R-1"), "Closed by the ban: see R-1");
   assert.equal(resolutionWords("constructor: x"), "constructor: x");
 });
@@ -168,4 +171,13 @@ test("upholding a claim says what money moves, and no more", () => {
   assert.equal(safetyNotice("noshow_upheld", "0"), "Upheld. Both are told. No money is refunded by this: what each paid is shown below.");
   assert.match(safetyNotice("noshow_upheld", "39900")!, /₹399 of the date pass is being refunded/);
   assert.equal(safetyNotice("noshow_upheld", "<b>"), "Upheld. Both are told.");
+});
+
+test("a report about an erased account says what became of it", () => {
+  assert.match(goneWords("underage: Told us"), /closed as under age/);
+  assert.equal(goneWords("ban: x"), "The account has since been erased.");
+  assert.equal(
+    raisedWords({ reporter: null, raised_by_staff: null, by_member: true }),
+    "From a member (account since erased)",
+  );
 });

@@ -11,6 +11,8 @@ export type PartnerEvent = {
   ends_at: string;
   venue_id: string | null;
   venue_name: string | null;
+  /** The café has closed that day: the event takes no new names. */
+  venue_shut?: boolean;
   capacity: number;
   age_min: number | null;
   age_max: number | null;
@@ -149,6 +151,8 @@ export type AdminPartner = {
   created_at: string;
   users: number;
   events: number;
+  /** Their cafés, and the first dates booked at each. */
+  cafes: { id: string; name: string; is_active: boolean; booked_dates: number }[];
 };
 
 export type PartnerUser = {
@@ -177,6 +181,10 @@ export type WaitingEvent = {
   price_paise: number;
   is_test: boolean;
   submitted_at: string;
+  /** The café has closed that day. */
+  venue_shut?: boolean;
+  /** First-date times on offer at the café while it runs. */
+  first_dates?: { starts_at: string; booked: number; capacity: number }[];
   /** A change to an event members already see; the values are the proposed ones. */
   change_of_live: boolean;
   /** Which of them differ from the live event. */
@@ -196,5 +204,7 @@ export type LiveEvent = {
   going: number;
   waitlisted: number;
   change_waiting: boolean;
+  /** The café has closed that day. */
+  venue_shut?: boolean;
   is_test: boolean;
 };

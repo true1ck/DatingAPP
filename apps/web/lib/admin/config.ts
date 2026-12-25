@@ -535,6 +535,16 @@ export function settingWarning(
   all: Readonly<Record<string, Json>> = {},
 ): string | null {
   switch (key) {
+    case "emergency_number":
+      return `The app and the website tell someone in danger to ring ${String(after)}. Try it before you save: 112 is India's number for any emergency.`;
+    case "safety_phone":
+      return after === null || after === ""
+        ? "No number for your safety team is shown any more, only the emergency number."
+        : `Members, and people following a shared date, are told to ring ${String(after)} when something is wrong. Make sure somebody answers it.`;
+    case "site_url":
+      return "Links in emails and texts, invite links and shared dates are built from this address. If it doesn't open this website, none of them work: open it yourself before you save.";
+    case "api_url":
+      return "Links to pictures and to members' data copies are built from this address. If it doesn't reach this server, pictures don't show and downloads fail.";
     case "maintenance":
       return after === true
         ? "Every member's app shows the maintenance screen as soon as it next checks, and nobody can use it until you turn this off. The website and the staff and partner pages keep working."
@@ -555,16 +565,24 @@ export function settingWarning(
         return "Dates become free: nobody is asked to pay from now, and dates waiting to be paid for are confirmed. Money already paid stays paid.";
       }
       return `Dates paid from now cost ${rupees(Number(after))}. Passes already paid are not changed.`;
-    case "payments_enabled":
+    case "payments_enabled": {
       if (after !== true) {
         return "Dates become free: nobody is asked to pay from now, and dates waiting to be paid for are confirmed. Money already paid stays paid, and refunds still follow the cancellation rules.";
       }
+      // A receipt keeps the seller as it was when the money was taken.
+      const seller = [all.legal_entity_name, all.legal_entity_address].every((v) => String(v ?? "").trim())
+        ? ""
+        : "Receipts have no business name or address yet, and one issued like that stays so: set both under Money first. ";
       if (Number(all.date_pass_price_paise ?? 0) === 0) {
-        return "The price is ₹0, so dates stay free until one is set.";
+        return `${seller}The price is ₹0, so dates stay free until one is set.`;
       }
-      return all.payments_keys_present === true
-        ? `Members are asked to pay ${rupees(Number(all.date_pass_price_paise ?? 0))} before a date is confirmed.`
-        : "The payment keys aren't set, so nobody is charged until they are. From then on members pay before a date is confirmed.";
+      return (
+        seller +
+        (all.payments_keys_present === true
+          ? `Members are asked to pay ${rupees(Number(all.date_pass_price_paise ?? 0))} before a date is confirmed.`
+          : "The payment keys aren't set, so nobody is charged until they are. From then on members pay before a date is confirmed.")
+      );
+    }
     case "payment_hold_minutes":
     case "slot_hold_hours":
     case "booking_window_hours":
@@ -724,6 +742,9 @@ export type HostFacts = {
   supportEmail?: string | undefined;
   privacyEmail?: string | undefined;
   grievanceEmail?: string | undefined;
+  /** The business the legal pages name, which receipts name too. */
+  legalName?: string | undefined;
+  legalAddress?: string | undefined;
 };
 
 const set = (names: string) => `Change it on the host: sudo mila config set ${names}.`;
@@ -747,6 +768,10 @@ export function hostManaged(key: string, host: HostFacts): string | null {
       return host.privacyEmail ? set("PRIVACY_EMAIL (and PRIVACY_NAME)") : null;
     case "grievance_officer":
       return host.grievanceEmail ? set("GRIEVANCE_EMAIL (and GRIEVANCE_NAME)") : null;
+    case "legal_entity_name":
+      return host.legalName ? set("LEGAL_ENTITY_NAME") : null;
+    case "legal_entity_address":
+      return host.legalAddress ? set("LEGAL_ENTITY_ADDRESS") : null;
     default:
       return null;
   }

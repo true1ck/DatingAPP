@@ -133,9 +133,8 @@ compose() {
 # shellcheck disable=SC2034  # read by setup.sh and database.sh
 SMS_KINDS="account_closed_age account_erase_notice action_needed booking_due call_missed
   checkin_due checkin_followup date_answer date_cancelled date_changed date_review date_set
-  event_cancelled
-  intro_waiting message_waiting pick_time profile_approved verification_failed verified
-  waitlist_admitted"
+  event_cancelled intro_waiting message_waiting pick_time profile_approved verification_failed
+  verified waitlist_admitted"
 
 compose_up() {
   local attempt
@@ -164,12 +163,31 @@ legal_missing() {
   printf '%s' "${missing# }"
 }
 
+# A ~ typed at a prompt arrives as it is. Under sudo it means the home of
+# whoever ran it, not root's.
+# shellcheck disable=SC2088  # the ~ as it was typed, which nothing has expanded
+expand_home() {
+  local path=$1 name rest home other='^~[a-z_][a-z0-9_-]*(/|$)'
+  if [[ $path != '~' && $path != '~/'* && ! $path =~ $other ]]; then
+    printf '%s' "$path"
+    return 0
+  fi
+  name=${path%%/*}
+  name=${name#'~'}
+  rest=${path#"~$name"}
+  name=${name:-${SUDO_USER:-}}
+  home=$HOME
+  [ -z "$name" ] || home=$(getent passwd "$name" | cut -d: -f6)
+  printf '%s' "${home:-$HOME}$rest"
+}
+
 # The Firebase service account as one line of base64, from the path of the
 # downloaded file, its contents, or base64 already. Fails if it is neither.
 service_account_value() {
-  local value=$1 json
-  if [ -f "$value" ]; then
-    json=$(cat -- "$value")
+  local value=$1 json file
+  file=$(expand_home "$value")
+  if [ -f "$file" ]; then
+    json=$(cat -- "$file")
   elif [[ $value == "{"* ]]; then
     json=$value
   else
@@ -178,6 +196,17 @@ service_account_value() {
   grep -q '"type"[[:space:]]*:[[:space:]]*"service_account"' <<<"$json" || return 1
   grep -q '"private_key"' <<<"$json" || return 1
   printf '%s' "$json" | base64 | tr -d '\n'
+}
+
+# Why service_account_value turned down what was typed.
+service_account_refusal() {
+  local value=$1 file
+  file=$(expand_home "$value")
+  if [[ $value == [/~.]* || $value == *.json ]] && [ ! -f "$file" ]; then
+    printf 'there is no file at %s: give the full path of the .json file you downloaded' "$file"
+  else
+    printf 'that is not a Firebase service account file: give the full path of the .json file you downloaded'
+  fi
 }
 
 container_of() { compose ps -a -q "$1" 2>/dev/null | head -n 1; }

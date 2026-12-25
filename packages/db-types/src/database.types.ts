@@ -193,14 +193,14 @@ isOneToOne: true
                   ]
                 },"cities": {
                   Row: {
-                    "code": string,"created_at": string,"is_open": boolean,"max_male_share": number,"name": string,"require_pair_review": boolean,"timezone": string,"weekly_matching_open": boolean,"admin_city_json": Json | null
+                    "code": string,"created_at": string,"is_open": boolean,"max_male_share": number,"name": string,"require_pair_review": boolean,"timezone": string,"weekly_matching_open": boolean,"weekly_matching_since": string | null,"admin_city_json": Json | null
                   }
                   ComputedFields: "admin_city_json"
                   Insert: {
-                    "code": string,"created_at"?: string,"is_open"?: boolean,"max_male_share"?: number,"name": string,"require_pair_review"?: boolean,"timezone"?: string,"weekly_matching_open"?: boolean
+                    "code": string,"created_at"?: string,"is_open"?: boolean,"max_male_share"?: number,"name": string,"require_pair_review"?: boolean,"timezone"?: string,"weekly_matching_open"?: boolean,"weekly_matching_since"?: string | null
                   }
                   Update: {
-                    "code"?: string,"created_at"?: string,"is_open"?: boolean,"max_male_share"?: number,"name"?: string,"require_pair_review"?: boolean,"timezone"?: string,"weekly_matching_open"?: boolean
+                    "code"?: string,"created_at"?: string,"is_open"?: boolean,"max_male_share"?: number,"name"?: string,"require_pair_review"?: boolean,"timezone"?: string,"weekly_matching_open"?: boolean,"weekly_matching_since"?: string | null
                   }
                   Relationships: [
                     
@@ -791,14 +791,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "age_max": number | null,"age_min": number | null,"approved_at": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"capacity": number,"city_code": string,"created_at": string,"description": string | null,"ends_at": string,"id": string,"image_path": string | null,"is_test": boolean,"partner_id": string,"pending_change": Json | null,"pending_submitted_at": string | null,"picks_close_at": string,"price_paise": number,"review_note": string | null,"starts_at": string,"submitted_at": string | null,"target_women_share": number | null,"title": string,"venue_id": string | null
+                    "age_max": number | null,"age_min": number | null,"approved_at": string | null,"cancel_reason": string | null,"cancelled_at": string | null,"capacity": number,"city_code": string,"created_at": string,"description": string | null,"ends_at": string,"id": string,"image_path": string | null,"is_test": boolean,"partner_id": string,"pending_change": Json | null,"pending_submitted_at": string | null,"picks_close_at": string,"price_paise": number,"review_note": string | null,"starts_at": string,"submitted_at": string | null,"target_women_share": number | null,"title": string,"venue_id": string | null,"venue_shut_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity": number,"city_code": string,"created_at"?: string,"description"?: string | null,"ends_at": string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id": string,"pending_change"?: Json | null,"pending_submitted_at"?: string | null,"picks_close_at": string,"price_paise"?: number,"review_note"?: string | null,"starts_at": string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title": string,"venue_id"?: string | null
+                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity": number,"city_code": string,"created_at"?: string,"description"?: string | null,"ends_at": string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id": string,"pending_change"?: Json | null,"pending_submitted_at"?: string | null,"picks_close_at": string,"price_paise"?: number,"review_note"?: string | null,"starts_at": string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title": string,"venue_id"?: string | null,"venue_shut_at"?: string | null
                   }
                   Update: {
-                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity"?: number,"city_code"?: string,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id"?: string,"pending_change"?: Json | null,"pending_submitted_at"?: string | null,"picks_close_at"?: string,"price_paise"?: number,"review_note"?: string | null,"starts_at"?: string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title"?: string,"venue_id"?: string | null
+                    "age_max"?: number | null,"age_min"?: number | null,"approved_at"?: string | null,"cancel_reason"?: string | null,"cancelled_at"?: string | null,"capacity"?: number,"city_code"?: string,"created_at"?: string,"description"?: string | null,"ends_at"?: string,"id"?: string,"image_path"?: string | null,"is_test"?: boolean,"partner_id"?: string,"pending_change"?: Json | null,"pending_submitted_at"?: string | null,"picks_close_at"?: string,"price_paise"?: number,"review_note"?: string | null,"starts_at"?: string,"submitted_at"?: string | null,"target_women_share"?: number | null,"title"?: string,"venue_id"?: string | null,"venue_shut_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -1977,14 +1977,14 @@ isOneToOne: false
                   ]
                 },"reports": {
                   Row: {
-                    "assigned_to": string | null,"category": string,"context_id": string | null,"context_type": string,"created_at": string,"details": string | null,"holds": boolean,"id": string,"priority": Database["public"]['Enums']["report_priority"],"reported_id": string | null,"reporter_id": string | null,"resolution": string | null,"resolved_at": string | null,"resolved_by": string | null,"respond_by": string | null,"status": Database["public"]['Enums']["report_status"],"waiting_since": string | null,"no_show_claimant": string | null,"report_other_person": Json | null,"report_raised_by_staff": Json | null,"safety_report_item": Json | null
+                    "assigned_to": string | null,"by_member": boolean,"category": string,"context_id": string | null,"context_type": string,"created_at": string,"details": string | null,"holds": boolean,"id": string,"priority": Database["public"]['Enums']["report_priority"],"reported_id": string | null,"reporter_id": string | null,"resolution": string | null,"resolved_at": string | null,"resolved_by": string | null,"respond_by": string | null,"status": Database["public"]['Enums']["report_status"],"waiting_since": string | null,"no_show_claimant": string | null,"report_other_person": Json | null,"report_raised_by_staff": Json | null,"safety_report_item": Json | null
                   }
                   ComputedFields: "no_show_claimant" | "report_other_person" | "report_raised_by_staff" | "safety_report_item"
                   Insert: {
-                    "assigned_to"?: string | null,"category": string,"context_id"?: string | null,"context_type": string,"created_at"?: string,"details"?: string | null,"holds"?: boolean,"id"?: string,"priority"?: Database["public"]['Enums']["report_priority"],"reported_id"?: string | null,"reporter_id"?: string | null,"resolution"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"respond_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"waiting_since"?: string | null
+                    "assigned_to"?: string | null,"by_member"?: boolean,"category": string,"context_id"?: string | null,"context_type": string,"created_at"?: string,"details"?: string | null,"holds"?: boolean,"id"?: string,"priority"?: Database["public"]['Enums']["report_priority"],"reported_id"?: string | null,"reporter_id"?: string | null,"resolution"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"respond_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"waiting_since"?: string | null
                   }
                   Update: {
-                    "assigned_to"?: string | null,"category"?: string,"context_id"?: string | null,"context_type"?: string,"created_at"?: string,"details"?: string | null,"holds"?: boolean,"id"?: string,"priority"?: Database["public"]['Enums']["report_priority"],"reported_id"?: string | null,"reporter_id"?: string | null,"resolution"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"respond_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"waiting_since"?: string | null
+                    "assigned_to"?: string | null,"by_member"?: boolean,"category"?: string,"context_id"?: string | null,"context_type"?: string,"created_at"?: string,"details"?: string | null,"holds"?: boolean,"id"?: string,"priority"?: Database["public"]['Enums']["report_priority"],"reported_id"?: string | null,"reporter_id"?: string | null,"resolution"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"respond_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"waiting_since"?: string | null
                   }
                   Relationships: [
                     {
@@ -2521,6 +2521,9 @@ isOneToOne: false
 "admin_event_guests":
 { Args: { "event_id": string }; Returns: Json
                            },
+"admin_event_venue_open":
+{ Args: { "event_id": string }; Returns: undefined
+                           },
 "admin_events":
 { Args: { "city_code"?: string }; Returns: Json
                            },
@@ -2938,6 +2941,40 @@ isOneToOne: false
 "close_member":
 { Args: { "p_kind": string,"p_user_id": string }; Returns: number
                            },
+"closed_day_events":
+{ Args: { "p_from": string,"p_partner_id": string,"p_to": string }; Returns: {
+              "age_max": number | null,
+"age_min": number | null,
+"approved_at": string | null,
+"cancel_reason": string | null,
+"cancelled_at": string | null,
+"capacity": number,
+"city_code": string,
+"created_at": string,
+"description": string | null,
+"ends_at": string,
+"id": string,
+"image_path": string | null,
+"is_test": boolean,
+"partner_id": string,
+"pending_change": Json | null,
+"pending_submitted_at": string | null,
+"picks_close_at": string,
+"price_paise": number,
+"review_note": string | null,
+"starts_at": string,
+"submitted_at": string | null,
+"target_women_share": number | null,
+"title": string,
+"venue_id": string | null,
+"venue_shut_at": string | null
+            }[]
+                          SetofOptions: {
+        from: "*"
+        to: "events"
+        isOneToOne: false
+        isSetofReturn: true
+      } },
 "code_info":
 { Args: { "p_code": string }; Returns: Json
                            },
@@ -2997,6 +3034,9 @@ isOneToOne: false
                            },
 "date_showed":
 { Args: { "p_date_id": string,"p_said": boolean,"p_user_id": string }; Returns: boolean
+                           },
+"date_under_way":
+{ Args: { "p_user_id": string }; Returns: boolean
                            },
 "delete_account":
 { Args: { "p_even_with_date"?: boolean,"p_user_id": string }; Returns: Json
@@ -3078,6 +3118,9 @@ isOneToOne: false
                            },
 "finish_export":
 { Args: { "p_error": string,"p_file_path": string,"p_request_id": string }; Returns: undefined
+                           },
+"first_dates_during":
+{ Args: { "p_from": string,"p_to": string,"p_venue_id": string }; Returns: Json
                            },
 "flag":
 { Args: { "p_city"?: string,"p_key": string }; Returns: boolean
@@ -3717,7 +3760,8 @@ isOneToOne: false
 "submitted_at": string | null,
 "target_women_share": number | null,
 "title": string,
-"venue_id": string | null
+"venue_id": string | null,
+"venue_shut_at": string | null
             }
                           SetofOptions: {
         from: "*"
@@ -3746,6 +3790,9 @@ isOneToOne: false
 "resolve_alert":
 { Args: { "p_key": string }; Returns: undefined
                            },
+"resolve_moot_date_alerts":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "respond_to_intro":
 { Args: { "intro_id": string,"kind": string,"note"?: string,"pass_reason"?: string,"target_id"?: string,"target_type"?: string }; Returns: Json
                            },
@@ -3772,6 +3819,9 @@ isOneToOne: false
                            },
 "run_load":
 { Args: { "p_run_id": string,"p_user_id": string }; Returns: number
+                           },
+"safety_case_open":
+{ Args: { "p_user_id": string }; Returns: boolean
                            },
 "safety_checkin_item":
 { Args: { "p_row": Omit<Database["public"]['Tables']["date_checkins"]['Row'], Database["public"]['Tables']["date_checkins"]['ComputedFields']> }; Returns: Json
@@ -3910,7 +3960,7 @@ isOneToOne: false
 { Args: { "p_channel"?: Database["public"]['Enums']["notif_channel"],"p_date_id": string,"p_dedupe": string,"p_kind": string,"p_urgent"?: boolean,"p_user_id": string }; Returns: undefined
                            },
 "tell_event_place":
-{ Args: { "p_event_id": string,"p_kind": string,"p_starts_at": string,"p_venue_id": string }; Returns: undefined
+{ Args: { "p_ends_at": string,"p_event_id": string,"p_kind": string,"p_starts_at": string,"p_venue_id": string }; Returns: undefined
                            },
 "tell_reporter":
 { Args: { "p_report": Omit<Database["public"]['Tables']["reports"]['Row'], Database["public"]['Tables']["reports"]['ComputedFields']>,"p_text": string }; Returns: undefined

@@ -14,6 +14,7 @@ import {
   partnerError,
   partnerNotice,
   partnerState,
+  switchOffCafeWords,
   vettingChecks,
 } from "@/lib/admin/partners";
 import { requireStaff } from "@/lib/auth";
@@ -168,13 +169,18 @@ function Switch({ partner }: { partner: AdminPartner }) {
                 Their coming events are cancelled and the guests told, their codes stop working and
                 their dashboard closes. Cancelled events don&apos;t come back.
               </p>
+              {switchOffCafeWords(partner.cafes ?? []).map((line) => (
+                <p key={line} className="text-sm font-medium">
+                  {line}
+                </p>
+              ))}
               <SubmitButton className={button.danger}>Switch off</SubmitButton>
             </>
           ) : (
             <>
               <p className="text-sm">
                 Their dashboard and codes work again. Events cancelled when they were switched off stay
-                cancelled.
+                cancelled, and their cafés stay closed until you open each under Venues.
               </p>
               <SubmitButton className={button.primary}>Switch on</SubmitButton>
             </>

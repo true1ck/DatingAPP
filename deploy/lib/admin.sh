@@ -78,6 +78,67 @@ staff_link() {
   fi
 }
 
+# Asks Auth for a sign-in link to the owner, as the sign-in page does: a server
+# that takes connections and still refuses to send (a wrong password, a sender
+# it won't accept, no encryption) shows only when a mail is tried.
+# 0: the mail server took it. 1: it did not go. 2: none could be tried now.
+# MAIL_WRONG says why.
+MAIL_WRONG=''
+send_sign_in_mail() {
+  local answer
+  MAIL_WRONG=''
+  answer=$(in_web -e "MILA_EMAIL=$(cfg OWNER_EMAIL)" node -e '
+    fetch("http://api-gw:8000/auth/v1/otp", {
+      method: "POST",
+      headers: {
+        apikey: process.env.MILA_SERVICE_KEY,
+        authorization: "Bearer " + process.env.MILA_SERVICE_KEY,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ email: process.env.MILA_EMAIL, create_user: false }),
+      signal: AbortSignal.timeout(40000),
+    }).then(async (response) => console.log(response.status, await response.text()));' 2>/dev/null) ||
+    answer=''
+  case $answer in
+    "200 "*) return 0 ;;
+    "429 "*) MAIL_WRONG='one was asked for a moment ago, so none was tried now: run sudo mila doctor in a minute' ;;
+    "422 "*) MAIL_WRONG="there is no account for $(cfg OWNER_EMAIL): sudo mila staff add $(cfg OWNER_EMAIL) owner" ;;
+    "500 "*)
+      MAIL_WRONG=$(mail_errors 2m | sed -n 's/.*"error":"\([^"]*\)".*/\1/p' | tail -n 1) || true
+      MAIL_WRONG=${MAIL_WRONG:-see sudo mila logs auth}
+      return 1
+      ;;
+    *) MAIL_WRONG='Auth could not be asked: see sudo mila status' ;;
+  esac
+  return 2
+}
+
+# What Auth logged, in the last so long, about mail it could not send. A text
+# that failed names a phone number, not an address.
+mail_errors() {
+  compose logs --since "$1" auth 2>/dev/null | grep -E '"actor_username":"[^"]*@' |
+    grep -F '"level":"error"' | grep -F '"status":500'
+}
+
+# Says at once whether the sign-in mail goes out with what was just typed.
+try_sign_in_mail() {
+  local status=0
+  [ -n "$(cfg SMTP_HOST)" ] || return 0
+  if ! mail_server_answers; then
+    check_mail_server
+    return 0
+  fi
+  # Still being typed in, one setting at a time.
+  [ -n "$(cfg SMTP_ADMIN_EMAIL)" ] || return 0
+  [ -z "$(cfg SMTP_USER)" ] || [ -n "$(cfg SMTP_PASS)" ] || return 0
+  send_sign_in_mail || status=$?
+  case $status in
+    0) say "A sign-in link was just sent to $(cfg OWNER_EMAIL): the mail server took it." ;;
+    1) warn "a test sign-in link to $(cfg OWNER_EMAIL) did not go out: $MAIL_WRONG" ;;
+    *) say "No test mail: $MAIL_WRONG" ;;
+  esac
+}
+
 cmd_staff() {
   case ${1:-} in
     add) staff_add "${2:?email}" "${3:?role}" ;;
@@ -249,7 +310,7 @@ read_setting() {
     if [ "$key" = FCM_SERVICE_ACCOUNT ]; then
       [ -n "$value" ] || return 0
       if CLEANED=$(service_account_value "$value"); then return 0; fi
-      WRONG="that is not a Firebase service account (give the full path of the .json file)"
+      WRONG=$(service_account_refusal "$value")
     elif clean_setting "$key" "$value" && check_place "$key" "$CLEANED"; then
       return 0
     fi
@@ -270,6 +331,8 @@ cmd_config_apply() {
   esac
   compose_up
   apply_app_config
+  # Everything runs again, so the health check watches it again.
+  rm -f "$MILA_DATA/state/stopped"
 }
 
 run_config_apply() { "$MILA_DEPLOY/mila" config-apply "$1"; }
@@ -323,7 +386,7 @@ cmd_config() {
   fi
   if [ -z "$value" ]; then clear_database_setting "$key"; fi
   case $key in
-    SMTP_HOST | SMTP_PORT) check_mail_server ;;
+    SMTP_*) try_sign_in_mail ;;
   esac
   if [ -z "$value" ]; then
     say "$key cleared. Check with: mila doctor"

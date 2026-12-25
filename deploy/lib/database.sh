@@ -126,6 +126,7 @@ apply_app_config() {
     -v "check=$check" -v "mfa=$mfa" -v "support=$(cfg SUPPORT_EMAIL)" \
     -v "privacy_name=$(cfg PRIVACY_NAME)" -v "privacy_email=$(cfg PRIVACY_EMAIL)" \
     -v "grievance_name=$(cfg GRIEVANCE_NAME)" -v "grievance_email=$(cfg GRIEVANCE_EMAIL)" \
+    -v "seller=$(cfg LEGAL_ENTITY_NAME)" -v "seller_address=$(cfg LEGAL_ENTITY_ADDRESS)" \
     -f - >/dev/null <<'SQL'
 -- What the host decides. Everything the owner changes later is only inserted.
 insert into public.app_config (key, value, is_public)
@@ -140,7 +141,11 @@ from (values
   ('privacy_contact', case when :'privacy_email' <> '' then
      jsonb_build_object('name', :'privacy_name', 'email', :'privacy_email') end, true),
   ('grievance_officer', case when :'grievance_email' <> '' then
-     jsonb_build_object('name', :'grievance_name', 'email', :'grievance_email') end, true)
+     jsonb_build_object('name', :'grievance_name', 'email', :'grievance_email') end, true),
+  -- Who a receipt says was paid: the business the legal pages name.
+  ('legal_entity_name', case when :'seller' <> '' then to_jsonb(:'seller'::text) end, false),
+  ('legal_entity_address',
+     case when :'seller_address' <> '' then to_jsonb(:'seller_address'::text) end, false)
 ) v(key, value, is_public)
 where v.value is not null
 on conflict (key) do update set value = excluded.value, is_public = excluded.is_public;
@@ -185,6 +190,8 @@ SQL
     PRIVACY_EMAIL) set_app_config privacy_contact '{"name": "", "email": ""}' ;;
     GRIEVANCE_EMAIL) set_app_config grievance_officer '{"name": "", "email": ""}' ;;
     VERIFICATION_PROVIDER) set_app_config verification_mode '"manual"' ;;
+    LEGAL_ENTITY_NAME) set_app_config legal_entity_name '""' ;;
+    LEGAL_ENTITY_ADDRESS) set_app_config legal_entity_address '""' ;;
   esac
 }
 
@@ -217,6 +224,13 @@ apply_database() {
   apply_app_config
   apply_auth_hook
   sql_value "select pg_notify('pgrst', 'reload schema')" >/dev/null
+}
+
+# The kinds of text message with no template id yet, which are not sent.
+sms_templates_missing() {
+  [ -n "$(container_of db)" ] || return 0
+  sql_value "select string_agg(upper(kind), ', ' order by kind) from public.notification_templates
+    where channel = 'sms' and coalesce(dlt_template_id, '') = ''" 2>/dev/null || true
 }
 
 cmd_migrate() { apply_database; }

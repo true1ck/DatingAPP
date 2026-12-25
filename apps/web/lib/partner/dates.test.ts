@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   closedWords,
+  closesAnything,
   closingWords,
   comingTables,
   datesError,
@@ -68,4 +69,29 @@ test("says what closing days or a time will do, before it is done", () => {
   assert.equal(closingWords({ times: 1, booked: 0, being_booked: 0 }, "2027-01-02", "2027-01-02").length, 3);
   assert.match(takeOffWords(time([["Asha", "Ravi"]], 1)), /1 booked date and 1 date still being booked.*can't undo/);
   assert.match(takeOffWords(time([])), /^Nobody is on this time/);
+});
+
+test("closing days says what becomes of the events on them", () => {
+  const event = {
+    event_id: "e",
+    title: "Board games",
+    host: "Games Club",
+    venue: "Corner",
+    starts_at: "2027-01-02T05:30:00Z",
+    ends_at: "2027-01-02T14:30:00Z",
+    own: false,
+  };
+  const held = { times: 0, booked: 0, being_booked: 0, events: [event] };
+  assert.equal(closesAnything(held), true);
+  assert.equal(closesAnything({ ...held, events: [{ ...event, own: true }] }), false);
+  const lines = closingWords(held, "2027-01-02", "2027-01-02").join(" ");
+  assert.match(lines, /^No first-date times/);
+  assert.match(lines, /“Board games” by Games Club is listed at Corner .*11:00 AM to 8:00 PM.*takes no new names/);
+  assert.match(
+    closingWords({ times: 1, booked: 0, being_booked: 0, events: [{ ...event, own: true }] }, "2027-01-02", "2027-01-02")
+      .join(" "),
+    /Your own event .* stays as it is/,
+  );
+  assert.equal(closedWords(0, 0, 1), "Another host's event takes no new names: the host and Mila have been told.");
+  assert.match(closedWords(3, 0, 2), /^3 times are off .* 2 events by other hosts take no new names/);
 });

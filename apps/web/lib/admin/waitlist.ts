@@ -35,9 +35,6 @@ export function admittedWords(told: unknown): { unheard: boolean; words: string 
     return { unheard: false, words: "Let in. A notification is on its way to their phone." };
   }
   if (told === "sms") return { unheard: false, words: "Let in. A text is on its way to them." };
-  if (told === "screen") {
-    return { unheard: false, words: "Let in. They joined just now and see it on their screen." };
-  }
   if (told === "nothing") {
     return {
       unheard: true,

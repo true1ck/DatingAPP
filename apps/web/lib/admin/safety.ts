@@ -36,11 +36,16 @@ export type SafetyItem = {
   details: string | null;
   /** Set when a member of staff sent it to safety, as a reviewer does. */
   raised_by_staff?: { by: string | null; at: string } | null;
+  /** A member made it, and their account has since been erased. */
+  by_member?: boolean;
 };
 
 /** Who raised a report, for its line in the queue. */
-export function raisedWords(item: Pick<SafetyItem, "reporter" | "raised_by_staff">): string {
+export function raisedWords(
+  item: Pick<SafetyItem, "reporter" | "raised_by_staff" | "by_member">,
+): string {
   if (item.reporter) return `From ${item.reporter.first_name || "Unnamed"}`;
+  if (item.by_member) return "From a member (account since erased)";
   if (!item.raised_by_staff) return "Raised automatically";
   return `From a reviewer (${item.raised_by_staff.by ?? "no longer staff"})`;
 }
@@ -163,11 +168,14 @@ export type ReportDetail = SafetyItem & {
   }[];
   other_dates: {
     date_id: string;
-    starts_at: string;
-    venue_name: string;
+    /** Null while a time is being chosen. */
+    starts_at: string | null;
+    venue_name: string | null;
     status: string;
     with: Person;
   }[];
+  /** An open report or a suspension keeps them from booking. */
+  reported_held?: boolean;
 };
 
 /** A row of public.date_checkins, as safety staff may read it. */
@@ -405,7 +413,7 @@ const notices: Record<string, string> = {
   noshow_upheld: "Upheld. Both are told.",
   reopened: "Reopened. It's yours to decide again.",
   underage_closed:
-    "Closed as under age. They are texted, their number is refused for 90 days and the account is being erased (after any open safety case about it is closed). If it was a mistake, an owner can lift the block under Safety, then Bans and appeals.",
+    "Closed as under age. They are texted, their number is refused for 90 days and the account is being erased (after any open safety case about it is closed, or any date of theirs that is under way). If it was a mistake, an owner can lift the block under Safety, then Bans and appeals.",
   noshow_lifted: "Lifted. Nobody is penalised, and both are told.",
   event_cancelled: "Event cancelled. The guests and the host are told.",
   date_cancelled: "Date cancelled. Both people are told and refunded.",
@@ -457,8 +465,19 @@ const decisions: Record<string, string> = {
   "no_show lift": "No-show claim lifted",
 };
 
-/** A stored "decision: note" as a sentence. */
+/** What to say of an account a report was about that isn't there any more. */
+export function goneWords(resolution: string | null): string {
+  return resolution?.startsWith("underage: ")
+    ? "The account was closed as under age and has since been erased."
+    : "The account has since been erased.";
+}
+
+/**
+ * A stored "decision: note" as a sentence. Staff who don't work safety are given
+ * the decision alone.
+ */
 export function resolutionWords(resolution: string): string {
+  if (Object.hasOwn(decisions, resolution)) return decisions[resolution]!;
   const at = resolution.indexOf(": ");
   const decision = resolution.slice(0, at);
   return at > 0 && Object.hasOwn(decisions, decision)

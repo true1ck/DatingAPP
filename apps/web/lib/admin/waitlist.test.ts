@@ -14,7 +14,7 @@ test("says why people are waiting", () => {
 test("says when nothing tells the person who was let in", () => {
   assert.equal(admittedWords("nothing").unheard, true);
   assert.match(admittedWords("nothing").words, /Ring them/);
-  for (const told of ["push", "sms", "screen", undefined, "<b>"]) {
+  for (const told of ["push", "sms", undefined, "<b>"]) {
     assert.equal(admittedWords(told).unheard, false);
   }
   assert.doesNotMatch(admittedWords(undefined).words, /told/);

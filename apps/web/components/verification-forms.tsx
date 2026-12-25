@@ -8,6 +8,7 @@ import { failCheck, passCheck } from "@/app/(admin)/admin/verification/actions";
 import { docKinds, underAge } from "@/lib/admin/verification";
 import { ActionForm } from "./action-form";
 import { button, input } from "./button";
+import { PatternInput } from "./pattern-input";
 import { SubmitButton } from "./submit-button";
 
 type Props = {
@@ -105,12 +106,12 @@ export function PassForm({ verificationId, today, minAge }: Props) {
           Last four characters of the ID number
         </label>
         {/* No maxLength: it would keep the first four of a number pasted whole. */}
-        <input
+        <PatternInput
           id="pass-last4"
           name="doc_last4"
           required={full}
           pattern="[A-Za-z0-9]{4}"
-          title="Exactly four letters or digits"
+          message="Only the last four letters or digits, never the whole number."
           autoComplete="off"
           spellCheck={false}
           aria-describedby="pass-last4-hint"
@@ -124,13 +125,13 @@ export function PassForm({ verificationId, today, minAge }: Props) {
         <label htmlFor="pass-name" className={label}>
           Name as on the ID (optional)
         </label>
-        <input
+        <PatternInput
           id="pass-name"
           name="legal_name"
           maxLength={120}
           autoComplete="off"
           pattern="[^0-9]*"
-          title="A name has no digits. Never write an ID number here."
+          message="A name has no digits. Never write an ID number here."
           className={input}
         />
       </div>

@@ -21,6 +21,7 @@ import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
 import { hasRole, ownerOnly, safetyRoles } from "@/lib/roles";
+import { getCities } from "@/lib/rpc/cities";
 import { getPublicConfig } from "@/lib/rpc/public";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -292,7 +293,7 @@ export default async function BansPage({ searchParams }: PageProps<"/admin/safet
         )}
       </section>
 
-      <MemberSearch label="Find the person appealing" />
+      <MemberSearch label="Find the person appealing" cities={await getCities()} />
 
       {hasRole(viewer.roles, ownerOnly) ? <Unblock /> : null}
 

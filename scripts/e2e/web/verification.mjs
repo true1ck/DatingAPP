@@ -150,12 +150,17 @@ async function pass(page, who, staffId) {
   await page.getByLabel("The person on the call is the person in the selfie").check();
   await page.getByRole("button", { name: "Pass the check" }).click();
   check(
-    "the browser won't send a whole ID number",
-    await last4.evaluate((input) => input.validity.patternMismatch),
-    null,
+    "the browser won't send a whole ID number, and says why",
+    await last4.evaluate(
+      (input) => input.validity.patternMismatch && /last four/.test(input.validationMessage),
+    ),
+    await last4.evaluate((input) => input.validationMessage),
   );
   // Nor does the server pass one on, for a browser that would.
-  await last4.evaluate((input) => input.removeAttribute("pattern"));
+  await last4.evaluate((input) => {
+    input.removeAttribute("pattern");
+    input.setCustomValidity("");
+  });
   await page.getByRole("button", { name: "Pass the check" }).click();
   const refused = await alertText(page);
   check("and the server refuses it", /only the last four/.test(refused), refused);

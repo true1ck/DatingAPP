@@ -22,8 +22,8 @@ export type AuditEntry = {
   meta: Record<string, unknown> | null;
   /** The staff member's address, on entries someone may have to answer for. */
   by?: string;
-  /** On a cancelled date: which one. */
-  date?: { starts_at?: string; venue_name?: string; with: Person };
+  /** On a cancelled date: which one. `with` is gone with an erased account. */
+  date?: { starts_at?: string | null; venue_name?: string | null; with?: Person };
 };
 
 export type MemberDetail = {
@@ -76,6 +76,8 @@ export type MemberDetail = {
     cancelled_at: string | null;
     /** The member who cancelled it, where one did. */
     cancelled_by: Person | null;
+    /** Where a closed account is why: this member's, or the other one's. */
+    closed_account?: "theirs" | "other" | null;
     /** What staff wrote when they cancelled it. */
     cancel_note: string | null;
     with: Person;
@@ -165,6 +167,17 @@ export function appShowsMessages(state: string): boolean {
   return state === "approved" || state === "active" || state === "paused";
 }
 
+/**
+ * Who ends up with a copy staff ask for. Only a banned or deleted account's can
+ * be downloaded here (an owner's job): an open one is its member's alone.
+ */
+export function exportEffect(state: string): string {
+  const start = "For a request that reaches you outside the app.";
+  return state === "banned" || state === "deleted"
+    ? `${start} They can't sign in for it: an owner downloads it under Data requests and sends it to them.`
+    : `${start} They are told, and download it in the app. No one on the staff can download the copy of an open account: if they can't sign in because their number has changed, have it moved to the new one first (the staff guide says how).`;
+}
+
 /** Rupees typed by a person, in paise. Null for anything that isn't an amount. */
 export function paiseFrom(text: string): number | null {
   const match = /^\s*₹?\s*(\d{1,6})(?:\.(\d{1,2}))?\s*$/.exec(text);
@@ -190,7 +203,6 @@ const actions: Record<string, string> = {
   member_deletion_ordered: "Account deletion ordered",
   member_erasure_ordered: "Erasure ordered",
   profile_sent_to_safety: "Profile sent to the safety team",
-  identity_viewed: "Identity details opened",
   identity_corrected: "Identity record corrected",
   account_deleted: "Account deleted in the app",
   account_restored: "Deletion taken back",
@@ -201,12 +213,22 @@ const actions: Record<string, string> = {
   export_downloaded: "Copy of their data downloaded",
   closed_as_underage: "Closed as under age",
   underage_refused: "Number refused as under age",
+  gender_corrected: "Corrected their gender",
+  verification_call_missed: "Didn't answer the identity call",
+  identity_viewed: "Identity details opened",
 };
 
 export function auditWords(action: string, meta?: AuditEntry["meta"]): string {
   // One action covers two things: without a date, only the pause was lifted and
   // the no-show still stands.
   if (action === "penalty_lifted" && meta && !meta.date_id) return "Booking pause lifted";
+  // Kept for the one who stays when the other account is erased.
+  if (action === "date_with_closed_account") {
+    if (meta?.cancel_kind === "account") return "Date cancelled: the other person's account was closed";
+    return meta?.status === "cancelled"
+      ? "Date cancelled, with an account since erased"
+      : "A date with an account since erased";
+  }
   return Object.hasOwn(actions, action) ? actions[action]! : words(action);
 }
 
@@ -230,14 +252,41 @@ export function entryDate(entry: Pick<AuditEntry, "date">): string | null {
   if (!date) return null;
   const when = date.starts_at ? formatDateTime(date.starts_at) : "a date with no time yet";
   const where = date.venue_name ? ` at ${date.venue_name}` : "";
-  return `${when}${where} with ${date.with.first_name || "Unnamed"}`;
+  return date.with ? `${when}${where} with ${date.with.first_name || "Unnamed"}` : `${when}${where}`;
+}
+
+/** A date still to come, which can be cancelled. */
+export function isToCome(
+  date: Pick<MemberDetail["dates"][number], "status" | "starts_at">,
+  now: Date = new Date(),
+): boolean {
+  return (
+    ["pending_slot", "pending_payment", "booked"].includes(date.status) &&
+    (date.starts_at === null || new Date(date.starts_at) > now)
+  );
+}
+
+/** What closing an account does to its dates, said before it is done; empty when it has none. */
+export function datesLostWords(dates: MemberDetail["dates"], now: Date = new Date()): string {
+  const coming = dates.filter((date) => isToCome(date, now));
+  if (coming.length === 0) return "";
+  const listed = coming
+    .map((d) => `${d.starts_at ? formatDateTime(d.starts_at) : "no time yet"} with ${d.with.first_name || "Unnamed"}`)
+    .join("; ");
+  const what =
+    coming.length === 1
+      ? `Their date (${listed}) is cancelled at once and the other person refunded`
+      : `Their ${coming.length} dates (${listed}) are cancelled at once and the other people refunded`;
+  return `${what}. Taking the account back does not bring a date back.`;
 }
 
 /** Who cancelled a date and what was written, where either is known. */
 export function cancelledWords(
-  date: Pick<MemberDetail["dates"][number], "cancelled_by" | "cancel_note">,
+  date: Pick<MemberDetail["dates"][number], "cancelled_by" | "cancel_note" | "closed_account">,
 ): string | null {
   if (date.cancel_note) return `Staff cancelled it: ${date.cancel_note}`;
+  if (date.closed_account === "other") return "The other person's account was closed.";
+  if (date.closed_account === "theirs") return "Their account was closed.";
   return date.cancelled_by ? `Cancelled by ${date.cancelled_by.first_name || "Unnamed"}.` : null;
 }
 
@@ -279,7 +328,7 @@ const messages: ErrorTable = {
   id_number: "Leave ID numbers out of the reason.",
   invalid_phone: "Enter an Indian mobile number.",
   not_blocked: "That number has no under-age block.",
-  still_removing: "That account isn't erased yet: it takes a few minutes, or waits for an open safety case about it to be closed.",
+  still_removing: "That account isn't erased yet: it takes a few minutes, or waits for an open safety case about it, or a date of theirs that is under way.",
 };
 
 export function memberError(code: unknown): string | null {
@@ -298,7 +347,7 @@ const notices: Record<string, string> = {
   messaged: "Message sent.",
   identity_corrected: "Identity record corrected.",
   underage_closed:
-    "Closed as under age. They are texted, their number is refused for 90 days and the account is being erased (after any open safety case about it is closed). If it was a mistake, an owner can lift the block under Safety, then Bans and appeals.",
+    "Closed as under age. They are texted, their number is refused for 90 days and the account is being erased (after any open safety case about it is closed, or any date of theirs that is under way). If it was a mistake, an owner can lift the block under Safety, then Bans and appeals.",
   unblocked: "The block is lifted. They can sign up with that number again.",
   date_cancelled: "Date cancelled. Both people are told and refunded.",
   refunded: "Refund queued. It goes to the payment provider within a minute.",

@@ -60,7 +60,7 @@ Every decision closes the report and needs a note for the record.
 | **Send a warning** | They get the standard warning, not your note. |
 | **Suspend** | No new introductions, bookings or messages until you lift it. They are told. Dates already booked stay: cancel them yourself if they should not go ahead. |
 | **Ban** | Their dates are cancelled and the others refunded, they are signed out and their number cannot sign in. |
-| **Close as under age** | For anyone under 21, however you learn it. Dates are cancelled and both refunded, they are texted, their number is refused for 90 days and the account is erased within minutes, or, while a safety case about them or one of their dates is open, once that case is closed. It cannot be undone. Ban and Suspend are not answers to this. |
+| **Close as under age** | For anyone under 21, however you learn it. Dates are cancelled and both refunded, they are texted, their number is refused for 90 days and the account is erased within minutes, or, while a safety case about them or one of their dates is open, once that case is closed. If a date of theirs is under way or starts within the hour, it is erased after that date's check-in hours, 12 hours from its start. It cannot be undone. Ban and Suspend are not answers to this. |
 
 A dismissed, warned, suspended or banned report can be **reopened** and decided again. Reopening
 does not undo anything: lift a suspension or ban on the member's page. The reviewer who raised a
@@ -83,18 +83,34 @@ appeals**.
 - Anything a change to the profile can't put right (looks under age, looks fake, asks for money):
   **Send to the safety team**, and say what you saw. You can't approve until they have decided.
 - An event at a place run by another partner says so on its card. The place is emailed when you
-  approve; where there is no address, ring them first.
+  approve; where there is no address, ring them first. The card also lists first-date times on
+  offer there while the event runs: they stay on offer unless the café or you take them off.
+- A café that closes a day with another host's event on it raises an alert. The event takes no new
+  names and nobody moves up its waiting list. Ring the host: cancel the event (guests are told),
+  or once the café agrees, press **Take names again** on the event.
 
 ### Members who write or ring
 
 - Their member page shows dates, payments, reports and a history: who cancelled a date and why, who
   asked for, made and downloaded a copy of their data, and who deleted the account.
-- **A copy of their data** for someone who cannot sign in: support asks for it, an owner downloads
-  it under **Data requests** and sends it. Send it only to the person it is about.
+- **A copy of their data.** Someone with an open account downloads it in the app (under **You**,
+  then **Privacy**); nobody on the staff can download it, as it holds their chats and answers. If
+  they cannot sign in because their number changed, the person who runs the server first moves the
+  account to the new number
+  ([the runbook](runbooks/production.md#a-member-has-a-new-phone-number)), and they then download
+  it themselves. For a **banned or deleted** account, support asks for the copy and an owner
+  downloads it under **Data requests** and sends it. Send it only to the person it is about.
 - **Deleting an account** signs them out at once and erases it after 30 days. Until then they can
   take it back by signing in. Delete only when they ask and cannot do it themselves.
 - A new phone number is not changed here: see
   [the runbook](runbooks/production.md#a-member-has-a-new-phone-number).
+
+### Switching a partner off (owner)
+
+Their coming events are cancelled and guests told, their codes and dashboard stop, and any café
+they run is closed: no new first dates there. Dates already booked stay; the panel says how many,
+so cancel under **Venues** what can't go ahead. Switching them on again leaves cafés closed until
+you open each.
 
 ### Settings (owner)
 
@@ -112,7 +128,9 @@ the time and the order. Hold a table for two. **Dates** and your overview list w
 
 - **We can't host this**, under one time; or
 - **Close a day or more** for a holiday or a breakdown. It first shows how many times and booked
-  dates are on those days, and nothing happens until you press **Close these days**.
+  dates are on those days and which events are listed there, and nothing happens until you press
+  **Close these days**. Another host's event is not cancelled by it: it takes no new names, and
+  the host and Mila are told. Your own event is left as it is.
 
 Everyone booked is told, refunded what they paid and offered another time. **You cannot undo it.**
 If you closed the wrong thing, write to us at the address at the foot of the page; do not wait. A

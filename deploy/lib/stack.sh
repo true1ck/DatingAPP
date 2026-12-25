@@ -37,6 +37,10 @@ cmd_down() {
 
 cmd_status() {
   say "Version $MILA_VERSION, project $(cfg MILA_PROJECT), mode $(cfg MILA_MODE)"
+  if stopped_on_purpose; then
+    say "Mila is stopped (sudo mila down): start it with sudo mila up"
+    return 0
+  fi
   compose ps --format 'table {{.Service}}\t{{.Status}}\t{{.Ports}}'
   if [ -n "$(container_of db)" ]; then
     compare_migrations
@@ -91,12 +95,38 @@ cmd_update_apply() {
     compose_up --no-deps "$service"
   done
   compose_up --remove-orphans
+  rm -f "$MILA_DATA/state/stopped"
   # Only what a release can break: a full disk must not undo a good update.
   cmd_doctor --release
 }
 
+# The commit an update would end on, to a named release or else the newest one
+# of the branch. Nothing in the checkout is touched.
+release_commit() {
+  local ref=$1 commit fetched=1 options=(--quiet)
+  # Every tag only when one may have been named: a moved tag fails the fetch.
+  [ -z "$ref" ] || options+=(--tags)
+  git_repo fetch "${options[@]}" origin || fetched=''
+  if [ -z "$ref" ]; then
+    [ -n "$fetched" ] ||
+      die "could not get the release (git says why above): check the network, then try again. Nothing was changed."
+    commit=$(git_repo rev-parse -q --verify '@{upstream}^{commit}') ||
+      die "this branch follows none on the server: say which release (mila update <tag>). Nothing was changed."
+    # A checkout already past it stays where it is.
+    if git_repo merge-base --is-ancestor "$commit" HEAD; then commit=$(git_repo rev-parse HEAD); fi
+  elif commit=$(git_repo rev-parse -q --verify "refs/remotes/origin/$ref^{commit}") ||
+    commit=$(git_repo rev-parse -q --verify "$ref^{commit}"); then
+    [ -n "$fetched" ] || warn "could not reach the server; using the '$ref' that is here"
+  elif [ -n "$fetched" ]; then
+    die "there is no release '$ref', here or on the server. Nothing was changed."
+  else
+    die "could not get the release '$ref' (git says why above). Nothing was changed."
+  fi
+  printf '%s' "$commit"
+}
+
 cmd_update() {
-  local ref=${1:-} old_commit old_version old_branch
+  local ref=${1:-} old_commit old_version old_branch target
   [ "$(id -u)" = 0 ] || die "run with sudo"
   [ -z "$(git_repo status --porcelain --untracked-files=no)" ] ||
     die "$MILA_REPO has local changes; commit or remove them first"
@@ -106,16 +136,27 @@ cmd_update() {
   [ -n "$ref" ] || [ -n "$old_branch" ] ||
     die "this install is on a fixed release: say which one to go to (mila update <tag>)"
 
+  step "Looking for the release"
+  target=$(release_commit "$ref")
+  # What is running counts, not the checkout: and an update stopped part way
+  # is finished.
+  if [ "$(git_repo rev-parse --short=12 "$target")" = "$old_version" ] && [ ! -e "$MILA_DATA/state/updating" ]; then
+    say "Mila is already up to date ($old_version): nothing was changed."
+    return 0
+  fi
+
   step "Backup"
   cmd_backup --dump
 
   step "New release"
   if [ -n "$ref" ]; then
-    git_repo fetch --quiet --tags origin || warn "could not fetch; using what is here"
-    git_repo checkout --quiet "$ref"
-    if git_repo rev-parse -q --verify '@{upstream}' >/dev/null 2>&1; then git_repo pull --ff-only --quiet; fi
-  else
-    git_repo pull --ff-only --quiet
+    git_repo checkout --quiet "$ref" || die "could not switch to $ref: nothing was changed"
+  fi
+  if git_repo rev-parse -q --verify '@{upstream}' >/dev/null 2>&1; then
+    git_repo merge --ff-only --quiet '@{upstream}' || {
+      git_repo checkout --quiet "${old_branch:-$old_commit}"
+      die "this checkout has commits the release does not: nothing was changed"
+    }
   fi
   git_repo rev-parse --short=12 HEAD >"$MILA_DATA/state/version"
   say "  $old_version -> $(cat "$MILA_DATA/state/version")"

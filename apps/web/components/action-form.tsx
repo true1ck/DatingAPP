@@ -9,6 +9,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { Summary } from "./summary";
 
 /** What a form's action answers when it couldn't do what was asked. */
 export type FormState = {
@@ -114,16 +115,7 @@ export function ActionForm({ action, children, className, summary, danger }: Pro
   if (!summary) return body;
   return (
     <details open={state.error ? true : undefined} className="group border-b border-hairline">
-      <summary
-        className={`flex min-h-11 cursor-pointer items-center text-sm font-medium side:min-h-9 ${danger ? "text-danger" : ""}`}
-      >
-        {/* An arrow, so that it looks like something to press. */}
-        <span
-          aria-hidden="true"
-          className="mr-2.5 size-2 shrink-0 -rotate-45 border-r-2 border-b-2 border-current group-open:rotate-45"
-        />
-        <span className="underline underline-offset-4">{summary}</span>
-      </summary>
+      <Summary className={danger ? "text-danger" : ""}>{summary}</Summary>
       <div className="max-w-xl pt-1 pb-4">{body}</div>
     </details>
   );

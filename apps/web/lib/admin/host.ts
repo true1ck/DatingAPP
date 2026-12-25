@@ -9,5 +9,7 @@ export function hostFacts(): HostFacts {
     supportEmail: legalValues.SUPPORT_EMAIL,
     privacyEmail: legalValues.PRIVACY_CONTACT_EMAIL,
     grievanceEmail: legalValues.GRIEVANCE_OFFICER_EMAIL,
+    legalName: legalValues.LEGAL_ENTITY_NAME,
+    legalAddress: legalValues.LEGAL_ENTITY_ADDRESS,
   };
 }

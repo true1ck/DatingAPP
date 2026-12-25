@@ -253,9 +253,7 @@ doctor_legal() {
 # the SMS vendor, stored in the database.
 doctor_sms_templates() {
   local missing
-  [ -n "$(container_of db)" ] || return 0
-  missing=$(sql_value "select string_agg(upper(kind), ', ' order by kind) from public.notification_templates
-    where channel = 'sms' and coalesce(dlt_template_id, '') = ''" 2>/dev/null) || return 0
+  missing=$(sms_templates_missing)
   if [ -n "$missing" ]; then
     note "notification SMS: no DLT id for $missing: those texts are not sent (mila config set SMS_TEMPLATE_<kind>)"
   fi
@@ -280,10 +278,7 @@ doctor_vendors() {
       CASHFREE_CLIENT_ID CASHFREE_CLIENT_SECRET ;;
     *) note "identity checks: a live server has no '$provider' provider (members can't finish signing up)" ;;
   esac
-  vendor "sign-in email" "no sign-in mail for staff and partners" SMTP_HOST SMTP_ADMIN_EMAIL
-  if [ -n "$(cfg SMTP_HOST)" ] && ! mail_server_answers; then
-    note "sign-in email: nothing answers at $(cfg SMTP_HOST) port $(cfg SMTP_PORT): check SMTP_HOST and SMTP_PORT"
-  fi
+  doctor_mail
   vendor "app email (Resend)" "no receipts and no alert email" RESEND_API_KEY
   if [ -n "$(cfg RESEND_API_KEY)" ] && [ -z "$(cfg EMAIL_FROM)$(cfg SMTP_ADMIN_EMAIL)" ]; then
     note "app email (Resend): no sender address: set EMAIL_FROM"
@@ -297,6 +292,41 @@ doctor_vendors() {
   vendor "alerts" "nobody is told when something breaks" ALERT_WEBHOOK_URL
   vendor "off-site backup" "losing this PC loses everything" BACKUP_OFFSITE
   vendor "contact information" "members must see it before launch" SUPPORT_EMAIL PRIVACY_EMAIL GRIEVANCE_EMAIL
+}
+
+# Set is not the same as sending, so one mail is tried.
+doctor_mail() {
+  local status=0
+  if [ -z "$(cfg SMTP_HOST)" ] || [ -z "$(cfg SMTP_ADMIN_EMAIL)" ]; then
+    vendor "sign-in email" "no sign-in mail for staff and partners" SMTP_HOST SMTP_ADMIN_EMAIL
+    return 0
+  fi
+  if ! mail_server_answers; then
+    fail "sign-in email: nothing answers at $(cfg SMTP_HOST) port $(cfg SMTP_PORT): check SMTP_HOST and SMTP_PORT"
+    return 0
+  fi
+  if [ -z "$(container_of web)" ] || [ -z "$(container_of auth)" ]; then
+    note "sign-in email: not tried, as the website or sign-in is not running"
+    return 0
+  fi
+  send_sign_in_mail || status=$?
+  case $status in
+    0) pass "sign-in email goes out: a sign-in link was just sent to $(cfg OWNER_EMAIL)" ;;
+    1) fail "sign-in email does not go out: $MAIL_WRONG (check the SMTP_* settings: sudo mila config set SMTP_PASS, and so on)" ;;
+    *) note "sign-in email: $MAIL_WRONG" ;;
+  esac
+}
+
+# Receipts keep the seller as it was when the money was taken.
+doctor_receipts() {
+  local blank
+  blank=$(sql_value "select count(*) from public.app_config s, public.app_config on_
+    where on_.key = 'payments_enabled' and on_.value = 'true'::jsonb
+      and s.key in ('legal_entity_name', 'legal_entity_address')
+      and coalesce(s.value #>> '{}', '') = ''" 2>/dev/null) || return 0
+  if [ "$blank" != 0 ]; then
+    fail "the date pass is on and receipts would have no business name or address: sudo mila config set LEGAL_ENTITY_NAME, then LEGAL_ENTITY_ADDRESS"
+  fi
 }
 
 # What a release can get wrong. `mila update` goes back if one of these fails.
@@ -352,7 +382,7 @@ doctor_database_calls() {
   open=$(sql_value "select count(*) from public.ops_alerts
     where resolved_at is null and acked_at is null" 2>/dev/null) || return 0
   if [ "$open" != 0 ]; then
-    note "$open alert(s) not acknowledged: see the ops_alerts table"
+    note "$open alert(s) not acknowledged: read them and press Acknowledge on $(cfg SITE_URL)/admin"
   fi
 }
 
@@ -411,6 +441,10 @@ cmd_doctor() {
   fi
   if [ "${1:-}" = --alert ]; then send_alert=1; fi
 
+  if stopped_on_purpose; then
+    fail "Mila is stopped (sudo mila down), so nothing was checked: start it with sudo mila up"
+    return 1
+  fi
   check_release
   # The website's own name needs its certificate too.
   if [ "$(cfg MILA_MODE)" != tunnel ] && ! proxy_serves "$(cfg MILA_DOMAIN)"; then fail "$PROXY_WRONG"; fi
@@ -432,6 +466,7 @@ cmd_doctor() {
     fi
     doctor_database_calls
     doctor_cities
+    doctor_receipts
     if [ "$(cfg HOOK_BEFORE_USER_CREATED)" != true ]; then
       note "anyone can create an email account through the API: the sign-up check arrives with a later migration"
     fi
@@ -472,6 +507,13 @@ cmd_doctor() {
   fi
   [ "$DOCTOR_FAILED" = 0 ]
 }
+
+# Stopped with `mila down` and not started since.
+stopped_on_purpose() { [ -e "$MILA_DATA/state/stopped" ] && [ -z "$(container_of db)" ]; }
+
+# A sign-in mail Auth could not send in the last hour: whoever asked was told it
+# was on its way.
+mail_failing() { [ -n "$(cfg SMTP_HOST)" ] && [ -n "$(mail_errors 60m)" ]; }
 
 # Restarts an unhealthy service, at most three times an hour.
 restart_unhealthy() {
@@ -558,6 +600,11 @@ cmd_health() {
     alert p0 backup "no backup has succeeded for over 3 hours"
   else
     fine+=(backup)
+  fi
+  if mail_failing; then
+    alert warn mail "a sign-in email could not be sent in the last hour: run sudo mila doctor"
+  else
+    fine+=(mail)
   fi
   if [ "$(cfg MILA_MODE)" = public ] && days=$(certificate_days_left); then
     if [ "$days" -lt 14 ]; then

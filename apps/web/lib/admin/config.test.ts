@@ -101,6 +101,25 @@ test("what the host writes at every start can't be changed here", () => {
   assert.equal(hostManaged("sms_daily_cap", host), null);
   assert.equal(hostManaged("verification_mode", host), null);
   assert.match(hostNote("verification_mode", host)!, /VERIFICATION_PROVIDER/);
+  const named = { onHost: true, legalName: "Mila Social Private Limited", legalAddress: "1 Test Road" };
+  assert.match(hostManaged("legal_entity_name", named)!, /mila config set LEGAL_ENTITY_NAME/);
+  assert.match(hostManaged("legal_entity_address", named)!, /mila config set LEGAL_ENTITY_ADDRESS/);
+  assert.equal(hostManaged("legal_entity_name", host), null);
+});
+
+test("selling the date pass with no seller for the receipt is said before it is saved", () => {
+  const priced = { date_pass_price_paise: 39900, payments_keys_present: true };
+  assert.match(settingWarning("payments_enabled", false, true, priced)!, /^Receipts have no business name or address/);
+  assert.match(
+    settingWarning("payments_enabled", false, true, { ...priced, legal_entity_name: "Mila", legal_entity_address: "" })!,
+    /no business name or address/,
+  );
+  assert.match(
+    settingWarning("payments_enabled", false, true, {
+      ...priced, legal_entity_name: "Mila", legal_entity_address: "1 Test Road",
+    })!,
+    /^Members are asked to pay/,
+  );
 });
 
 test("away from a host, every setting is the owner's", () => {
@@ -143,6 +162,11 @@ test("the seller printed on receipts is typed as text, under Money", () => {
 });
 
 test("a risky value says in plain words what it will do, before it is saved", () => {
+  assert.match(settingWarning("emergency_number", "112", "911")!, /ring 911.*112/);
+  assert.match(settingWarning("site_url", "https://a.in", "https://a.in:444")!, /links?/i);
+  assert.match(settingWarning("api_url", null, "https://api.a.in")!, /pictures don't show/);
+  assert.match(settingWarning("safety_phone", null, "9999999999")!, /somebody answers/);
+  assert.match(settingWarning("safety_phone", "9999999999", null)!, /only the emergency number/);
   assert.match(settingWarning("maintenance", false, true)!, /maintenance screen/);
   assert.equal(settingWarning("maintenance", true, false), null);
   assert.match(settingWarning("sms_daily_cap", 500, 0)!, /No sign-in codes/);

@@ -10,7 +10,13 @@ import type { CloseState } from "@/components/close-days-form";
 import { requirePartner } from "@/lib/auth";
 import { isUuid } from "@/lib/codes";
 import { rpcCode } from "@/lib/errors";
-import { closedWords, closingWords, datesError, type DaysHeld } from "@/lib/partner/dates";
+import {
+  closedWords,
+  closesAnything,
+  closingWords,
+  datesError,
+  type DaysHeld,
+} from "@/lib/partner/dates";
 import { createClient } from "@/lib/supabase/server";
 
 export async function cannotHost(_: FormState, data: FormData): Promise<FormState> {
@@ -52,8 +58,10 @@ export async function closeDays(_: CloseState, data: FormData): Promise<CloseSta
   const looked = await supabase.rpc("partner_days_preview", { first_day: first, last_day: last });
   if (looked.error) return { error: datesError(rpcCode(looked.error))! };
   const held = looked.data as unknown as DaysHeld;
-  if (held.times === 0) return { error: closedWords(0, 0) };
-  const seen = [first, last, held.times, held.booked, held.being_booked].join("|");
+  if (!closesAnything(held)) return { error: closedWords(0, 0) };
+  const seen = [first, last, held.times, held.booked, held.being_booked]
+    .concat((held.events ?? []).map((e) => e.event_id))
+    .join("|");
   // Only what was shown is closed: a booking made since gets shown first.
   if (data.get("confirm") !== "yes" || data.get("seen") !== seen) {
     return { preview: { lines: closingWords(held, first, last), seen } };
@@ -64,7 +72,13 @@ export async function closeDays(_: CloseState, data: FormData): Promise<CloseSta
     reason,
   });
   if (error) return { error: datesError(rpcCode(error))! };
-  const { times, dates_moved } = result as unknown as { times: number; dates_moved: number };
+  const { times, dates_moved, events } = result as unknown as {
+    times: number;
+    dates_moved: number;
+    events?: number;
+  };
   revalidatePath("/partner/dates");
-  redirect(`/partner/dates?closed=${Number(times)}&moved=${Number(dates_moved)}`);
+  redirect(
+    `/partner/dates?closed=${Number(times)}&moved=${Number(dates_moved)}&events=${Number(events ?? 0)}`,
+  );
 }

@@ -55,3 +55,16 @@ test("the drop's warnings and an unreachable café lead to where they are put ri
   assert.equal(link("cafe_not_told", { venue_id: "v" }, "owner"), "/admin/venues/v");
   assert.equal(link("cafe_not_told", { venue_id: "v" }, "reviewer"), null);
 });
+
+test("a closed day with an event on it opens the event for those who decide", () => {
+  const alert = { kind: "cafe_event_clash", context: { event_id: "e1", venue_id: "v" } };
+  assert.equal(alertLink(alert, ["reviewer"])?.href, "/admin/events/e1");
+  assert.equal(alertLink(alert, ["support"]), null);
+});
+
+test("late identity calls lead to the call list, never to a reviewer", () => {
+  const alert = { kind: "calls_late", context: {} };
+  assert.equal(alertLink(alert, ["safety"])?.href, "/admin/verification");
+  assert.equal(alertLink(alert, ["owner"])?.href, "/admin/verification");
+  assert.equal(alertLink(alert, ["reviewer"]), null);
+});

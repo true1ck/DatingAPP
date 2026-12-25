@@ -16,6 +16,10 @@ import 'package:mila/features/join/presentation/code_errors.dart';
 import 'package:mila/l10n/app_localizations.dart';
 import 'package:mila/ui/mila_ui.dart';
 
+/// How often a place in the line is read again while it is on screen. Someone
+/// let in by hand moments after joining is sent nothing: this is how they hear.
+const waitlistPollEvery = Duration(seconds: 20);
+
 /// Signed in but not let in yet: join the list, see where you stand, or use an
 /// invite to skip it.
 class WaitlistView extends ConsumerStatefulWidget {
@@ -39,11 +43,42 @@ class _WaitlistViewState extends ConsumerState<WaitlistView> {
   Object? _codeError;
   Object? _newsError;
   bool? _newsChoice;
+  late final AppLifecycleListener _lifecycle;
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    // Nothing is asked while nobody can see the answer.
+    _lifecycle = AppLifecycleListener(
+      onShow: _startPolling,
+      onHide: _stopPolling,
+    );
+    _startPolling();
+  }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _stopPolling();
     _code.dispose();
     super.dispose();
+  }
+
+  void _startPolling() {
+    _poll ??= Timer.periodic(waitlistPollEvery, (_) => unawaited(_look()));
+  }
+
+  void _stopPolling() {
+    _poll?.cancel();
+    _poll = null;
+  }
+
+  /// Only someone on the list and not yet let in is waiting to be told.
+  Future<void> _look() async {
+    if (!mounted || _letIn || _joining || _redeeming || _moving) return;
+    final entry = ref.read(waitlistProvider).value;
+    if (entry != null && !entry.admitted) await _reload();
   }
 
   Future<void> _join() async {

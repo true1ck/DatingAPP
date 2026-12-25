@@ -57,7 +57,8 @@ Do these from top to bottom. `mila.example.in` stands for your domain.
 7. Get the code and run setup (section 4). Write the backup password down.
 8. Run `sudo mila doctor`. Fix every `FAIL`.
 9. Sign in: open `https://mila.example.in/login`, type your email address and open the link in the
-   mail. With no mail server yet, `sudo mila staff link you@example.in` prints a link instead.
+   mail. (Setup and `mila doctor` try your mail server by sending you such a link: the newest one
+   works.) With no mail server yet, `sudo mila staff link you@example.in` prints a link instead.
    Then add an authenticator app at `https://mila.example.in/admin/mfa`; the staff site does nothing
    without it.
 10. Enter the text message template ids you did not give to setup (section 5).
@@ -184,8 +185,9 @@ private test that nobody else will use, `sudo mila setup --allow-legal-blanks` p
 they are, says so loudly, and `mila doctor` fails until they are filled. Don't use `'` in any
 answer (write `’`).
 
-It is safe to run again; secrets and answers are kept, and a question you skipped is not asked
-again. If it stops half way (a lost connection, say), run it again. To change the domain or the mode, edit
+It is safe to run again (`sudo mila setup` from then on); secrets and answers are kept, and a
+question you skipped is not asked again. If it stops half way (a lost connection, say), run it
+again. To change the domain or the mode, edit
 `/etc/mila/.env` (`MILA_DOMAIN`, `MILA_API_DOMAIN`, `MILA_MODE`, `TUNNEL_TOKEN`) and run
 `sudo mila setup`. Don't change the domain once an app is published.
 
@@ -201,7 +203,9 @@ Everything lives in two places:
 sudo mila doctor
 ```
 
-`FAIL` must be fixed. `WARN` is a feature that is still switched off, or something to do.
+`FAIL` must be fixed. `WARN` is a feature that is still switched off, or something to do. With a
+mail server set, `doctor` sends a sign-in link to `OWNER_EMAIL`, because a wrong password or a
+refused sender only shows when a mail is tried; `config set SMTP_...` does the same.
 
 **Add vendor keys and other settings.** The affected services restart. Keys and passwords are not
 shown while you type them. A value that can't be right is turned down at once, and if Mila does not
@@ -218,18 +222,17 @@ sudo mila config set RESEND_API_KEY
 sudo mila config set FCM_SERVICE_ACCOUNT     # asks for the path of the .json file
 ```
 
-**Text messages.** Besides the sign-in code and the on-call alert, each of these needs its
-own template approved on the DLT platform: `account_closed_age`, `account_erase_notice`,
-`action_needed`, `booking_due`, `call_missed`, `checkin_due`, `checkin_followup`, `date_answer`,
-`date_cancelled`, `date_changed`, `date_review`, `date_set`, `event_cancelled`, `intro_waiting`,
-`message_waiting`, `pick_time`, `profile_approved`, `verification_failed`, `verified`,
-`waitlist_admitted`. Until a template's id is set that text is
-not sent, and `mila doctor` names it. Members whose phone takes no push (every iPhone, which uses
-the web app) hear by text only, so register these before inviting anyone: `waitlist_admitted`,
-`verified`, `verification_failed` and `profile_approved` (every new member waits for them), and
-`intro_waiting`, `pick_time`, `booking_due`, `date_set`, `date_answer`, `date_review`,
-`date_changed`, `checkin_due`, `message_waiting`,
-`action_needed` and `call_missed` (introductions, dates and messages).
+**Text messages.** Besides the sign-in code and the on-call alert, each of the texts below needs
+its own template approved on the DLT platform. Until a template's id is set that text is not sent,
+and `mila doctor` names it. Members whose phone takes no push (every iPhone, which uses the web
+app) hear by text only, so register all of them before inviting anyone:
+
+- joining: `waitlist_admitted`, `verified`, `verification_failed`, `profile_approved`;
+- introductions, dates and messages: `intro_waiting`, `pick_time`, `booking_due`, `date_set`,
+  `date_answer`, `date_review`, `message_waiting`, `action_needed`, `call_missed`;
+- a change of plan, or a safety check: `date_changed`, `date_cancelled`, `event_cancelled`,
+  `checkin_due`, `checkin_followup`;
+- the account: `account_closed_age`, `account_erase_notice`.
 
 Some templates have variables. Register each under this name (MSG91: `##deadline##`,
 `##time##`, `##place##`); a time is such as "today 8:30 PM", "tomorrow 8:30 PM" or, any other
@@ -308,13 +311,12 @@ you can also set each with `sudo mila config set`. In the Razorpay dashboard add
 that same secret for
 `https://api.mila.example.in/functions/v1/razorpay-webhook` and the events `payment.authorized`,
 `payment.captured`, `payment.failed`, `order.paid`, `refund.created`, `refund.processed` and
-`refund.failed`. Then:
-
-```sh
-db "update public.app_config set value = 'true' where key = 'payments_enabled'"
-```
-
-The apps show it within five minutes. This has only been tried against a stand-in.
+`refund.failed`. Every receipt keeps the business's name and address as they were when the money
+was taken: they are the `LEGAL_ENTITY_NAME` and `LEGAL_ENTITY_ADDRESS` you gave setup (`mila config
+set` changes them), so check them under **Money** on `/admin/config`, with your GSTIN if you have
+one. Then switch **Payments enabled** on there; the review says what is still missing. Use the
+screen, not the database. The apps show it within five minutes. This has only been tried against a
+stand-in.
 
 **A second opinion on chat messages (off).** The scam rules in the database always run. A model can
 also be asked to queue suspicious messages for a person; the words are sent without names or ids.
@@ -445,8 +447,9 @@ Check monthly, and apply security fixes within a week.
 sudo mila update          # or: sudo mila update <tag>
 ```
 
-It backs up, fetches the new release, builds, applies new database migrations, restarts one
-service at a time and runs `doctor`. It then removes the images of releases older than the one
+If there is nothing new, or the release can't be fetched, it says so and changes nothing.
+Otherwise it backs up, builds, applies new database migrations, restarts one service at a time and
+runs `doctor`. It then removes the images of releases older than the one
 before. If that fails it goes back to the previous release. Database
 migrations are not undone: if the old release then misbehaves, restore the backup taken just
 before (`mila restore --list`). Don't edit files in `/opt/mila`; `update` refuses if you have.
@@ -460,7 +463,7 @@ release.
 | --- | --- |
 | `sudo mila status` | what is running, waiting migrations |
 | `sudo mila logs <service> -f` | follow a service: `functions`, `auth`, `web`, `engine`, `db`, `caddy`, `cloudflared` |
-| `sudo mila down`, `sudo mila up` | stop and start everything |
+| `sudo mila down`, `sudo mila up` | stop and start everything (`status` and `doctor` say when it is stopped) |
 | `sudo mila studio on` | database browser on the PC only; from your computer `ssh -L 3001:localhost:3001 <pc>`, then `http://localhost:3001`. It has full access: `mila studio off` when done |
 | `sudo mila doctor` | check the whole install |
 
@@ -505,7 +508,7 @@ A member who was refused as under 21 by mistake doesn't need this: an owner lift
 | Certificate errors (public) | DNS records, ports 80 and 443, `mila logs caddy` |
 | A service keeps restarting | `mila status`, `mila logs <service>`; disk space with `df -h /srv/mila` |
 | No recent backup | `systemctl list-timers 'mila-*'`, `journalctl -u mila-backup` |
-| Staff get no sign-in mail | `sudo mila doctor` (it says if the mail server does not answer), the `SMTP_*` settings, `mila logs auth`. Meanwhile `sudo mila staff link <email>` |
+| Staff get no sign-in mail, or a "sign-in email could not be sent" alert | `sudo mila doctor` sends you a sign-in link and says why it did not go; the `SMTP_*` settings, `mila logs auth`. Meanwhile `sudo mila staff link <email>` |
 | Everyone stays on the waiting list | the city is not open: `sudo mila doctor`, then section 5 "Open a city" |
 | A backup says a folder is not there | plug in or mount its disk or share, then `sudo mila backup` |
 | Someone lost their authenticator app | after checking it is really them: `db "delete from auth.mfa_factors where user_id = (select id from auth.users where email = '<email>')"` (`db` as in section 5); they add it again at `/admin/mfa` |

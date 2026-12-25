@@ -66,7 +66,7 @@ function Times({ times, many }: { times: CafeTime[]; many: boolean }) {
 
 export default async function DatesPage({ searchParams }: PageProps<"/partner/dates">) {
   await requirePartner();
-  const { done, closed, moved } = await searchParams;
+  const { done, closed, moved, events } = await searchParams;
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("partner_dates");
   if (error) return <ErrorNotice>{`That didn't load (${rpcCode(error)}).`}</ErrorNotice>;
@@ -74,7 +74,9 @@ export default async function DatesPage({ searchParams }: PageProps<"/partner/da
   const { booked, open } = splitTimes(times);
   const count = (value: unknown) => (typeof value === "string" && /^\d{1,4}$/.test(value) ? Number(value) : 0);
   const notice =
-    typeof closed === "string" ? closedWords(count(closed), count(moved)) : datesNotice(done);
+    typeof closed === "string"
+      ? closedWords(count(closed), count(moved), count(events))
+      : datesNotice(done);
   const many = venues.length > 1;
 
   return (

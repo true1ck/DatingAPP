@@ -1,5 +1,7 @@
 /** Words for the events staff approve (docs/api.md, section 11). */
 import { errorText, type ErrorTable } from "../errors.ts";
+import { formatDateTime } from "../format.ts";
+import type { WaitingEvent } from "../rpc/partners.ts";
 
 const errors: ErrorTable = {
   not_pending:
@@ -29,6 +31,7 @@ const notices: Record<string, string> = {
   change_refused: "Change refused. The event stays as members see it, and the host reads your note.",
   cancelled: "Event cancelled. The guests and the host are told.",
   edited: "Saved. Members see the new words now.",
+  names_open: "It takes names again. The host is told.",
 };
 
 export function eventNotice(code: unknown): string | null {
@@ -48,6 +51,14 @@ const fields: Record<string, string> = {
   price_paise: "price",
   image_path: "picture",
 };
+
+/** "Sat 2 Jan, 11:00 AM (1 of 2 taken); …", or null when there are none. */
+export function firstDateWords(times: WaitingEvent["first_dates"]): string | null {
+  if (!times?.length) return null;
+  return times
+    .map((t) => `${formatDateTime(t.starts_at)} (${t.booked === 0 ? "none" : `${t.booked} of ${t.capacity}`} taken)`)
+    .join("; ");
+}
 
 /** "name and start time", from the column names a change differs in. */
 export function changedWords(changed: string[] | null): string {
@@ -72,6 +83,7 @@ export type EventSummary = {
   /** Live events only. */
   waitlisted?: number;
   change_waiting?: boolean;
+  venue_shut?: boolean;
   /** Past and cancelled events only. */
   checked_in?: number;
   cancelled_at?: string | null;

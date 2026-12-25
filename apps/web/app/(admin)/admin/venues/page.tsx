@@ -8,6 +8,7 @@ import { LOW_SUPPLY, supplyByCity, venueError } from "@/lib/admin/venues";
 import { requireStaff } from "@/lib/auth";
 import { rpcCode } from "@/lib/errors";
 import { ownerOnly } from "@/lib/roles";
+import type { AdminPartner } from "@/lib/rpc/partners";
 import type { AdminVenue } from "@/lib/rpc/venues";
 import { createClient } from "@/lib/supabase/server";
 
@@ -17,14 +18,21 @@ export default async function VenuesPage({ searchParams }: PageProps<"/admin/ven
   await requireStaff(ownerOnly);
   const { error: code } = await searchParams;
   const supabase = await createClient();
-  const [listed, cities] = await Promise.all([
+  const [listed, cities, partners] = await Promise.all([
     supabase.rpc("admin_venues"),
     supabase.from("cities").select("code, name, weekly_matching_open").order("code"),
+    supabase.rpc("admin_partners"),
   ]);
   if (listed.error) return <ErrorNotice>{venueError(rpcCode(listed.error))}</ErrorNotice>;
   if (cities.error) throw new Error(`could not list cities: ${cities.error.code}`);
 
+  if (partners.error) throw new Error(`admin_partners failed: ${partners.error.code}`);
+
   const venues = listed.data as unknown as AdminVenue[];
+  // Why a café may be closed without anyone having closed it here.
+  const switchedOff = new Set(
+    (partners.data as unknown as AdminPartner[]).filter((p) => !p.is_active).map((p) => p.id),
+  );
   const supply = supplyByCity(cities.data, venues);
   const cityName = (cityCode: string) =>
     cities.data.find((c) => c.code === cityCode)?.name ?? cityCode;
@@ -97,6 +105,7 @@ export default async function VenuesPage({ searchParams }: PageProps<"/admin/ven
                 <td data-label="State">
                   {[
                     venue.is_active ? "Open" : "Closed",
+                    venue.partner_id && switchedOff.has(venue.partner_id) ? "partner switched off" : null,
                     venue.is_test ? "test café" : null,
                     venue.can_be_told ? null : "no contact",
                   ]
