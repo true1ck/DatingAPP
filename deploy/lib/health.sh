@@ -153,6 +153,7 @@ POST /functions/v1/email-send
 POST /functions/v1/chat-screen
 POST /functions/v1/member-access
 POST /functions/v1/travel-times
+POST /functions/v1/banned-faces
 GET /
 PATHS
 }

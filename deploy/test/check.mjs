@@ -69,7 +69,7 @@ const closed = [
   "POST /graphql/v1", "GET /pg/tables", "GET /storage/v1/s3", "GET /storage/v1/bucket",
   "GET /storage/v1/status", "GET /realtime/v1/api/tenants", "GET /",
   // Internal functions (docs/api.md).
-  ..."auth-send-sms auth-verify push-send payments-reconcile refunds-send email-send ops-alert member-access embed-answers purge-files export-build hard-delete chat-screen banned-faces admin-unblock-phone main _shared"
+  ..."auth-send-sms auth-verify push-send payments-reconcile refunds-send email-send ops-alert member-access embed-answers purge-files export-build hard-delete chat-screen banned-faces travel-times admin-unblock-phone main _shared"
     .split(" ").map((name) => `POST /functions/v1/${name}`),
   // Trying to climb out of an allowed prefix.
   "GET /rest/v1/../auth/v1/admin/users", "GET /auth/v1/factors/../admin/users",
