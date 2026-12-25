@@ -159,7 +159,7 @@ Adding a photo: (1) make a uuid; (2) crop 4:5, convert to JPEG or WebP (HEIC is 
 | `photo-upload-complete` Edge **Idem** `{"photo_id": uuid, "position": 0..5}` | `{"moderation": "approved"\|"pending"\|"rejected", "reason": null\|"no_face"\|"not_matching_selfie"\|"inappropriate"\|"too_large"\|"unsupported_format"}` | `invalid_request, not_found` 404, `rate_limited` 429 (30 a day), state errors |
 | `reorder_photos(photo_ids uuid[])` all ids, new order | void | `invalid_order, no_face, not_matching_selfie` |
 | `delete_photo(photo_id uuid)` | the storage path as a bare JSON string; then remove that object from Storage | `not_found, need_3_photos, no_face, not_matching_selfie` |
-| `save_prompt(position int 0..2, prompt_id text, answer text)` | void | `invalid_prompt, too_short` (<10), `too_long` (>200), `contains_contact_details, duplicate_prompt` |
+| `save_prompt(position int 0..2, prompt_id text, answer text)` | void | `invalid_prompt, too_short` (<10), `too_long` (>200), `contains_contact_details, contains_blocked_words` (a word of `note_review_terms`, named in the message; an answer saved again unchanged is left alone), `duplicate_prompt` |
 | `submit_profile()` | `{"state"}` | `need_3_photos, pending_moderation, no_face, not_matching_selfie, need_3_prompts` |
 
 A rejected upload is HTTP 200 with `moderation: "rejected"`, not an error.
