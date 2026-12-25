@@ -5,17 +5,32 @@ import { words } from "../format.ts";
 export type Waitlist = {
   city: { code: string; name: string; is_open: boolean; max_male_share: number };
   counts: { gender: string; waiting: number; admitted: number; oldest_at: string | null }[];
+  /** Everyone who ever joined this city's list, by where they came from. */
+  sources: { source: string; partner: string | null; joined: number; admitted: number }[];
   waiting: {
     waitlist_id: string;
     phone_e164: string;
     gender: string;
     source: string | null;
+    /** The partner behind a `partner:CODE` source. */
+    partner: string | null;
     joined_at: string;
     /** Set once they have an account. */
     user_id: string | null;
     first_name: string | null;
   }[];
 };
+
+/** Where a place came from (`waitlist.source`), in words; null for nowhere in particular. */
+export function sourceWords(source: string | null, partner: string | null): string | null {
+  if (!source || source === "organic") return null;
+  if (source === "invite") return "an invite code";
+  if (source.startsWith("partner:")) {
+    const code = source.slice("partner:".length);
+    return partner ? `${partner} (code ${code})` : `partner code ${code}`;
+  }
+  return `the link tagged “${source}”`;
+}
 
 /** Why more men may be waiting than others, in the city's own numbers. */
 export function balanceWords(city: Waitlist["city"]): string {

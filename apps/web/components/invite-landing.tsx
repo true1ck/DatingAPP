@@ -28,7 +28,15 @@ function Frame({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The page behind a shared code: /i, /p and /e links. */
-export async function InviteLanding({ raw, prefix }: { raw: string; prefix: "i" | "p" | "e" }) {
+export async function InviteLanding({
+  raw,
+  prefix,
+  source,
+}: {
+  raw: string;
+  prefix: "i" | "p" | "e";
+  source: string | null;
+}) {
   const answer = await lookUpCode(raw);
 
   if (answer.state === "unavailable") {
@@ -52,7 +60,7 @@ export async function InviteLanding({ raw, prefix }: { raw: string; prefix: "i" 
         </div>
         <p>This code no longer works. You can still get the app and join the waitlist.</p>
         <p>{WHAT_MILA_IS}</p>
-        <AppLinkButtons path="/join" webPath="join" />
+        <AppLinkButtons path="/join" webPath="join" source={source} />
       </Frame>
     );
   }
@@ -65,7 +73,7 @@ export async function InviteLanding({ raw, prefix }: { raw: string; prefix: "i" 
           It may have been used or have expired. You can still get the app and join the waitlist.
         </p>
         <p>{WHAT_MILA_IS}</p>
-        <AppLinkButtons path="/join" webPath="join" />
+        <AppLinkButtons path="/join" webPath="join" source={source} />
       </Frame>
     );
   }
@@ -95,7 +103,12 @@ export async function InviteLanding({ raw, prefix }: { raw: string; prefix: "i" 
         </p>
         <CopyButton text={code} label="Copy code" />
       </div>
-      <AppLinkButtons path={`/${prefix}/${code}`} webPath={`join?code=${code}`} code={code} />
+      <AppLinkButtons
+        path={`/${prefix}/${code}`}
+        webPath={`join?code=${code}`}
+        code={code}
+        source={source}
+      />
     </Frame>
   );
 }
