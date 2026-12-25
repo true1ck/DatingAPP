@@ -110,7 +110,8 @@ export type MemberReport = {
   category: string;
   priority: Priority;
   status: string;
-  created_at: string;
+  /** Left out for staff who don't work safety. */
+  created_at?: string;
   resolution?: string | null;
 };
 

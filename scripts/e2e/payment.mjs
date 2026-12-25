@@ -241,13 +241,17 @@ try {
     { method: "GET", token: ravi.token },
   );
   const refunds = await call(
-    `/rest/v1/refunds?select=id,payment_id,amount_paise,reason,status,created_at` +
+    `/rest/v1/refunds?select=id,payment_id,amount_paise,status,created_at` +
       `&payment_id=in.(${history.body.map((p) => p.id).join(",")})`,
     { method: "GET", token: ravi.token },
   );
   check("his history shows the payment and the refund",
-    history.body.length === 1 && refunds.body[0]?.reason === "cancelled_by_other",
+    history.body.length === 1 && refunds.body[0]?.amount_paise === 39900 &&
+      psql(`select reason from public.refunds where id = '${refunds.body[0].id}'`) ===
+        "cancelled_by_other",
     { history: history.body, refunds: refunds.body });
+  const why = await call(`/rest/v1/refunds?select=reason`, { method: "GET", token: ravi.token });
+  check("why it was refunded is not his to read", why.status === 403, why.body);
   const peek = await call(`/rest/v1/payments?select=id`, { method: "GET", token: asha.token });
   check("she sees none of it", peek.status === 200 && peek.body.length === 0, peek.body);
   const bought = await call(`/rest/v1/rpc/get_receipt_summaries`, { token: ravi.token, body: {} });

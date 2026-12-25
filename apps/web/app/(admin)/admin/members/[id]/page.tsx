@@ -137,8 +137,8 @@ function Reports({
               ) : (
                 categoryWords(report.category)
               )}{" "}
-              · {priorityWords(report.priority)} · {statusWords(report.status)} ·{" "}
-              {formatDateTime(report.created_at)}
+              · {priorityWords(report.priority)} · {statusWords(report.status)}
+              {report.created_at ? ` · ${formatDateTime(report.created_at)}` : ""}
               {report.resolution ? (
                 <span className="block text-ink2">{resolutionWords(report.resolution)}</span>
               ) : null}

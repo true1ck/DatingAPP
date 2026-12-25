@@ -207,6 +207,7 @@ const WORDS: Record<string, Record<string, string>> = {
   },
   "refunds.status": { pending: "On its way", processed: "Sent" },
   "refunds.reason": {
+    cancelled: "The date was cancelled",
     no_show: "The date was missed",
     venue_cancelled: "The café cancelled",
     support: "Given by our team",

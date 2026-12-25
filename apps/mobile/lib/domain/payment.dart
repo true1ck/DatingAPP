@@ -36,14 +36,12 @@ final class RefundRecord {
     : id = json['id']! as String,
       paymentId = json['payment_id']! as String,
       amountPaise = asInt(json['amount_paise']),
-      reason = json['reason'] as String? ?? '',
       status = wire(RefundStatus.values, json['status'], RefundStatus.unknown),
       createdAt = asTime(json['created_at']);
 
   final String id;
   final String paymentId;
   final int amountPaise;
-  final String reason;
   final RefundStatus status;
   final DateTime createdAt;
 }

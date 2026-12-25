@@ -38,7 +38,7 @@ final class SupabasePaymentsRepository implements PaymentsRepository {
     final refunds = asList(
       await _rpc.client
           .from('refunds')
-          .select('id,payment_id,amount_paise,reason,status,created_at')
+          .select('id,payment_id,amount_paise,status,created_at')
           .inFilter('payment_id', [for (final row in payments) row['id']])
           .order('created_at'),
       RefundRecord.fromJson,
