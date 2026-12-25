@@ -3,6 +3,11 @@
 -- copy of their data and delete the account, and are told what changed.
 begin;
 select no_plan();
+-- An installed server has its own answers; all of this is rolled back.
+update public.app_config set value = '""'
+where key in ('legal_hosting', 'legal_identity_provider', 'legal_photo_provider');
+update public.app_config set value = 'null' where key in ('host_services', 'api_url');
+update public.app_config set value = '30' where key = 'hard_delete_after_days';
 
 create function pg_temp.t(p_name text) returns uuid language sql as $$
   select current_setting('t.' || p_name)::uuid;
