@@ -30,6 +30,9 @@ select set_config('t.phone', tests.create_member('919800004302', 'active')::text
 select set_config('t.quiet', tests.create_member('919800004303', 'active')::text, true);
 insert into public.devices (fcm_token, user_id, platform, app_version)
 values ('texts-token', pg_temp.t('phone'), 'android', '1.0.0');
+-- The introduction the texts are about, still unanswered.
+select tests.create_intro(pg_temp.t('web'),
+  tests.create_member('919800004304', 'active', 'man'));
 
 select pg_temp.tell(w, 'weekly_drop', '2027-03-04 20:00') from unnest(array['web', 'phone']) w;
 select pg_temp.tell('web', 'weekly_drop', '2027-03-04 20:00');
