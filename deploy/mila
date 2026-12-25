@@ -21,7 +21,7 @@ mila <command>
   up [--build] | down                       start or stop every service
   status                                    what is running
   logs [service] [-f]                       service logs
-  config set <KEY>                          change an answer or vendor key (secrets typed unseen)
+  config set <KEY> [--yes]                  change an answer or vendor key (secrets typed unseen)
   studio on|off                             database browser, on this machine only
   doctor [--alert]                          check the whole install
   migrate                                   apply new database migrations

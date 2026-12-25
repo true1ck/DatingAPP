@@ -149,22 +149,25 @@ notice_version() {
     </dev/null 2>/dev/null || true
 }
 
-apply_app_config() {
-  local mfa=true check notice
+# psql's arguments for app_config_sql, from the settings as they are now.
+app_config_args() {
+  local mfa=true check
   if internal_mode; then mfa=false; fi
-  notice=$(notice_version)
   # The apps read the database's answer, and the functions the settings file's
   # if it names a provider, else the database's. Writing a named one into the
   # database keeps the two from disagreeing; empty leaves the database's choice.
   check=$(cfg VERIFICATION_PROVIDER)
-  db_psql -q -v "site=$(cfg SITE_URL)" -v "api=$(cfg SUPABASE_PUBLIC_URL)" \
-    -v "check=$check" -v "mfa=$mfa" -v "support=$(cfg SUPPORT_EMAIL)" \
-    -v "privacy_name=$(cfg PRIVACY_NAME)" -v "privacy_email=$(cfg PRIVACY_EMAIL)" \
-    -v "grievance_name=$(cfg GRIEVANCE_NAME)" -v "grievance_email=$(cfg GRIEVANCE_EMAIL)" \
-    -v "seller=$(cfg LEGAL_ENTITY_NAME)" -v "seller_address=$(cfg LEGAL_ENTITY_ADDRESS)" \
-    -v "hosting=$(cfg LEGAL_HOSTING)" -v "identity=$(cfg LEGAL_IDENTITY_PROVIDER)" \
-    -v "photo=$(cfg LEGAL_PHOTO_PROVIDER)" -v "services=$(host_services)" \
-    -f - >/dev/null <<'SQL'
+  APP_CONFIG_ARGS=(-v "site=$(cfg SITE_URL)" -v "api=$(cfg SUPABASE_PUBLIC_URL)"
+    -v "check=$check" -v "mfa=$mfa" -v "support=$(cfg SUPPORT_EMAIL)"
+    -v "privacy_name=$(cfg PRIVACY_NAME)" -v "privacy_email=$(cfg PRIVACY_EMAIL)"
+    -v "grievance_name=$(cfg GRIEVANCE_NAME)" -v "grievance_email=$(cfg GRIEVANCE_EMAIL)"
+    -v "seller=$(cfg LEGAL_ENTITY_NAME)" -v "seller_address=$(cfg LEGAL_ENTITY_ADDRESS)"
+    -v "hosting=$(cfg LEGAL_HOSTING)" -v "identity=$(cfg LEGAL_IDENTITY_PROVIDER)"
+    -v "photo=$(cfg LEGAL_PHOTO_PROVIDER)" -v "services=$(host_services)")
+}
+
+app_config_sql() {
+  cat <<'SQL'
 -- What the host decides. Everything the owner changes later is only inserted.
 insert into public.app_config (key, value, is_public)
 select v.key, v.value, v.is_public
@@ -198,6 +201,27 @@ insert into public.app_config (key, value, is_public) values
   ('maintenance', 'false', true)
 on conflict (key) do nothing;
 SQL
+}
+
+# The notice version members would be asked for, were the settings as they are
+# now put into the database: they are written and then taken back, so that the
+# database's own rule answers. Fails when it can't be asked.
+notice_version_with_these_settings() {
+  [ -n "$(container_of db </dev/null 2>/dev/null)" ] || return 1
+  app_config_args
+  {
+    echo 'begin;'
+    app_config_sql
+    echo "select value #>> '{}' from public.app_config where key = 'consent_notice_version';"
+    echo 'rollback;'
+  } | db_psql -qAt "${APP_CONFIG_ARGS[@]}" -f - 2>/dev/null
+}
+
+apply_app_config() {
+  local notice
+  notice=$(notice_version)
+  app_config_args
+  app_config_sql | db_psql -q "${APP_CONFIG_ARGS[@]}" -f - >/dev/null
   apply_sms_templates
   if [ "$(notice_version)" != "$notice" ]; then
     say "The privacy notice now says more than it did: every member is asked to agree to it again."

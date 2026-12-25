@@ -339,12 +339,29 @@ cmd_config_apply() {
 
 run_config_apply() { "$MILA_DEPLOY/mila" config-apply "$1"; }
 
+# Says, before anything is saved, that KEY=VALUE makes every member agree to the
+# privacy notice again, and does not save it without a yes.
+before_asking_again() {
+  local key=$1 value=$2 now later
+  now=$(notice_version)
+  later=$(CFG["$key"]=$value && notice_version_with_these_settings) || later=''
+  if [ -z "$now" ] || [ -z "$later" ]; then
+    warn "the database could not be asked: if this makes the privacy notice say more, every member is asked to agree to it again"
+    return 0
+  fi
+  [ "$later" != "$now" ] || return 0
+  warn "with this $key the privacy notice says more than it did: every member who has agreed is asked to agree again before carrying on (their safety screens stay open)"
+  confirm "Save it?" || die "$key was not changed"
+}
+
 # Changes one answer or vendor key without a secret showing on screen or in the
 # shell history, then restarts what uses it.
 cmd_config() {
   local key value old settable
-  { [ "${1:-}" = set ] && [ -n "${2:-}" ]; } || die "usage: mila config set <KEY>"
+  { [ "${1:-}" = set ] && [ -n "${2:-}" ]; } || die "usage: mila config set <KEY> [--yes]"
   key=$2
+  # shellcheck disable=SC2034  # read by confirm()
+  if [ "${3:-}" = --yes ]; then ASSUME_YES=1; fi
   settable=$(typed_settings)
   grep -qx -- "$key" <<<"$settable" || die "'$key' can't be set this way (see deploy/env.example)"
   case $key in
@@ -374,6 +391,7 @@ cmd_config() {
       [ -z "$(legal_missing)" ] || die "fill these first: $(legal_missing)"
     fi
   fi
+  before_asking_again "$key" "$value"
   old=$(cfg "$key")
   env_set "$key" "$value"
   case $key in BACKUP_LOCAL | BACKUP_OFFSITE) forget_repository "$value" ;; esac

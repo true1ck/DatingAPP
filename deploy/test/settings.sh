@@ -467,6 +467,72 @@ the_notice_is_told_what_the_server_uses() {
   is "$(host_services)" '{"sms": "Twilio", "tunnel": false, "written_answers": true, "intro_notes": true, "chat_model": true, "push": true, "email": true, "error_reports": true, "offsite_backup": true, "photo_rekognition": true}'
 }
 
+config_set_says_first_that_members_are_asked_again() {
+  fresh
+  CFG[MILA_MODE]=internal CFG[LEGAL_HOSTING]='a rented server'
+  env_set LEGAL_HOSTING 'a rented server'
+  run_config_apply() { echo applied >>"$work/applied"; }
+  container_of() { echo running; }
+  # The version now, and what the database answers when the change is tried.
+  sql_value() { echo v2; }
+  db_psql() {
+    cat >>"$work/tried"
+    echo "$tried_version"
+  }
+  confirm() {
+    echo "$1" >>"$work/asked"
+    [ "$agrees" = yes ]
+  }
+  local said tried_version=v3 agrees=no
+  : >"$work/applied"
+  : >"$work/asked"
+  : >"$work/tried"
+  said=$( (cmd_config set LEGAL_HOSTING <<<'our own server') 2>&1) && exit 1
+  holds "$said" "asked to agree again"
+  holds "$said" "LEGAL_HOSTING was not changed"
+  is "$(saved LEGAL_HOSTING)" 'a rented server'
+  is "$(cat "$work/applied")" ''
+  # Tried, and taken back.
+  holds "$(cat "$work/tried")" 'begin;'
+  holds "$(cat "$work/tried")" 'rollback;'
+  agrees=yes
+  said=$( (cmd_config set LEGAL_HOSTING <<<'our own server') 2>&1)
+  holds "$said" "asked to agree again"
+  is "$(saved LEGAL_HOSTING)" 'our own server'
+  # Nothing is said, or asked, of a change members need not agree to.
+  tried_version=v2
+  : >"$work/asked"
+  said=$( (cmd_config set LEGAL_HOSTING <<<'the same server') 2>&1)
+  [[ $said != *"agree again"* ]] || { echo "warned for nothing: $said"; exit 1; }
+  is "$(cat "$work/asked")" ''
+  is "$(saved LEGAL_HOSTING)" 'the same server'
+  # With the database away it can't be known, and that is said.
+  container_of() { :; }
+  said=$( (cmd_config set LEGAL_HOSTING <<<'another server') 2>&1)
+  holds "$said" "the database could not be asked"
+  is "$(saved LEGAL_HOSTING)" 'another server'
+}
+
+# With nobody at the keyboard it takes --yes.
+a_change_that_asks_again_needs_a_yes() {
+  fresh
+  CFG[MILA_MODE]=internal
+  run_config_apply() { :; }
+  container_of() { echo running; }
+  sql_value() { echo v2; }
+  db_psql() {
+    cat >/dev/null
+    echo v3
+  }
+  local said
+  said=$( (cmd_config set LEGAL_HOSTING <<<'our own server') 2>&1) && exit 1
+  holds "$said" "pass --yes"
+  is "$(saved LEGAL_HOSTING)" ''
+  said=$( (cmd_config set LEGAL_HOSTING --yes <<<'our own server') 2>&1)
+  holds "$said" "asked to agree again"
+  is "$(saved LEGAL_HOSTING)" 'our own server'
+}
+
 # Auth's own words for a mail it could not send, and for a text.
 auth_log() {
   cat <<'LOG'
@@ -623,6 +689,8 @@ run "the next steps are those still to do" the_next_steps_are_those_left
 run "the runbook asks for every text before inviting" the_runbook_asks_for_every_text_before_inviting
 run "receipts name the business setup asked for" receipts_name_the_business_setup_asked_for
 run "the notice is told what the server uses" the_notice_is_told_what_the_server_uses
+run "config set says first that members are asked again" config_set_says_first_that_members_are_asked_again
+run "a change that asks again needs a yes" a_change_that_asks_again_needs_a_yes
 run "doctor tries the sign-in mail" doctor_tries_the_sign_in_mail
 run "health raises a sign-in mail that did not go" health_raises_mail_that_did_not_go
 run "a stopped install is said to be stopped" a_stopped_install_is_said_to_be_stopped
