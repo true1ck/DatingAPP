@@ -12,7 +12,8 @@ export async function bannedFacesFromEnv(env: Env = processEnv): Promise<BannedF
 
 /**
  * Compares a selfie (of a verification or a selfie check) with the banned set
- * and notes what matched. How many banned accounts it looks like.
+ * and notes what matched, in place of what an earlier picture matched. How many
+ * banned accounts it looks like.
  */
 export async function screenSelfie(
   db: SupabaseClient,
@@ -21,7 +22,6 @@ export async function screenSelfie(
   jpeg: Uint8Array,
 ): Promise<number> {
   const found = await faces.searchBanned(jpeg);
-  if (found.length === 0) return 0;
   const { data, error } = await db.rpc("record_face_matches", {
     p_selfie_id: selfieId,
     p_matches: found.map((m) => ({ face_id: m.faceId, similarity: m.similarity })),

@@ -157,19 +157,20 @@ language sql security definer set search_path = '' as $$
 $$;
 grant execute on function public.banned_face_forgotten(uuid) to service_role;
 
--- [{face_id, similarity}] from the provider; how many are banned accounts.
+-- [{face_id, similarity}] from the provider; how many are banned accounts. They
+-- replace what was noted for an earlier picture of the same check.
 create function public.record_face_matches(p_selfie_id uuid, p_matches jsonb) returns int
 language plpgsql security definer set search_path = '' as $$
 declare v_count int;
 begin
+  delete from public.face_matches m where m.selfie_id = p_selfie_id;
   insert into public.face_matches (selfie_id, banned_face_id, similarity)
   select p_selfie_id, f.id, max((m ->> 'similarity')::numeric)
   from jsonb_array_elements(coalesce(p_matches, '[]'::jsonb)) m
   join public.banned_faces f on f.face_id = m ->> 'face_id' and f.removed_at is null
   where not exists (select 1 from public.verifications v
                     where v.id = p_selfie_id and v.user_id = f.banned_user_id)
-  group by f.id
-  on conflict (selfie_id, banned_face_id) do update set similarity = excluded.similarity;
+  group by f.id;
   get diagnostics v_count = row_count;
   return v_count;
 end $$;

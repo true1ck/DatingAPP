@@ -59,6 +59,10 @@ select pg_temp.keep('v', pg_temp.check_for('back'));
 select is(public.record_face_matches(pg_temp.t('v'),
   '[{"face_id": "face-932", "similarity": 97.5}, {"face_id": "unknown", "similarity": 99}]'), 1,
   'a match with a banned face is noted');
+select is(public.record_face_matches(pg_temp.t('v'), '[]'), 0, 'a new picture replaces it');
+select is((select count(*)::int from public.face_matches where selfie_id = pg_temp.t('v')), 0,
+  'with what that one matched');
+select public.record_face_matches(pg_temp.t('v'), '[{"face_id": "face-932", "similarity": 97.5}]');
 select pg_temp.keep('w', pg_temp.check_for('other'));
 
 select tests.authenticate(pg_temp.t('safety'));
