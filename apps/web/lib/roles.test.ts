@@ -30,6 +30,7 @@ test("an owner sees everything, safety first", () => {
     "/admin/partners",
     "/admin/numbers",
     "/admin/data-requests",
+    "/admin/breach",
     "/admin/config",
     "/admin/staff",
     "/admin/mfa",
