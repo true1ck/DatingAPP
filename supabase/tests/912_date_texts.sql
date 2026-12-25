@@ -77,5 +77,35 @@ select public.tell_date(pg_temp.t('past'), pg_temp.t('om'), 'no_show_claim', 'pa
 select alike(pg_temp.texts('om'), 'date_answer: Mila: we need your answer about your date%',
   'a claim is worded apart');
 
+---------------------------------------------------------------------------
+-- An introduction answered, or closed, before the text about it went
+---------------------------------------------------------------------------
+select pg_temp.member(w, p, g::public.gender) from (values
+  ('isha', '+919800091205', 'woman'), ('neil', '+919800091206', 'man'),
+  ('zoya', '+919800091207', 'woman'), ('kian', '+919800091208', 'man')) as x(w, p, g);
+select pg_temp.keep('one', tests.create_intro(pg_temp.t('isha'), pg_temp.t('neil')));
+select pg_temp.keep('two', tests.create_intro(pg_temp.t('zoya'), pg_temp.t('kian')));
+delete from public.notifications;
+select public.enqueue_notification(pg_temp.t(w), 'weekly_drop', '{}'::jsonb, 'push')
+from unnest(array['isha', 'neil', 'zoya', 'kian']) w;
+select is(pg_temp.texts('isha'),
+  'intro_waiting: Mila: an introduction is waiting for your answer. Open Mila to see it before it closes.',
+  'a text is waiting to go');
+-- She answers, and the other pair's introduction closes.
+insert into public.intro_responses (intro_id, user_id, kind)
+values (pg_temp.t('one'), pg_temp.t('isha'), 'yes');
+update public.introductions set expires_at = now() - interval '1 minute'
+where id = pg_temp.t('two');
+update public.notifications set scheduled_for = now() where channel = 'sms';
+select public.claim_push(500);
+create function pg_temp.fate(p_who text) returns text language sql as $$
+  select coalesce(error, 'goes') from public.notifications
+  where user_id = pg_temp.t(p_who) and channel = 'sms' and kind = 'intro_waiting';
+$$;
+select is(pg_temp.fate('isha'), 'moot', 'not texted once she has answered');
+select is(pg_temp.fate('neil'), 'goes', 'the other still has to');
+select is(pg_temp.fate('zoya') || ' ' || pg_temp.fate('kian'), 'moot moot',
+  'nor about one that has closed');
+
 select * from finish();
 rollback;
