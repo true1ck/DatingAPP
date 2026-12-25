@@ -79,5 +79,6 @@
   "paymentsDone": "Done",
   "paymentsClose": "Close",
   "paymentsNothing": "There's nothing to do here.",
+  "paymentsBookedNothing": "Your date is confirmed. There's nothing to pay.",
   "paymentsOffline": "You're offline. Paying needs a connection."
 }

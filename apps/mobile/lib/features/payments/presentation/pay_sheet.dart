@@ -126,12 +126,24 @@ class PaySheet extends ConsumerWidget {
           ),
         );
       }
+      // Confirmed with nothing to pay, as when the price went to nothing
+      // while the sheet was open.
+      final booked =
+          problem == null &&
+          (card.step == DateStep.booked || card.step == DateStep.today);
       return MilaSheet(
-        title: l10n.paymentsYourDate,
+        title: booked ? l10n.paymentsPaidTitle : l10n.paymentsYourDate,
         secondaryAction: close(l10n.paymentsClose),
-        child: Text(
-          problem == null ? l10n.paymentsNothing : errorText(problem, l10n),
-          style: type.body.copyWith(color: colors.ink),
+        child: Semantics(
+          liveRegion: booked,
+          child: Text(
+            booked
+                ? l10n.paymentsBookedNothing
+                : problem == null
+                ? l10n.paymentsNothing
+                : errorText(problem, l10n),
+            style: type.body.copyWith(color: colors.ink),
+          ),
         ),
       );
     }
