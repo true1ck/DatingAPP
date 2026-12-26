@@ -4434,6 +4434,9 @@ isOneToOne: false
 "send_intro_reminders":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"send_live":
+{ Args: { "p_event": string,"p_payload": Json,"p_user_id": string }; Returns: undefined
+                           },
 "send_message":
 { Args: { "body": string,"conversation_id": string,"id": string }; Returns: Json
                            },
