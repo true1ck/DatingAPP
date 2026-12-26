@@ -1,8 +1,10 @@
 # Try the apps with sample data
 
-One command starts everything: the database and server, the member app, the website, and a few
-sample people with a booked date, a chat, a café and an event. Nothing is real: no text messages,
-payments or identity checks. Each start begins with fresh data.
+One command starts everything: the database and server, the member app, the website, and twelve
+sample members with introductions at every stage, a chat, three cafés, three events and a few items
+for your team. Nothing is real: no text messages, payments or identity checks. Each start begins
+with fresh data. To put your own portraits on the profiles, start with
+`TRY_PHOTOS=<folder> bash scripts/try.sh`, the folder holding `woman-01.jpg`, `man-01.jpg` and so on.
 
 ## In the cloud (GitHub Codespaces)
 

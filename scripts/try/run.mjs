@@ -65,7 +65,7 @@ const stack = stackEnv();
 
 say("Adding sample people, a booked date with a chat, a café and an event");
 const { seed, STAFF, HOST_EMAIL } = await import("./seed.mjs");
-const { members } = await seed(origin);
+const { logins } = await seed(origin);
 
 // ---- The member app, for a browser ----------------------------------------------
 const stamp = `${origin} ${commit()}`;
@@ -147,10 +147,8 @@ code{font-size:1.05em;background:#eee;border-radius:6px;padding:.1rem .4rem}smal
 <h2>The member app</h2>
 <a class="big" href="/app/">Open the app</a>
 <p>Choose <b>I already have an account</b>. The code is always <code>123456</code>.</p>
-<p><code>${phone(members.divya)}</code> ${members.divya.name}: has a booked date and a chat with ${members.bala.name}<br>
-<code>${phone(members.bala)}</code> ${members.bala.name}: the other side of that chat<br>
-<code>${phone(members.meera)}</code> ${members.meera.name}: has an introduction waiting for an answer</p>
-<p><small>To watch a chat arrive live, sign in as ${members.divya.name} in one browser and ${members.bala.name} in a private window.</small></p>
+<p>${logins.map((l) => `<code>${phone(l)}</code> ${l.name}: ${l.shows}`).join("<br>\n")}</p>
+<p><small>To watch a chat arrive live, sign in as Ananya in one browser and Arjun in a private window.</small></p>
 <h2>The website</h2>
 <a class="big" href="/">Public website</a>
 <a class="big" href="/try/signin?as=owner">Sign in to your team's admin pages</a>

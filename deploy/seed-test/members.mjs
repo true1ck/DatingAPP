@@ -6,7 +6,8 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 
-const { SEED_API_URL, SEED_SERVICE_KEY, SEED_CITY, SEED_COUNT, SEED_FIRST } = process.env;
+const { SEED_API_URL, SEED_SERVICE_KEY, SEED_CITY, SEED_COUNT, SEED_FIRST, SEED_PREFIX = "+9100" } =
+  process.env;
 const db = createClient(SEED_API_URL, SEED_SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
@@ -65,7 +66,7 @@ const made = [];
 for (let i = 0; i < Number(SEED_COUNT); i++) {
   const number = Number(SEED_FIRST) + i;
   const gender = number % 2 ? "man" : "woman";
-  const phone = `+9100${String(number).padStart(8, "0")}`;
+  const phone = `${SEED_PREFIX}${String(number).padStart(8, "0")}`;
   const { user } = must(
     await db.auth.admin.createUser({ phone, phone_confirm: true }),
     `user ${phone}`,
