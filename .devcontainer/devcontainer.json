@@ -1,0 +1,12 @@
+// A GitHub Codespace that starts the whole trial (docs/runbooks/try.md). Its
+// forwarded port is private: only the person who made the Codespace can open it.
+{
+  "name": "Mila trial",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
+  "features": { "ghcr.io/devcontainers/features/docker-in-docker:2": {} },
+  "hostRequirements": { "cpus": 4 },
+  "forwardPorts": [8080],
+  "portsAttributes": { "8080": { "label": "Mila (add /try)", "onAutoForward": "notify" } },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "postAttachCommand": "bash scripts/try.sh"
+}

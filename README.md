@@ -12,6 +12,9 @@ A curated dating app: a few introductions a week, verified members, booked first
 | `deploy` | Single-host production install, backups and updates |
 | `packages` | Generated database types and shared copy |
 
+To try it with sample data, on a Mac or in a GitHub Codespace, see
+[docs/runbooks/try.md](docs/runbooks/try.md).
+
 To run it for real members, follow [docs/runbooks/production.md](docs/runbooks/production.md). To
 develop, start with [docs/runbooks/environments.md](docs/runbooks/environments.md). The plan the
 code follows is linked from [docs/README.md](docs/README.md). For the app stores, see
