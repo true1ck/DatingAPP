@@ -165,8 +165,8 @@ try {
     (await rpc(asha, "get_date", { date_id: dateId })).body.step === "choose_slot");
 
   // ------------------------------------------------------- hold, then confirm
-  const socket = await listen(env, ravi.token, [{ table: "dates" }]);
-  check("he watches his dates over Realtime", socket.ready, socket.problem);
+  const socket = await listen(env, ravi.token);
+  check("he listens on his own channel", socket.ready, socket.problem);
   const now = (await rpc(asha, "get_date_options", { date_id: dateId })).body.options;
   const slot = now.find((o) => o.available).slot_id;
   const picked = await rpc(asha, "book_date", { date_id: dateId, slot_id: slot });
@@ -174,9 +174,11 @@ try {
     picked.body?.date.step === "wait_for_other" && picked.body.needs_payment === false,
     picked.body);
   check("his screen is nudged",
-    await until(() => socket.events.some((e) => e.row.id === dateId), 15), socket.events);
-  check("without the columns he can't read",
-    socket.events.every((e) => !("cancel_reason" in e.row)), socket.events.at(-1));
+    await until(() => socket.events.some((e) => e.event === "dates"), 15), socket.events);
+  check("with nothing of the date in it",
+    socket.events.filter((e) => e.event === "dates")
+      .every((e) => Object.keys(e.row).join() === "id" && e.row.id !== dateId),
+    socket.events.at(-1));
   await socket.close();
 
   const his = (await rpc(ravi, "get_date", { date_id: dateId })).body;

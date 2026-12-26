@@ -125,7 +125,7 @@ export function chat() {
   const listener = token(conversation.b);
   const writer = token(conversation.a);
   const url = `${API.replace(/^http/, "ws")}/realtime/v1/websocket?apikey=${KEY}&vsn=1.0.0`;
-  const topic = `realtime:messages:${conversation.id}`;
+  const topic = `realtime:member:${conversation.b}`;
   ws.connect(url, {}, (socket) => {
     let ref = 1;
     const say = (event, payload, to = topic) =>
@@ -133,16 +133,11 @@ export function chat() {
     let listening = false;
     socket.on("open", () => {
       say("phx_join", {
+        // The member's own private channel, as the app listens.
         config: {
           broadcast: { ack: false, self: false },
           presence: { key: "" },
-          // New and changed rows, as the app's chat screen listens.
-          postgres_changes: ["INSERT", "UPDATE"].map((event) => ({
-            event,
-            schema: "public",
-            table: "messages",
-            filter: `conversation_id=eq.${conversation.id}`,
-          })),
+          private: true,
         },
         access_token: listener,
       });
@@ -150,7 +145,8 @@ export function chat() {
     });
     socket.on("message", (raw) => {
       const message = JSON.parse(raw);
-      if (message.event === "system" && message.payload.status === "ok" && !listening) {
+      if (message.event === "phx_reply" && message.topic === topic && !listening &&
+        message.payload.status === "ok") {
         listening = true;
         // One message every 20 seconds or so, spread so that they don't come at once.
         const write = () => {
@@ -164,8 +160,9 @@ export function chat() {
           socket.setInterval(write, 20_000);
         }, 1000 + Math.random() * 19_000);
       }
-      if (message.event === "postgres_changes") {
-        const body = message.payload.data.record.body;
+      if (message.event === "broadcast" && message.payload.event === "message" &&
+        message.payload.payload.conversation_id === conversation.id) {
+        const body = message.payload.payload.body;
         const at = parseInt(body.split(" ")[1], 36);
         delivery.add(Date.now() - at);
         received.add(1);

@@ -60,7 +60,8 @@ sealed class RowSignal {
 final class RowChanged extends RowSignal {
   const new(this.record);
 
-  /// The row after an insert or update, as this member may see it.
+  /// What the server sent: a chat message's row, or nothing for a list that
+  /// only says it changed.
   final Map<String, dynamic> record;
 }
 
@@ -73,70 +74,94 @@ final class RowsDisconnected extends RowSignal {
   const new();
 }
 
-int _channels = 0;
-
-/// Inserts and updates of [table], optionally only where [column] is [value].
-/// Cancelling the subscription leaves the channel.
-Stream<RowSignal> watchRows(
-  SupabaseClient client,
-  String table, {
-  String? column,
-  Object? value,
-}) {
-  RealtimeChannel? channel;
+/// What the server tells this member as [event] happens: 'message',
+/// 'introductions' or 'dates' (supabase/migrations/0320). One private channel
+/// carries them all, shared by every screen that listens: a second channel on
+/// the same topic would close the first. Cancelling the last subscription
+/// leaves it.
+Stream<RowSignal> watchMine(SupabaseClient client, String event) {
   late final StreamController<RowSignal> controller;
-  void add(RowSignal signal) {
-    if (!controller.isClosed) controller.add(signal);
-  }
-
+  _MemberFeed? feed;
   controller = StreamController<RowSignal>(
     onListen: () {
-      final filter = column == null || value == null
-          ? null
-          : PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: column,
-              value: value,
-            );
-      // Each subscription needs its own topic.
-      final opened = client.channel('$table:${_channels++}');
-      for (final event in const [
-        PostgresChangeEvent.insert,
-        PostgresChangeEvent.update,
-      ]) {
-        opened.onPostgresChanges(
-          event: event,
-          schema: 'public',
-          table: table,
-          filter: filter,
-          callback: (change) => add(RowChanged(change.newRecord)),
-        );
+      final me = client.auth.currentUser?.id;
+      // Signed out: there is no channel to join.
+      if (me == null) return;
+      var open = _feeds[client];
+      if (open == null || open.member != me) {
+        open = _feeds[client] = _MemberFeed(client, me);
       }
-      // The server joins the channel a moment before it starts sending changes,
-      // and says so separately. Connected is told again then, so that whatever
-      // happened in between is read.
-      opened.onSystemEvents((payload) {
-        if (payload is Map &&
-            payload['extension'] == 'postgres_changes' &&
-            payload['status'] == 'ok') {
-          add(const RowsConnected());
-        }
-      });
-      channel = opened
-        ..subscribe((status, error) {
-          add(
-            status == RealtimeSubscribeStatus.subscribed
-                ? const RowsConnected()
-                : const RowsDisconnected(),
-          );
-        });
+      (feed = open).add(controller, event);
     },
-    onCancel: () async {
-      final open = channel;
-      if (open != null) await client.removeChannel(open);
-    },
+    onCancel: () => feed?.remove(controller),
   );
   return controller.stream;
+}
+
+final _feeds = Expando<_MemberFeed>();
+
+final class _MemberFeed {
+  new(this.client, this.member);
+
+  static const events = ['message', 'introductions', 'dates'];
+
+  final SupabaseClient client;
+  final String member;
+  final _listeners = <StreamController<RowSignal>, String>{};
+  RealtimeChannel? _channel;
+  bool _connected = false;
+
+  void add(StreamController<RowSignal> listener, String event) {
+    _listeners[listener] = event;
+    if (_channel == null) {
+      _open();
+    } else if (_connected) {
+      listener.add(const RowsConnected());
+    }
+  }
+
+  Future<void> remove(StreamController<RowSignal> listener) async {
+    _listeners.remove(listener);
+    final channel = _channel;
+    if (_listeners.isNotEmpty || channel == null) return;
+    _channel = null;
+    _connected = false;
+    await client.removeChannel(channel);
+  }
+
+  void _open() {
+    // Private: the server lets this member alone listen.
+    final channel = client.channel(
+      'member:$member',
+      opts: const RealtimeChannelConfig(private: true),
+    );
+    for (final event in events) {
+      channel.onBroadcast(
+        event: event,
+        callback: (frame) {
+          final row = frame['payload'];
+          _tell(
+            RowChanged(row is Map ? Map<String, dynamic>.from(row) : const {}),
+            event,
+          );
+        },
+      );
+    }
+    _channel = channel
+      ..subscribe((status, error) {
+        // A channel that was left says so after the next one has opened.
+        if (!identical(_channel, channel)) return;
+        _connected = status == RealtimeSubscribeStatus.subscribed;
+        _tell(_connected ? const RowsConnected() : const RowsDisconnected());
+      });
+  }
+
+  void _tell(RowSignal signal, [String? event]) {
+    for (final entry in _listeners.entries.toList()) {
+      if (event != null && entry.value != event) continue;
+      if (!entry.key.isClosed) entry.key.add(signal);
+    }
+  }
 }
 
 final photoSignerProvider = Provider<PhotoSigner>(

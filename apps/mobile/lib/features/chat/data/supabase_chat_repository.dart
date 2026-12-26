@@ -67,18 +67,20 @@ final class SupabaseChatRepository implements ChatRepository {
 
   @override
   Stream<ChatSignal> watch(String conversationId) =>
-      watchRows(
-        _rpc.client,
-        'messages',
-        column: 'conversation_id',
-        value: conversationId,
-      ).map(
-        (signal) => switch (signal) {
-          RowChanged(:final record) => ChatMessageSignal(
-            Message.fromJson(record),
-          ),
-          RowsConnected() => const ChatConnected(),
-          RowsDisconnected() => const ChatDisconnected(),
-        },
-      );
+      watchMine(_rpc.client, 'message')
+          // The channel carries every chat of this member's.
+          .where(
+            (signal) =>
+                signal is! RowChanged ||
+                signal.record['conversation_id'] == conversationId,
+          )
+          .map(
+            (signal) => switch (signal) {
+              RowChanged(:final record) => ChatMessageSignal(
+                Message.fromJson(record),
+              ),
+              RowsConnected() => const ChatConnected(),
+              RowsDisconnected() => const ChatDisconnected(),
+            },
+          );
 }

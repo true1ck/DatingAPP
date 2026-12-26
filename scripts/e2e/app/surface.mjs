@@ -111,8 +111,8 @@ for (const file of files) {
     }
     queries.push({ file: file.name, table: m[1], chain: file.text.slice(m.index, end) });
   }
-  for (const m of file.text.matchAll(/watchRows\(\s*[\w.]+,\s*'(\w+)',?(\s*column:\s*'(\w+)')?/g)) {
-    watches.push({ file: file.name, table: m[1], column: m[3] });
+  for (const m of file.text.matchAll(/watchMine\(\s*[\w.]+,\s*'(\w+)'/g)) {
+    watches.push({ file: file.name, event: m[1] });
   }
 }
 
@@ -137,9 +137,10 @@ const columns = json(`select c.table_name as table, c.column_name as column,
     has_column_privilege('authenticated', format('public.%I', c.table_name), c.column_name, 'SELECT') as select,
     has_column_privilege('authenticated', format('public.%I', c.table_name), c.column_name, 'UPDATE') as update
   from information_schema.columns c where c.table_schema = 'public'`);
-const published = json(
-  "select tablename from pg_publication_tables where pubname = 'supabase_realtime'",
-).map((r) => r.tablename);
+// What the database says on a member's channel.
+const sent = json(
+  "select prosrc from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%send_live(%'",
+).flatMap((r) => [...r.prosrc.matchAll(/send_live\([\w.]+, '(\w+)'/g)].map((m) => m[1]));
 
 for (const call of rpcCalls) {
   const found = functions.filter((f) => f.name === call.name);
@@ -200,9 +201,8 @@ for (const query of queries) {
 }
 
 for (const watch of watches) {
-  const fits = published.includes(watch.table) &&
-    (!watch.column || columns.some((x) => x.table === watch.table && x.column === watch.column));
-  if (process.env.LIST || !fits) check(`changes of ${watch.table} [${watch.file}]`, fits, published);
+  const fits = sent.includes(watch.event);
+  if (process.env.LIST || !fits) check(`live ${watch.event} [${watch.file}]`, fits, sent);
 }
 
 check(

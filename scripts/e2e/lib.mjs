@@ -184,10 +184,12 @@ export function localToken(env, id) {
 }
 
 /**
- * Subscribes to Postgres changes over a real Realtime socket, as the token's
- * user. `watch` is [{table, filter?}]; what arrives is collected in `events`.
+ * Listens on a member's own private channel over a real Realtime socket, as the
+ * token's user, which is how the app does (supabase/migrations/0320). `member`
+ * is whose channel; it is the token's own unless a check says otherwise. What
+ * arrives is collected in `events`: {event, row}.
  */
-export async function listen(env, token, watch) {
+export async function listen(env, token, member = subject(token), { private: closed = true } = {}) {
   const { createClient } = await import("@supabase/supabase-js");
   const supabase = createClient(env.API_URL, env.PUBLISHABLE_KEY, {
     accessToken: async () => token,
@@ -196,33 +198,30 @@ export async function listen(env, token, watch) {
   const events = [];
   let ready = false;
   let problem = null;
-  const channel = supabase.channel(`e2e-${randomUUID()}`);
-  for (const { table, filter } of watch) {
-    channel.on(
-      "postgres_changes",
-      { event: "*", schema: "public", table, ...(filter ? { filter } : {}) },
-      (change) => events.push({ table, type: change.eventType, row: change.new, raw: change }),
-    );
+  const channel = supabase.channel(`member:${member}`, { config: { private: closed } });
+  for (const event of ["message", "introductions", "dates"]) {
+    channel.on("broadcast", { event }, (frame) => events.push({ event, row: frame.payload }));
   }
-  channel.on("system", {}, (message) => {
-    if (message.extension !== "postgres_changes") return;
-    if (message.status === "ok") ready = true;
-    else problem = message.message;
-  });
   channel.subscribe((status, error) => {
-    if (status === "CHANNEL_ERROR") problem = String(error?.message ?? status);
+    if (status === "SUBSCRIBED") ready = true;
+    else if (status === "CHANNEL_ERROR") problem = String(error?.message ?? status);
   });
   await until(() => ready || problem, 20, 100);
   return {
     ready,
     problem,
     events,
+    /** What a client could try: saying something on the channel itself. */
+    say: (event, payload) => channel.send({ type: "broadcast", event, payload }),
     close: async () => {
       await supabase.removeAllChannels();
       supabase.realtime.disconnect();
     },
   };
 }
+
+const subject = (token) =>
+  JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).sub ?? "nobody";
 
 let failures = 0;
 export function check(name, ok, got) {

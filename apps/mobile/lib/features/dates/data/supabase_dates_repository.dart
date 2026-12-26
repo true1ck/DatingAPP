@@ -74,7 +74,7 @@ final class SupabaseDatesRepository implements DatesRepository {
   );
 
   @override
-  Stream<void> changes() => watchRows(
+  Stream<void> changes() => watchMine(
     _rpc.client,
     'dates',
   ).where((signal) => signal is! RowsDisconnected);

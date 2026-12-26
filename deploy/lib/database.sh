@@ -283,9 +283,21 @@ apply_auth_hook() {
   fi
 }
 
+# Realtime may report healthy a moment before its tables are there.
+wait_for_live_tables() {
+  local i
+  for ((i = 0; i < 60; i++)); do
+    [ "$(sql_value "select to_regclass('realtime.messages') is not null
+      and to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null")" != t ] || return 0
+    sleep 2
+  done
+  die "the live-update service has not made its tables: see sudo mila logs realtime"
+}
+
 apply_database() {
-  # Auth and Storage create their own tables first; ours refer to them.
-  compose_up db rest auth storage
+  # Auth, Storage and Realtime create their own tables first; ours refer to them.
+  compose_up db rest auth storage realtime
+  wait_for_live_tables
   apply_migrations
   apply_seed
   apply_engine_role

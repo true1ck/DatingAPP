@@ -178,11 +178,13 @@ try {
   const removed = await call(`/storage/v1/object/photos/${name}`, { token: session, method: "DELETE" });
   check("a member deletes their upload", removed.status === 200, removed.body);
 
-  const joined = await new Promise((resolve) => {
+  // Live updates: a member joins their own private channel and hears what the
+  // database says on it, through the proxy. Nobody joins another's.
+  const listen = (member, then) => new Promise((resolve) => {
     const socket = new WebSocket(
       `${api.replace("https:", "wss:")}/realtime/v1/websocket?apikey=${key}&vsn=1.0.0`,
     );
-    const timer = setTimeout(() => done("no answer"), 20000);
+    const timer = setTimeout(() => done("no answer"), 30000);
     function done(result) {
       clearTimeout(timer);
       socket.close();
@@ -190,22 +192,29 @@ try {
     }
     socket.onopen = () =>
       socket.send(JSON.stringify({
-        topic: "realtime:check",
+        topic: `realtime:member:${member}`,
         event: "phx_join",
         ref: "1",
-        payload: {
-          access_token: session,
-          config: { postgres_changes: [{ event: "*", schema: "public", table: "messages" }] },
-        },
+        join_ref: "1",
+        payload: { access_token: session, config: { private: true } },
       }));
     socket.onerror = () => done("socket error");
     socket.onmessage = (message) => {
       const { event, payload } = JSON.parse(message.data);
-      if (event === "system") done(payload.status === "ok" ? "ok" : payload.message);
-      if (event === "phx_reply" && payload.status !== "ok") done(JSON.stringify(payload));
+      if (event === "phx_reply" && payload.status !== "ok") done("refused");
+      else if (event === "phx_reply" && then) setTimeout(then, 1500);
+      else if (event === "phx_reply") done("joined");
+      else if (event === "broadcast" && payload.event === "dates") done("heard");
     };
   });
-  check("live updates subscribe to the database", joined === "ok", joined);
+  const heard = await listen(userId, () =>
+    execFileSync("docker", [
+      "exec", container("db"), "psql", "-U", "postgres", "-qc",
+      `select public.send_live('${userId}', 'dates', '{}'::jsonb)`,
+    ]));
+  check("a member hears live updates on their own channel", heard === "heard", heard);
+  const other = await listen("00000000-0000-4000-8000-000000000001");
+  check("and can't join anyone else's", other === "refused", other);
 
   const out = await call("/auth/v1/logout", { token: session });
   check("signing out works", out.status === 204, out.body);

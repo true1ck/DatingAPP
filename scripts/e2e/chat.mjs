@@ -47,13 +47,12 @@ async function member(name, gender) {
   return user;
 }
 
-async function socket(token, watch) {
-  const opened = await listen(env, token, watch);
+async function socket(token, member, options) {
+  const opened = await listen(env, token, member, options);
   sockets.push(opened);
   return opened;
 }
-const heard = (s, id, type) =>
-  s.events.filter((e) => e.row.id === id && (!type || e.type === type));
+const heard = (s, id) => s.events.filter((e) => e.event === "message" && e.row.id === id);
 
 const send = (user, conversation, body, id = randomUUID()) =>
   rpc(user, "send_message", { id, conversation_id: conversation, body });
@@ -126,22 +125,31 @@ try {
       info.closes_at && info.closed_at === null, info);
 
   // ----------------------------------------------------------- over the socket
-  const mine = [{ table: "messages", filter: `conversation_id=eq.${conversation}` }];
-  const hers = await socket(asha.token, mine);
-  const his = await socket(ravi.token, mine);
-  // One listener for this chat and one for every message there is.
-  const stranger = await socket(omar.token, [...mine, { table: "messages" }]);
-  const nobody = await socket(env.ANON_KEY, mine);
-  check("both open a socket", hers.ready && his.ready, [hers.problem, his.problem]);
-  check("a stranger may try", stranger.ready, stranger.problem);
+  const hers = await socket(asha.token);
+  const his = await socket(ravi.token);
+  // His own channel, and tries at theirs.
+  const stranger = await socket(omar.token);
+  const atHers = await socket(omar.token, asha.id);
+  const nobody = await socket(env.ANON_KEY, ravi.id);
+  // The same name asked for openly, without the server's check.
+  const openly = await socket(omar.token, ravi.id, { private: false });
+  check("both join their own channel", hers.ready && his.ready, [hers.problem, his.problem]);
+  check("a stranger joins his own", stranger.ready, stranger.problem);
+  check("but not hers", !atHers.ready, atHers.problem);
+  check("nor can the signed-out join his", !nobody.ready, nobody.problem);
+  await openly.say("message", { id: "forged", conversation_id: conversation, body: "forged" });
+  await his.say("message", { id: "forged-2", conversation_id: conversation, body: "forged" });
+  await sleep(2000);
+  check("nobody can put words on his channel",
+    !his.events.some((e) => String(e.row.id).startsWith("forged")), his.events);
 
   const first = randomUUID();
   const sent = await send(asha, conversation, "Table by the window?", first);
   check("she writes", sent.body?.id === first && sent.body.tip === null, sent.body);
   check("he hears it at once",
-    await until(() => heard(his, first, "INSERT").length, 20, 200), his.events);
+    await until(() => heard(his, first).length, 20, 200), his.events);
   check("so does her other screen",
-    await until(() => heard(hers, first, "INSERT").length, 20, 200), hers.events);
+    await until(() => heard(hers, first).length, 20, 200), hers.events);
   check("with nothing about flags, holds or delivery",
     Object.keys(heard(his, first)[0].row).sort().join() ===
       "body,conversation_id,created_at,id,sender_id", heard(his, first)[0].row);
@@ -188,7 +196,7 @@ try {
       Object.keys(demand.body).sort().join() === Object.keys(sent.body).sort().join(),
     demand.body);
   check("his socket shows it",
-    await until(() => heard(his, held, "INSERT").length, 20, 200), his.events);
+    await until(() => heard(his, held).length, 20, 200), his.events);
   await sleep(3000);
   check("hers hears nothing", heard(hers, held).length === 0, heard(hers, held));
   check("and can't fetch it", !(await read(asha, conversation)).some((m) => m.id === held));
@@ -204,14 +212,16 @@ try {
     item?.reason === "chat_hold" && item.message_context?.[0]?.body === "Table by the window?",
     item);
   await rpc(reviewer, "admin_moderate", { queue_id: item.queue_id, decision: "approve" });
-  check("released, it reaches her as an update",
-    await until(() => heard(hers, held, "UPDATE").length, 20, 200), hers.events);
+  check("released, it reaches her then",
+    await until(() => heard(hers, held).length, 20, 200), hers.events);
   const released = (await read(asha, conversation)).find((m) => m.id === held);
   check("with the warning", released?.tip === "never_send_money", released);
 
-  check("the stranger's socket heard none of it",
-    stranger.events.length === 0, stranger.events);
-  check("nor did the signed-out one", nobody.events.length === 0, nobody.events);
+  check("the stranger's sockets heard none of it",
+    [stranger, atHers].every((s) => !s.events.some((e) => e.event === "message")),
+    [stranger.events, atHers.events]);
+  check("nor did the open or signed-out ones",
+    openly.events.length === 0 && nobody.events.length === 0, [openly.events, nobody.events]);
 
   // ------------------------------------------------------------ the model check
   if (secrets.ANTHROPIC_BASE_URL && secrets.CHAT_SCREEN_MODEL) {

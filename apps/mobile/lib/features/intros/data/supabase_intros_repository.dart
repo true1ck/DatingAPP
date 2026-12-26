@@ -60,7 +60,7 @@ final class SupabaseIntrosRepository implements IntrosRepository {
   );
 
   @override
-  Stream<void> changes() => watchRows(
+  Stream<void> changes() => watchMine(
     _rpc.client,
     'introductions',
   ).where((signal) => signal is! RowsDisconnected);

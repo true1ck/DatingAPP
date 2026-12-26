@@ -327,7 +327,15 @@ Make the `id` on the phone and keep it in the outbox until the row returns. A he
 **Scan**: every message is checked on the server for links, phone numbers, email and UPI ids, requests for money and, in the first day, other chat apps. A match shows the recipient `tip`. A request for money together with somewhere to send it (or to go) is held for staff review; if refused it is never delivered, and a third refusal in 30 days opens a P1 `scam` report.
 
 ### Realtime
-Channel per open conversation, Postgres changes on `public.messages` with `filter: conversation_id=eq.{id}`, events **INSERT and UPDATE** (a released message arrives as UPDATE, to both). Payload row: `id, conversation_id, sender_id, body, created_at`; it carries no `tip`, so after an event for a message from the other person, re-read with `get_messages` to get the warning. Merge by `id`, sort by `created_at, id`. Also subscribe to `public.introductions` and `public.dates`, unfiltered (RLS limits rows to the caller's), and treat any event there as "refetch", never as data. On reconnect or app resume always refetch: Realtime does not replay. DELETE events are not used. A stranger's subscription is accepted but receives nothing.
+Join one channel per signed-in member, `member:{user_id}`, as a **private** channel. It carries broadcast events the database sends as it writes (0320); nothing is read from tables' change feeds. Only that member may join it, and no client can send on it.
+
+| Event | Payload | What to do |
+| --- | --- | --- |
+| `message` | `id, conversation_id, sender_id, body, created_at` | Merge by `id` into that conversation, sort by `created_at, id`. It carries no `tip`, so after one from the other person re-read with `get_messages` to get the warning. A held message goes to its sender only; released, to the other person |
+| `introductions` | nothing | Read the week again |
+| `dates` | nothing | Read the dates again |
+
+On reconnect or app resume always read again: Realtime does not replay. A banned or deleted member is sent nothing.
 
 Limits: 20 channels on one connection, so remove a channel when its screen closes. In production the server closes a connection after 30 minutes (the client library reconnects by itself; refetch then), and one network address may open 120 connections a minute and 600 in half an hour (HTTP 429 after that).
 

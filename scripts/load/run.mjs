@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { container, INTERNAL_API, psql, sleep, stackEnv, startFakes } from "../e2e/lib.mjs";
+import { container, INTERNAL_API, listen, psql, sleep, stackEnv, startFakes, until } from "../e2e/lib.mjs";
 
 const { values: args } = parseArgs({
   options: {
@@ -202,7 +202,19 @@ prepare();
 let started = Date.now();
 const run = sql("seed.sql", { members });
 console.log(`${members} members and ${members / 2} approved pairs made in ${took(started)}`);
+// One member has the app open as the drop goes out, and should hear it.
+const watcher = psql(`select i.a_id from public.introductions i
+  where i.run_id = '${run}' order by i.id desc limit 1`);
+const app = await listen(env, token(watcher));
 started = await send(run);
+const told = await until(() => app.events.some((e) => e.event === "introductions"), 30, 100);
+if (told) {
+  console.log(`an open app heard the drop ${took(started)} after the send began`);
+} else {
+  console.log(`FAIL an open app did not hear the drop (joined: ${app.ready}, ${app.problem})`);
+  process.exitCode = 1;
+}
+await app.close();
 release(run);
 await drain(run, started);
 
