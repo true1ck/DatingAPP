@@ -51,7 +51,7 @@ const CAFES = [
 
 const HOSTS = [
   {
-    club: "Sunday Run Club", kind: "run_club", email: HOST_EMAIL, cafe: "Filter House",
+    club: "Filter House", kind: "cafe", email: HOST_EMAIL, cafe: "Filter House",
     title: "Sunday run and coffee", about: "Five easy kilometres, then coffee.",
     days: 5, capacity: 12, going: ["Ananya", "Arjun"], hue: "#2d6a8f",
   },
@@ -168,11 +168,13 @@ export async function seed(origin) {
     })).intro_id;
   const answer = (name, intro, note) =>
     rpc(who[name], "respond_to_intro", { intro_id: intro, kind: "yes", ...(note ? { note } : {}) });
-  const firstSlot = async (name, date) =>
-    (await rpc(who[name], "get_date_options", { date_id: date })).options
-      .find((option) => option.available).slot_id;
+  const firstSlot = async (name, date, cafe) => {
+    const open = (await rpc(who[name], "get_date_options", { date_id: date })).options
+      .filter((option) => option.available);
+    return (open.find((option) => option.venue.name === cafe) ?? open[0]).slot_id;
+  };
   const bothBook = async (a, b, date) => {
-    const slot = await firstSlot(a, date);
+    const slot = await firstSlot(a, date, "Filter House");
     await rpc(who[a], "book_date", { date_id: date, slot_id: slot });
     return { booked: await rpc(who[b], "book_date", { date_id: date, slot_id: slot }) };
   };
@@ -199,10 +201,14 @@ export async function seed(origin) {
     await answer("Aditya", met);
     const date = (await answer("Nisha", met)).date_id;
     await bothBook("Nisha", "Aditya", date);
-    psql(`with past as (
-        insert into public.venue_slots (venue_id, starts_at, capacity)
-        values ('${cafes["Filter House"]}', now() - interval '1 day', 2) returning id)
-      update public.dates set slot_id = past.id from past where dates.id = '${date}'`);
+    const slot = psql(`insert into public.venue_slots (venue_id, starts_at, capacity)
+      values ('${cafes["Jasmine Courtyard"]}', now() - interval '2 hours', 2) returning id`).split("\n")[0];
+    psql(`update public.dates set slot_id = '${slot}' where id = '${date}'`);
+    // Both said all was well, or it would be a missed check-in for your team.
+    for (const name of ["Nisha", "Aditya"]) {
+      await rpc(who[name], "checkin", { date_id: date, answer: "all_good" });
+    }
+    psql(`update public.venue_slots set starts_at = now() - interval '1 day' where id = '${slot}'`);
     for (const name of ["Nisha", "Aditya"]) {
       await rpc(who[name], "submit_feedback", {
         date_id: date, other_showed_up: true, meet_again: "yes", matched_profile: "yes", felt_safe: true,
@@ -239,6 +245,9 @@ export async function seed(origin) {
           note: "Sample host",
         },
       });
+      if (host.kind === "cafe") {
+        psql(`update public.venues set partner_id = '${partner}' where id = '${cafes[host.cafe]}'`);
+      }
       const signedIn = await invite(call, owner, partner, host.email);
       const form = {
         title: host.title, description: host.about, starts_at: at(host.days, 4), ends_at: at(host.days, 6),

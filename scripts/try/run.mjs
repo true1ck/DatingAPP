@@ -5,13 +5,24 @@
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { createServer } from "node:net";
 import { serve } from "./proxy.mjs";
+
+function freePort(from) {
+  return new Promise((resolve) => {
+    const probe = createServer();
+    probe.once("error", () => resolve(freePort(from + 1)));
+    probe.listen(from, "127.0.0.1", () => probe.close(() => resolve(from)));
+  });
+}
 
 const root = fileURLToPath(new URL("../..", import.meta.url)).replace(/\/$/, "");
 const trial = `${root}/.trial`;
 const PORT = Number(process.env.TRY_PORT ?? 8080);
 const API_PORT = 54321;
-const WEB_PORT = 3000;
+// The website's own port is never typed by anyone, so take a free one: a machine
+// often has something on 3000 already.
+const WEB_PORT = Number(process.env.TRY_WEB_PORT) || (await freePort(3000));
 const codespace = process.env.CODESPACE_NAME;
 const origin = codespace
   ? `https://${codespace}-${PORT}.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN ?? "app.github.dev"}`
