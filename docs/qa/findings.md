@@ -178,14 +178,25 @@ go through the production proxy or gateway.
 | Drop sent | within 8 s for the staff button | 6.4 to 7.6 s; the button now has 120 s (0295) |
 | All 10,000 pushes handed over | by 20:05 | 101 to 109 s, none twice |
 | Week, profile, photo links, sending a message | p95 under 400 ms | 58 to 98 ms in the better run, 78 to 248 ms in the busier one; no failures |
-| Chat delivery, 500 chats alone | p95 under 1 s | 0.77 s |
-| Chat delivery during the opens | p95 under 1 s | **1.5 s and 6.7 s: not met here**; every message but a few arrived |
+| Chat delivery | p95 under 1 s | 1.5 s and 6.7 s during the opens on the shared PC: fixed, below |
 
-Chat delivery is the database reading its change log for the live-update server, which checks each
-change against every open chat (about 20 ms of database time a message at 500 chats), so it falls
-behind when the processor is busy. Measure it again on the real PC with the generator elsewhere. If
-it still misses, the fix is to send chat messages by broadcast instead of by database changes, in
-the server and the app.
+### Chat delivery, fixed on 26 December
+
+The live-update server read the database's change log and asked the database, for every change,
+which open chats might see it, one change after another. The cost grew with messages times open
+chats. Now the database sends each update once, to a private channel of the member it is for, and
+access is checked only when the channel is joined (migration 0320). The same test before and after,
+on a 4-core PC with nothing else running:
+
+| 95% of messages arrive within | Before | After |
+| --- | --- | --- |
+| 500 live chats | 0.66 s | 0.01 s |
+| 500 live chats, PC kept busy by other work | 0.73 s | 0.02 s |
+| 1,500 live chats (`--chats 1500`) | 170 s, and 6 in 10 had not arrived | 0.01 s, all arrived |
+
+The drop takes about half a second longer to send, since it now tells each member as it goes
+(6.5 s), and an app that was open heard it 6.6 s after the button was pressed. Not measured:
+through the production proxy, on the real PC, or with phones on mobile data.
 
 ## Plan check (25 December)
 
@@ -218,8 +229,6 @@ way to pay, chat before a booking, blurred private photos, an emailed data file.
 
 ## Still open
 
-- Under the load test's peak, live chat messages took longer than the 1 s target to arrive (see
-  "Load test of the drop").
 - Legal text: company details are blank, and the terms, refund, privacy and consent wording needs a
   lawyer. Parts of it change when settings change.
 - There is no staff screen for changing a member's phone number, on purpose; the runbook has the steps.
