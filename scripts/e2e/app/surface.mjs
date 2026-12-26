@@ -138,7 +138,7 @@ const columns = json(`select c.table_name as table, c.column_name as column,
     has_column_privilege('authenticated', format('public.%I', c.table_name), c.column_name, 'UPDATE') as update
   from information_schema.columns c where c.table_schema = 'public'`);
 // What the database says on a member's channel.
-const sent = json(
+const spoken = json(
   "select prosrc from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%send_live(%'",
 ).flatMap((r) => [...r.prosrc.matchAll(/send_live\([\w.]+, '(\w+)'/g)].map((m) => m[1]));
 
@@ -201,8 +201,8 @@ for (const query of queries) {
 }
 
 for (const watch of watches) {
-  const fits = sent.includes(watch.event);
-  if (process.env.LIST || !fits) check(`live ${watch.event} [${watch.file}]`, fits, sent);
+  const fits = spoken.includes(watch.event);
+  if (process.env.LIST || !fits) check(`live ${watch.event} [${watch.file}]`, fits, spoken);
 }
 
 check(
