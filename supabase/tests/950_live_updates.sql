@@ -80,10 +80,10 @@ select is((select count(*) from pg_publication_tables
            where pubname = 'supabase_realtime' and schemaname = 'public'), 0::bigint,
   'no table is read from the change log for members');
 
-select set_config('t.venue', (with v as (
-  insert into public.venues (name, city_code, area_id, address)
-  select 'Live Cafe', 'blr', id, '1 Live Road' from public.areas
-  where city_code = 'blr' and name = 'Indiranagar' returning id) select id::text from v), true);
+insert into public.venues (name, city_code, area_id, address)
+select 'Live Cafe', 'blr', id, '1 Live Road' from public.areas
+where city_code = 'blr' and name = 'Indiranagar';
+select set_config('t.venue', (select id::text from public.venues where name = 'Live Cafe'), true);
 select set_config('t.asha', pg_temp.member('919800009501', 'Asha', 'woman')::text, true);
 select set_config('t.ravi', pg_temp.member('919800009502', 'Ravi', 'man')::text, true);
 select set_config('t.omar', pg_temp.member('919800009503', 'Omar', 'man')::text, true);
