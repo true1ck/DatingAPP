@@ -60,15 +60,15 @@ void main() {
       expect(his.step, DateStep.confirmSlot);
       expect(his.slot?.slotId, slot);
 
-      // Her screen hears about his answer over Realtime. It is told twice on
-      // connecting, the second time once changes are being sent.
+      // Her screen hears about his answer over Realtime, after it is told it
+      // is connected.
       final ready = Completer<void>();
       final nudged = Completer<void>();
       var signals = 0;
       final changes = asha.changes().listen((_) {
         signals++;
-        if (signals == 2) ready.complete();
-        if (signals == 3) nudged.complete();
+        if (signals == 1) ready.complete();
+        if (signals == 2) nudged.complete();
       });
       addTearDown(changes.cancel);
       await ready.future.timeout(const Duration(seconds: 20));

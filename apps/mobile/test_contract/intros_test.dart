@@ -189,8 +189,6 @@ void main() {
       final listening = repository(tara).changes().listen(signals.add);
       // Connected, which by itself makes the app read the week.
       await _until(() => signals.isNotEmpty);
-      // The server starts sending changes a moment after it says so.
-      await Future<void>.delayed(const Duration(seconds: 3));
       final before = signals.length;
       await pair(tara, omar);
       await _until(() => signals.length > before);
